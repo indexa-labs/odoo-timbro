@@ -73,7 +73,7 @@ class TimbroOutbox(models.Model):
             "source_record_id": source_record_id,
             "source_revision": revision,
             "payload_json": json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
-            "idempotency_key": idempotency_key(move.id, revision),
+            "idempotency_key": idempotency_key(move.company_id.id, move.id, revision),
         })
 
     @api.model_create_multi
@@ -140,23 +140,42 @@ class TimbroOutbox(models.Model):
         normalized = normalize_projection(projection)
         status = normalized["status"]
         fiscal_number = normalized["fiscal_number"]
-        values = {"timbro_operation_status": status, "timbro_last_attempt_at": fields.Datetime.now()}
+        operation_id = projection.get("id") or projection.get("operation_id")
+        values = {
+            "timbro_operation_status": status,
+            "timbro_last_attempt_at": fields.Datetime.now(),
+            "timbro_last_error_code": False,
+            "timbro_last_error_message": False,
+        }
+        if operation_id:
+            values["timbro_operation_id"] = operation_id
         if fiscal_number:
             values["timbro_fiscal_number"] = fiscal_number
         diagnostics = projection.get("diagnostics") or []
         if diagnostics:
             first = diagnostics[0] if isinstance(diagnostics[0], dict) else {}
             values.update({"timbro_last_error_code": first.get("code"), "timbro_last_error_message": first.get("message")})
-        elif status == "blocked":
+        elif status in {"authority_rejected", "intervention_required", "blocked"}:
             values.update({
                 "timbro_last_error_code": normalized["outcome_name"],
                 "timbro_last_error_message": "Provider outcome requires operator action before fiscal delivery can continue.",
             })
         if projection.get("signed_document"):
-            values.update({"timbro_signed_document_status": {"ready": "ready", "unavailable": "unavailable"}.get(normalized["signed_status"], "pending"), "timbro_signed_document_sha256": normalized["signed_sha256"]})
+            values.update({
+                "timbro_signed_document_status": {
+                    "ready": "ready",
+                    "unavailable": "unavailable",
+                    "not_applicable": "not_applicable",
+                }.get(normalized["signed_status"], "pending"),
+                "timbro_signed_document_sha256": normalized["signed_sha256"],
+            })
         if projection.get("printed_representation"):
             values.update({
-                "timbro_printed_representation_status": {"ready": "ready", "unavailable": "unavailable"}.get(normalized["printed_status"], "pending"),
+                "timbro_printed_representation_status": {
+                    "ready": "ready",
+                    "unavailable": "unavailable",
+                    "not_applicable": "not_applicable",
+                }.get(normalized["printed_status"], "pending"),
                 "timbro_printed_representation_sha256": normalized["printed_sha256"],
                 "timbro_printed_representation_profile": normalized["printed_profile"],
                 "timbro_printed_representation_profile_version": normalized["printed_profile_version"],
@@ -164,8 +183,8 @@ class TimbroOutbox(models.Model):
                 "timbro_printed_representation_size": normalized["printed_byte_length"],
                 "timbro_printed_representation_page_count": normalized["printed_page_count"],
             })
-        move.sudo().write(values)
-        return status
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
+        return normalized
 
     def _process_claimed(self):
         self.ensure_one()
@@ -182,9 +201,41 @@ class TimbroOutbox(models.Model):
                     # Hold the row lock through projection and settlement so a
                     # stale worker cannot mutate the move after lease expiry.
                     self._assert_lease(lease_token)
-                    status = self._apply_projection(projection)
-                    terminal = status in {"accepted", "accepted_with_findings", "rejected", "blocked"}
-                    settlement = {"state": "blocked" if status == "blocked" else ("succeeded" if terminal else "retry"), "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count), "completed_at": fields.Datetime.now() if terminal else False, "lease_until": False, "lease_token": False}
+                    normalized = self._apply_projection(projection)
+                    status = normalized["status"]
+                    fiscal_terminal = status in {
+                        "accepted",
+                        "accepted_with_findings",
+                        "rejected",
+                        "authority_rejected",
+                        "intervention_required",
+                        "blocked",
+                    }
+                    artifacts_pending = status in {"accepted", "accepted_with_findings"} and (
+                        normalized["signed_status"] == "pending"
+                        or normalized["printed_status"] == "pending"
+                    )
+                    artifact_unavailable = status in {"accepted", "accepted_with_findings"} and (
+                        normalized["signed_status"] == "unavailable"
+                        or normalized["printed_status"] == "unavailable"
+                    )
+                    terminal = fiscal_terminal and not artifacts_pending
+                    blocked = status in {"authority_rejected", "intervention_required", "blocked"} or artifact_unavailable
+                    settlement = {
+                        "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
+                        "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
+                        "completed_at": fields.Datetime.now() if terminal else False,
+                        "last_error_code": (
+                            "artifact_unavailable" if artifact_unavailable else None
+                        ),
+                        "last_error_message": (
+                            "The fiscal document was accepted, but a required artifact is unavailable."
+                            if artifact_unavailable
+                            else None
+                        ),
+                        "lease_until": False,
+                        "lease_token": False,
+                    }
                     if operation_id and not self.operation_id:
                         settlement.update({"operation_id": operation_id, "submitted_at": fields.Datetime.now()})
                     self._fenced_write(lease_token, settlement)

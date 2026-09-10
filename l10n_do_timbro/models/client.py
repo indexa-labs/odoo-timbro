@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -25,6 +25,7 @@ class TimbroResponse:
 
 @dataclass(frozen=True)
 class TimbroArtifact:
+    artifact_id: str
     content: bytes
     media_type: str
     sha256: str
@@ -112,6 +113,15 @@ class TimbroClient:
         response = self.transport.request(method, f"{self.origin}{path}", headers, payload)
         if response.status < 200 or response.status >= 300:
             raise _problem_error(response.body if isinstance(response.body, dict) else {}, response.status)
+        if not isinstance(response.body, dict):
+            raise TimbroHttpError(
+                "invalid_json_response",
+                "Timbro returned a successful response without a JSON resource",
+                status=response.status,
+                path=path,
+                retryable=True,
+                action="Retry the operation and inspect the Timbro service response if it persists.",
+            )
         return response.body
 
     def issue(self, request: dict, idempotency_key: str) -> dict:
@@ -135,23 +145,71 @@ class TimbroClient:
             {"Accept": "application/pdf, application/xml, application/octet-stream", "Authorization": f"Bearer {self.credential}"}, None,
         )
         if response.status < 200 or response.status >= 300:
-            raise TimbroHttpError("artifact_http_error", f"Timbro returned HTTP {response.status}", status=response.status, path=path, retryable=is_retryable_http(response.status), action="Retry artifact retrieval after inspecting the operation.")
+            if isinstance(response.body, dict):
+                raise _problem_error(response.body, response.status)
+            raise TimbroHttpError(
+                "artifact_http_error",
+                f"Timbro returned HTTP {response.status}",
+                status=response.status,
+                path=path,
+                retryable=is_retryable_http(response.status),
+                action="Retry artifact retrieval after inspecting the operation.",
+            )
         if not isinstance(response.body, bytes):
-            raise TimbroHttpError("artifact_not_binary", "Timbro returned a non-binary artifact body", path=path, action="Retry after the printed artifact is ready.")
+            raise TimbroHttpError(
+                "artifact_not_binary",
+                "Timbro returned a non-binary artifact body",
+                path=path,
+                retryable=True,
+                action="Retry after the fiscal artifact is ready.",
+            )
         content = response.body
         headers = {key.lower(): value for key, value in (response.headers or {}).items()}
         expected_length = headers.get("content-length")
-        try:
-            length_matches = not expected_length or int(expected_length) == len(content)
-        except ValueError:
-            raise TimbroHttpError("artifact_length_invalid", "The artifact length integrity header is invalid", path=path, action="Retry artifact retrieval.")
-        if not length_matches:
-            raise TimbroHttpError("artifact_length_mismatch", "The artifact length does not match its integrity header", path=path, action="Retry artifact retrieval.")
-        digest = hashlib.sha256(content).hexdigest()
         expected_digest = headers.get("timbro-artifact-sha256")
-        if expected_digest and expected_digest != digest:
-            raise TimbroHttpError("artifact_digest_mismatch", "The artifact digest does not match its integrity header", path=path, action="Retry artifact retrieval and investigate the provider response.")
-        return TimbroArtifact(content, headers.get("content-type", "application/octet-stream"), digest, len(content))
+        artifact_id = headers.get("timbro-artifact-id")
+        if not expected_length or not expected_digest or not artifact_id:
+            raise TimbroHttpError(
+                "artifact_integrity_missing",
+                "The artifact response is missing required identity or integrity headers",
+                path=path,
+                retryable=True,
+                action="Retry artifact retrieval and inspect the Timbro service response if it persists.",
+            )
+        try:
+            length_matches = int(expected_length) == len(content)
+        except (TypeError, ValueError) as exc:
+            raise TimbroHttpError(
+                "artifact_length_invalid",
+                "The artifact length integrity header is invalid",
+                path=path,
+                retryable=True,
+                action="Retry artifact retrieval.",
+            ) from exc
+        if not length_matches:
+            raise TimbroHttpError(
+                "artifact_length_mismatch",
+                "The artifact length does not match its integrity header",
+                path=path,
+                retryable=True,
+                action="Retry artifact retrieval.",
+            )
+        digest = hashlib.sha256(content).hexdigest()
+        if expected_digest != digest:
+            raise TimbroHttpError(
+                "artifact_digest_mismatch",
+                "The artifact digest does not match its integrity header",
+                path=path,
+                retryable=True,
+                action="Retry artifact retrieval and investigate the Timbro service response.",
+            )
+        return TimbroArtifact(
+            artifact_id,
+            content,
+            headers.get("content-type", "application/octet-stream"),
+            digest,
+            len(content),
+        )
 
 
 def _problem_error(problem: dict, status: int) -> TimbroHttpError:

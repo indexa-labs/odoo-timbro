@@ -4,13 +4,33 @@
 import re
 
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .mapping import MappingError, build_issue_request
 
 
 class AccountMove(models.Model):
     _inherit = "account.move"
+
+    _timbro_projected_fields = frozenset({
+        "timbro_source_record_id",
+        "timbro_source_revision",
+        "timbro_operation_id",
+        "timbro_operation_status",
+        "timbro_fiscal_number",
+        "timbro_signed_document_status",
+        "timbro_signed_document_sha256",
+        "timbro_printed_representation_status",
+        "timbro_printed_representation_sha256",
+        "timbro_printed_representation_profile",
+        "timbro_printed_representation_profile_version",
+        "timbro_printed_representation_result_code",
+        "timbro_printed_representation_size",
+        "timbro_printed_representation_page_count",
+        "timbro_last_error_code",
+        "timbro_last_error_message",
+        "timbro_last_attempt_at",
+    })
 
     timbro_source_record_id = fields.Char(string="Timbro source record", readonly=True, copy=False, index=True)
     timbro_source_revision = fields.Integer(string="Timbro source revision", readonly=True, copy=False, default=1)
@@ -23,6 +43,7 @@ class AccountMove(models.Model):
             ("accepted", "Accepted"),
             ("accepted_with_findings", "Accepted with findings"),
             ("rejected", "Rejected"),
+            ("authority_rejected", "Rejected by DGII"),
             ("outcome_unknown", "Outcome unknown"),
             ("intervention_required", "Intervention required"),
             ("blocked", "Blocked"),
@@ -48,20 +69,40 @@ class AccountMove(models.Model):
         "UNIQUE(company_id, timbro_external_fiscal_number)",
         "An external E32 fiscal number can only be assigned once per company.",
     )
+    _timbro_fiscal_number_company_unique = models.Constraint(
+        "UNIQUE(company_id, timbro_fiscal_number)",
+        "A Timbro fiscal number can only belong to one invoice per company.",
+    )
+    _timbro_operation_company_unique = models.Constraint(
+        "UNIQUE(company_id, timbro_operation_id)",
+        "A Timbro fiscal operation can only belong to one invoice per company.",
+    )
 
     @api.depends("company_id.timbro_numbering_mode")
     def _compute_timbro_external_numbering(self):
         for move in self:
             move.timbro_external_numbering = move.company_id.timbro_numbering_mode == "external"
     timbro_signed_document_status = fields.Selection(
-        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready"), ("unavailable", "Unavailable")],
+        [
+            ("not_ready", "Not ready"),
+            ("not_applicable", "Not applicable"),
+            ("pending", "Pending"),
+            ("ready", "Ready"),
+            ("unavailable", "Unavailable"),
+        ],
         default="not_ready",
         readonly=True,
         copy=False,
     )
     timbro_signed_document_sha256 = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_status = fields.Selection(
-        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready"), ("unavailable", "Unavailable")],
+        [
+            ("not_ready", "Not ready"),
+            ("not_applicable", "Not applicable"),
+            ("pending", "Pending"),
+            ("ready", "Ready"),
+            ("unavailable", "Unavailable"),
+        ],
         default="not_ready",
         readonly=True,
         copy=False,
@@ -76,7 +117,17 @@ class AccountMove(models.Model):
     timbro_last_error_message = fields.Text(readonly=True, copy=False)
     timbro_last_attempt_at = fields.Datetime(readonly=True, copy=False)
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(self._timbro_projected_fields.intersection(vals) for vals in vals_list):
+            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
+                raise AccessError(_("Timbro fiscal projection fields are maintained by the connector."))
+        return super().create(vals_list)
+
     def write(self, vals):
+        if self._timbro_projected_fields.intersection(vals):
+            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
+                raise AccessError(_("Timbro fiscal projection fields are maintained by the connector."))
         if "timbro_external_fiscal_number" in vals:
             number = vals["timbro_external_fiscal_number"]
             if number and not re.fullmatch(r"E32[0-9]{10}", number):
@@ -100,7 +151,7 @@ class AccountMove(models.Model):
     def _timbro_snapshot(self):
         self.ensure_one()
         lines = []
-        for line in self.invoice_line_ids.filtered(lambda candidate: not candidate.display_type):
+        for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
             treatments = line.tax_ids.mapped("timbro_tax_treatment")
             treatment = treatments[0] if len(treatments) == 1 else None
             lines.append(
@@ -155,7 +206,7 @@ class AccountMove(models.Model):
             except MappingError as error:
                 raise UserError(_("Timbro mapping %(code)s: %(message)s. %(action)s", code=error.code, message=str(error), action=error.action)) from error
             outbox = Outbox.sudo()._create_from_move(move, request)
-            move.write(
+            move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
                 {
                     "timbro_source_record_id": request["source_record_id"],
                     "timbro_source_revision": request["source_revision"],

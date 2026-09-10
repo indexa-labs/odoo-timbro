@@ -8,8 +8,11 @@ def normalize_projection(projection: dict) -> dict:
     status = {
         "pending": "processing", "processing": "processing", "accepted": "accepted",
         "accepted_with_findings": "accepted_with_findings", "rejected": "rejected",
-        "authority_rejected": "blocked", "operator_required": "blocked", "outcome_unknown": "outcome_unknown",
-        "intervention_required": "blocked", "failed": "blocked",
+        "authority_rejected": "authority_rejected",
+        "operator_required": "intervention_required",
+        "outcome_unknown": "outcome_unknown",
+        "intervention_required": "intervention_required",
+        "failed": "blocked",
     }.get(outcome_name or "processing", "processing")
     identity = outcome.get("fiscal_identity") if isinstance(outcome, dict) else None
     signed = projection.get("signed_document") or {}

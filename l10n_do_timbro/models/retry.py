@@ -4,8 +4,9 @@
 from datetime import timedelta
 
 
-def idempotency_key(move_id: int, revision: int) -> str:
-    return f"odoo-account-move-{move_id}-r{revision}"
+def idempotency_key(company_id: int, move_id: int, revision: int) -> str:
+    """Scope HTTP replay identity even if a credential is misused by two companies."""
+    return f"odoo-company-{company_id}-account-move-{move_id}-r{revision}"
 
 
 def retry_delay(attempt_count: int) -> timedelta:
