@@ -1,7 +1,8 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class AccountTax(models.Model):
@@ -18,3 +19,14 @@ class AccountTax(models.Model):
         string="Timbro tax treatment",
         help="Explicit source mapping only; this connector does not calculate Dominican tax rules.",
     )
+    timbro_additional_tax = fields.Selection(
+        [("none", "Base fiscal tax"), ("legal_tip", "Legal tip")],
+        string="Timbro additional tax",
+        default="none",
+        help="Classify a legal-tip tax separately from the line's base ITBIS treatment.",
+    )
+
+    @api.constrains("timbro_tax_treatment", "timbro_additional_tax")
+    def _check_timbro_tax_classification(self):
+        if any(tax.timbro_additional_tax != "none" and tax.timbro_tax_treatment for tax in self):
+            raise ValidationError(_("A Timbro additional tax cannot also have a base tax treatment."))

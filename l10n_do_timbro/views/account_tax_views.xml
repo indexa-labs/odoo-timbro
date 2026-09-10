@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_tax_view_form" model="ir.ui.view">
+        <field name="name">account.tax.form.inherit.l10n_do_timbro</field>
+        <field name="model">account.tax</field>
+        <field name="inherit_id" ref="account.view_tax_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='amount_type']" position="after">
+                <field name="timbro_tax_treatment"/>
+                <field name="timbro_additional_tax"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

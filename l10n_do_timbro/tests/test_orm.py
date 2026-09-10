@@ -81,6 +81,108 @@ class OdooIntegrationTests(TransactionCase):
         move._timbro_enqueue_issue()
         self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 1)
 
+    def test_legal_tip_tax_is_separate_and_reconciles_posted_totals(self):
+        legal_tip_tax = self.env["account.tax"].create({
+            "name": "Timbro legal tip",
+            "amount": 10,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "price_include": False,
+            "company_id": self.company.id,
+            "timbro_additional_tax": "legal_tip",
+        })
+        move = self._invoice(invoice_line_ids=[(0, 0, {
+            "name": "Coffee",
+            "account_id": self.income.id,
+            "quantity": 1,
+            "price_unit": 100,
+            "discount": 10,
+            "tax_ids": [(6, 0, (self.tax | legal_tip_tax).ids)],
+        })])
+        move.action_post()
+        row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
+        sale = __import__("json").loads(row.payload_json)["document"]["sale"]
+        self.assertEqual(sale["lines"][0]["unit_price"], "106.2000")
+        self.assertEqual(sale["lines"][0]["additional_taxes"], ["legal_tip"])
+        self.assertEqual(sale["declared_totals"], {
+            "net": "90.00", "non_billable": "0.00", "tax": "25.20", "total": "115.20",
+        })
+
+    def test_legal_tip_foreign_currency_is_rejected(self):
+        legal_tip_tax = self.env["account.tax"].create({
+            "name": "Timbro legal tip foreign",
+            "amount": 10,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "price_include": False,
+            "company_id": self.company.id,
+            "timbro_additional_tax": "legal_tip",
+        })
+        usd = self.env["res.currency"].search([("name", "=", "USD")], limit=1)
+        move = self._invoice(currency_id=usd.id, invoice_line_ids=[(0, 0, {
+            "name": "Coffee",
+            "account_id": self.income.id,
+            "quantity": 1,
+            "price_unit": 100,
+            "tax_ids": [(6, 0, (self.tax | legal_tip_tax).ids)],
+        })])
+        with self.assertRaises(UserError):
+            move.action_post()
+
+    def test_legal_tip_on_exempt_line_reconciles_without_itbis(self):
+        exempt_tax = self.env["account.tax"].create({
+            "name": "Timbro exempt",
+            "amount": 0,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "price_include": False,
+            "company_id": self.company.id,
+            "timbro_tax_treatment": "exempt",
+        })
+        legal_tip_tax = self.env["account.tax"].create({
+            "name": "Timbro legal tip exempt",
+            "amount": 10,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "price_include": False,
+            "company_id": self.company.id,
+            "timbro_additional_tax": "legal_tip",
+        })
+        move = self._invoice(invoice_line_ids=[(0, 0, {
+            "name": "Exempt water",
+            "account_id": self.income.id,
+            "quantity": 1,
+            "price_unit": 100,
+            "discount": 10,
+            "tax_ids": [(6, 0, (exempt_tax | legal_tip_tax).ids)],
+        })])
+        move.action_post()
+        payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search(
+            [("move_id", "=", move.id)], limit=1
+        ).payload_json)
+        sale = payload["document"]["sale"]
+        self.assertEqual(sale["lines"][0]["unit_price"], "90.0000")
+        self.assertEqual(sale["lines"][0]["tax_treatment"], "exempt")
+        self.assertEqual(sale["declared_totals"], {
+            "net": "90.00", "non_billable": "0.00", "tax": "9.00", "total": "99.00",
+        })
+        self.assertAlmostEqual(move.amount_tax, 9.0, places=2)
+        self.assertAlmostEqual(move.amount_total, 99.0, places=2)
+
+    def test_external_sequence_expiry_is_sent_for_required_document_family(self):
+        self.company.timbro_numbering_mode = "external"
+        partner = self.env["res.partner"].create({"name": "Taxpayer expiry", "vat": "101010101"})
+        move = self._invoice(
+            document_type="31",
+            partner=partner,
+            timbro_external_fiscal_number="E319100000001",
+            timbro_external_sequence_expires_on="2028-12-31",
+        )
+        move.action_post()
+        row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
+        instruction = __import__("json").loads(row.payload_json)["numbering_instruction"]
+        self.assertEqual(instruction["sequence_expires_on"], "31-12-2028")
+
     def test_non_billable_line_is_excluded_from_declared_billable_totals(self):
         non_billable_tax = self.env["account.tax"].create({
             "name": "Timbro non-billable",
@@ -152,6 +254,15 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(debit_request["action"]["kind"], "debit_note")
         self.assertEqual(debit_request["action"]["affected_fiscal_operation_id"], e31.timbro_operation_id)
 
+        nonzero_text_credit = self._invoice(
+            document_type="34", move_type="out_refund", partner=partner,
+            reversed_entry_id=e31.id,
+            timbro_adjustment_reason="Correct description",
+            timbro_adjustment_correction="correct_text",
+        )
+        with self.assertRaises(UserError):
+            nonzero_text_credit.action_post()
+
         for document_type in ("44", "46"):
             unsupported = self._invoice(document_type=document_type, partner=partner)
             with self.assertRaises(UserError):
@@ -211,6 +322,8 @@ class OdooIntegrationTests(TransactionCase):
         first.action_post()
         with self.assertRaises(UserError):
             first.write({"timbro_external_fiscal_number": second_number})
+        with self.assertRaises(UserError):
+            first.write({"timbro_external_sequence_expires_on": "2029-12-31"})
 
     def _projection(self, operation_id, outcome, signed_status, printed_status):
         fixture_numbers = {

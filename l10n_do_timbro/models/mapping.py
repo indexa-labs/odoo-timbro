@@ -29,6 +29,8 @@ FOREIGN_CURRENCIES = {
     "SCP", "SEK", "USD", "VEF", "HTG", "MXN", "COP",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+EXPIRY_REQUIRED_DOCUMENT_TYPES = {"31", "33", "45"}
+EXPIRY_FORBIDDEN_DOCUMENT_TYPES = {"32", "34"}
 
 
 def _decimal(value, places: int, field: str, *, absolute: bool = False) -> str:
@@ -50,6 +52,13 @@ def _date(value, field: str) -> str:
     if not value:
         raise MappingError("missing_date", f"{field} is required", f"Set {field} and retry.")
     return value.strftime("%d-%m-%Y") if hasattr(value, "strftime") else str(value)
+
+
+def _sequence_expiry(value) -> str:
+    result = _date(value, "sequence expiry date")
+    if not re.fullmatch(r"[0-9]{2}-[0-9]{2}-[0-9]{4}", result):
+        raise MappingError("sequence_expiry_invalid", "The sequence expiry date is not a valid Source date", "Use the day-month-year date format and retry.")
+    return result
 
 
 def _document_type(snapshot: dict) -> str:
@@ -114,7 +123,7 @@ def _line(line: dict, *, adjustment: bool) -> dict:
     treatment = line.get("tax_treatment")
     if treatment not in TAX_TREATMENTS:
         raise MappingError("tax_treatment_missing", f"No explicit Timbro tax treatment is configured for line {line.get('source_line_id')}", "Set the tax treatment on every invoice tax and retry.")
-    tip = line.get("additional_tax") or line.get("timbro_additional_tax")
+    tip = line.get("additional_tax")
     if tip == "voluntary_tip":
         raise MappingError("voluntary_tip_unsupported", "Voluntary tips are not a legal additional tax in the Source contract", "Remove the voluntary tip or await an approved Source tip extension.")
     result = {
@@ -133,16 +142,19 @@ def _line(line: dict, *, adjustment: bool) -> dict:
 
 def _sale(snapshot: dict, document_type: str) -> dict:
     adjustment = document_type in {"33", "34"}
+    currency = _currency(snapshot)
     lines = [_line(line, adjustment=adjustment) for line in snapshot.get("lines", [])]
     if not lines:
         raise MappingError("empty_invoice", f"An E{document_type} document needs at least one line", "Add a line and retry.")
+    if currency["kind"] == "foreign" and any(line.get("additional_tax") == "legal_tip" for line in snapshot.get("lines", [])):
+        raise MappingError("legal_tip_foreign_currency", "Legal tip is not supported for foreign-currency Source sales", "Use DOP for legal-tip documents or remove the legal tip and retry.")
     if snapshot.get("withholding") or snapshot.get("withholdings"):
         raise MappingError("withholding_unsupported", "The common Source sales contract has no withholding representation", "Remove withholding from this mapping or await the reviewed Source withholding schema.")
     payment_terms = {"terms": "cash"}
     if snapshot.get("payment_due"):
         payment_terms = {"terms": "credit", "due_on": _date(snapshot["payment_due"], "payment due date")}
     return {
-        "currency": _currency(snapshot),
+        "currency": currency,
         "declared_totals": {
             "net": _decimal(snapshot.get("amount_untaxed"), 2, "untaxed total", absolute=adjustment),
             "non_billable": _decimal(snapshot.get("amount_non_billable", "0.00"), 2, "non-billable total", absolute=adjustment),
@@ -195,6 +207,13 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
         raise MappingError("external_number_missing", "External numbering requires an explicit fiscal number", "Enter the approved e-NCF in the advanced document field or use central numbering.")
     if numbering_mode == "external" and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", str(external_number)):
         raise MappingError("external_number_invalid", f"External E{document_type} fiscal number has the wrong format", f"Use E{document_type} followed by exactly ten digits.")
+    sequence_expiry = snapshot.get("sequence_expires_on")
+    if numbering_mode == "external" and document_type in EXPIRY_REQUIRED_DOCUMENT_TYPES and not sequence_expiry:
+        raise MappingError("sequence_expiry_missing", f"External E{document_type} numbering requires a sequence expiry date", "Enter the approved sequence expiry date and retry.")
+    if numbering_mode == "external" and document_type in EXPIRY_FORBIDDEN_DOCUMENT_TYPES and sequence_expiry:
+        raise MappingError("sequence_expiry_forbidden", f"External E{document_type} numbering does not accept a sequence expiry date", "Clear the sequence expiry date and retry.")
+    if numbering_mode == "external" and sequence_expiry:
+        sequence_expiry = _sequence_expiry(sequence_expiry)
     action = {"kind": "issue"}
     if document_type in {"33", "34"}:
         affected = snapshot.get("affected_operation_id")
@@ -207,12 +226,21 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
         correction = snapshot.get("adjustment_correction") or "correct_amounts"
         if correction not in corrections[document_type]:
             raise MappingError("adjustment_correction_invalid", "The adjustment correction is not admitted for this document type", "Choose a supported adjustment correction and retry.")
+        if document_type == "34" and correction == "correct_text" and _decimal(snapshot.get("amount_total"), 2, "total", absolute=True) != "0.00":
+            raise MappingError("credit_text_correction_nonzero", "An E34 text correction must declare a zero total", "Set the credit-note total to exactly zero or choose an amounts correction.")
         action = {"kind": "debit_note" if document_type == "33" else "credit_note", "affected_fiscal_operation_id": str(affected), "correction": correction, "reason": reason}
+    numbering_instruction = {"kind": "central_assignment"}
+    if numbering_mode == "external":
+        numbering_instruction = {
+            "kind": "external_assignment",
+            "fiscal_number": str(external_number),
+            "sequence_expires_on": sequence_expiry,
+        }
     return {
         "action": action,
         "document": _source_document(snapshot, document_type),
         "printed_representation_profile": "a4",
-        "numbering_instruction": {"kind": "central_assignment"} if numbering_mode == "central" else {"kind": "external_assignment", "fiscal_number": str(external_number)},
+        "numbering_instruction": numbering_instruction,
         "source_record_id": str(snapshot["source_record_id"]),
         "source_revision": int(snapshot.get("source_revision", 1)),
     }

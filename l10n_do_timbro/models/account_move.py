@@ -62,6 +62,11 @@ class AccountMove(models.Model):
         copy=False,
         help="Explicit approved number used only when the company selects external numbering.",
     )
+    timbro_external_sequence_expires_on = fields.Date(
+        string="External sequence expiry",
+        copy=False,
+        help="Expiry date supplied with advanced external numbering when required by the document family.",
+    )
     timbro_external_numbering = fields.Boolean(compute="_compute_timbro_external_numbering")
     timbro_adjustment_correction = fields.Selection(
         [("cancel", "Cancel"), ("correct_text", "Correct text"), ("correct_amounts", "Correct amounts")],
@@ -94,13 +99,25 @@ class AccountMove(models.Model):
         "A Timbro fiscal operation can only belong to one invoice per company.",
     )
 
-    @api.constrains("timbro_external_fiscal_number", "l10n_latam_document_type_id")
+    @api.constrains("timbro_external_fiscal_number", "timbro_external_sequence_expires_on", "l10n_latam_document_type_id")
     def _check_timbro_external_fiscal_number_document_type(self):
         for move in self:
             number = move.timbro_external_fiscal_number
             document_type = move._timbro_document_code()
             if number and document_type and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
                 raise ValidationError(_("The external e-NCF prefix must match the selected document type."))
+            expiry = move.timbro_external_sequence_expires_on
+            if expiry and not number:
+                raise ValidationError(_("An external sequence expiry requires an external e-NCF."))
+            if expiry and document_type in {"32", "34"}:
+                raise ValidationError(_("E32 and E34 external numbering do not accept a sequence expiry."))
+            if (
+                number
+                and move.company_id.timbro_numbering_mode == "external"
+                and document_type in {"31", "33", "45"}
+                and not expiry
+            ):
+                raise ValidationError(_("External E31, E33, and E45 numbering requires a sequence expiry."))
 
     @api.depends("company_id.timbro_numbering_mode")
     def _compute_timbro_external_numbering(self):
@@ -162,6 +179,13 @@ class AccountMove(models.Model):
             )
             if changed:
                 raise UserError(_("The external e-NCF cannot change after an invoice is posted."))
+        if "timbro_external_sequence_expires_on" in vals:
+            changed = self.filtered(
+                lambda move: move.state == "posted"
+                and str(move.timbro_external_sequence_expires_on) != str(vals["timbro_external_sequence_expires_on"])
+            )
+            if changed:
+                raise UserError(_("The external sequence expiry cannot change after an invoice is posted."))
         return super().write(vals)
 
     def _timbro_document_code(self):
@@ -206,10 +230,37 @@ class AccountMove(models.Model):
         non_billable_total = 0
         sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
-            treatments = line.tax_ids.mapped("timbro_tax_treatment")
+            additional_taxes = line.tax_ids.filtered(lambda tax: tax.timbro_additional_tax != "none")
+            if len(additional_taxes) > 1 or any(tax.timbro_additional_tax != "legal_tip" for tax in additional_taxes):
+                raise MappingError("additional_tax_unsupported", "The invoice line has an unsupported Timbro additional tax configuration", "Keep at most one legal-tip tax on a line and retry.")
+            base_taxes = line.tax_ids - additional_taxes
+            treatments = base_taxes.mapped("timbro_tax_treatment")
             treatment = treatments[0] if len(treatments) == 1 else None
+            legal_tip = additional_taxes[:1]
+            if legal_tip:
+                if self.currency_id.name != "DOP":
+                    raise MappingError("legal_tip_foreign_currency", "Legal tip is not supported for foreign-currency Odoo invoices", "Use DOP for legal-tip documents or remove the legal-tip tax and retry.")
+                if len(base_taxes) != 1 or treatments[0] not in {"itbis_18", "itbis_16", "zero_rated", "exempt"}:
+                    raise MappingError("legal_tip_base_unsupported", "The legal-tip tax requires exactly one supported billable base treatment", "Configure exactly one ITBIS 18%, ITBIS 16%, zero-rated, or exempt base tax and a separate 10% legal-tip tax, then retry.")
+                legal_tax = legal_tip[0]
+                if (
+                    legal_tax.amount_type != "percent"
+                    or legal_tax.amount != 10
+                    or legal_tax.price_include
+                    or legal_tax.include_base_amount
+                    or legal_tax.type_tax_use != "sale"
+                ):
+                    raise MappingError("legal_tip_configuration_invalid", "The legal-tip tax must be a price-excluded 10% sales tax that does not alter the base", "Configure the legal-tip account tax as 10% price-excluded with no base inclusion; the separate base tax may be price-included or price-excluded; then retry.")
+                # Keep the posted Odoo legal-tip amount authoritative and prove
+                # that the classified tax is actually included in its line total.
+                all_taxes = self._timbro_tax_totals(line)
+                legal_result = next((tax for tax in all_taxes["taxes"] if tax["id"] == legal_tax.id), None)
+                if legal_result is None or not line.currency_id.is_zero(
+                    legal_result["amount"] - line.currency_id.round(legal_result["base"] * legal_tax.amount / 100)
+                ):
+                    raise MappingError("legal_tip_amount_mismatch", "The posted Odoo legal-tip tax amount cannot be reconciled to its configured 10% base", "Use a standard 10% legal-tip sales tax without base inclusion and retry.")
             if treatment == "non_billable":
-                computed = self._timbro_tax_totals(line)
+                computed = self._timbro_tax_totals(line, base_taxes)
                 if not line.currency_id.is_zero(computed["total_included"] - computed["total_excluded"]):
                     raise MappingError("non_billable_tax_mismatch", "A non-billable line cannot carry a tax amount", "Use a zero-rated tax configuration for the non-billable line and retry.")
                 non_billable_net += sign * computed["total_excluded"]
@@ -221,9 +272,9 @@ class AccountMove(models.Model):
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "measurement_unit": "unit",
                     "quantity": line.quantity,
-                    "gross_unit_price": self._timbro_gross_unit_price(line),
+                    "gross_unit_price": self._timbro_gross_unit_price(line, base_taxes),
                     "tax_treatment": treatment,
-                    "additional_tax": line.timbro_additional_tax,
+                    "additional_tax": "legal_tip" if legal_tip else None,
                 }
             )
         affected_move = self.debit_origin_id or self.reversed_entry_id
@@ -266,6 +317,7 @@ class AccountMove(models.Model):
             "amount_total": self.amount_total - non_billable_total,
             "amount_non_billable": non_billable_total,
             "external_fiscal_number": self.timbro_external_fiscal_number,
+            "sequence_expires_on": self.timbro_external_sequence_expires_on,
             "government_entity_kind": self.timbro_government_entity_kind,
             "government_authority_reference": self.timbro_government_authority_reference,
             "affected_operation_id": affected_operation_id,
@@ -277,17 +329,17 @@ class AccountMove(models.Model):
             "lines": lines,
         }
 
-    def _timbro_gross_unit_price(self, line):
+    def _timbro_gross_unit_price(self, line, taxes=None):
         """Use Odoo's tax engine so Source receives discounted gross pricing."""
-        computed = self._timbro_tax_totals(line)
+        computed = self._timbro_tax_totals(line, taxes)
         return computed["total_included"] / line.quantity
 
-    def _timbro_tax_totals(self, line):
+    def _timbro_tax_totals(self, line, taxes=None):
         """Return Odoo's discounted tax calculation for one invoice line."""
         if line.quantity <= 0:
             raise MappingError("invalid_quantity", "Invoice line quantity must be positive", "Correct the line quantity and retry.")
         discounted_unit = line.price_unit * (1 - line.discount / 100)
-        return line.tax_ids.compute_all(
+        return (taxes if taxes is not None else line.tax_ids).compute_all(
             discounted_unit,
             currency=line.currency_id,
             quantity=line.quantity,
@@ -332,14 +384,3 @@ class AccountMove(models.Model):
                 raise UserError(_("This Timbro operation has an ambiguous outcome; reconcile it before retrying."))
         self._timbro_enqueue_issue()
         return True
-
-
-class AccountMoveLine(models.Model):
-    _inherit = "account.move.line"
-
-    timbro_additional_tax = fields.Selection(
-        [("none", "None"), ("legal_tip", "Legal tip"), ("voluntary_tip", "Voluntary tip")],
-        string="Timbro additional tax",
-        default="none",
-        help="Legal tip is an official Source additional tax. Voluntary tip is never mapped as fiscal tax.",
-    )
