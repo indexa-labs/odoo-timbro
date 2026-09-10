@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="l10n_do_document_type_e32" model="l10n_latam.document.type">
+            <field name="country_id" ref="base.do"/>
+            <field name="name">Consumidor final</field>
+            <field name="code">32</field>
+            <field name="doc_code_prefix">E32</field>
+            <field name="internal_type">invoice</field>
+        </record>
+    </data>
+</odoo>

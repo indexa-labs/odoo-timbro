@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.l10n_do_timbro</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='account']" position="inside">
+                <block title="Timbro fiscal connector" name="timbro_connector">
+                    <setting string="Timbro HTTPS origin" help="Exact HTTPS origin for fiscal operation submission.">
+                        <field name="timbro_origin" placeholder="https://api.example.test"/>
+                    </setting>
+                    <setting string="Source connection" help="The connection identifier is non-secret. Store the credential only in the deployment secret boundary.">
+                        <field name="timbro_source_connection_id" readonly="1"/>
+                        <field name="timbro_credential_parameter" groups="base.group_system"/>
+                        <div class="text-muted">Credential values are never displayed or stored in ordinary fields</div>
+                    </setting>
+                    <setting string="Numbering" help="Central numbering is the supported default. External assignment requires an approved e-NCF.">
+                        <field name="timbro_numbering_mode" widget="radio"/>
+                    </setting>
+                    <setting string="Readiness">
+                        <field name="timbro_connection_state" readonly="1"/>
+                        <field name="timbro_readiness_message" readonly="1"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

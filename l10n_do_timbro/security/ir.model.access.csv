@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_timbro_outbox_user,Timbro outbox user,model_l10n_do_timbro_outbox,account.group_account_user,1,0,0,0
+access_timbro_outbox_manager,Timbro outbox manager,model_l10n_do_timbro_outbox,l10n_do_timbro.group_timbro_manager,1,1,1,1

@@ -1,0 +1,22 @@
+{
+    "name": "Dominican Republic Timbro connector",
+    "summary": "Queue posted E32 invoices for a Timbro fiscal operation",
+    "version": "19.0.1.0.0",
+    "category": "Accounting/Localizations",
+    "author": "Timbro contributors",
+    "license": "LGPL-3",
+    "website": "https://timbro.dev",
+    "depends": ["account", "l10n_do", "l10n_latam_invoice_document"],
+    "data": [
+        "security/groups.xml",
+        "security/ir.model.access.csv",
+        "data/l10n_latam_document_type.xml",
+        "data/ir_cron_data.xml",
+        "views/res_config_settings_views.xml",
+        "views/res_company_views.xml",
+        "views/account_move_views.xml",
+        "views/outbox_views.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

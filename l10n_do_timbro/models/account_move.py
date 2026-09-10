@@ -1,0 +1,134 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+
+from odoo import _, fields, models
+from odoo.exceptions import UserError
+
+from .mapping import MappingError, build_issue_request
+
+
+class AccountMove(models.Model):
+    _inherit = "account.move"
+
+    timbro_source_record_id = fields.Char(string="Timbro source record", readonly=True, copy=False, index=True)
+    timbro_source_revision = fields.Integer(string="Timbro source revision", readonly=True, copy=False, default=1)
+    timbro_operation_id = fields.Char(string="Timbro operation", readonly=True, copy=False, index=True)
+    timbro_operation_status = fields.Selection(
+        [
+            ("not_queued", "Not queued"),
+            ("queued", "Queued"),
+            ("processing", "Processing"),
+            ("accepted", "Accepted"),
+            ("accepted_with_findings", "Accepted with findings"),
+            ("rejected", "Rejected"),
+            ("outcome_unknown", "Outcome unknown"),
+            ("intervention_required", "Intervention required"),
+            ("blocked", "Blocked"),
+        ],
+        default="not_queued",
+        readonly=True,
+        copy=False,
+        tracking=True,
+    )
+    timbro_fiscal_number = fields.Char(string="eNCF", readonly=True, copy=False, index=True)
+    timbro_external_fiscal_number = fields.Char(
+        string="External e-NCF (advanced)",
+        copy=False,
+        help="Explicit approved number used only when the company selects external numbering.",
+    )
+    timbro_signed_document_status = fields.Selection(
+        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready")],
+        default="not_ready",
+        readonly=True,
+        copy=False,
+    )
+    timbro_signed_document_sha256 = fields.Char(readonly=True, copy=False)
+    timbro_printed_representation_status = fields.Selection(
+        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready")],
+        default="not_ready",
+        readonly=True,
+        copy=False,
+    )
+    timbro_printed_representation_sha256 = fields.Char(readonly=True, copy=False)
+    timbro_printed_representation_profile = fields.Char(readonly=True, copy=False)
+    timbro_printed_representation_size = fields.Integer(readonly=True, copy=False)
+    timbro_printed_representation_page_count = fields.Integer(readonly=True, copy=False)
+    timbro_last_error_code = fields.Char(readonly=True, copy=False)
+    timbro_last_error_message = fields.Text(readonly=True, copy=False)
+    timbro_last_attempt_at = fields.Datetime(readonly=True, copy=False)
+
+    def write(self, vals):
+        if "timbro_external_fiscal_number" in vals:
+            changed = self.filtered(
+                lambda move: move.state == "posted"
+                and move.timbro_external_fiscal_number != vals["timbro_external_fiscal_number"]
+            )
+            if changed:
+                raise UserError(_("The external e-NCF cannot change after an invoice is posted."))
+        return super().write(vals)
+
+    def _timbro_is_e32(self):
+        self.ensure_one()
+        return (
+            self.move_type == "out_invoice"
+            and self.l10n_latam_document_type_id
+            and self.l10n_latam_document_type_id.code == "32"
+        )
+
+    def _timbro_snapshot(self):
+        self.ensure_one()
+        lines = []
+        for line in self.invoice_line_ids.filtered(lambda candidate: not candidate.display_type):
+            treatments = line.tax_ids.mapped("timbro_tax_treatment")
+            treatment = treatments[0] if len(treatments) == 1 else None
+            lines.append(
+                {
+                    "source_line_id": line.id,
+                    "description": line.name or line.product_id.display_name,
+                    "item_kind": "service" if line.product_id.type == "service" else "good",
+                    "measurement_unit": "unit",
+                    "quantity": line.quantity,
+                    "unit_price": line.price_unit,
+                    "tax_treatment": treatment,
+                }
+            )
+        return {
+            "source_record_id": f"odoo.account.move:{self.company_id.id}:{self.id}",
+            "source_revision": self.timbro_source_revision or 1,
+            "currency": self.currency_id.name,
+            "internal_invoice_number": self.name if self.name != "/" else None,
+            "internal_order_number": self.id,
+            "payment_due": self.invoice_date_due if self.invoice_payment_term_id else None,
+            "amount_untaxed": self.amount_untaxed,
+            "amount_tax": self.amount_tax,
+            "amount_total": self.amount_total,
+            "external_fiscal_number": self.timbro_external_fiscal_number,
+            "lines": lines,
+        }
+
+    def _timbro_issue_request(self):
+        self.ensure_one()
+        return build_issue_request(self._timbro_snapshot(), numbering_mode=self.company_id.timbro_numbering_mode)
+
+    def _timbro_enqueue_issue(self):
+        Outbox = self.env["l10n_do_timbro.outbox"]
+        for move in self.filtered(lambda record: record._timbro_is_e32() and record.state == "posted"):
+            try:
+                request = move._timbro_issue_request()
+            except MappingError as error:
+                raise UserError(_("Timbro mapping %(code)s: %(message)s. %(action)s", code=error.code, message=str(error), action=error.action)) from error
+            outbox = Outbox.create_from_move(move, request)
+            move.write(
+                {
+                    "timbro_source_record_id": request["source_record_id"],
+                    "timbro_source_revision": request["source_revision"],
+                    "timbro_operation_status": "queued",
+                }
+            )
+            if outbox.move_id != move:
+                raise UserError(_("Timbro outbox company isolation check failed."))
+
+    def _post(self, soft=True):
+        moves = super()._post(soft=soft)
+        moves._timbro_enqueue_issue()
+        return moves

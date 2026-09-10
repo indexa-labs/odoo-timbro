@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="outbox_view_list" model="ir.ui.view">
+        <field name="name">l10n_do_timbro.outbox.list</field>
+        <field name="model">l10n_do_timbro.outbox</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="company_id"/>
+                <field name="move_id"/>
+                <field name="source_revision"/>
+                <field name="operation_id"/>
+                <field name="state"/>
+                <field name="attempt_count"/>
+                <field name="next_attempt_at"/>
+                <field name="last_error_code"/>
+            </list>
+        </field>
+    </record>
+    <record id="outbox_view_form" model="ir.ui.view">
+        <field name="name">l10n_do_timbro.outbox.form</field>
+        <field name="model">l10n_do_timbro.outbox</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="company_id"/>
+                        <field name="move_id"/>
+                        <field name="source_record_id"/>
+                        <field name="source_revision"/>
+                        <field name="idempotency_key"/>
+                        <field name="operation_id"/>
+                        <field name="state"/>
+                        <field name="attempt_count"/>
+                        <field name="next_attempt_at"/>
+                        <field name="last_error_code"/>
+                        <field name="last_error_message"/>
+                    </group>
+                    <field name="payload_json" nolabel="1"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="outbox_action" model="ir.actions.act_window">
+        <field name="name">Timbro fiscal outbox</field>
+        <field name="res_model">l10n_do_timbro.outbox</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_timbro_outbox" name="Timbro fiscal outbox" parent="account.menu_finance_configuration" action="outbox_action" groups="l10n_do_timbro.group_timbro_manager"/>
+</odoo>

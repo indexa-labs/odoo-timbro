@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_company_view_form" model="ir.ui.view">
+        <field name="name">res.company.form.inherit.l10n_do_timbro</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="account.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='country_id']" position="after">
+                <group string="Timbro fiscal connector">
+                    <field name="timbro_origin"/>
+                    <field name="timbro_source_connection_id"/>
+                    <field name="timbro_connection_state"/>
+                    <field name="timbro_readiness_message"/>
+                    <field name="timbro_last_checked_at"/>
+                    <field name="timbro_numbering_mode"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

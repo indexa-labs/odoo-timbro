@@ -1,0 +1,15 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+
+from odoo import fields, models
+
+
+class ResConfigSettings(models.TransientModel):
+    _inherit = "res.config.settings"
+
+    timbro_origin = fields.Char(related="company_id.timbro_origin", readonly=False)
+    timbro_source_connection_id = fields.Char(related="company_id.timbro_source_connection_id", readonly=True)
+    timbro_credential_parameter = fields.Char(related="company_id.timbro_credential_parameter", readonly=False)
+    timbro_connection_state = fields.Selection(related="company_id.timbro_connection_state", readonly=True)
+    timbro_readiness_message = fields.Text(related="company_id.timbro_readiness_message", readonly=True)
+    timbro_numbering_mode = fields.Selection(related="company_id.timbro_numbering_mode", readonly=False)

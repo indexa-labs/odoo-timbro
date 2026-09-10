@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_move_view_form" model="ir.ui.view">
+        <field name="name">account.move.form.inherit.l10n_do_timbro</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <group string="Timbro fiscal operation" invisible="move_type != 'out_invoice'">
+                    <field name="timbro_operation_status"/>
+                    <field name="timbro_operation_id"/>
+                    <field name="timbro_fiscal_number"/>
+                    <field name="timbro_external_fiscal_number" invisible="company_id.timbro_numbering_mode != 'external'" readonly="state != 'draft'"/>
+                    <field name="timbro_source_record_id"/>
+                    <field name="timbro_source_revision"/>
+                    <field name="timbro_signed_document_status"/>
+                    <field name="timbro_printed_representation_status"/>
+                    <field name="timbro_last_error_code"/>
+                    <field name="timbro_last_error_message"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>
