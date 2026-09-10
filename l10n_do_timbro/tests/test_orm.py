@@ -3,6 +3,7 @@
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from psycopg2 import IntegrityError
 from unittest.mock import patch
 
 from ..models.outbox import LeaseLost
@@ -37,7 +38,10 @@ class OdooIntegrationTests(TransactionCase):
             "login": "timbro-invoice-user",
             "company_id": cls.company.id,
             "company_ids": [Command.set(cls.company.ids)],
-            "group_ids": [Command.set([cls.env.ref("account.group_account_user").id])],
+            "group_ids": [Command.set([
+                cls.env.ref("account.group_account_user").id,
+                cls.env.ref("l10n_do_timbro.group_timbro_manager").id,
+            ])],
         })
 
     def _invoice(self):
@@ -114,19 +118,31 @@ class OdooIntegrationTests(TransactionCase):
     def test_external_number_is_valid_unique_and_immutable_after_post(self):
         first = self._invoice()
         second = self._invoice()
-        first.write({"timbro_external_fiscal_number": "E320000000001"})
-        with self.assertRaises(ValidationError):
-            second.write({"timbro_external_fiscal_number": "E320000000001"})
+        # Keep this fixture range separate from the projection operation
+        # fixtures and from the merchant examples used by the module.
+        first_number = f"E32{9000000000 + first.id:010d}"
+        second_number = f"E32{9000000000 + first.id + 1:010d}"
+        first.write({"timbro_external_fiscal_number": first_number})
+        with self.assertRaises(IntegrityError):
+            second.write({"timbro_external_fiscal_number": first_number})
+            self.env.flush_all()
         with self.assertRaises(ValidationError):
             second.write({"timbro_external_fiscal_number": "E32bad"})
         first.action_post()
         with self.assertRaises(UserError):
-            first.write({"timbro_external_fiscal_number": "E320000000002"})
+            first.write({"timbro_external_fiscal_number": second_number})
 
     def _projection(self, operation_id, outcome, signed_status, printed_status):
+        fixture_numbers = {
+            "op-pending": 8000000001,
+            "op-ready": 8000000002,
+            "op-unavailable": 8000000003,
+            "op-stale": 8000000004,
+        }
+        fiscal_number = f"E32{fixture_numbers.get(operation_id, 8000000099):010d}"
         return {
             "id": operation_id,
-            "outcome": {"outcome": outcome, "fiscal_identity": {"fiscal_number": "E320000000001"}},
+            "outcome": {"outcome": outcome, "fiscal_identity": {"fiscal_number": fiscal_number}},
             "signed_document": {"status": signed_status, "sha256": "a" * 64},
             "printed_representation": {
                 "status": printed_status,
@@ -177,6 +193,7 @@ class OdooIntegrationTests(TransactionCase):
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
         row.sudo().with_context(timbro_internal_outbox=True).write({"state": "processing", "lease_token": "old-token"})
+        self.env.flush_all()
         old_token = row.lease_token
         self.env.cr.execute(
             f"UPDATE {row._table} SET lease_token = %s WHERE id = %s", ("new-token", row.id)
@@ -195,6 +212,9 @@ class OdooIntegrationTests(TransactionCase):
             row._process_claimed()
         move.invalidate_recordset()
         row.invalidate_recordset()
-        self.assertEqual(row.lease_token, "new-token")
+        self.env.cr.execute(f"SELECT lease_token, state FROM {row._table} WHERE id = %s", (row.id,))
+        lease_token, state = self.env.cr.fetchone()
+        self.assertEqual(lease_token, "new-token")
+        self.assertEqual(state, "processing")
         self.assertEqual(move.timbro_operation_status, "queued")
         self.assertEqual(old_token, "old-token")
