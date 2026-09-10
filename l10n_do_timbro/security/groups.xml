@@ -2,7 +2,6 @@
 <odoo>
     <record id="group_timbro_manager" model="res.groups">
         <field name="name">Timbro Manager</field>
-        <field name="category_id" ref="base.module_category_accounting"/>
-        <field name="implied_ids" eval="[(4, ref('account.group_account_manager'))]"/>
+        <field name="privilege_id" ref="account.res_groups_privilege_accounting"/>
     </record>
 </odoo>

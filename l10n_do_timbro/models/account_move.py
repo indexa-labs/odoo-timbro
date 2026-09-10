@@ -1,8 +1,10 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import _, fields, models
-from odoo.exceptions import UserError
+import re
+
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError, ValidationError
 
 from .mapping import MappingError, build_issue_request
 
@@ -36,21 +38,38 @@ class AccountMove(models.Model):
         copy=False,
         help="Explicit approved number used only when the company selects external numbering.",
     )
+    timbro_external_numbering = fields.Boolean(compute="_compute_timbro_external_numbering")
+
+    _timbro_external_fiscal_number_format = models.Constraint(
+        "CHECK(timbro_external_fiscal_number IS NULL OR timbro_external_fiscal_number ~ '^E32[0-9]{10}$')",
+        "The external E32 fiscal number must match E32 followed by ten digits.",
+    )
+    _timbro_external_fiscal_number_company_unique = models.Constraint(
+        "UNIQUE(company_id, timbro_external_fiscal_number)",
+        "An external E32 fiscal number can only be assigned once per company.",
+    )
+
+    @api.depends("company_id.timbro_numbering_mode")
+    def _compute_timbro_external_numbering(self):
+        for move in self:
+            move.timbro_external_numbering = move.company_id.timbro_numbering_mode == "external"
     timbro_signed_document_status = fields.Selection(
-        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready")],
+        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready"), ("unavailable", "Unavailable")],
         default="not_ready",
         readonly=True,
         copy=False,
     )
     timbro_signed_document_sha256 = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_status = fields.Selection(
-        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready")],
+        [("not_ready", "Not ready"), ("pending", "Pending"), ("ready", "Ready"), ("unavailable", "Unavailable")],
         default="not_ready",
         readonly=True,
         copy=False,
     )
     timbro_printed_representation_sha256 = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_profile = fields.Char(readonly=True, copy=False)
+    timbro_printed_representation_profile_version = fields.Char(readonly=True, copy=False)
+    timbro_printed_representation_result_code = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_size = fields.Integer(readonly=True, copy=False)
     timbro_printed_representation_page_count = fields.Integer(readonly=True, copy=False)
     timbro_last_error_code = fields.Char(readonly=True, copy=False)
@@ -59,6 +78,9 @@ class AccountMove(models.Model):
 
     def write(self, vals):
         if "timbro_external_fiscal_number" in vals:
+            number = vals["timbro_external_fiscal_number"]
+            if number and not re.fullmatch(r"E32[0-9]{10}", number):
+                raise ValidationError(_("The external E32 fiscal number must match E32 followed by ten digits."))
             changed = self.filtered(
                 lambda move: move.state == "posted"
                 and move.timbro_external_fiscal_number != vals["timbro_external_fiscal_number"]
@@ -88,7 +110,7 @@ class AccountMove(models.Model):
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "measurement_unit": "unit",
                     "quantity": line.quantity,
-                    "unit_price": line.price_unit,
+                    "gross_unit_price": self._timbro_gross_unit_price(line),
                     "tax_treatment": treatment,
                 }
             )
@@ -96,7 +118,7 @@ class AccountMove(models.Model):
             "source_record_id": f"odoo.account.move:{self.company_id.id}:{self.id}",
             "source_revision": self.timbro_source_revision or 1,
             "currency": self.currency_id.name,
-            "internal_invoice_number": self.name if self.name != "/" else None,
+            "internal_invoice_number": f"INV/{self.id}",
             "internal_order_number": self.id,
             "payment_due": self.invoice_date_due if self.invoice_payment_term_id else None,
             "amount_untaxed": self.amount_untaxed,
@@ -105,6 +127,21 @@ class AccountMove(models.Model):
             "external_fiscal_number": self.timbro_external_fiscal_number,
             "lines": lines,
         }
+
+    def _timbro_gross_unit_price(self, line):
+        """Use Odoo's tax engine so Source receives discounted gross pricing."""
+        if line.quantity <= 0:
+            raise MappingError("invalid_quantity", "Invoice line quantity must be positive", "Correct the line quantity and retry.")
+        discounted_unit = line.price_unit * (1 - line.discount / 100)
+        computed = line.tax_ids.compute_all(
+            discounted_unit,
+            currency=line.currency_id,
+            quantity=line.quantity,
+            product=line.product_id,
+            partner=self.partner_id,
+            is_refund=self.move_type in ("out_refund", "in_refund"),
+        )
+        return computed["total_included"] / line.quantity
 
     def _timbro_issue_request(self):
         self.ensure_one()
@@ -117,7 +154,7 @@ class AccountMove(models.Model):
                 request = move._timbro_issue_request()
             except MappingError as error:
                 raise UserError(_("Timbro mapping %(code)s: %(message)s. %(action)s", code=error.code, message=str(error), action=error.action)) from error
-            outbox = Outbox.create_from_move(move, request)
+            outbox = Outbox.sudo()._create_from_move(move, request)
             move.write(
                 {
                     "timbro_source_record_id": request["source_record_id"],

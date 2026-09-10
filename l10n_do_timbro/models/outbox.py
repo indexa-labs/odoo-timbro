@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import timedelta
 
@@ -12,6 +13,11 @@ from odoo import api, fields, models
 from .client import TimbroClient, TimbroHttpError
 from .projection import normalize_projection
 from .retry import idempotency_key, retry_delay
+
+_logger = logging.getLogger(__name__)
+
+class LeaseLost(RuntimeError):
+    pass
 
 
 class TimbroOutbox(models.Model):
@@ -51,7 +57,7 @@ class TimbroOutbox(models.Model):
     )
 
     @api.model
-    def create_from_move(self, move, request):
+    def _create_from_move(self, move, request):
         source_record_id = request["source_record_id"]
         revision = request["source_revision"]
         existing = self.search([
@@ -61,7 +67,7 @@ class TimbroOutbox(models.Model):
         ], limit=1)
         if existing:
             return existing
-        return self.create({
+        return self.sudo().with_context(timbro_internal_outbox=True).create({
             "company_id": move.company_id.id,
             "move_id": move.id,
             "source_record_id": source_record_id,
@@ -70,20 +76,64 @@ class TimbroOutbox(models.Model):
             "idempotency_key": idempotency_key(move.id, revision),
         })
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
+            from odoo.exceptions import AccessError
+            raise AccessError("Timbro outbox rows are created only by posted invoice coordination.")
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
+            from odoo.exceptions import AccessError
+            raise AccessError("Timbro outbox coordination fields are immutable outside the worker.")
+        return super().write(vals)
+
+    def unlink(self):
+        if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
+            from odoo.exceptions import AccessError
+            raise AccessError("Timbro outbox rows cannot be deleted outside controlled cleanup.")
+        return super().unlink()
+
     def _client(self):
         self.ensure_one()
         company = self.company_id
         return TimbroClient(company.timbro_origin, company._timbro_source_credential())
 
-    def _write_error(self, error, *, blocked=False):
-        self.write({
+    def _fenced_write(self, lease_token, values):
+        values = {field: (None if value is False else value) for field, value in values.items()}
+        self.env.cr.execute(
+            f"UPDATE {self._table} SET {', '.join(f'{field} = %s' for field in values)} "
+            "WHERE id = %s AND lease_token = %s AND state = 'processing'",
+            (*values.values(), self.id, lease_token),
+        )
+        if self.env.cr.rowcount != 1:
+            raise LeaseLost("The outbox lease is no longer owned by this worker.")
+
+    def _assert_lease(self, lease_token):
+        self.env.cr.execute(
+            f"SELECT id FROM {self._table} WHERE id = %s AND lease_token = %s AND state = 'processing' FOR UPDATE",
+            (self.id, lease_token),
+        )
+        if not self.env.cr.fetchone():
+            raise LeaseLost("The outbox lease is no longer owned by this worker.")
+
+    def _write_error(self, error, *, blocked=False, lease_token=None):
+        values = {
             "state": "blocked" if blocked else "retry",
             "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
             "last_error_code": error.code,
-            "last_error_message": f"{error}. Action: {error.action}",
+            "last_error_message": f"{error}. Path: {error.path or 'provider'}. Request: {error.request_id or 'unavailable'}. Action: {error.action}",
             "lease_until": False,
             "lease_token": False,
-        })
+        }
+        if lease_token:
+            try:
+                self._fenced_write(lease_token, values)
+            except LeaseLost:
+                return
+        else:
+            self.with_context(timbro_internal_outbox=True).write(values)
 
     def _apply_projection(self, projection):
         move = self.move_id
@@ -97,35 +147,57 @@ class TimbroOutbox(models.Model):
         if diagnostics:
             first = diagnostics[0] if isinstance(diagnostics[0], dict) else {}
             values.update({"timbro_last_error_code": first.get("code"), "timbro_last_error_message": first.get("message")})
+        elif status == "blocked":
+            values.update({
+                "timbro_last_error_code": normalized["outcome_name"],
+                "timbro_last_error_message": "Provider outcome requires operator action before fiscal delivery can continue.",
+            })
         if projection.get("signed_document"):
-            values.update({"timbro_signed_document_status": "ready" if normalized["signed_status"] == "ready" else "pending", "timbro_signed_document_sha256": normalized["signed_sha256"]})
+            values.update({"timbro_signed_document_status": {"ready": "ready", "unavailable": "unavailable"}.get(normalized["signed_status"], "pending"), "timbro_signed_document_sha256": normalized["signed_sha256"]})
         if projection.get("printed_representation"):
             values.update({
-                "timbro_printed_representation_status": "ready" if normalized["printed_status"] == "ready" else "pending",
+                "timbro_printed_representation_status": {"ready": "ready", "unavailable": "unavailable"}.get(normalized["printed_status"], "pending"),
                 "timbro_printed_representation_sha256": normalized["printed_sha256"],
                 "timbro_printed_representation_profile": normalized["printed_profile"],
+                "timbro_printed_representation_profile_version": normalized["printed_profile_version"],
+                "timbro_printed_representation_result_code": normalized["printed_result_code"],
                 "timbro_printed_representation_size": normalized["printed_byte_length"],
                 "timbro_printed_representation_page_count": normalized["printed_page_count"],
             })
-        move.write(values)
+        move.sudo().write(values)
         return status
 
     def _process_claimed(self):
         self.ensure_one()
+        lease_token = self.lease_token
         try:
-            client = self._client()
-            if self.operation_id:
-                projection = client.get(self.operation_id)
-            else:
-                projection = client.issue(json.loads(self.payload_json), self.idempotency_key)
-            operation_id = projection.get("operation_id") or projection.get("id")
-            if operation_id and not self.operation_id:
-                self.write({"operation_id": operation_id, "submitted_at": fields.Datetime.now()})
-            status = self._apply_projection(projection)
-            terminal = status in {"accepted", "accepted_with_findings", "rejected", "blocked"}
-            self.write({"state": "succeeded" if terminal else "retry", "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count), "completed_at": fields.Datetime.now() if terminal else False, "lease_until": False, "lease_token": False})
-        except TimbroHttpError as error:
-            self._write_error(error, blocked=not error.retryable)
+            with self.env.cr.savepoint():
+                try:
+                    client = self._client()
+                    if self.operation_id:
+                        projection = client.get(self.operation_id)
+                    else:
+                        projection = client.issue(json.loads(self.payload_json), self.idempotency_key)
+                    operation_id = projection.get("operation_id") or projection.get("id")
+                    # Hold the row lock through projection and settlement so a
+                    # stale worker cannot mutate the move after lease expiry.
+                    self._assert_lease(lease_token)
+                    status = self._apply_projection(projection)
+                    terminal = status in {"accepted", "accepted_with_findings", "rejected", "blocked"}
+                    settlement = {"state": "blocked" if status == "blocked" else ("succeeded" if terminal else "retry"), "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count), "completed_at": fields.Datetime.now() if terminal else False, "lease_until": False, "lease_token": False}
+                    if operation_id and not self.operation_id:
+                        settlement.update({"operation_id": operation_id, "submitted_at": fields.Datetime.now()})
+                    self._fenced_write(lease_token, settlement)
+                except TimbroHttpError as error:
+                    self._write_error(error, blocked=not error.retryable, lease_token=lease_token)
+                except LeaseLost:
+                    raise
+                except Exception as error:
+                    _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
+                    internal = TimbroHttpError("worker_failure", "Unexpected Timbro outbox processing failure", retryable=True, action="Inspect server logs and retry the outbox row.")
+                    self._write_error(internal, lease_token=lease_token)
+        except LeaseLost:
+            return
 
     @api.model
     def _cron_drain(self, limit=20):

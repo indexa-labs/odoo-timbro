@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -18,14 +19,26 @@ except ImportError:  # direct import for the dependency-free transport tests
 @dataclass(frozen=True)
 class TimbroResponse:
     status: int
-    body: dict
+    body: dict | bytes
+    headers: dict[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class TimbroArtifact:
+    content: bytes
+    media_type: str
+    sha256: str
+    byte_length: int
 
 
 class TimbroHttpError(RuntimeError):
-    def __init__(self, code: str, message: str, *, status: int | None = None, retryable: bool = False, action: str):
+    def __init__(self, code: str, message: str, *, status: int | None = None, path: str | None = None, request_id: str | None = None, problems: tuple[dict, ...] = (), retryable: bool = False, action: str):
         super().__init__(message)
         self.code = code
         self.status = status
+        self.path = path
+        self.request_id = request_id
+        self.problems = problems
         self.retryable = retryable
         self.action = action
 
@@ -38,18 +51,19 @@ class UrllibTransport:
         try:
             with urlopen(request, timeout=30) as response:  # noqa: S310 - HTTPS is enforced by client
                 raw = response.read()
-                decoded = json.loads(raw.decode("utf-8")) if raw else {}
-                return TimbroResponse(response.status, decoded)
+                content_type = response.headers.get("Content-Type", "")
+                decoded = json.loads(raw.decode("utf-8")) if raw and "json" in content_type else raw
+                return TimbroResponse(response.status, decoded, dict(response.headers.items()))
         except HTTPError as exc:
             # Do not include the provider body: it can contain credentials or
             # personally identifying invoice data.
-            raise TimbroHttpError(
-                "http_error",
-                f"Timbro returned HTTP {exc.code}",
-                status=exc.code,
-                retryable=is_retryable_http(exc.code),
-                action="Inspect the Timbro operation diagnostics and retry if the error is transient.",
-            ) from exc
+            body = exc.read()
+            problem = {}
+            try:
+                problem = json.loads(body.decode("utf-8")) if body else {}
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                problem = {}
+            raise _problem_error(problem, exc.code) from exc
         except (URLError, TimeoutError, OSError) as exc:
             raise TimbroHttpError(
                 "transport_error",
@@ -63,8 +77,13 @@ class TimbroClient:
     """Small reviewed boundary around the source fiscal-operations API."""
 
     def __init__(self, origin: str, credential: str, transport=None):
-        parsed = urlparse((origin or "").rstrip("/"))
-        if parsed.scheme != "https" or not parsed.netloc:
+        try:
+            parsed = urlparse((origin or "").rstrip("/"))
+            userinfo = parsed.username or parsed.password
+        except ValueError as exc:
+            raise TimbroHttpError("invalid_origin", "Timbro origin is malformed", retryable=False, action="Configure the exact HTTPS Timbro origin.") from exc
+        allow_http = bool(transport and getattr(transport, "allow_http_for_tests", False))
+        if parsed.scheme not in ({"https", "http"} if allow_http else {"https"}) or not parsed.netloc or userinfo or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
             raise TimbroHttpError(
                 "invalid_origin",
                 "Timbro origin must be an HTTPS URL",
@@ -92,13 +111,7 @@ class TimbroClient:
         headers.update(extra_headers or {})
         response = self.transport.request(method, f"{self.origin}{path}", headers, payload)
         if response.status < 200 or response.status >= 300:
-            raise TimbroHttpError(
-                "http_error",
-                f"Timbro returned HTTP {response.status}",
-                status=response.status,
-                retryable=is_retryable_http(response.status),
-                action="Inspect the provider diagnostics and retry if the error is transient.",
-            )
+            raise _problem_error(response.body if isinstance(response.body, dict) else {}, response.status)
         return response.body
 
     def issue(self, request: dict, idempotency_key: str) -> dict:
@@ -115,8 +128,47 @@ class TimbroClient:
             f"/v1/fiscal-operations/by-source/{quote(source_record_id, safe='')}/revisions/{revision}",
         )
 
-    def artifact(self, operation_id: str, artifact_kind: str) -> dict:
-        return self._request(
-            "GET",
-            f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}",
+    def artifact(self, operation_id: str, artifact_kind: str) -> TimbroArtifact:
+        path = f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}"
+        response = self.transport.request(
+            "GET", f"{self.origin}{path}",
+            {"Accept": "application/pdf, application/xml, application/octet-stream", "Authorization": f"Bearer {self.credential}"}, None,
         )
+        if response.status < 200 or response.status >= 300:
+            raise TimbroHttpError("artifact_http_error", f"Timbro returned HTTP {response.status}", status=response.status, path=path, retryable=is_retryable_http(response.status), action="Retry artifact retrieval after inspecting the operation.")
+        if not isinstance(response.body, bytes):
+            raise TimbroHttpError("artifact_not_binary", "Timbro returned a non-binary artifact body", path=path, action="Retry after the printed artifact is ready.")
+        content = response.body
+        headers = {key.lower(): value for key, value in (response.headers or {}).items()}
+        expected_length = headers.get("content-length")
+        try:
+            length_matches = not expected_length or int(expected_length) == len(content)
+        except ValueError:
+            raise TimbroHttpError("artifact_length_invalid", "The artifact length integrity header is invalid", path=path, action="Retry artifact retrieval.")
+        if not length_matches:
+            raise TimbroHttpError("artifact_length_mismatch", "The artifact length does not match its integrity header", path=path, action="Retry artifact retrieval.")
+        digest = hashlib.sha256(content).hexdigest()
+        expected_digest = headers.get("timbro-artifact-sha256")
+        if expected_digest and expected_digest != digest:
+            raise TimbroHttpError("artifact_digest_mismatch", "The artifact digest does not match its integrity header", path=path, action="Retry artifact retrieval and investigate the provider response.")
+        return TimbroArtifact(content, headers.get("content-type", "application/octet-stream"), digest, len(content))
+
+
+def _problem_error(problem: dict, status: int) -> TimbroHttpError:
+    """Parse RFC 9457 without retaining the untrusted response body."""
+    raw_problems = problem.get("problems") if isinstance(problem.get("problems"), list) else []
+    problems = tuple(
+        {key: str(item[key]) for key in ("path", "code", "message") if item.get(key)}
+        for item in raw_problems if isinstance(item, dict)
+    )
+    first = problems[0] if problems else {}
+    blockers = problem.get("issuance_blockers") if isinstance(problem.get("issuance_blockers"), list) else []
+    blocker_codes = [str(item.get("code")) for item in blockers if isinstance(item, dict) and item.get("code")]
+    details = first.get("message") or problem.get("title") or f"Timbro returned HTTP {status}"
+    if blocker_codes:
+        details = f"{details}; blockers: {', '.join(blocker_codes)}"
+    return TimbroHttpError(
+        str(problem.get("code") or problem.get("type") or "http_error"), details,
+        status=status, path=first.get("path"), request_id=problem.get("request_id"), problems=problems,
+        retryable=is_retryable_http(status), action="Resolve the structured provider problem and retry if it is transient.",
+    )

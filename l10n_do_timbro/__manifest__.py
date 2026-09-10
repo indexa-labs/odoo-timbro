@@ -10,6 +10,7 @@
     "data": [
         "security/groups.xml",
         "security/ir.model.access.csv",
+        "security/ir_rule.xml",
         "data/l10n_latam_document_type.xml",
         "data/ir_cron_data.xml",
         "views/res_config_settings_views.xml",

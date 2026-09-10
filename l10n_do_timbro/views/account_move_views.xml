@@ -10,11 +10,15 @@
                     <field name="timbro_operation_status"/>
                     <field name="timbro_operation_id"/>
                     <field name="timbro_fiscal_number"/>
-                    <field name="timbro_external_fiscal_number" invisible="company_id.timbro_numbering_mode != 'external'" readonly="state != 'draft'"/>
+                    <field name="timbro_external_numbering" invisible="1"/>
+                    <field name="timbro_external_fiscal_number" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>
                     <field name="timbro_source_record_id"/>
                     <field name="timbro_source_revision"/>
                     <field name="timbro_signed_document_status"/>
                     <field name="timbro_printed_representation_status"/>
+                    <field name="timbro_printed_representation_profile"/>
+                    <field name="timbro_printed_representation_profile_version"/>
+                    <field name="timbro_printed_representation_result_code"/>
                     <field name="timbro_last_error_code"/>
                     <field name="timbro_last_error_message"/>
                 </group>

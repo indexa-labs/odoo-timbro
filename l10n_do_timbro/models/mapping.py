@@ -9,6 +9,7 @@ calculate Dominican tax or numbering rules.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 
 
@@ -55,12 +56,15 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
     """
     if numbering_mode not in {"central", "external"}:
         raise MappingError("invalid_numbering_mode", "Unknown numbering mode", "Choose central numbering.")
-    if numbering_mode == "external" and not snapshot.get("external_fiscal_number"):
+    external_number = snapshot.get("external_fiscal_number")
+    if numbering_mode == "external" and not external_number:
         raise MappingError(
             "external_number_missing",
             "External numbering requires an explicit fiscal number",
             "Enter the approved e-NCF in the advanced invoice field or use central numbering.",
         )
+    if numbering_mode == "external" and not re.fullmatch(r"E32[0-9]{10}", str(external_number)):
+        raise MappingError("external_number_invalid", "External E32 fiscal number has the wrong format", "Use E32 followed by exactly ten digits.")
     if snapshot.get("currency") != "DOP":
         raise MappingError(
             "unsupported_currency",
@@ -83,7 +87,7 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
                 "item_kind": line.get("item_kind", "good"),
                 "measurement_unit": line.get("measurement_unit", "unit"),
                 "quantity": _decimal(line.get("quantity"), 2, "quantity"),
-                "unit_price": _decimal(line.get("unit_price"), 4, "unit_price"),
+                "unit_price": _decimal(line.get("gross_unit_price", line.get("unit_price")), 4, "tax-inclusive unit price"),
                 "tax_treatment": treatment,
             }
         )
@@ -112,7 +116,7 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
         "numbering_instruction": (
             {"kind": "central_assignment"}
             if numbering_mode == "central"
-            else {"kind": "external_assignment", "fiscal_number": str(snapshot["external_fiscal_number"])}
+            else {"kind": "external_assignment", "fiscal_number": str(external_number)}
         ),
         "source_record_id": str(snapshot["source_record_id"]),
         "source_revision": int(snapshot.get("source_revision", 1)),
