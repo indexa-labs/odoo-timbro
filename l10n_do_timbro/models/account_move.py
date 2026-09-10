@@ -102,6 +102,12 @@ class AccountMove(models.Model):
     @api.constrains("timbro_external_fiscal_number", "timbro_external_sequence_expires_on", "l10n_latam_document_type_id")
     def _check_timbro_external_fiscal_number_document_type(self):
         for move in self:
+            # Advanced numbering is a company-mode concern.  A draft may
+            # retain hidden advanced values while an operator switches the
+            # company back to central numbering; those values must not make
+            # central posting fail or reach Source.
+            if move.company_id.timbro_numbering_mode != "external":
+                continue
             number = move.timbro_external_fiscal_number
             document_type = move._timbro_document_code()
             if number and document_type and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
@@ -302,7 +308,7 @@ class AccountMove(models.Model):
             exchange_rate = self.currency_id._get_conversion_rate(
                 self.currency_id, self.company_currency_id, self.company_id, self.invoice_date or fields.Date.context_today(self)
             )
-        return {
+        snapshot = {
             "source_record_id": f"odoo.account.move:{self.company_id.id}:{self.id}",
             "source_revision": self.timbro_source_revision or 1,
             "document_type": document_type,
@@ -316,8 +322,6 @@ class AccountMove(models.Model):
             "amount_tax": self.amount_tax,
             "amount_total": self.amount_total - non_billable_total,
             "amount_non_billable": non_billable_total,
-            "external_fiscal_number": self.timbro_external_fiscal_number,
-            "sequence_expires_on": self.timbro_external_sequence_expires_on,
             "government_entity_kind": self.timbro_government_entity_kind,
             "government_authority_reference": self.timbro_government_authority_reference,
             "affected_operation_id": affected_operation_id,
@@ -328,6 +332,12 @@ class AccountMove(models.Model):
             "adjustment_reason": self.timbro_adjustment_reason,
             "lines": lines,
         }
+        if self.company_id.timbro_numbering_mode == "external":
+            snapshot.update({
+                "external_fiscal_number": self.timbro_external_fiscal_number,
+                "sequence_expires_on": self.timbro_external_sequence_expires_on,
+            })
+        return snapshot
 
     def _timbro_gross_unit_price(self, line, taxes=None):
         """Use Odoo's tax engine so Source receives discounted gross pricing."""

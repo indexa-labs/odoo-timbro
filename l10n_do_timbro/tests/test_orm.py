@@ -183,6 +183,34 @@ class OdooIntegrationTests(TransactionCase):
         instruction = __import__("json").loads(row.payload_json)["numbering_instruction"]
         self.assertEqual(instruction["sequence_expires_on"], "31-12-2028")
 
+    def test_central_mode_ignores_stale_external_values_and_preserves_history(self):
+        self.company.timbro_numbering_mode = "external"
+        partner = self.env["res.partner"].create({"name": "Central after external", "vat": "101010101"})
+        move = self._invoice(
+            document_type="31",
+            partner=partner,
+            timbro_external_fiscal_number="E319100000002",
+            timbro_external_sequence_expires_on="2028-12-31",
+        )
+        self.company.timbro_numbering_mode = "central"
+        snapshot = move._timbro_snapshot()
+        self.assertNotIn("external_fiscal_number", snapshot)
+        self.assertNotIn("sequence_expires_on", snapshot)
+        move.action_post()
+        payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search(
+            [("move_id", "=", move.id)], limit=1
+        ).payload_json)
+        self.assertEqual(payload["numbering_instruction"], {"kind": "central_assignment"})
+        self.assertEqual(move.timbro_external_fiscal_number, "E319100000002")
+        self.assertEqual(str(move.timbro_external_sequence_expires_on), "2028-12-31")
+
+        stale_expiry = self._invoice(timbro_external_sequence_expires_on="2029-12-31")
+        stale_expiry.action_post()
+        stale_payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search(
+            [("move_id", "=", stale_expiry.id)], limit=1
+        ).payload_json)
+        self.assertEqual(stale_payload["numbering_instruction"], {"kind": "central_assignment"})
+
     def test_non_billable_line_is_excluded_from_declared_billable_totals(self):
         non_billable_tax = self.env["account.tax"].create({
             "name": "Timbro non-billable",
@@ -305,6 +333,7 @@ class OdooIntegrationTests(TransactionCase):
         self.assertNotIn(move_two.id, visible.mapped("move_id").ids)
 
     def test_external_number_is_valid_unique_and_immutable_after_post(self):
+        self.company.timbro_numbering_mode = "external"
         first = self._invoice()
         second = self._invoice()
         # Keep this fixture range separate from the projection operation
