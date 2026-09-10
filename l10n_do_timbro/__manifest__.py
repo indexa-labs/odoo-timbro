@@ -1,6 +1,6 @@
 {
     "name": "Dominican Republic Timbro connector",
-    "summary": "Queue posted E32 invoices for a Timbro fiscal operation",
+    "summary": "Queue Dominican electronic sales documents for Timbro",
     "version": "19.0.1.0.0",
     "category": "Accounting/Localizations",
     "author": "Timbro contributors",

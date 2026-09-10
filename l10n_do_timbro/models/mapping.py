@@ -1,11 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Pure source-to-Timbro mapping.
-
-This module deliberately maps values already computed by Odoo. It does not
-calculate Dominican tax or numbering rules.
-"""
+"""Pure Odoo-to-Timbro Source sales and adjustment mapping."""
 
 from __future__ import annotations
 
@@ -14,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 
 
 class MappingError(ValueError):
-    """An invoice cannot be represented by the reviewed source contract."""
+    """A move cannot be represented by the reviewed Source contract."""
 
     def __init__(self, code: str, message: str, action: str):
         super().__init__(message)
@@ -22,22 +18,31 @@ class MappingError(ValueError):
         self.action = action
 
 
-def _decimal(value, places: int, field: str) -> str:
+SUPPORTED_DOCUMENT_TYPES = {"31", "32", "33", "34", "45"}
+UNSUPPORTED_DOCUMENT_TYPES = {
+    "44": "The common Source contract has no special-regime document family for E44.",
+    "46": "The common Source contract has no export document family for E46.",
+}
+TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
+FOREIGN_CURRENCIES = {
+    "BRL", "CAD", "CHF", "CHY", "XDR", "DKK", "EUR", "GBP", "JPY", "NOK",
+    "SCP", "SEK", "USD", "VEF", "HTG", "MXN", "COP",
+}
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def _decimal(value, places: int, field: str, *, absolute: bool = False) -> str:
     try:
-        number = Decimal(str(value or "0"))
+        number = Decimal(str(value if value is not None else "0"))
     except (InvalidOperation, ValueError) as exc:
-        raise MappingError(
-            "invalid_decimal", f"{field} is not a decimal value", f"Correct {field} before posting."
-        ) from exc
-    quantum = Decimal(1).scaleb(-places)
+        raise MappingError("invalid_decimal", f"{field} is not a decimal value", f"Correct {field} before posting.") from exc
+    if absolute:
+        number = abs(number)
     if number < 0:
         raise MappingError("negative_decimal", f"{field} cannot be negative", f"Correct {field} and retry.")
+    quantum = Decimal(1).scaleb(-places)
     if number.as_tuple().exponent < -places:
-        raise MappingError(
-            "decimal_precision",
-            f"{field} has more than {places} decimal places",
-            f"Round {field} using the invoice currency precision and retry.",
-        )
+        raise MappingError("decimal_precision", f"{field} has more than {places} decimal places", f"Round {field} using the invoice currency precision and retry.")
     return format(number.quantize(quantum), "f")
 
 
@@ -47,77 +52,167 @@ def _date(value, field: str) -> str:
     return value.strftime("%d-%m-%Y") if hasattr(value, "strftime") else str(value)
 
 
-def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> dict:
-    """Build the exact JSON object accepted by ``fiscalDocuments.issue``.
+def _document_type(snapshot: dict) -> str:
+    document_type = str(snapshot.get("document_type") or "32")
+    if document_type in UNSUPPORTED_DOCUMENT_TYPES:
+        raise MappingError("document_type_unsupported", UNSUPPORTED_DOCUMENT_TYPES[document_type], "Use E31, E32, E33, E34, or E45 until a reviewed Source schema adds this document family.")
+    if document_type not in SUPPORTED_DOCUMENT_TYPES:
+        raise MappingError("document_type_unknown", f"E{document_type} is not supported by this connector", "Choose a supported Dominican electronic document type.")
+    return document_type
 
-    ``snapshot`` is an adapter-owned, immutable view of an Odoo move. Keeping
-    this function free of ORM objects makes replay behavior deterministic and
-    independently testable. Timbro owns source-content hashing.
-    """
-    if numbering_mode not in {"central", "external"}:
-        raise MappingError("invalid_numbering_mode", "Unknown numbering mode", "Choose central numbering.")
-    external_number = snapshot.get("external_fiscal_number")
-    if numbering_mode == "external" and not external_number:
-        raise MappingError(
-            "external_number_missing",
-            "External numbering requires an explicit fiscal number",
-            "Enter the approved e-NCF in the advanced invoice field or use central numbering.",
-        )
-    if numbering_mode == "external" and not re.fullmatch(r"E32[0-9]{10}", str(external_number)):
-        raise MappingError("external_number_invalid", "External E32 fiscal number has the wrong format", "Use E32 followed by exactly ten digits.")
-    if snapshot.get("currency") != "DOP":
-        raise MappingError(
-            "unsupported_currency",
-            "The first E32 slice accepts Dominican peso invoices only",
-            "Use DOP or add an approved exchange-rate mapping before retrying.",
-        )
-    lines = []
-    for line in snapshot.get("lines", []):
-        treatment = line.get("tax_treatment")
-        if treatment not in {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}:
-            raise MappingError(
-                "tax_treatment_missing",
-                f"No explicit Timbro tax treatment is configured for line {line.get('source_line_id')}",
-                "Set the tax treatment on every invoice tax and retry.",
-            )
-        lines.append(
-            {
-                "source_line_id": str(line["source_line_id"]),
-                "description": str(line["description"] or ""),
-                "item_kind": line.get("item_kind", "good"),
-                "measurement_unit": line.get("measurement_unit", "unit"),
-                "quantity": _decimal(line.get("quantity"), 2, "quantity"),
-                "unit_price": _decimal(line.get("gross_unit_price", line.get("unit_price")), 4, "tax-inclusive unit price"),
-                "tax_treatment": treatment,
-            }
-        )
+
+def _currency(snapshot: dict) -> dict:
+    value = snapshot.get("currency")
+    code = value if isinstance(value, str) else (value or {}).get("currency_code")
+    if code == "DOP":
+        return {"kind": "dop"}
+    if code not in FOREIGN_CURRENCIES:
+        raise MappingError("unsupported_currency", "This currency is not admitted by the Timbro Source contract", "Use DOP or a supported foreign currency with an Odoo exchange rate.")
+    rate = snapshot.get("exchange_rate")
+    if rate is None and isinstance(value, dict):
+        rate = value.get("exchange_rate")
+    if rate is None:
+        raise MappingError("exchange_rate_missing", "A foreign currency needs an exchange rate", "Set the Odoo currency rate and retry.")
+    return {"kind": "foreign", "currency_code": code, "exchange_rate": _decimal(rate, 4, "exchange rate")}
+
+
+def _domestic_buyer(snapshot: dict) -> dict:
+    buyer = snapshot.get("buyer") or {}
+    tax_id = buyer.get("tax_id") or snapshot.get("buyer_tax_id")
+    legal_name = buyer.get("legal_name") or snapshot.get("buyer_legal_name")
+    if not tax_id or not legal_name:
+        raise MappingError("buyer_identity_missing", "A taxpayer document needs the buyer tax ID and legal name", "Set the customer VAT and name before retrying.")
+    tax_id = re.sub(r"[- ]", "", str(tax_id))
+    if not re.fullmatch(r"[0-9]{9}(?:[0-9]{2})?", tax_id):
+        raise MappingError("buyer_identity_invalid", "The buyer tax ID is not a Dominican RNC or cedula", "Correct the customer VAT and retry.")
+    result = {"tax_id": tax_id, "legal_name": str(legal_name)}
+    for key in ("contact_name", "email", "address"):
+        if buyer.get(key):
+            result[key] = str(buyer[key])
+    return result
+
+
+def _consumer_buyer(snapshot: dict) -> dict:
+    buyer = snapshot.get("buyer") or {}
+    kind = buyer.get("identity_kind") or snapshot.get("buyer_kind")
+    if not kind:
+        kind = "domestic" if buyer.get("tax_id") or snapshot.get("buyer_tax_id") else "anonymous"
+    if kind == "anonymous":
+        return {"identity_kind": "anonymous"}
+    if kind == "domestic":
+        return {"identity_kind": "domestic", "buyer": _domestic_buyer(snapshot)}
+    if kind == "foreign":
+        identifier = buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier")
+        legal_name = buyer.get("legal_name") or snapshot.get("buyer_legal_name")
+        if not identifier or not legal_name:
+            raise MappingError("buyer_identity_missing", "A foreign consumer needs an identifier and legal name", "Set the customer foreign identifier and name before retrying.")
+        return {"identity_kind": "foreign", "foreign_identifier": str(identifier), "legal_name": str(legal_name)}
+    raise MappingError("buyer_identity_invalid", "The buyer identity class is unsupported", "Choose anonymous, domestic, or foreign buyer identity.")
+
+
+def _line(line: dict, *, adjustment: bool) -> dict:
+    treatment = line.get("tax_treatment")
+    if treatment not in TAX_TREATMENTS:
+        raise MappingError("tax_treatment_missing", f"No explicit Timbro tax treatment is configured for line {line.get('source_line_id')}", "Set the tax treatment on every invoice tax and retry.")
+    tip = line.get("additional_tax") or line.get("timbro_additional_tax")
+    if tip == "voluntary_tip":
+        raise MappingError("voluntary_tip_unsupported", "Voluntary tips are not a legal additional tax in the Source contract", "Remove the voluntary tip or await an approved Source tip extension.")
+    result = {
+        "source_line_id": str(line["source_line_id"]),
+        "description": str(line.get("description") or ""),
+        "item_kind": line.get("item_kind", "good"),
+        "measurement_unit": line.get("measurement_unit", "unit"),
+        "quantity": _decimal(line.get("quantity"), 2, "quantity", absolute=adjustment),
+        "unit_price": _decimal(line.get("gross_unit_price", line.get("unit_price")), 4, "tax-inclusive unit price", absolute=adjustment),
+        "tax_treatment": treatment,
+    }
+    if tip == "legal_tip":
+        result["additional_taxes"] = ["legal_tip"]
+    return result
+
+
+def _sale(snapshot: dict, document_type: str) -> dict:
+    adjustment = document_type in {"33", "34"}
+    lines = [_line(line, adjustment=adjustment) for line in snapshot.get("lines", [])]
     if not lines:
-        raise MappingError("empty_invoice", "An E32 invoice needs at least one line", "Add a line and retry.")
+        raise MappingError("empty_invoice", f"An E{document_type} document needs at least one line", "Add a line and retry.")
+    if snapshot.get("withholding") or snapshot.get("withholdings"):
+        raise MappingError("withholding_unsupported", "The common Source sales contract has no withholding representation", "Remove withholding from this mapping or await the reviewed Source withholding schema.")
     payment_terms = {"terms": "cash"}
     if snapshot.get("payment_due"):
         payment_terms = {"terms": "credit", "due_on": _date(snapshot["payment_due"], "payment due date")}
-    sale = {
-        "currency": {"kind": "dop"},
+    return {
+        "currency": _currency(snapshot),
         "declared_totals": {
-            "net": _decimal(snapshot.get("amount_untaxed"), 2, "untaxed total"),
-            "non_billable": "0.00",
-            "tax": _decimal(snapshot.get("amount_tax"), 2, "tax total"),
-            "total": _decimal(snapshot.get("amount_total"), 2, "total"),
+            "net": _decimal(snapshot.get("amount_untaxed"), 2, "untaxed total", absolute=adjustment),
+            "non_billable": _decimal(snapshot.get("amount_non_billable", "0.00"), 2, "non-billable total", absolute=adjustment),
+            "tax": _decimal(snapshot.get("amount_tax"), 2, "tax total", absolute=adjustment),
+            "total": _decimal(snapshot.get("amount_total"), 2, "total", absolute=adjustment),
         },
         "internal_invoice_number": snapshot.get("internal_invoice_number") or None,
         "internal_order_number": str(snapshot["internal_order_number"]),
         "lines": lines,
         "payment_terms": payment_terms,
     }
+
+
+def _source_document(snapshot: dict, document_type: str) -> dict:
+    if document_type in {"33", "34"}:
+        family_type = snapshot.get("affected_document_type")
+        if family_type == "31":
+            return {"kind": "domestic_taxpayer", "buyer": _domestic_buyer(snapshot), "sale": _sale(snapshot, document_type)}
+        if family_type == "45":
+            authority_reference = snapshot.get("affected_government_authority_reference")
+            if not authority_reference:
+                raise MappingError("government_authority_missing", "A government correction needs the accepted government's authority reference", "Keep the original E45 authority reference and retry.")
+            entity_kind = snapshot.get("affected_government_entity_kind") or "central_government"
+            if entity_kind not in {"central_government", "decentralized_or_autonomous", "social_security", "other_noncommercial_government"}:
+                raise MappingError("government_entity_invalid", "The accepted government entity classification is unsupported", "Correct the original E45 government classification before retrying.")
+            return {"kind": "government", "buyer": _domestic_buyer(snapshot), "eligibility": {"entity_kind": entity_kind, "authority_reference": str(authority_reference)}, "sale": _sale(snapshot, document_type)}
+        if family_type not in {"32", None}:
+            raise MappingError("affected_document_family_unsupported", "The accepted operation's document family cannot be represented by the common Source correction contract", "Link this note to an accepted E31, E32, or E45 operation and retry.")
+    if document_type == "31":
+        return {"kind": "domestic_taxpayer", "buyer": _domestic_buyer(snapshot), "sale": _sale(snapshot, document_type)}
+    if document_type == "45":
+        buyer = _domestic_buyer(snapshot)
+        entity_kind = snapshot.get("government_entity_kind") or "central_government"
+        authority_reference = snapshot.get("government_authority_reference")
+        if not authority_reference:
+            raise MappingError("government_authority_missing", "A government invoice needs an authority reference", "Set the government eligibility reference before retrying.")
+        if entity_kind not in {"central_government", "decentralized_or_autonomous", "social_security", "other_noncommercial_government"}:
+            raise MappingError("government_entity_invalid", "The government entity classification is unsupported", "Choose the reviewed government entity classification.")
+        return {"kind": "government", "buyer": buyer, "eligibility": {"entity_kind": entity_kind, "authority_reference": str(authority_reference)}, "sale": _sale(snapshot, document_type)}
+    return {"kind": "consumer", "buyer": _consumer_buyer(snapshot), "sale": _sale(snapshot, document_type)}
+
+
+def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> dict:
+    """Build the common Source ``fiscalDocuments.issue`` request."""
+    if numbering_mode not in {"central", "external"}:
+        raise MappingError("invalid_numbering_mode", "Unknown numbering mode", "Choose central numbering.")
+    document_type = _document_type(snapshot)
+    external_number = snapshot.get("external_fiscal_number")
+    if numbering_mode == "external" and not external_number:
+        raise MappingError("external_number_missing", "External numbering requires an explicit fiscal number", "Enter the approved e-NCF in the advanced document field or use central numbering.")
+    if numbering_mode == "external" and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", str(external_number)):
+        raise MappingError("external_number_invalid", f"External E{document_type} fiscal number has the wrong format", f"Use E{document_type} followed by exactly ten digits.")
+    action = {"kind": "issue"}
+    if document_type in {"33", "34"}:
+        affected = snapshot.get("affected_operation_id")
+        if not affected or not UUID_RE.fullmatch(str(affected)):
+            raise MappingError("affected_operation_missing", "An adjustment requires the original accepted Timbro operation", "Post the original fiscal document successfully and retry this adjustment.")
+        reason = str(snapshot.get("adjustment_reason") or "")
+        if not reason.strip() or len(reason) > 90:
+            raise MappingError("adjustment_reason_invalid", "An adjustment needs a nonblank reason of at most 90 characters", "Enter the legal adjustment reason and retry.")
+        corrections = {"33": {"correct_text", "correct_amounts"}, "34": {"cancel", "correct_text", "correct_amounts"}}
+        correction = snapshot.get("adjustment_correction") or "correct_amounts"
+        if correction not in corrections[document_type]:
+            raise MappingError("adjustment_correction_invalid", "The adjustment correction is not admitted for this document type", "Choose a supported adjustment correction and retry.")
+        action = {"kind": "debit_note" if document_type == "33" else "credit_note", "affected_fiscal_operation_id": str(affected), "correction": correction, "reason": reason}
     return {
-        "action": {"kind": "issue"},
-        "document": {"kind": "consumer", "buyer": {"identity_kind": "anonymous"}, "sale": sale},
+        "action": action,
+        "document": _source_document(snapshot, document_type),
         "printed_representation_profile": "a4",
-        "numbering_instruction": (
-            {"kind": "central_assignment"}
-            if numbering_mode == "central"
-            else {"kind": "external_assignment", "fiscal_number": str(external_number)}
-        ),
+        "numbering_instruction": {"kind": "central_assignment"} if numbering_mode == "central" else {"kind": "external_assignment", "fiscal_number": str(external_number)},
         "source_record_id": str(snapshot["source_record_id"]),
         "source_revision": int(snapshot.get("source_revision", 1)),
     }

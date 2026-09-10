@@ -6,12 +6,16 @@
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
-                <group string="Timbro fiscal operation" invisible="move_type != 'out_invoice'">
+                <group string="Timbro fiscal operation" invisible="move_type not in ['out_invoice', 'out_refund']">
                     <field name="timbro_operation_status"/>
                     <field name="timbro_operation_id"/>
                     <field name="timbro_fiscal_number"/>
                     <field name="timbro_external_numbering" invisible="1"/>
                     <field name="timbro_external_fiscal_number" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>
+                    <field name="timbro_adjustment_correction" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
+                    <field name="timbro_adjustment_reason" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
+                    <field name="timbro_government_entity_kind" invisible="l10n_latam_document_type_id_code != '45'"/>
+                    <field name="timbro_government_authority_reference" invisible="l10n_latam_document_type_id_code != '45'"/>
                     <field name="timbro_source_record_id"/>
                     <field name="timbro_source_revision"/>
                     <field name="timbro_signed_document_status"/>
@@ -22,6 +26,9 @@
                     <field name="timbro_last_error_code"/>
                     <field name="timbro_last_error_message"/>
                 </group>
+            </xpath>
+            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='tax_ids']" position="after">
+                <field name="timbro_additional_tax" optional="hide"/>
             </xpath>
         </field>
     </record>
