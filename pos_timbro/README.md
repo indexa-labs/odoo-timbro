@@ -14,16 +14,24 @@ not download an invoice PDF. The receipt and order list show commercial paid,
 fiscal pending, fiscal issued, or action required separately.
 
 This slice supports E31, E32, and E45 ordinary sales, plus the existing cash
-and payment-terminal tenders. Checkout refunds are server-owned and durable:
+and payment-terminal tenders. Optional Checkout starts from a check-specific
+printed QR. Odoo freezes the check before reserving the Payment, reuses the
+same active URL on repeated printing, and keeps all API calls and credentials
+on the server. The Payment carries product SKU, name, public description, and
+an optional public HTTPS image URL. Checkout and ordinary Odoo tenders cannot
+collect the same check.
+
+Checkout refunds are server-owned and durable:
 staff use Odoo's native POS Return Products flow to create a paid `is_refund`
 order with linked refund lines. Its negative `out_refund` move supplies the
 exact items and taxes for an E34 note; no amount-based reversal or quantity
 proration is used. Coordination links the original Payment and captured
-allocations, retains provider and fiscal-note outcomes separately, and reuses
-stable idempotency keys while recovering an uncertain request. Voluntary-tip
-lines remain outside fiscal content and cannot be issued as E34. The slice
-deliberately excludes QR payments, restaurant/table behavior, purchasing, and
-provider-specific browser work.
+allocations, validates and retains the exact refund amount attributed to each
+allocation, preserves the provider attempt and fiscal-note outcomes separately,
+and reuses stable idempotency keys while recovering an uncertain request.
+Voluntary-tip lines remain outside fiscal content and cannot be issued as E34.
+Restaurant/table behavior and purchasing remain in their optional bridge
+modules; provider-specific browser and refund execution stay in the Gateway.
 
 The anonymous partner must belong to the POS company (or be shared), have no
 RNC or other `vat` value, and be configured before the POS is enabled. A buyer
