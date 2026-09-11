@@ -1,6 +1,6 @@
 {
-    "name": "Dominican Republic Timbro connector",
-    "summary": "Issue and receive Dominican electronic fiscal documents with Timbro",
+    "name": "Timbro Invoicing: facturación electrónica dominicana",
+    "summary": "Emite y recibe los diez tipos de e-CF dominicanos con Timbro",
     "version": "19.0.2.0.0",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",

@@ -80,7 +80,7 @@ class AccountMove(models.Model):
         copy=False,
         tracking=True,
     )
-    timbro_fiscal_number = fields.Char(string="eNCF", readonly=True, copy=False, index=True)
+    timbro_fiscal_number = fields.Char(string="e-NCF", readonly=True, copy=False, index=True)
     timbro_accepted_at = fields.Char(
         string="Fecha de aceptación en Timbro",
         readonly=True,

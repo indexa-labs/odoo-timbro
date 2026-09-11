@@ -1,6 +1,6 @@
 {
-    "name": "Timbro Fiscal Point of Sale",
-    "summary": "Dominican fiscal POS handoff through Odoo invoices and Timbro",
+    "name": "Timbro POS: punto de venta fiscal",
+    "summary": "Coordina facturación dominicana y Checkout desde el POS de Odoo",
     "version": "19.0.2.2.0",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
