@@ -5,12 +5,25 @@
         <field name="model">pos.order</field>
         <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
         <field name="arch" type="xml">
+            <header position="inside">
+                <button name="action_timbro_checkout_refund_reserve" type="object"
+                        string="Reserve Checkout refund" class="oe_highlight"
+                        invisible="not is_refund or state not in ('paid', 'done')"/>
+                <button name="action_timbro_checkout_refund_process" type="object"
+                        string="Process Checkout refund"
+                        invisible="not is_refund or not checkout_refund_state or checkout_refund_state in ('completed', 'payment_declined')"/>
+                <button name="action_timbro_checkout_refund_attach_fiscal" type="object"
+                        string="Retry fiscal coordination"
+                        invisible="not is_refund or checkout_refund_state != 'fiscal_pending'"/>
+            </header>
             <field name="fiscal_position_id" position="after">
                 <field name="timbro_document_code" invisible="not config_id.timbro_enabled"/>
                 <field name="timbro_fiscal_state" widget="badge" invisible="not config_id.timbro_enabled"/>
                 <field name="checkout_attempt_state" widget="badge" invisible="not config_id.checkout_enabled"/>
                 <field name="checkout_payment_status" invisible="not config_id.checkout_enabled"/>
                 <field name="checkout_locked" invisible="not config_id.checkout_enabled"/>
+                <field name="checkout_refund_id" invisible="not is_refund"/>
+                <field name="checkout_refund_state" widget="badge" invisible="not is_refund"/>
             </field>
         </field>
     </record>

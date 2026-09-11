@@ -70,6 +70,10 @@ class CheckoutRefund(models.Model):
         copy=False,
         index=True,
     )
+    refund_order_id = fields.Many2one(
+        "pos.order", string="Native POS refund order", readonly=True, copy=False, index=True,
+        ondelete="restrict", check_company=True,
+    )
     refund_move_id = fields.Many2one(
         "account.move", string="Odoo refund move", readonly=True, copy=False, index=True,
         ondelete="restrict", check_company=True,
@@ -78,6 +82,10 @@ class CheckoutRefund(models.Model):
     amount = fields.Monetary(currency_field="currency_id", required=True, readonly=True, copy=False)
     kind = fields.Selection(
         [("partial", "Parcial"), ("full", "Total")], required=True, readonly=True, copy=False,
+    )
+    fiscal_required = fields.Boolean(
+        string="Fiscal E34 required", default=True, readonly=True, copy=False,
+        help="A refund containing only non-fiscal money is never sent as an E34 note.",
     )
     reference = fields.Char(required=True, readonly=True, copy=False)
     source_id = fields.Char(required=True, readonly=True, copy=False, index=True)
@@ -154,6 +162,10 @@ class CheckoutRefund(models.Model):
         "unique(company_id, refund_id)",
         "Un recurso Refund solo puede pertenecer a una coordinación Odoo.",
     )
+    _refund_order_unique = models.Constraint(
+        "unique(company_id, refund_order_id)",
+        "Una orden POS de devolución solo puede reservar un Refund Checkout.",
+    )
 
     def _lock_row(self):
         self.ensure_one()
@@ -184,10 +196,10 @@ class CheckoutRefund(models.Model):
         return {
             "draft": _("Solicite la devolución y conserve esta misma clave si la red falla."),
             "payment_pending": _("Consulte el Refund nuevamente; no cree otra devolución."),
-            "payment_succeeded": _("Espere la aceptación fiscal y luego adjunte la nota."),
+            "payment_succeeded": _("Espere la aceptación del E34 nativo; la coordinación Gateway se adjunta automáticamente."),
             "payment_unknown": _("Consulte el Refund antes de reintentar con la misma clave."),
             "operator_required": _("Revise la capacidad del proveedor y resuelva el Refund en el Gateway."),
-            "fiscal_pending": _("Procese la nota fiscal y adjunte su referencia cuando sea aceptada."),
+            "fiscal_pending": _("Espere la aceptación del E34 nativo; la coordinación Gateway se reintentará automáticamente."),
             "failed": _("Consulte el Refund y reintente esta coordinación durable."),
         }.get(state, "")
 
@@ -198,6 +210,7 @@ class CheckoutRefund(models.Model):
             "state": self.state,
             "paymentId": self.payment_id,
             "allocationIds": self.allocation_ids.mapped("allocation_id"),
+            "refundOrderId": self.refund_order_id.id or False,
             "amount": {"currency": self.currency_id.name, "minorUnits": _minor_units(self.amount, self.currency_id)},
             "kind": self.kind,
             "paymentRefundStatus": self.payment_refund_status,
@@ -211,27 +224,66 @@ class CheckoutRefund(models.Model):
             "fiscalReference": self.fiscal_reference,
             "refundMoveId": self.refund_move_id.id or False,
             "canRetry": self.state in ("draft", "failed", "payment_unknown", "payment_declined"),
-            "canAttachFiscal": bool(self.refund_id and self.fiscal_status != "accepted"),
+            "canAttachFiscal": bool(self.refund_id and self.fiscal_required and self.fiscal_status != "accepted"),
             "message": self.last_error_message or self._state_message(),
             "action": self.action or self._state_action(),
         }
 
-    @api.model
-    def _create_for_attempt(self, attempt, amount, *, reference=None, allocation_ids=None):
-        """Reserve one refund before making any network call.
+    def _validate_native_refund_order(self, refund_order):
+        """Validate the Community 19 refund order that supplies the E34 source."""
+        refund_order.ensure_one()
+        original = refund_order.refunded_order_id
+        if not refund_order.is_refund or not original:
+            raise ValidationError(_("La devolución Checkout debe ser una orden POS nativa vinculada a su venta original."))
+        if refund_order.state not in ("paid", "done") or not refund_order.account_move:
+            raise ValidationError(_("La orden de devolución debe estar pagada y tener su nota de crédito POS generada."))
+        if refund_order.amount_total >= 0 or refund_order.currency_id.is_zero(refund_order.amount_total):
+            raise ValidationError(_("La orden de devolución debe tener un total negativo exacto."))
+        if refund_order.account_move.move_type != "out_refund":
+            raise ValidationError(_("La orden nativa no generó un account move out_refund."))
+        if refund_order.account_move.reversed_entry_id != original.account_move:
+            raise ValidationError(_("La nota de crédito POS debe enlazar la factura original."))
+        original_move = original.account_move
+        if not original_move or original_move.state != "posted":
+            raise UserError(_("La venta original debe estar contabilizada antes de reservar la devolución."))
+        if original_move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
+            raise UserError(_("La operación fiscal original debe estar aceptada antes de reservar la devolución."))
+        linked_lines = refund_order.lines.filtered("refunded_orderline_id")
+        if not linked_lines:
+            raise ValidationError(_("La orden de devolución no tiene líneas nativas enlazadas a la venta original."))
+        tip_lines = linked_lines.filtered(lambda line: getattr(line, "timbro_checkout_tip", False))
+        fiscal_lines = linked_lines - tip_lines
+        return original, fiscal_lines, tip_lines
 
-        The row, source coordinate, and idempotency key are committed by Odoo first. The
-        Gateway then owns the payment refund state; Odoo never assumes that a POST succeeded
-        when its response was lost.
+    @api.model
+    def _create_for_attempt(self, attempt, refund_order, *, reference=None, allocation_ids=None):
+        """Reserve a refund from one native POS refund order before network I/O.
+
+        The native order owns the item quantities, tax IDs, negative exact total, and
+        generated ``out_refund`` move. A bare money amount is deliberately rejected so
+        item and tax allocation can never be fabricated here.
         """
         attempt.ensure_one()
+        if not getattr(refund_order, "_name", None) == "pos.order":
+            raise ValidationError(_("La reserva requiere una orden POS nativa de devolución; no un importe suelto."))
+        original, fiscal_lines, tip_lines = self._validate_native_refund_order(refund_order)
+        if original != attempt.order_id:
+            raise ValidationError(_("La orden POS no pertenece al Payment Checkout original."))
+        existing = self.search([
+            ("company_id", "=", attempt.company_id.id),
+            ("refund_order_id", "=", refund_order.id),
+        ], limit=1)
+        if existing:
+            return existing
         attempt._lock_row()
         if attempt.state != "succeeded" or not attempt.payment_id:
             raise UserError(_("Solo se puede devolver un Checkout Payment capturado y conciliado."))
         if not attempt.allocation_ids:
             raise UserError(_("El Checkout Payment no tiene asignaciones capturadas para devolver."))
         currency = attempt.currency_id
-        amount = Decimal(str(amount)).quantize(Decimal(1).scaleb(-currency.decimal_places), rounding=ROUND_HALF_UP)
+        amount = abs(Decimal(str(refund_order.amount_total))).quantize(
+            Decimal(1).scaleb(-currency.decimal_places), rounding=ROUND_HALF_UP,
+        )
         captured = sum((Decimal(str(row.amount)) for row in attempt.allocation_ids), Decimal("0"))
         reserved = sum(
             (Decimal(str(row.amount)) for row in self.search([
@@ -246,20 +298,9 @@ class CheckoutRefund(models.Model):
         if amount <= 0 or amount > remaining:
             raise ValidationError(_("El importe de devolución supera el saldo capturado disponible."))
 
-        requested = attempt.allocation_ids
         if allocation_ids:
-            requested = self.env["pos_timbro.checkout_allocation"].browse(allocation_ids).exists()
-            if requested - attempt.allocation_ids:
-                raise ValidationError(_("La asignación Checkout no pertenece al Payment original."))
-        elif amount < captured:
-            selected = self.env["pos_timbro.checkout_allocation"]
-            covered = Decimal("0")
-            for allocation in attempt.allocation_ids.sorted("id"):
-                selected |= allocation
-                covered += Decimal(str(allocation.amount))
-                if covered >= amount:
-                    break
-            requested = selected
+            raise ValidationError(_("Las asignaciones se derivan del Payment original y no se pueden elegir manualmente."))
+        requested = attempt.allocation_ids
 
         sequence = self.search_count([("attempt_id", "=", attempt.id)]) + 1
         coordinate = {
@@ -269,10 +310,10 @@ class CheckoutRefund(models.Model):
             "sequence": sequence,
         }
         fingerprint = _digest(coordinate)
-        source_id = f"{attempt.source_id}:refund"
+        source_id = f"{attempt.source_id}:refund:{refund_order.id}"
         source_version = f"{attempt.source_version}:refund:{sequence}:{fingerprint[:12]}"
         key = f"odoo-pos-refund-{attempt.company_id.id}-{attempt.id}-{sequence}-{fingerprint[:20]}"
-        reference = reference or f"{attempt.sale_json.get('reference') or attempt.order_id.name}-refund-{sequence}"
+        reference = reference or f"{refund_order.pos_reference or refund_order.name}-refund"
         request = {
             "paymentId": attempt.payment_id,
             "source": {"id": source_id, "version": source_version},
@@ -281,12 +322,15 @@ class CheckoutRefund(models.Model):
         }
         refund = self.create({
             "order_id": attempt.order_id.id,
+            "refund_order_id": refund_order.id,
+            "refund_move_id": refund_order.account_move.id,
             "attempt_id": attempt.id,
             "payment_id": attempt.payment_id,
             "allocation_ids": [(6, 0, requested.ids)],
             "allocation_id": requested[:1].id or False,
             "amount": amount,
             "kind": "full" if amount == remaining else "partial",
+            "fiscal_required": bool(fiscal_lines and not tip_lines),
             "reference": reference[:128],
             "source_id": source_id,
             "source_version": source_version,
@@ -295,7 +339,11 @@ class CheckoutRefund(models.Model):
             "state": "draft",
             "payment_refund_status": "not_attempted",
             "fiscal_status": "not_requested",
-            "action": _("Solicite la devolución y conserve esta misma clave si la red falla."),
+            "action": (
+                _("Solicite la devolución y conserve esta misma clave si la red falla.")
+                if fiscal_lines else
+                _("El reembolso incluye únicamente dinero no fiscal; no se emitirá una nota E34.")
+            ),
         })
         return refund
 
@@ -357,57 +405,75 @@ class CheckoutRefund(models.Model):
         return resource
 
     def _ensure_refund_move(self):
-        """Create one Odoo credit note and post it only when the original fiscal operation is accepted."""
+        """Use the native POS-generated E34 move; never synthesize quantities from money."""
         self.ensure_one()
-        if self.refund_move_id:
-            move = self.refund_move_id
-            if (
-                move.state == "draft"
-                and self.original_move_id.timbro_operation_status in {"accepted", "accepted_with_findings"}
-            ):
-                move.action_post()
-            return move
-        original = self.original_move_id
-        if not original or original.state != "posted":
-            raise UserError(_("La factura original debe estar contabilizada antes de crear la nota de crédito."))
-        document_type = self.env["l10n_latam.document.type"].search([
-            ("country_id.code", "=", "DO"), ("code", "=", "34"), ("internal_type", "=", "credit_note"),
-        ], limit=1)
-        if not document_type:
-            raise UserError(_("No existe el tipo de documento dominicano E34 para la devolución."))
-        move = original._reverse_moves([{
-            "ref": self.reference,
-            "invoice_date": fields.Date.context_today(self),
-            "l10n_latam_document_type_id": document_type.id,
-        }])
-        ratio = Decimal(str(self.amount)) / Decimal(str(original.amount_total or 1))
-        if self.kind == "partial":
-            for line in move.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
-                line.with_context(check_move_validity=False).write({
-                    "quantity": abs(line.quantity) * float(ratio),
-                })
-            move.with_context(check_move_validity=False)._sync_dynamic_lines({"records": move.line_ids})
-        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
-            "l10n_latam_document_type_id": document_type.id,
-            "timbro_adjustment_correction": "cancel" if self.kind == "full" else "correct_amounts",
-            "timbro_adjustment_reason": self.reference,
-            "timbro_source_id": f"{self.source_id}:move",
-            "timbro_source_version": self.source_version,
-        })
-        if original.timbro_operation_status in {"accepted", "accepted_with_findings"} and move.state == "draft":
+        refund_order = self.refund_order_id
+        if not refund_order:
+            raise UserError(_("La devolución no está enlazada a una orden POS nativa."))
+        _original, fiscal_lines, tip_lines = self._validate_native_refund_order(refund_order)
+        move = refund_order.account_move
+        if move.move_type != "out_refund":
+            raise ValidationError(_("La devolución POS debe generar un account move out_refund."))
+        self.env.cr.execute(
+            "SELECT id FROM account_move WHERE id = %s FOR UPDATE", [move.id]
+        )
+        move.invalidate_recordset()
+        if fiscal_lines and not tip_lines and move.state != "posted":
+            move.with_context(l10n_do_timbro_internal_projection=True).write({
+                "timbro_adjustment_correction": "cancel" if self.kind == "full" else "correct_amounts",
+                "timbro_adjustment_reason": self.reference,
+            })
             move.action_post()
+        elif tip_lines:
+            self.write({
+                "fiscal_required": False,
+                "fiscal_status": "not_requested",
+                "state": "payment_succeeded" if self.payment_refund_status == "succeeded" else self.state,
+                "action": _("El reembolso incluye propina o dinero no fiscal; no se emite una nota E34."),
+            })
         self.write({
             "refund_move_id": move.id,
-            "fiscal_status": self.fiscal_status if self.fiscal_status == "accepted" else "pending",
-            "state": "completed" if self.fiscal_status == "accepted" else "fiscal_pending",
-            "completed_at": fields.Datetime.now() if self.fiscal_status == "accepted" else False,
+            "fiscal_status": self.fiscal_status if self.fiscal_status == "accepted" else (
+                "pending" if self.fiscal_required else "not_requested"
+            ),
+            "state": (
+                "completed" if self.payment_refund_status == "succeeded" and self.fiscal_status == "accepted"
+                else "fiscal_pending" if self.fiscal_required and self.payment_refund_status == "succeeded"
+                else self.state
+            ),
+            "completed_at": fields.Datetime.now() if self.payment_refund_status == "succeeded" and self.fiscal_status == "accepted" else False,
             "action": (
-                False
-                if self.fiscal_status == "accepted"
-                else _("La nota de crédito está pendiente de aceptación fiscal.")
+                False if self.fiscal_status == "accepted" else
+                _("La nota E34 nativa está pendiente de aceptación fiscal.") if self.fiscal_required else
+                _("El dinero no fiscal fue devuelto sin emitir una nota E34.")
             ),
         })
         return move
+
+    def _fiscal_coordination_payload(self):
+        self.ensure_one()
+        move = self.refund_move_id
+        if not move or move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
+            return None
+        digest = _digest({"refund": self.id, "move": move.id, "source": self.source_version})
+        return {
+            "fiscalDocumentId": f"fiscal_document_{digest[:32]}",
+            "reference": move.timbro_fiscal_number or move.timbro_operation_id or move.name,
+        }
+
+    def _auto_attach_fiscal_coordination(self):
+        """Attach once, after Odoo reports accepted E34; provider state remains separate."""
+        self.ensure_one()
+        if not self.fiscal_required or not self.refund_id or self.fiscal_status == "accepted":
+            return self
+        payload = self._fiscal_coordination_payload()
+        if not payload:
+            return self
+        resource = self._client().attach_refund_fiscal_coordination(
+            self.refund_id, payload, f"{self.idempotency_key}-fiscal",
+        )
+        self._refresh_from_refund(resource)
+        return self
 
     def action_process(self):
         self.ensure_one()
@@ -437,6 +503,7 @@ class CheckoutRefund(models.Model):
             if self.payment_refund_status == "succeeded":
                 with self.env.cr.savepoint():
                     self._ensure_refund_move()
+                    self._auto_attach_fiscal_coordination()
         except Exception as error:
             _logger.warning(
                 "Checkout refund %s needs recovery: %s",
@@ -458,31 +525,19 @@ class CheckoutRefund(models.Model):
             self.write({"lease_until": False})
         return self._safe_projection()
 
-    def action_attach_fiscal_coordination(self, fiscal_document_id, reference):
-        """Attach an accepted external fiscal note; this never changes payment_refund_status."""
+    def action_attach_fiscal_coordination(self):
+        """Retry automatic attachment after Odoo accepts the native E34 operation."""
         self.ensure_one()
         self._lock_row()
-        if not self.refund_id:
-            raise UserError(_("Consulte primero el Refund antes de coordinar la nota fiscal."))
-        if not fiscal_document_id or not reference:
-            raise ValidationError(_("La nota fiscal requiere un identificador y una referencia."))
-        key = f"{self.idempotency_key}-fiscal"
         try:
-            resource = self._client().attach_refund_fiscal_coordination(
-                self.refund_id,
-                {"fiscalDocumentId": fiscal_document_id, "reference": reference},
-                key,
-            )
-            self._refresh_from_refund(resource)
-            if self.payment_refund_status == "succeeded" and self.fiscal_status == "accepted":
-                self.write({"state": "completed", "completed_at": fields.Datetime.now(), "action": False})
+            self._auto_attach_fiscal_coordination()
         except Exception as error:
             self.write({
                 "state": "failed",
                 "retry_count": self.retry_count + 1,
                 "last_error_code": getattr(error, "code", "fiscal_coordination_error"),
                 "last_error_message": str(error),
-                "action": getattr(error, "action", _("Reintente la coordinación fiscal con la misma clave.")),
+                "action": getattr(error, "action", _("Espere la aceptación E34 y reintente con la misma clave.")),
             })
         return self._safe_projection()
 

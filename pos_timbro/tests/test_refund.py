@@ -1,8 +1,6 @@
-"""Community Odoo tests for durable Checkout refund state transitions."""
+"""Community Odoo tests for native POS refunds and durable Checkout recovery."""
 
-from decimal import Decimal
-
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
 
 from .test_pos_timbro import PosTimbroTests
@@ -10,8 +8,27 @@ from .test_pos_timbro import PosTimbroTests
 
 @tagged("post_install", "-at_install")
 class PosTimbroRefundTests(PosTimbroTests):
-    def _captured_attempt(self, amount="118.00"):
-        order, _line = self._draft_checkout_order()
+    def _accepted_original(self):
+        session = self._open_session()
+        self.pos_session = session
+        self.currency = session.currency_id
+        self.pricelist = self.config.pricelist_id
+        order_data = self._ui_order_data("timbro-refund-original-0001")
+        customer = self.env["res.partner"].create({
+            "name": "Refund customer",
+            "vat": "131793916",
+            "company_id": self.company.id,
+        })
+        order_data.update({"partner_id": customer.id, "timbro_document_code": "31"})
+        result = self.env["pos.order"].sync_from_ui([order_data])
+        order = self.env["pos.order"].browse(result["pos.order"][0]["id"])
+        move = order.account_move
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+            "timbro_operation_id": "123e4567-e89b-12d3-a456-426614174000",
+            "timbro_operation_status": "accepted",
+            "timbro_source_id": "source_original_refund_test",
+            "timbro_source_version": "v1",
+        })
         attempt = self.env["pos_timbro.checkout_attempt"].create({
             "order_id": order.id,
             "environment": "test",
@@ -23,98 +40,108 @@ class PosTimbroRefundTests(PosTimbroTests):
             "source_hash": "a" * 64,
             "request_json": {"sale": {"reference": "ORDER-REFUND-1"}},
             "sale_json": {"reference": "ORDER-REFUND-1"},
-            "amount": Decimal(amount),
+            "amount": order.amount_total,
             "idempotency_key": "checkout-refund-test-key",
             "locked": False,
         })
         self.env["pos_timbro.checkout_allocation"].sudo().create({
             "attempt_id": attempt.id,
             "allocation_id": "allocation_refund_test",
-            "amount": Decimal(amount),
+            "amount": order.amount_total,
             "payment_method_summary": {"type": "card", "brand": "visa"},
         })
-        return attempt
+        return order, attempt
 
-    def test_full_and_partial_reservations_are_durable_and_exhaust_remaining_balance(self):
-        attempt = self._captured_attempt()
+    def _native_refund(self, original, *, partial=False):
+        refund_order = original._refund()
+        if partial:
+            line = refund_order.lines.filtered("refunded_orderline_id")[:1]
+            line.with_context(timbro_checkout_internal=True).write({"qty": line.qty / 2})
+            refund_order._compute_prices()
+        payment_method = self.config.payment_method_ids.filtered("is_cash_count")[:1]
+        self.env["pos.payment"].with_context(timbro_checkout_internal=True).create({
+            "name": "Native refund",
+            "pos_order_id": refund_order.id,
+            "amount": refund_order.amount_total,
+            "payment_method_id": payment_method.id,
+            "payment_date": refund_order.date_order,
+        })
+        refund_order.amount_paid = refund_order._compute_amount_paid()
+        refund_order.action_pos_order_paid()
+        refund_order._generate_pos_order_invoice()
+        return refund_order
+
+    def test_full_and_partial_refunds_use_native_lines_and_exhaust_balance(self):
+        original, attempt = self._accepted_original()
+        partial_order = self._native_refund(original, partial=True)
         refunds = self.env["pos_timbro.checkout_refund"]
-        partial = refunds._create_for_attempt(attempt, Decimal("18.00"))
+        partial = refunds._create_for_attempt(attempt, partial_order)
         self.assertEqual(partial.kind, "partial")
-        self.assertEqual(partial.request_json["amount"]["minorUnits"], 1800)
-        self.assertEqual(partial.payment_refund_status, "not_attempted")
-        full = refunds._create_for_attempt(attempt, Decimal("100.00"))
-        self.assertEqual(full.kind, "full")
-        self.assertNotEqual(partial.idempotency_key, full.idempotency_key)
+        self.assertEqual(partial.refund_order_id, partial_order)
+        self.assertEqual(partial.refund_move_id, partial_order.account_move)
+        self.assertEqual(partial.request_json["amount"]["minorUnits"], int(abs(partial_order.amount_total) * 100))
         with self.assertRaises(ValidationError):
-            refunds._create_for_attempt(attempt, Decimal("0.01"))
+            refunds._create_for_attempt(attempt, original.amount_total)
 
-    def test_provider_success_keeps_fiscal_coordination_pending(self):
-        attempt = self._captured_attempt()
-        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, Decimal("18.00"))
+    def test_full_native_refund_uses_the_generated_credit_note(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        self.assertEqual(refund.kind, "full")
+        self.assertEqual(refund.amount, abs(refund_order.amount_total))
+        self.assertEqual(refund.refund_move_id.move_type, "out_refund")
+        self.assertEqual(refund.refund_move_id.reversed_entry_id, original.account_move)
+
+    def test_original_not_issued_blocks_reservation(self):
+        original, attempt = self._accepted_original()
+        original.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+            "timbro_operation_status": "queued",
+        })
+        refund_order = original._refund()
+        with self.assertRaises(UserError):
+            self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+
+    def test_provider_success_is_payment_succeeded_until_native_e34_is_accepted(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
         refund._refresh_from_refund({
             "id": "refund_0123456789abcdefghjkmnpq",
             "status": "succeeded",
             "providerOutcome": {"status": "succeeded", "reference": "provider-1"},
-            "fiscalCoordination": {"status": "not_requested"},
+            "fiscalCoordination": {"status": "pending"},
         })
         self.assertEqual(refund.payment_refund_status, "succeeded")
-        self.assertEqual(refund.fiscal_status, "not_requested")
         self.assertEqual(refund.state, "payment_succeeded")
-        self.assertFalse(refund.fiscal_document_id)
+        self.assertNotEqual(refund.payment_refund_status, refund.fiscal_status)
 
-    def test_unknown_provider_outcome_is_actionable_and_keeps_same_refund_identity(self):
-        attempt = self._captured_attempt()
-        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, Decimal("18.00"))
+    def test_provider_and_fiscal_acceptance_are_both_required_for_completed(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
         refund._refresh_from_refund({
             "id": "refund_0123456789abcdefghjkmnpq",
-            "status": "unknown",
-            "providerOutcome": {"status": "unknown", "message": "Outcome requires inquiry"},
-            "fiscalCoordination": {"status": "not_requested"},
-        })
-        self.assertEqual(refund.state, "payment_unknown")
-        self.assertTrue(refund._safe_projection()["canRetry"])
-        self.assertIn("consulte", refund._safe_projection()["action"].lower())
-        self.assertEqual(refund.source_version, refund.request_json["source"]["version"])
-
-    def test_provider_success_creates_one_draft_e34_move_until_original_fiscal_acceptance(self):
-        session = self._open_session()
-        self.pos_session = session
-        self.currency = session.currency_id
-        self.pricelist = self.config.pricelist_id
-        order_data = self._ui_order_data("timbro-refund-paid-0001")
-        result = self.env["pos.order"].sync_from_ui([order_data])
-        order = self.env["pos.order"].browse(result["pos.order"][0]["id"])
-        attempt = self.env["pos_timbro.checkout_attempt"].create({
-            "order_id": order.id,
-            "environment": "test",
-            "state": "succeeded",
-            "payment_status": "succeeded",
-            "payment_id": "payment_0123456789abcdefghjkmnpqr",
-            "source_id": "odoo:company:1:pos.order:refund-paid",
-            "source_version": "checkout-refund-paid",
-            "source_hash": "b" * 64,
-            "request_json": {"sale": {"reference": "ORDER-REFUND-PAID"}},
-            "sale_json": {"reference": "ORDER-REFUND-PAID"},
-            "amount": order.amount_total,
-            "idempotency_key": "checkout-refund-paid-key",
-            "locked": False,
-        })
-        self.env["pos_timbro.checkout_allocation"].sudo().create({
-            "attempt_id": attempt.id,
-            "allocation_id": "allocation_refund_paid",
-            "amount": order.amount_total,
-        })
-        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, order.amount_total)
-        refund._refresh_from_refund({
-            "id": "refund_0123456789abcdefghjkmnpr",
             "status": "succeeded",
             "providerOutcome": {"status": "succeeded"},
-            "fiscalCoordination": {"status": "not_requested"},
+            "fiscalCoordination": {
+                "status": "accepted",
+                "fiscalDocumentId": "fiscal_document_0123456789abcdefghjkmnpq",
+                "reference": "E3400000001",
+            },
         })
-        move = refund._ensure_refund_move()
-        self.assertEqual(move.move_type, "out_refund")
-        self.assertEqual(move.state, "draft")
-        self.assertEqual(move.l10n_latam_document_type_id.code, "34")
-        self.assertEqual(move.reversed_entry_id, order.account_move)
-        self.assertEqual(refund.refund_move_id, move)
-        self.assertEqual(refund.fiscal_status, "pending")
+        self.assertEqual(refund.payment_refund_status, "succeeded")
+        self.assertEqual(refund.fiscal_status, "accepted")
+        self.assertEqual(refund.state, "completed")
+
+    def test_duplicate_recovery_preserves_native_refund_identity(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        self.assertEqual(refund.refund_order_id, refund_order)
+        self.assertEqual(refund.request_json["source"], {
+            "id": refund.source_id,
+            "version": refund.source_version,
+        })
+        self.assertTrue(refund.idempotency_key)
+        duplicate = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        self.assertEqual(duplicate, refund)

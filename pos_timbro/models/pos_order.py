@@ -131,11 +131,11 @@ class PosOrder(models.Model):
         "pos_timbro.checkout_refund", "order_id", string="Devoluciones Checkout", readonly=True, copy=False,
     )
     checkout_refund_id = fields.Many2one(
-        "pos_timbro.checkout_refund", compute="_compute_checkout_refund_projection", store=True,
+        "pos_timbro.checkout_refund", compute="_compute_checkout_refund_projection",
         string="Última devolución Checkout", readonly=True, copy=False,
     )
     checkout_refund_state = fields.Selection(
-        related="checkout_refund_id.state", store=True, readonly=True, copy=False,
+        related="checkout_refund_id.state", readonly=True, copy=False,
     )
 
     @api.depends(
@@ -169,7 +169,10 @@ class PosOrder(models.Model):
     @api.depends("checkout_refund_ids", "checkout_refund_ids.state", "checkout_refund_ids.refund_id")
     def _compute_checkout_refund_projection(self):
         for order in self:
-            order.checkout_refund_id = order.checkout_refund_ids.sorted(key=lambda refund: refund.id, reverse=True)[:1]
+            rows = order.checkout_refund_ids | self.env["pos_timbro.checkout_refund"].search([
+                ("refund_order_id", "=", order.id),
+            ])
+            order.checkout_refund_id = rows.sorted(key=lambda refund: refund.id, reverse=True)[:1]
 
     def _timbro_checkout_active_attempt(self):
         self.ensure_one()
@@ -445,29 +448,40 @@ class PosOrder(models.Model):
             raise UserError(_("Este pedido no tiene un intento Checkout activo."))
         return attempt.action_cancel()
 
-    def action_timbro_checkout_refund_reserve(self, amount, reference=None, allocation_ids=None):
+    def action_timbro_checkout_refund_reserve(self, reference=None):
+        """Reserve the exact native POS refund order for Gateway recovery."""
         self.ensure_one()
-        attempt = self.checkout_attempt_id
+        if not self.is_refund or not self.refunded_order_id:
+            raise UserError(_("Abra la devolución desde una orden POS nativa enlazada a la venta original."))
+        attempt = self.refunded_order_id.checkout_attempt_id
         if not attempt or attempt.state != "succeeded":
             raise UserError(_("Este pedido no tiene un Payment Checkout capturado y conciliado."))
         refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(
-            attempt, amount, reference=reference, allocation_ids=allocation_ids,
+            attempt, self, reference=reference,
         )
         return refund._safe_projection()
 
     def action_timbro_checkout_refund_process(self):
         self.ensure_one()
         refund = self.checkout_refund_id
+        if not refund and self.is_refund:
+            refund = self.refunded_order_id.checkout_refund_ids.filtered(
+                lambda row: row.refund_order_id == self
+            )[:1]
         if not refund:
             raise UserError(_("Este pedido no tiene una devolución Checkout reservada."))
         return refund.action_process()
 
-    def action_timbro_checkout_refund_attach_fiscal(self, fiscal_document_id, reference):
+    def action_timbro_checkout_refund_attach_fiscal(self):
         self.ensure_one()
         refund = self.checkout_refund_id
+        if not refund and self.is_refund:
+            refund = self.refunded_order_id.checkout_refund_ids.filtered(
+                lambda row: row.refund_order_id == self
+            )[:1]
         if not refund:
             raise UserError(_("Este pedido no tiene una devolución Checkout."))
-        return refund.action_attach_fiscal_coordination(fiscal_document_id, reference)
+        return refund.action_attach_fiscal_coordination()
 
     def _timbro_checkout_apply_projection(self, attempt, normalized):
         self.ensure_one()
@@ -597,6 +611,15 @@ class PosOrder(models.Model):
             order["partner_id"] = config.timbro_anonymous_partner_id.id
         if config.timbro_anonymous_partner_id.vat:
             raise ValidationError(_("El consumidor final anónimo no puede tener identificador fiscal."))
+        refund_candidate = bool(order.get("is_refund")) or any(
+            line[0] in (0, 1) and line[2].get("refunded_orderline_id")
+            for line in order.get("lines", []) if len(line) > 2
+        )
+        if refund_candidate:
+            if order.get("timbro_document_code"):
+                raise ValidationError(_("Una devolución POS nativa no permite elegir un código fiscal ordinario."))
+            order["to_invoice"] = True
+            return order
         code = order.get("timbro_document_code") or config.timbro_default_document_code
         if code not in ORDINARY_DOCUMENT_CODES:
             raise ValidationError(_("El tipo de comprobante POS no está habilitado para este flujo."))
@@ -641,6 +664,27 @@ class PosOrder(models.Model):
                 raise ValidationError(_(
                     "El consumidor final anónimo debe existir y permanecer sin identificador fiscal."
                 ))
+            if order.is_refund:
+                original = order.refunded_order_id
+                if (
+                    not original
+                    or not original.account_move
+                    or original.account_move.state != "posted"
+                    or original.account_move.timbro_operation_status not in {"accepted", "accepted_with_findings"}
+                ):
+                    raise ValidationError(_(
+                        "La devolución POS requiere una venta original con operación fiscal aceptada."
+                    ))
+                if order.amount_total >= 0 or not order.lines.filtered("refunded_orderline_id"):
+                    raise ValidationError(_(
+                        "La devolución POS debe tener líneas nativas enlazadas y un total negativo."
+                    ))
+                if order.lines.filtered(lambda line: line.refunded_orderline_id and line.timbro_checkout_tip):
+                    raise ValidationError(_(
+                        "La propina voluntaria está fuera del contenido fiscal; sepárela y no la emita como E34."
+                    ))
+                order._timbro_validate_persisted_payment_methods()
+                continue
             if order.timbro_document_code not in ORDINARY_DOCUMENT_CODES:
                 raise ValidationError(_("La orden POS no tiene un tipo de comprobante ordinario válido."))
             if order.timbro_document_code in {"31", "45"} and not partner.vat:
@@ -702,6 +746,28 @@ class PosOrder(models.Model):
     def _prepare_invoice_vals(self):
         vals = super()._prepare_invoice_vals()
         if len(self) == 1 and self.config_id.timbro_enabled:
+            if self.is_refund:
+                original = self.refunded_order_id
+                if (
+                    not original or not original.account_move
+                    or original.account_move.timbro_operation_status not in {"accepted", "accepted_with_findings"}
+                ):
+                    raise ValidationError(_(
+                        "La nota E34 solo puede prepararse desde una devolución POS enlazada a una operación aceptada."
+                    ))
+                document_type = self.env["l10n_latam.document.type"].search([
+                    ("country_id.code", "=", "DO"), ("code", "=", "34"),
+                    ("internal_type", "=", "credit_note"),
+                ], limit=1)
+                if not document_type:
+                    raise ValidationError(_("No existe el tipo de documento dominicano E34 para la devolución."))
+                vals.update({
+                    "l10n_latam_document_type_id": document_type.id,
+                    "reversed_entry_id": original.account_move.id,
+                    "timbro_adjustment_correction": "cancel" if self.currency_id.is_zero(self.amount_total + original.amount_total) else "correct_amounts",
+                    "timbro_adjustment_reason": self.pos_reference or self.name,
+                })
+                return vals
             document_type = self.env["l10n_latam.document.type"].search([
                 ("country_id.code", "=", "DO"),
                 ("code", "=", self.timbro_document_code),

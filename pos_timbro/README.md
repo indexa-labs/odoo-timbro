@@ -14,10 +14,14 @@ not download an invoice PDF. The receipt and order list show commercial paid,
 fiscal pending, fiscal issued, or action required separately.
 
 This slice supports E31, E32, and E45 ordinary sales, plus the existing cash
-and payment-terminal tenders. Checkout refunds are server-owned and durable: a
-full or partial request links the original Payment and captured allocations to
-one Odoo credit note, retains provider and fiscal-note outcomes separately, and
-reuses the same idempotency key while recovering an uncertain request. It
+and payment-terminal tenders. Checkout refunds are server-owned and durable:
+staff use Odoo's native POS Return Products flow to create a paid `is_refund`
+order with linked refund lines. Its negative `out_refund` move supplies the
+exact items and taxes for an E34 note; no amount-based reversal or quantity
+proration is used. Coordination links the original Payment and captured
+allocations, retains provider and fiscal-note outcomes separately, and reuses
+stable idempotency keys while recovering an uncertain request. Voluntary-tip
+lines remain outside fiscal content and cannot be issued as E34. The slice
 deliberately excludes QR payments, restaurant/table behavior, purchasing, and
 provider-specific browser work.
 
