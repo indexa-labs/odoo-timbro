@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POS fiscal y Checkout con Timbro</title>
+  <style>
+    :root { --ink: #172033; --muted: #52627a; --blue: #2463eb; --mint: #dff7ee; --line: #dbe4f0; --paper: #f7faff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #fff; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 38px 28px 54px; }
+    .hero { display: grid; grid-template-columns: 108px 1fr; gap: 24px; align-items: center; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(135deg, #f7faff 0%, #eef5ff 100%); }
+    .hero img { width: 108px; height: 108px; border-radius: 25px; box-shadow: 0 12px 28px rgba(36, 99, 235, .18); }
+    h1, h2 { letter-spacing: -.02em; line-height: 1.18; }
+    h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 42px); }
+    h2 { margin: 36px 0 14px; font-size: 25px; }
+    p { margin: 0 0 14px; }
+    .lead { color: var(--muted); font-size: 18px; max-width: 700px; }
+    .badge { display: inline-block; margin-bottom: 14px; padding: 5px 10px; border-radius: 999px; color: #1748b0; background: #dce9ff; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .card h3 { margin: 0 0 8px; font-size: 17px; }
+    .card p { margin: 0; color: var(--muted); }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
+    .step { position: relative; padding: 20px 20px 20px 58px; border-radius: 14px; background: var(--paper); }
+    .step::before { position: absolute; top: 20px; left: 20px; width: 24px; height: 24px; border-radius: 50%; color: #fff; background: var(--blue); content: counter(step); counter-increment: step; font-weight: 700; line-height: 24px; text-align: center; }
+    .step h3 { margin: 0 0 6px; font-size: 16px; }
+    .step p { margin: 0; color: var(--muted); }
+    .notice { margin-top: 30px; padding: 20px 22px; border-left: 4px solid #20a36a; border-radius: 8px; background: var(--mint); }
+    .notice h2 { margin: 0 0 10px; font-size: 21px; }
+    .notice ul { margin: 0; padding-left: 20px; }
+    .fine { color: var(--muted); font-size: 13px; }
+    code { padding: 2px 5px; border-radius: 4px; background: #edf1f7; font-size: .92em; }
+    @media (max-width: 700px) { .hero, .grid, .steps { grid-template-columns: 1fr; } .hero { text-align: center; } .hero img { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <img src="icon.png" alt="Icono de Timbro POS">
+      <div>
+        <span class="badge">Odoo Community 19.0 · LGPL-3</span>
+        <h1>POS fiscal y Checkout con Timbro</h1>
+        <p class="lead">Añade un cierre fiscal explícito a las ventas POS de Odoo y, de forma opcional, reconcilia cobros de Checkout sin mezclar el estado comercial con la emisión fiscal.</p>
+      </div>
+    </section>
+
+    <h2>Una ruta clara para cada venta</h2>
+    <section class="grid" aria-label="Funciones principales">
+      <article class="card"><h3>Factura por venta pagada</h3><p>Crea una factura de Odoo y muestra por separado pago comercial, fiscal pendiente, emitido o requiere acción.</p></article>
+      <article class="card"><h3>Tipos dominicanos</h3><p>Permite E31, E32 y E45 con consumidor anónimo validado o comprador identificado antes de cobrar.</p></article>
+      <article class="card"><h3>Checkout opcional</h3><p>Reserva y reconcilia el cobro con una credencial de servidor; ningún secreto ni origen de API llega al navegador.</p></article>
+    </section>
+
+    <h2>Instalación rápida</h2>
+    <section class="steps" aria-label="Pasos de instalación">
+      <article class="step"><h3>Instala el conector</h3><p>Instala primero <code>l10n_do_timbro</code> y sus dependencias en Odoo Community 19.0.</p></article>
+      <article class="step"><h3>Instala el POS</h3><p>Copia <code>pos_timbro</code>, actualiza la lista de aplicaciones e instálalo desde Aplicaciones.</p></article>
+      <article class="step"><h3>Configura una posición</h3><p>Activa Fiscal Timbro, define consumidor anónimo y tipo inicial. Para Checkout, añade cuenta, método dedicado y variable de credencial.</p></article>
+    </section>
+
+    <section class="notice">
+      <h2>Alcance y evidencia</h2>
+      <ul>
+        <li>El paquete está orientado a Odoo Community 19.0. La próxima versión mayor es trabajo de desarrollo y no se anuncia como soporte publicado.</li>
+        <li>Las pruebas locales cubren contratos y restricciones del módulo; no prueban homologación DGII/TesteCF, calificación del proveedor, onboarding, adquirencia ni preparación para producción.</li>
+        <li>El cobro aprobado no equivale a emisión fiscal. Revisa la evidencia de Timbro y la configuración del entorno antes de cerrar procesos operativos.</li>
+      </ul>
+    </section>
+    <p class="fine" style="margin-top: 24px">Guía de instalación y configuración: <code>docs/marketplace-community-19.md</code></p>
+  </main>
+</body>
+</html>
