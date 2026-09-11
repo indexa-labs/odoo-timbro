@@ -140,7 +140,7 @@ def _currency(snapshot: dict) -> tuple[str, dict | None]:
         return "DOP", None
     if code not in FOREIGN_CURRENCIES:
         raise MappingError("currency_unsupported", f"Currency {code} is not supported by Source", "Use DOP or a configured Source foreign currency.")
-    rate = _positive_decimal(snapshot.get("exchange_rate"), 6, "exchange rate")
+    rate = _positive_decimal(snapshot.get("exchange_rate"), 4, "exchange rate")
     return "DOP", {"currency_code": code, "exchange_rate": rate}
 
 
