@@ -1,0 +1,476 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+
+"""Pure Odoo POS to Timbro Checkout request and projection mapping."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from decimal import Decimal, InvalidOperation
+
+
+class CheckoutMappingError(ValueError):
+    """A Checkout command or returned resource violates the connector contract."""
+
+    def __init__(self, code: str, message: str, action: str):
+        super().__init__(message)
+        self.code = code
+        self.action = action
+
+
+DOCUMENT_TYPES = {"31": "fiscal_credit", "32": "consumer", "45": "government"}
+CHECKOUT_TYPES = frozenset(DOCUMENT_TYPES.values())
+TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
+UNITS = {"unit", "kilogram", "litre", "metre", "piece"}
+PAYMENT_STATUSES = {
+    "requires_customer_action",
+    "processing",
+    "partially_authorized",
+    "authorized",
+    "capturing",
+    "releasing",
+    "partially_paid",
+    "verifying",
+    "succeeded",
+    "declined",
+    "canceled",
+    "expired",
+}
+MONEY_PATTERN = re.compile(r"^(0|[1-9][0-9]{0,15})(?:\.([0-9]{1,6}))?$")
+
+
+def _error(code: str, message: str, action: str) -> CheckoutMappingError:
+    return CheckoutMappingError(code, message, action)
+
+
+def _bounded_text(value, name: str, maximum: int) -> str:
+    text = str(value or "")
+    if text != text.strip() or not text or len(text) > maximum:
+        raise _error(
+            "checkout_text_invalid",
+            f"{name} must contain 1 to {maximum} characters without surrounding whitespace",
+            f"Correct {name} before preparing the payment link.",
+        )
+    return text
+
+
+def _decimal(value, name: str, places: int = 2, *, positive: bool = False) -> str:
+    raw = str(value)
+    match = MONEY_PATTERN.fullmatch(raw)
+    if not match:
+        raise _error(
+            "checkout_decimal_invalid",
+            f"{name} is not an unsigned decimal with at most six decimal places",
+            f"Recalculate {name} in Odoo and try again.",
+        )
+    try:
+        number = Decimal(raw)
+    except InvalidOperation as exc:
+        raise _error(
+            "checkout_decimal_invalid",
+            f"{name} is not a decimal",
+            f"Recalculate {name} in Odoo and try again.",
+        ) from exc
+    if positive and number <= 0:
+        raise _error(
+            "checkout_decimal_invalid",
+            f"{name} must be greater than zero",
+            f"Correct {name} before preparing the payment link.",
+        )
+    fraction = match.group(2) or ""
+    if len(fraction) > places:
+        raise _error(
+            "checkout_decimal_precision",
+            f"{name} has more than {places} decimal places",
+            f"Round {name} with the Odoo currency before preparing the payment link.",
+        )
+    return format(number.quantize(Decimal(1).scaleb(-places)), "f")
+
+
+def _quantity(value, name: str) -> str:
+    raw = _bounded_text(value, name, 32)
+    match = MONEY_PATTERN.fullmatch(raw)
+    if not match or Decimal(raw) <= 0:
+        raise _error(
+            "checkout_quantity_invalid",
+            f"{name} must be a positive decimal with at most six decimal places",
+            f"Correct {name} before preparing the payment link.",
+        )
+    return raw
+
+
+def _source(source: dict) -> dict:
+    if not isinstance(source, dict):
+        raise _error(
+            "checkout_source_invalid",
+            "The Checkout source identity is missing",
+            "Synchronize the POS order and prepare the payment link again.",
+        )
+    return {
+        "id": _bounded_text(source.get("id"), "source.id", 256),
+        "version": _bounded_text(source.get("version"), "source.version", 128),
+    }
+
+
+def _buyer(snapshot: dict) -> dict:
+    buyer = snapshot.get("buyer") or {"kind": "anonymous"}
+    if buyer.get("kind") == "anonymous":
+        return {"kind": "anonymous"}
+    if buyer.get("identity_kind") == "domestic":
+        tax_id = re.sub(r"[- ]", "", str(buyer.get("tax_id") or ""))
+        if not re.fullmatch(r"[0-9]{9}(?:[0-9]{2})?", tax_id):
+            raise _error(
+                "checkout_buyer_invalid",
+                "The domestic buyer does not have a valid RNC or cedula",
+                "Correct the customer's fiscal identity or let the payer select it in Checkout.",
+            )
+        return {"identityKind": "domestic", "taxId": tax_id}
+    if buyer.get("identity_kind") == "foreign":
+        result = {
+            "identityKind": "foreign",
+            "foreignId": _bounded_text(buyer.get("foreign_id"), "buyer foreign ID", 20),
+            "legalName": _bounded_text(buyer.get("legal_name"), "buyer legal name", 256),
+        }
+        for source_key, target_key, maximum in (
+            ("address", "address", 100),
+            ("contact_name", "contactName", 80),
+            ("email", "email", 80),
+        ):
+            if buyer.get(source_key):
+                result[target_key] = _bounded_text(
+                    buyer[source_key], f"buyer {source_key.replace('_', ' ')}", maximum
+                )
+        return result
+    raise _error(
+        "checkout_buyer_invalid",
+        "The initial Checkout buyer kind is unsupported",
+        "Use an anonymous, domestic, or foreign buyer.",
+    )
+
+
+def _product(value: dict | None) -> dict | None:
+    if not value:
+        return None
+    result = {"id": _bounded_text(value.get("id"), "product ID", 128)}
+    for source_key, target_key, maximum in (
+        ("sku", "sku", 128),
+        ("name", "name", 256),
+        ("description", "description", 500),
+        ("image_url", "imageUrl", 2048),
+    ):
+        if value.get(source_key):
+            result[target_key] = _bounded_text(
+                value[source_key], f"product {source_key.replace('_', ' ')}", maximum
+            )
+    image_url = result.get("imageUrl")
+    if image_url and not image_url.startswith("https://"):
+        raise _error(
+            "checkout_product_image_invalid",
+            "A Checkout product image must use an explicit public HTTPS URL",
+            "Publish the image through an approved HTTPS origin or leave the image URL empty.",
+        )
+    return result
+
+
+def _item(value: dict) -> dict:
+    tax_kind = value.get("tax_kind")
+    if tax_kind not in TAX_TREATMENTS:
+        raise _error(
+            "checkout_tax_treatment_invalid",
+            "A POS item is missing its explicit Timbro tax treatment",
+            "Classify the Odoo tax before preparing the payment link.",
+        )
+    unit = value.get("unit") or "unit"
+    if unit not in UNITS:
+        raise _error(
+            "checkout_unit_invalid",
+            f"Checkout does not support the {unit!r} unit",
+            "Map the Odoo unit to a supported Checkout presentation unit.",
+        )
+    item = {
+        "id": _bounded_text(value.get("id"), "sale item ID", 128),
+        "description": _bounded_text(value.get("description"), "sale item description", 80),
+        "quantity": _quantity(value.get("quantity"), "sale item quantity"),
+        "unit": unit,
+        "unitPrice": _decimal(value.get("unit_price"), "sale item unit price", places=6),
+        "kind": value.get("item_kind") or "good",
+        "tax": {"kind": tax_kind, "included": bool(value.get("tax_included", True))},
+    }
+    if item["kind"] not in {"good", "service"}:
+        raise _error(
+            "checkout_item_kind_invalid",
+            "A Checkout item must be a good or service",
+            "Classify the Odoo product before preparing the payment link.",
+        )
+    product = _product(value.get("product"))
+    if product:
+        item["product"] = product
+    if value.get("legal_tip"):
+        if tax_kind == "non_billable":
+            raise _error(
+                "checkout_legal_tip_invalid",
+                "A non-billable item cannot be eligible for legal tip",
+                "Correct the item's tax or legal-tip configuration.",
+            )
+        item["legalTip"] = {"applied": True}
+    if value.get("group"):
+        item["group"] = _bounded_text(value["group"], "sale item group", 64)
+    return item
+
+
+def canonical_sale_sha256(sale: dict) -> str:
+    encoded = json.dumps(sale, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def build_checkout_payment_request(
+    snapshot: dict,
+    *,
+    merchant_account_id: str | None = None,
+    allow_splits: bool = True,
+    allow_tips: bool = True,
+) -> dict:
+    """Build one immutable Checkout payment from a reserved POS check snapshot."""
+    source = _source(snapshot.get("source"))
+    currency = _bounded_text(snapshot.get("currency"), "sale currency", 3)
+    if not re.fullmatch(r"[A-Z]{3}", currency):
+        raise _error(
+            "checkout_currency_invalid",
+            "The Checkout currency is not an ISO 4217 alphabetic code",
+            "Correct the POS currency before preparing the payment link.",
+        )
+    items = [_item(item) for item in snapshot.get("items") or []]
+    if not items:
+        raise _error(
+            "checkout_sale_empty",
+            "A Checkout payment needs at least one sale item",
+            "Add a product to the check before preparing the payment link.",
+        )
+    totals = snapshot.get("totals") or {}
+    non_billable = _decimal(totals.get("non_billable", "0"), "non-billable total")
+    if Decimal(non_billable) != 0:
+        raise _error(
+            "checkout_non_billable_unsupported",
+            "Checkout cannot yet collect a non-zero non-billable POS amount without changing fiscal totals",
+            "Classify the item correctly or collect it after the Checkout payable-total contract is enabled.",
+        )
+    sale = {
+        "kind": "itemized",
+        "reference": _bounded_text(snapshot.get("reference"), "sale reference", 128),
+        "currency": currency,
+        "items": items,
+        "totals": {
+            "net": _decimal(totals.get("net"), "sale net total"),
+            "tax": _decimal(totals.get("tax"), "sale tax total"),
+            "legalTip": _decimal(totals.get("legal_tip", "0"), "sale legal-tip total"),
+            "total": _decimal(totals.get("total"), "sale total", positive=True),
+        },
+    }
+    code = str(snapshot.get("document_type") or "32")
+    document_type = DOCUMENT_TYPES.get(code)
+    if document_type is None:
+        raise _error(
+            "checkout_document_type_invalid",
+            f"E{code} is not available in the payer Checkout flow",
+            "Use E31, E32, or E45 for Checkout, or collect with an Odoo tender.",
+        )
+    invoicing = {
+        "type": document_type,
+        "mode": "externally_coordinated",
+        "buyer": _buyer(snapshot),
+        "allowedTypes": sorted(CHECKOUT_TYPES),
+        "isTypeLocked": False,
+        "isBuyerLocked": False,
+    }
+    if document_type == "government" and snapshot.get("government_authority_reference"):
+        invoicing["governmentEligibility"] = {
+            "entityKind": snapshot.get("government_entity_kind") or "central_government",
+            "authorityReference": _bounded_text(
+                snapshot["government_authority_reference"], "government authority reference", 128
+            ),
+        }
+    request = {
+        "source": source,
+        "sale": sale,
+        "invoicing": invoicing,
+        "serviceLabel": _bounded_text(snapshot.get("service_label"), "service label", 24),
+        "checkoutDisplay": {"mode": "itemized"},
+        "checkoutPreferences": {"splits": bool(allow_splits), "tips": bool(allow_tips)},
+    }
+    if merchant_account_id:
+        request["merchantAccountId"] = _bounded_text(
+            merchant_account_id, "Checkout merchant account ID", 128
+        )
+    return request
+
+
+def _money(value, name: str, currency: str, *, required: bool = True) -> dict | None:
+    if value is None and not required:
+        return None
+    if not isinstance(value, dict):
+        raise _error(
+            "checkout_payment_projection_invalid",
+            f"The Payment is missing {name}",
+            "Retrieve the authoritative Payment again before updating Odoo.",
+        )
+    minor_units = value.get("minorUnits")
+    if value.get("currency") != currency or not isinstance(minor_units, int) or minor_units < 0:
+        raise _error(
+            "checkout_payment_projection_invalid",
+            f"The Payment returned an invalid {name}",
+            "Keep the check locked and reconcile the Payment in Timbro.",
+        )
+    return {"currency": currency, "minorUnits": minor_units}
+
+
+def normalize_checkout_payment(
+    payment: dict,
+    *,
+    expected_source: dict,
+    expected_sale_sha256: str,
+    expected_currency: str,
+    expected_amount_minor_units: int,
+) -> dict:
+    """Validate an authoritative merchant Payment before applying it to Odoo."""
+    if not isinstance(payment, dict) or payment.get("object") != "payment":
+        raise _error(
+            "checkout_payment_projection_invalid",
+            "Checkout did not return a Payment resource",
+            "Keep the check locked and retrieve the Payment again.",
+        )
+    payment_id = _bounded_text(payment.get("id"), "Payment ID", 128)
+    status = payment.get("status")
+    if status not in PAYMENT_STATUSES:
+        raise _error(
+            "checkout_payment_status_unknown",
+            "Checkout returned an unknown Payment status",
+            "Update the connector before applying this Payment to Odoo.",
+        )
+    if _source(payment.get("source")) != _source(expected_source):
+        raise _error(
+            "checkout_payment_source_conflict",
+            "The Payment belongs to a different POS source snapshot",
+            "Keep the check locked and reconcile the Payment identity.",
+        )
+    sale = payment.get("sale")
+    if not isinstance(sale, dict) or canonical_sale_sha256(sale) != expected_sale_sha256:
+        raise _error(
+            "checkout_payment_sale_conflict",
+            "The Payment sale does not match the reserved POS check",
+            "Keep the check locked and reconcile the immutable sale snapshot.",
+        )
+    amount = _money(payment.get("amount"), "payment amount", expected_currency)
+    if amount["minorUnits"] != expected_amount_minor_units:
+        raise _error(
+            "checkout_payment_amount_conflict",
+            "The Payment amount does not match the reserved POS check",
+            "Keep the check locked and reconcile the Payment amount.",
+        )
+    voluntary_tip = _money(
+        payment.get("voluntaryTip"), "voluntary tip", expected_currency, required=False
+    ) or {"currency": expected_currency, "minorUnits": 0}
+    total_amount = _money(payment.get("totalAmount"), "total captured amount", expected_currency)
+    if total_amount["minorUnits"] != amount["minorUnits"] + voluntary_tip["minorUnits"]:
+        raise _error(
+            "checkout_payment_total_conflict",
+            "The Payment total does not equal the sale amount plus voluntary tip",
+            "Keep the check locked and reconcile the Payment totals.",
+        )
+    next_action = payment.get("nextAction")
+    checkout_url = None
+    if isinstance(next_action, dict) and next_action.get("type") == "redirect":
+        checkout_url = next_action.get("url")
+        if checkout_url is not None and not str(checkout_url).startswith("https://"):
+            raise _error(
+                "checkout_url_invalid",
+                "Checkout returned a non-HTTPS payer URL",
+                "Keep the check locked and inspect the configured Checkout origin.",
+            )
+
+    allocations = []
+    captured = payment.get("capturedPayment")
+    if status == "succeeded":
+        raw_allocations = captured.get("allocations") if isinstance(captured, dict) else None
+        if not isinstance(raw_allocations, list) or not raw_allocations:
+            raise _error(
+                "checkout_allocations_missing",
+                "A succeeded Payment has no captured allocations",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+        seen = set()
+        for raw in raw_allocations:
+            allocation_id = _bounded_text(raw.get("id"), "captured allocation ID", 128)
+            if allocation_id in seen:
+                raise _error(
+                    "checkout_allocation_duplicate",
+                    "Checkout returned the same captured allocation more than once",
+                    "Keep the check locked and reconcile the Payment in Timbro.",
+                )
+            seen.add(allocation_id)
+            allocation_amount = _money(
+                raw.get("amount"), "captured allocation amount", expected_currency
+            )
+            if allocation_amount["minorUnits"] <= 0:
+                raise _error(
+                    "checkout_allocation_invalid",
+                    "A captured allocation must be greater than zero",
+                    "Keep the check locked and reconcile the Payment in Timbro.",
+                )
+            allocations.append(
+                {
+                    "id": allocation_id,
+                    "amount": allocation_amount,
+                    "paymentMethodSummary": raw.get("paymentMethodSummary"),
+                }
+            )
+        if sum(item["amount"]["minorUnits"] for item in allocations) != total_amount["minorUnits"]:
+            raise _error(
+                "checkout_allocation_total_conflict",
+                "Captured allocations do not equal the Payment total",
+                "Keep the check locked and reconcile the Payment in Timbro.",
+            )
+
+    fiscal_document = payment.get("fiscalDocument")
+    fiscal_recipient = None
+    if status == "succeeded":
+        if not isinstance(fiscal_document, dict) or fiscal_document.get("issuanceMode") != "externally_coordinated":
+            raise _error(
+                "checkout_fiscal_recipient_missing",
+                "The succeeded Payment has no externally coordinated fiscal selection",
+                "Keep the check locked and reconcile the payer's fiscal selection.",
+            )
+        kind = fiscal_document.get("kind")
+        if kind not in CHECKOUT_TYPES:
+            raise _error(
+                "checkout_fiscal_recipient_invalid",
+                "Checkout returned an unsupported fiscal document type",
+                "Keep the check locked and inspect the payer's fiscal selection.",
+            )
+        fiscal_recipient = {
+            "revision": fiscal_document.get("revision"),
+            "type": kind,
+            "buyer": fiscal_document.get("buyer"),
+            "governmentEligibility": fiscal_document.get("governmentEligibility"),
+            "delivery": fiscal_document.get("delivery"),
+            "status": fiscal_document.get("status"),
+        }
+        if not isinstance(fiscal_recipient["revision"], int) or fiscal_recipient["revision"] < 1:
+            raise _error(
+                "checkout_fiscal_recipient_invalid",
+                "Checkout returned an invalid fiscal selection revision",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+
+    return {
+        "id": payment_id,
+        "status": status,
+        "checkoutUrl": checkout_url,
+        "amount": amount,
+        "voluntaryTip": voluntary_tip,
+        "totalAmount": total_amount,
+        "allocations": allocations,
+        "fiscalRecipient": fiscal_recipient,
+        "releaseConfirmed": status == "canceled",
+    }
