@@ -5,6 +5,9 @@
 
 
 def migrate(cr, version):
+    cr.execute("SELECT to_regclass('pos_timbro_checkout_refund')")
+    if cr.fetchone()[0] is None:
+        return
     cr.execute(
         """ALTER TABLE pos_timbro_checkout_refund
              DROP COLUMN IF EXISTS allocation_id"""
