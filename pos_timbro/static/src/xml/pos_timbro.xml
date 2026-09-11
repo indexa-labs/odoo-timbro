@@ -2,6 +2,13 @@
 <templates id="template" xml:space="preserve">
     <t t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
         <xpath expr="//SelectPartnerButton" position="after">
+            <button t-if="pos.config.timbro_checkout_enabled and !props.showRemainingButtons"
+                    class="btn btn-primary btn-lg border-0 text-truncate"
+                    t-on-click="clickTimbroCheckout">
+                <i class="fa fa-qrcode me-1" aria-hidden="true"/>
+                <t t-if="currentOrder.timbro_checkout_url">Ver QR</t>
+                <t t-else="">Pagar con Timbro</t>
+            </button>
             <button t-if="pos.config.timbro_enabled and !props.showRemainingButtons"
                     class="btn btn-secondary btn-lg border-0 text-truncate"
                     t-on-click="clickTimbroDocument">
@@ -10,6 +17,13 @@
             </button>
         </xpath>
         <xpath expr="//div[contains(@class, 'control-buttons-modal')]" position="inside">
+            <button t-if="this.pos.config.timbro_checkout_enabled"
+                    t-att-class="buttonClass"
+                    t-on-click="clickTimbroCheckout">
+                <i class="fa fa-qrcode me-1" aria-hidden="true"/>
+                <t t-if="currentOrder.timbro_checkout_url">Ver pago Timbro</t>
+                <t t-else="">Pagar con Timbro</t>
+            </button>
             <button t-if="this.pos.config.timbro_enabled" t-att-class="buttonClass" t-on-click="clickTimbroDocument">
                 <i class="fa fa-file-text-o me-1" aria-hidden="true"/>
                 <t>Tipo fiscal</t>
@@ -18,6 +32,15 @@
     </t>
     <t t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
         <xpath expr="//div[contains(@class, 'before-footer')]" position="inside">
+            <div t-if="order.timbro_checkout_url and !order.finalized"
+                 class="pt-3 text-center timbro-checkout-payment">
+                <div class="fw-bold">Escanea para pagar esta cuenta</div>
+                <img t-att-src="timbroCheckoutQrCode"
+                     class="m-2"
+                     style="width: 12rem; height: 12rem"
+                     alt="Código QR para pagar esta cuenta con Timbro"/>
+                <div class="text-muted">La cuenta queda reservada hasta confirmar el pago o la cancelación</div>
+            </div>
             <div t-if="order.config.timbro_enabled" class="pt-2 text-start">
                 <strong>Estado fiscal: </strong>
                 <t t-if="order.timbro_fiscal_state === 'fiscal_issued'">Emitido</t>

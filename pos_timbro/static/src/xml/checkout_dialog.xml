@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="pos_timbro.CheckoutDialog">
+        <Dialog title.translate="Pagar con Timbro" size="'md'">
+            <div class="d-flex flex-column align-items-center gap-3 text-center">
+                <img t-if="qrCode"
+                     t-att-src="qrCode"
+                     class="mw-100"
+                     style="width: 18rem; height: 18rem"
+                     alt="Código QR para pagar esta cuenta con Timbro"/>
+                <div t-else="" class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Preparando enlace de pago</span>
+                </div>
+                <div class="fw-bold" t-esc="state.projection.message || 'Pago reservado'"/>
+                <div class="text-muted">
+                    Esta cuenta permanece bloqueada mientras Timbro confirma el pago o su cancelación
+                </div>
+                <div t-if="state.error" class="alert alert-danger w-100 mb-0" role="alert" t-esc="state.error"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary btn-lg"
+                        t-att-disabled="!canPrint"
+                        t-on-click="printBill">
+                    <i class="fa fa-print me-1" aria-hidden="true"/>
+                    Imprimir cuenta
+                </button>
+                <button class="btn btn-secondary btn-lg"
+                        t-att-disabled="!canRefresh"
+                        t-on-click="refresh">
+                    <i class="fa fa-refresh me-1" aria-hidden="true"/>
+                    Actualizar
+                </button>
+                <button t-if="state.projection.canCancel"
+                        class="btn btn-outline-danger btn-lg"
+                        t-att-disabled="!canCancel"
+                        t-on-click="cancelPayment">
+                    Cancelar enlace
+                </button>
+                <button class="btn btn-secondary btn-lg" t-on-click="props.close">Cerrar</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

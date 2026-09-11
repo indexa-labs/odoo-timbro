@@ -16,7 +16,9 @@
     ],
     "assets": {
         "point_of_sale._assets_pos": [
+            "pos_timbro/static/src/js/checkout_dialog.js",
             "pos_timbro/static/src/js/pos_timbro.js",
+            "pos_timbro/static/src/xml/checkout_dialog.xml",
             "pos_timbro/static/src/xml/pos_timbro.xml",
         ],
     },
