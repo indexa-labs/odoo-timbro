@@ -7,6 +7,9 @@ from odoo.exceptions import UserError, ValidationError
 from .pos_config import ORDINARY_DOCUMENT_CODES
 
 
+E32_ANONYMOUS_MAX_TOTAL = 250000
+
+
 class PosOrder(models.Model):
     _inherit = "pos.order"
 
@@ -66,14 +69,15 @@ class PosOrder(models.Model):
             }:
                 order.timbro_fiscal_state = "fiscal_issued"
             elif order.account_move.timbro_operation_status in {
-                "rejected", "authority_rejected", "intervention_required", "outcome_unknown", "blocked"
+                "rejected", "authority_rejected", "intervention_required", "blocked"
             }:
                 order.timbro_fiscal_state = "action_required"
             else:
                 order.timbro_fiscal_state = "fiscal_pending"
 
     @api.model
-    def _timbro_payment_values(self, order):
+    def _timbro_payment_values(self, order, session, config):
+        allowed_methods = session.payment_method_ids & config.payment_method_ids
         for command in order.get("payment_ids", []):
             if len(command) < 3 or command[0] not in (0, 1):
                 continue
@@ -81,6 +85,10 @@ class PosOrder(models.Model):
             payment_method = self.env["pos.payment.method"].browse(payment_method_id).exists()
             if not payment_method:
                 raise ValidationError(_("El método de pago de la orden POS no existe."))
+            if payment_method.company_id != config.company_id or payment_method not in allowed_methods:
+                raise ValidationError(_(
+                    "El método de pago no pertenece a la sesión y configuración POS autoritativas."
+                ))
             if payment_method.type == "cash":
                 continue
             if payment_method.type == "bank" and payment_method.payment_method_type == "terminal":
@@ -92,15 +100,25 @@ class PosOrder(models.Model):
             ))
 
     @api.model
+    def _timbro_authoritative_session(self, order):
+        session = self.env["pos.session"].browse(order.get("session_id") or 0).exists()
+        if not session:
+            raise ValidationError(_("La sesión POS de la orden no existe."))
+        client_config_id = order.get("config_id")
+        if client_config_id and int(client_config_id) != session.config_id.id:
+            raise ValidationError(_("La configuración POS enviada no coincide con la sesión POS."))
+        client_company_id = order.get("company_id")
+        if client_company_id and int(client_company_id) != session.company_id.id:
+            raise ValidationError(_("La empresa enviada no coincide con la sesión POS."))
+        return session, session.config_id
+
+    @api.model
     def _timbro_prepare_order(self, order):
-        config = self.env["pos.config"].browse(order.get("config_id") or 0)
-        if not config.exists() and order.get("session_id"):
-            config = self.env["pos.session"].browse(order["session_id"]).config_id
+        session, config = self._timbro_authoritative_session(order)
+        order["company_id"] = session.company_id.id
         if not config.timbro_enabled:
             return order
-        if config.company_id != self.env.company and config.company_id not in self.env.companies:
-            raise UserError(_("La configuración POS de Timbro pertenece a otra empresa."))
-        self._timbro_payment_values(order)
+        self._timbro_payment_values(order, session, config)
         if not config.timbro_anonymous_partner_id:
             raise ValidationError(_("Configure el consumidor final anónimo antes de usar este POS."))
         partner_id = order.get("partner_id") or config.timbro_anonymous_partner_id.id
@@ -123,10 +141,78 @@ class PosOrder(models.Model):
         order["to_invoice"] = True
         return order
 
+    def _timbro_validate_persisted_payment_methods(self):
+        for order in self:
+            session = order.session_id
+            allowed_methods = session.payment_method_ids & order.config_id.payment_method_ids
+            for payment in order.payment_ids:
+                method = payment.payment_method_id
+                if method.company_id != order.company_id or method not in allowed_methods:
+                    raise ValidationError(_(
+                        "El método de pago persistido no pertenece a la sesión y configuración POS autoritativas."
+                    ))
+                if method.type != "cash" and not (
+                    method.type == "bank" and method.payment_method_type == "terminal"
+                ):
+                    raise UserError(_(
+                        "Timbro POS solo admite efectivo y terminales de pago."
+                    ))
+
+    def _timbro_validate_persisted_order(self):
+        for order in self.filtered(lambda record: record.config_id.timbro_enabled):
+            order._compute_prices()
+            if not order._is_pos_order_paid():
+                raise UserError(_("La orden POS no está totalmente pagada después de recalcular sus totales."))
+            config = order.config_id
+            partner = order.partner_id
+            if not partner or (partner.company_id and partner.company_id != order.company_id):
+                raise ValidationError(_("La orden POS no tiene un comprador válido para su empresa."))
+            if not config.timbro_anonymous_partner_id or config.timbro_anonymous_partner_id.vat:
+                raise ValidationError(_(
+                    "El consumidor final anónimo debe existir y permanecer sin identificador fiscal."
+                ))
+            if order.timbro_document_code not in ORDINARY_DOCUMENT_CODES:
+                raise ValidationError(_("La orden POS no tiene un tipo de comprobante ordinario válido."))
+            if order.timbro_document_code in {"31", "45"} and not partner.vat:
+                raise ValidationError(_(
+                    "El tipo E%(code)s requiere un comprador identificado.",
+                    code=order.timbro_document_code,
+                ))
+            if (
+                order.timbro_document_code == "32"
+                and not partner.vat
+                and order.currency_id.compare_amounts(order.amount_total, E32_ANONYMOUS_MAX_TOTAL) > 0
+            ):
+                raise ValidationError(_(
+                    "Una factura E32 superior a %(amount)s requiere RNC o cédula del comprador.",
+                    amount=E32_ANONYMOUS_MAX_TOTAL,
+                ))
+            if order.timbro_document_code == "45" and not order.timbro_government_authority_reference:
+                raise ValidationError(_(
+                    "El tipo E45 requiere la referencia de autoridad gubernamental."
+                ))
+            order._timbro_validate_persisted_payment_methods()
+
+    def write(self, vals):
+        fiscal_identity_fields = {
+            "partner_id", "fiscal_position_id", "to_invoice", "timbro_document_code",
+            "timbro_government_entity_kind", "timbro_government_authority_reference",
+        }
+        if fiscal_identity_fields.intersection(vals):
+            locked = self.filtered(lambda record: record.state != "draft")
+            if locked:
+                raise UserError(_("Los datos fiscales de una orden POS pagada no se pueden modificar."))
+        return super().write(vals)
+
     @api.model
     def _process_order(self, order, existing_order):
         order = self._timbro_prepare_order(order)
         return super()._process_order(order, existing_order)
+
+    def action_pos_order_paid(self):
+        self._timbro_validate_persisted_order()
+        result = super().action_pos_order_paid()
+        return result
 
     def _prepare_invoice_vals(self):
         vals = super()._prepare_invoice_vals()
@@ -153,10 +239,6 @@ class PosOrder(models.Model):
         context = super()._get_invoice_post_context()
         # Timbro owns the durable fiscal artifacts. POS must leave PDF delivery
         # to the connector/outbox and never download it from the payment callback.
-        context["generate_pdf"] = False
+        if self and all(self.mapped("config_id.timbro_enabled")):
+            context["generate_pdf"] = False
         return context
-
-    def _generate_pos_order_invoice(self):
-        if self.account_move:
-            return self.account_move
-        return super()._generate_pos_order_invoice()

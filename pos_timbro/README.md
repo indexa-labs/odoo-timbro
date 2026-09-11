@@ -22,6 +22,9 @@ RNC or other `vat` value, and be configured before the POS is enabled. A buyer
 selected with the ordinary Odoo partner selector may carry its own fiscal
 identity. The adapter never invents a taxpayer identifier.
 
+Anonymous E32 sales are limited to DOP 250,000; above that amount the cashier
+must select an identified buyer with an RNC or cédula before payment.
+
 ## Evidence boundary
 
 The module tests are deterministic local Community Odoo tests. They prove model

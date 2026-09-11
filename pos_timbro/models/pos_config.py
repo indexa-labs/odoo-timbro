@@ -38,8 +38,6 @@ class PosConfig(models.Model):
         for config in self.filtered("timbro_enabled"):
             if config.company_id.country_id.code != "DO":
                 raise ValidationError(_("Timbro POS solo puede activarse para una empresa de República Dominicana."))
-            if config.module_pos_restaurant:
-                raise ValidationError(_("Timbro POS no está disponible para configuraciones de restaurante en este alcance."))
             partner = config.timbro_anonymous_partner_id
             if not partner:
                 raise ValidationError(_("Configure el consumidor final anónimo antes de activar Timbro."))
