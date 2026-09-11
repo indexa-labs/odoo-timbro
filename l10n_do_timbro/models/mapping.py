@@ -122,7 +122,7 @@ def _buyer(snapshot: dict, *, required: bool = False) -> dict:
     if kind not in {None, "domestic"}:
         raise MappingError("buyer_identity_invalid", "The buyer identity kind is unsupported", "Choose anonymous, domestic, or foreign buyer identity.")
     result = {"identity_kind": "domestic", "buyer": {"tax_id": _tax_id(buyer.get("tax_id") or snapshot.get("buyer_tax_id"), "buyer tax ID"), "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "buyer legal name", 150)}}
-    for key, maximum in (("contact_name", 150), ("email", 254), ("address", 100), ("municipality_code", 6), ("province_code", 6), ("purchase_order_number", 20), ("internal_code", 60)):
+    for key, maximum in (("contact_name", 80), ("email", 80), ("address", 100), ("municipality_code", 6), ("province_code", 6), ("purchase_order_number", 20), ("internal_code", 20)):
         value = buyer.get(key) or snapshot.get(f"buyer_{key}")
         if value not in (None, False) and str(value).strip():
             result["buyer"][key] = _text(value, f"buyer {key}", maximum)
@@ -288,12 +288,12 @@ def _purchase_snapshot(snapshot: dict) -> dict:
     result["supplier"] = {
         "identity_number": _tax_id(supplier.get("identity_number") or snapshot.get("supplier_tax_id"), "supplier identity number"),
         "legal_name": _text(supplier.get("legal_name") or snapshot.get("supplier_legal_name"), "supplier legal name", 150),
-        "contact_name": _text(supplier.get("contact_name") or snapshot.get("supplier_contact_name"), "supplier contact name", 150),
-        "email": _text(supplier.get("email") or snapshot.get("supplier_email"), "supplier email", 254),
+        "contact_name": _text(supplier.get("contact_name") or snapshot.get("supplier_contact_name"), "supplier contact name", 80),
+        "email": _text(supplier.get("email") or snapshot.get("supplier_email"), "supplier email", 80),
         "address": _text(supplier.get("address") or snapshot.get("supplier_address"), "supplier address", 100),
         "municipality_code": _text(supplier.get("municipality_code") or snapshot.get("supplier_municipality_code"), "supplier municipality code", 6),
         "province_code": _text(supplier.get("province_code") or snapshot.get("supplier_province_code"), "supplier province code", 6),
-        "internal_code": _text(supplier.get("internal_code") or snapshot.get("supplier_internal_code"), "supplier internal code", 60),
+        "internal_code": _text(supplier.get("internal_code") or snapshot.get("supplier_internal_code"), "supplier internal code", 20),
     }
     result["payment_type"] = _payment_type(snapshot)
     allocations = _allocations(snapshot)

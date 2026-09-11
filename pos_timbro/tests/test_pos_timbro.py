@@ -70,6 +70,9 @@ class PosTimbroTests(CommonPosTest):
             "email": "pos@example.com",
             "website": "https://pos.example",
         })
+        cls.env["ir.config_parameter"].sudo().set_param(
+            "l10n_do_timbro.installation_id", "odoo-test-installation"
+        )
         cls.e2e_cash_journal = cls.company_data["default_journal_cash"].copy(default={
             "name": "Timbro POS Cash",
             "code": "TCSH",
@@ -262,6 +265,7 @@ class PosTimbroTests(CommonPosTest):
         snapshot = order._timbro_checkout_snapshot("checkout-opaque-version")
 
         self.assertEqual(snapshot["source"]["version"], "checkout-opaque-version")
+        self.assertIn("odoo-test-installation", snapshot["source"]["id"])
         self.assertIn("company:%s" % self.company.id, snapshot["source"]["id"])
         self.assertIn(order.uuid, snapshot["source"]["id"])
         self.assertNotIn(fields.Datetime.to_string(order.write_date), snapshot["source"]["version"])
@@ -280,6 +284,16 @@ class PosTimbroTests(CommonPosTest):
             "non_billable": "0.00",
             "total": "106.20",
         })
+
+    def test_checkout_snapshot_requires_connector_installation_identity(self):
+        order, _line = self._draft_checkout_order()
+        parameters = self.env["ir.config_parameter"].sudo()
+        parameters.search([
+            ("key", "=", "l10n_do_timbro.installation_id")
+        ]).unlink()
+
+        with self.assertRaisesRegex(UserError, "Connect this Odoo installation"):
+            order._timbro_checkout_snapshot("checkout-after-neutralization")
 
     def test_checkout_reservation_rejects_an_existing_odoo_tender(self):
         order, _line = self._draft_checkout_order()

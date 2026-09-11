@@ -322,11 +322,9 @@ class PosOrder(models.Model):
             raise UserError(_(
                 "El detalle fiscal de Checkout no coincide con el total calculado por Odoo. Revise impuestos y redondeo."
             ))
-        database_uuid = self.env["ir.config_parameter"].sudo().get_param("database.uuid")
-        if not database_uuid:
-            raise UserError(_("Odoo no tiene una identidad de instalación para crear el pago Checkout."))
+        installation_id = self.company_id._timbro_installation_identity()
         source = {
-            "id": f"odoo:{database_uuid}:company:{self.company_id.id}:pos.order:{self.uuid or self.id}",
+            "id": f"odoo:{installation_id}:company:{self.company_id.id}:pos.order:{self.uuid or self.id}",
             "version": source_version,
         }
         buyer = {"kind": "anonymous"}

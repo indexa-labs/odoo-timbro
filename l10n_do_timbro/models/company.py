@@ -131,6 +131,30 @@ class ResCompany(models.Model):
         string="Timbro default income type", default="01", required=True, copy=False,
     )
 
+    def _timbro_installation_identity(self):
+        """Return the connector-owned identity used by outbound source records.
+
+        Odoo's ``database.uuid`` survives a database copy. Timbro's
+        installation identity is deliberately removed by ``neutralize.sql``
+        and recreated only by the connection journey, so a restored copy
+        cannot silently reuse the original installation's Checkout source
+        coordinates.
+        """
+        self.ensure_one()
+        installation_id = (
+            self.env["ir.config_parameter"]
+            .sudo()
+            .get_param("l10n_do_timbro.installation_id")
+        )
+        if not installation_id:
+            raise UserError(
+                _(
+                    "Connect this Odoo installation to Timbro before creating "
+                    "Checkout payments"
+                )
+            )
+        return installation_id
+
     def write(self, values):
         values = dict(values)
         previous_source_connections = {
