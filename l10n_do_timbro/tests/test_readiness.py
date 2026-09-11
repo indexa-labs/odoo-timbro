@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch
 
 from odoo import Command
@@ -9,6 +10,10 @@ from ..models.readiness_projection import DOCUMENT_TYPES
 
 SOURCE_ID = "11111111-1111-4111-8111-111111111111"
 ISSUER_ID = "22222222-2222-4222-8222-222222222222"
+SOURCE_TEST_CREDENTIAL = (
+    "tmb_sandbox_MDEyMzQ1Njc4OWFiY2RlZg."
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
+)
 
 
 def numbering_readiness(*, ready=("32",)):
@@ -66,7 +71,10 @@ class TimbroReadinessTests(TransactionCase):
             "vat": "131793916",
             "timbro_origin": "https://api.timbro.dev",
             "timbro_environment": "sandbox",
+            "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
         })
+        cls._previous_test_credential = os.environ.get("TIMBRO_TEST_SOURCE_CREDENTIAL")
+        os.environ["TIMBRO_TEST_SOURCE_CREDENTIAL"] = SOURCE_TEST_CREDENTIAL
         cls.user = cls.env["res.users"].with_context(no_reset_password=True).create({
             "name": "Timbro readiness reader",
             "login": "timbro-readiness-reader",
@@ -74,6 +82,14 @@ class TimbroReadinessTests(TransactionCase):
             "company_ids": [Command.set(cls.company.ids)],
             "group_ids": [Command.set([cls.env.ref("l10n_do_timbro.group_timbro_manager").id])],
         })
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._previous_test_credential is None:
+            os.environ.pop("TIMBRO_TEST_SOURCE_CREDENTIAL", None)
+        else:
+            os.environ["TIMBRO_TEST_SOURCE_CREDENTIAL"] = cls._previous_test_credential
+        super().tearDownClass()
 
     def _connect(self):
         self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({

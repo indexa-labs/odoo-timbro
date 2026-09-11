@@ -22,6 +22,15 @@ def _digest_segment(secret_segment: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
+def _canonical_segment(segment: str, byte_length: int) -> bool:
+    try:
+        decoded = base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4))
+    except (TypeError, ValueError):
+        return False
+    encoded = base64.urlsafe_b64encode(decoded).rstrip(b"=").decode("ascii")
+    return len(decoded) == byte_length and encoded == segment
+
+
 def credential_proof(credential: str, environment: str) -> tuple[str, str]:
     if not isinstance(credential, str):
         raise SourceCredentialError("The deployment credential has an invalid format")
@@ -29,6 +38,8 @@ def credential_proof(credential: str, environment: str) -> tuple[str, str]:
     if not match:
         raise SourceCredentialError("The deployment credential has an invalid format")
     credential_environment, key_id, secret_segment = match.groups()
+    if not _canonical_segment(key_id, 16) or not _canonical_segment(secret_segment, 32):
+        raise SourceCredentialError("The deployment credential has an invalid format")
     if credential_environment != environment:
         raise SourceCredentialError("The deployment credential environment does not match Odoo")
     return key_id, _digest_segment(secret_segment)

@@ -72,7 +72,7 @@ class TimbroConnectionAttempt(models.Model):
     _order = "create_date desc, id desc"
     _check_company_auto = True
 
-    company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
+    company_id = fields.Many2one("res.company", required=True, index=True, ondelete="restrict")
     active_company_key = fields.Char(readonly=True, copy=False, index=True)
     secret_namespace = fields.Char(required=True, readonly=True, copy=False, index=True)
     client_request_id = fields.Char(required=True, readonly=True, copy=False, index=True)

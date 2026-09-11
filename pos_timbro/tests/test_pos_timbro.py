@@ -1,6 +1,7 @@
 """Community Odoo 19 POS and invoice handoff coverage."""
 
 from copy import deepcopy
+import os
 from unittest.mock import patch
 
 from odoo import fields
@@ -8,6 +9,12 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
 
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
+
+
+SOURCE_TEST_CREDENTIAL = (
+    "tmb_sandbox_MDEyMzQ1Njc4OWFiY2RlZg."
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
+)
 
 
 @tagged("post_install", "-at_install")
@@ -59,7 +66,7 @@ class PosTimbroTests(CommonPosTest):
             "company_id": cls.company.id,
             "taxes_id": [(6, 0, cls.tax.ids)],
         })
-        cls.company.write({
+        cls.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "131793916",
             "timbro_origin": "https://timbro.example",
             "timbro_commercial_name": "Timbro POS issuer",
@@ -70,7 +77,12 @@ class PosTimbroTests(CommonPosTest):
             "phone": "809-555-0100",
             "email": "pos@example.com",
             "website": "https://pos.example",
+            "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
+            "timbro_connection_state": "connected",
+            "timbro_fiscal_readiness_state": "ready",
         })
+        cls._previous_test_credential = os.environ.get("TIMBRO_TEST_SOURCE_CREDENTIAL")
+        os.environ["TIMBRO_TEST_SOURCE_CREDENTIAL"] = SOURCE_TEST_CREDENTIAL
         cls.env["ir.config_parameter"].sudo().set_param(
             "l10n_do_timbro.installation_id", "odoo-test-installation"
         )
@@ -95,6 +107,14 @@ class PosTimbroTests(CommonPosTest):
             "timbro_anonymous_partner_id": cls.anonymous.id,
             "timbro_default_document_code": "32",
         })
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._previous_test_credential is None:
+            os.environ.pop("TIMBRO_TEST_SOURCE_CREDENTIAL", None)
+        else:
+            os.environ["TIMBRO_TEST_SOURCE_CREDENTIAL"] = cls._previous_test_credential
+        super().tearDownClass()
 
     def _open_session(self):
         self.config.open_ui()

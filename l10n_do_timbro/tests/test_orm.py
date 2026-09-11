@@ -12,13 +12,26 @@ from ..models.client import TimbroArtifact, TimbroHttpError
 from ..models.outbox import LeaseLost
 
 
+SOURCE_TEST_CREDENTIAL = (
+    "tmb_sandbox_MDEyMzQ1Njc4OWFiY2RlZg."
+    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
+)
+
+
 @tagged("post_install", "-at_install")
 class OdooIntegrationTests(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.company = cls.env.company
-        cls.company.timbro_origin = "https://timbro.example"
+        cls.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "timbro_origin": "https://timbro.example",
+            "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
+            "timbro_connection_state": "connected",
+            "timbro_fiscal_readiness_state": "ready",
+        })
+        cls._previous_test_credential = os.environ.get("TIMBRO_TEST_SOURCE_CREDENTIAL")
+        os.environ["TIMBRO_TEST_SOURCE_CREDENTIAL"] = SOURCE_TEST_CREDENTIAL
         cls.dop = cls.env.ref("base.DOP")
         cls.dop.active = True
         cls.journal = cls.env["account.journal"].search([
@@ -46,6 +59,14 @@ class OdooIntegrationTests(TransactionCase):
                 cls.env.ref("l10n_do_timbro.group_timbro_manager").id,
             ])],
         })
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._previous_test_credential is None:
+            os.environ.pop("TIMBRO_TEST_SOURCE_CREDENTIAL", None)
+        else:
+            os.environ["TIMBRO_TEST_SOURCE_CREDENTIAL"] = cls._previous_test_credential
+        super().tearDownClass()
 
     def _invoice(self, document_type="32", move_type="out_invoice", partner=None, **extra):
         values = {
@@ -83,14 +104,17 @@ class OdooIntegrationTests(TransactionCase):
         })
 
     def test_outbound_connection_binds_company_and_confirms_in_durable_steps(self):
-        self.company.write({
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "1-01-23456-7",
             "timbro_environment": "sandbox",
             "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
             "timbro_origin": "https://api.timbro.dev",
+            "timbro_connection_state": "not_configured",
+            "timbro_fiscal_readiness_state": "not_ready",
+            "timbro_source_connection_id": False,
         })
         Attempt = self.env["l10n_do_timbro.connection_attempt"]
-        credential = "tmb_sandbox_" + ("A" * 22) + "." + ("B" * 43)
+        credential = SOURCE_TEST_CREDENTIAL
         with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": credential}):
             attempt = Attempt._start_for_company(self.company, process=False)
         request_id = "10000000-0000-4000-8000-000000000001"
@@ -120,7 +144,7 @@ class OdooIntegrationTests(TransactionCase):
                 }
 
             def confirm(self, received_source_id, credential):
-                assert credential == "tmb_sandbox_" + ("A" * 22) + "." + ("B" * 43)
+                assert credential == SOURCE_TEST_CREDENTIAL
                 return {"source_connection_id": received_source_id, "confirmed": True}
 
             @staticmethod
@@ -169,6 +193,10 @@ class OdooIntegrationTests(TransactionCase):
             self.assertFalse(attempt._secret(kind))
 
     def test_posting_requires_current_fiscal_readiness_for_connected_company(self):
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "timbro_connection_state": "not_configured",
+            "timbro_fiscal_readiness_state": "not_ready",
+        })
         disconnected = self._invoice()
         with self.assertRaisesRegex(UserError, "Connect this Odoo company"):
             disconnected.action_post()
@@ -178,7 +206,7 @@ class OdooIntegrationTests(TransactionCase):
             "timbro_numbering_mode": "external",
             "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
         })
-        move = self._invoice()
+        move = self._invoice(timbro_external_fiscal_number="E320000000001")
         with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": "source-live"}):
             with self.assertRaisesRegex(UserError, "fiscal readiness"):
                 move.action_post()
@@ -189,13 +217,16 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(move.state, "posted")
 
     def test_connection_requires_system_administrator_and_reuses_active_attempt(self):
-        self.company.write({
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "101234567",
             "timbro_origin": "https://api.timbro.dev",
             "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
+            "timbro_connection_state": "not_configured",
+            "timbro_fiscal_readiness_state": "not_ready",
+            "timbro_source_connection_id": False,
         })
         Attempt = self.env["l10n_do_timbro.connection_attempt"]
-        credential = "tmb_sandbox_" + ("A" * 22) + "." + ("B" * 43)
+        credential = SOURCE_TEST_CREDENTIAL
         with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": credential}):
             first = Attempt._start_for_company(self.company, process=False)
             self.assertEqual(Attempt._start_for_company(self.company, process=False), first)
@@ -214,6 +245,26 @@ class OdooIntegrationTests(TransactionCase):
             self.assertFalse(first._secret(kind))
         self.company.write({"vat": "101234568"})
 
+    def test_connection_attempt_keeps_company_audit_on_delete(self):
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "vat": "101234567",
+            "timbro_origin": "https://api.timbro.dev",
+            "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
+            "timbro_connection_state": "not_configured",
+            "timbro_fiscal_readiness_state": "not_ready",
+        })
+        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": SOURCE_TEST_CREDENTIAL}):
+            attempt = self.env["l10n_do_timbro.connection_attempt"]._start_for_company(
+                self.company, process=False
+            )
+        self.assertEqual(
+            self.env["l10n_do_timbro.connection_attempt"]._fields["company_id"].ondelete,
+            "restrict",
+        )
+        with self.assertRaises(IntegrityError):
+            self.company.unlink()
+        self.assertTrue(attempt.exists())
+
     def test_source_credential_reads_only_the_named_environment_variable(self):
         self.company.write({"timbro_credential_parameter": "TIMBRO_MISSING_CREDENTIAL"})
         parameters = self.env["ir.config_parameter"].sudo()
@@ -224,7 +275,7 @@ class OdooIntegrationTests(TransactionCase):
             self.assertEqual(self.company._timbro_source_credential(), "environment-credential")
 
     def test_connection_requires_a_deployment_credential_variable_name(self):
-        self.company.write({
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "101234567",
             "timbro_origin": "https://api.timbro.dev",
             "timbro_credential_parameter": "   ",
@@ -235,7 +286,7 @@ class OdooIntegrationTests(TransactionCase):
             )
 
     def test_connection_rejects_a_malformed_deployment_credential(self):
-        self.company.write({
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "101234567",
             "timbro_origin": "https://api.timbro.dev",
             "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
@@ -270,7 +321,7 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(buyer["foreign_identifier"], "FOREIGN-123")
 
     def test_post_maps_e44_complete_intent_with_explicit_eligibility(self):
-        self.company.write({
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "131793916", "timbro_commercial_name": "Issuer", "timbro_municipality_code": "010101",
             "timbro_province_code": "010000", "timbro_seller_code": "SELLER", "timbro_sales_zone": "ZONE",
             "phone": "809-555-0100", "email": "issuer@example.com", "website": "https://issuer.example",
@@ -300,7 +351,7 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(payload["document"]["snapshot"]["caller_declared_eligibility"]["authority_reference"], "Ley 8-90")
 
     def test_post_maps_e46_foreign_customer_and_export_eligibility(self):
-        self.company.write({
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "vat": "131793916", "timbro_commercial_name": "Issuer", "timbro_municipality_code": "010101",
             "timbro_province_code": "010000", "timbro_seller_code": "SELLER", "timbro_sales_zone": "ZONE",
             "phone": "809-555-0100", "email": "issuer@example.com", "website": "https://issuer.example",
@@ -484,6 +535,7 @@ class OdooIntegrationTests(TransactionCase):
 
         e45 = self._invoice(
             document_type="45", partner=partner,
+            timbro_government_entity_kind="central_government",
             timbro_government_authority_reference="AUTH-45",
         )
         e45.action_post()
