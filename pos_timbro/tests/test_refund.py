@@ -118,6 +118,30 @@ class PosTimbroRefundTests(PosTimbroTests):
             refund_order._compute_prices()
         return self._pay_and_invoice_refund(refund_order, tender=tender)
 
+    def _refund_resource(self, refund, *, status="succeeded", provider=None, fiscal=None):
+        minor_units = refund.request_json["amount"]["minorUnits"]
+        allocation_id = refund.request_json["allocationIds"][0]
+        return {
+            "id": "refund_0123456789abcdefghjkmnpq",
+            "object": "refund",
+            "paymentId": refund.payment_id,
+            "source": {"id": refund.source_id, "version": refund.source_version},
+            "reference": refund.reference,
+            "amount": {"currency": refund.currency_id.name, "minorUnits": minor_units},
+            "allocationIds": [allocation_id],
+            "allocationAmounts": [{
+                "id": allocation_id,
+                "amount": {"currency": refund.currency_id.name, "minorUnits": minor_units},
+            }],
+            "kind": refund.kind,
+            "status": status,
+            "providerOutcome": provider or {"status": status},
+            "fiscalCoordination": fiscal or {"status": "pending"},
+            "webhookEvents": [],
+            "createdAt": "2026-09-11T07:01:00Z",
+            "updatedAt": "2026-09-11T07:01:00Z",
+        }
+
     def test_full_and_partial_refunds_use_native_lines_and_exhaust_balance(self):
         original, attempt = self._accepted_original()
         partial_order = self._native_refund(original, partial=True)
@@ -127,6 +151,7 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(partial.refund_order_id, partial_order)
         self.assertEqual(partial.refund_move_id, partial_order.account_move)
         self.assertEqual(partial.request_json["amount"]["minorUnits"], int(abs(partial_order.amount_total) * 100))
+        self.assertEqual(partial.request_json["allocationIds"], ["allocation_refund_test"])
         self.assertEqual(self.env["pos_timbro.checkout_refund"].search_count([
             ("refund_order_id", "=", partial_order.id),
         ]), 1)
@@ -156,31 +181,36 @@ class PosTimbroRefundTests(PosTimbroTests):
         original, attempt = self._accepted_original()
         refund_order = self._native_refund(original, partial=True)
         refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
-        refund._refresh_from_refund({
-            "id": "refund_0123456789abcdefghjkmnpq",
-            "status": "succeeded",
-            "providerOutcome": {"status": "succeeded", "reference": "provider-1"},
-            "fiscalCoordination": {"status": "pending"},
-        })
+        resource = self._refund_resource(
+            refund,
+            provider={
+                "status": "succeeded",
+                "reference": "provider-1",
+                "reasonCode": "provider-settled",
+                "attemptId": "refund_attempt_0123456789abcdefghjkmnpq",
+            },
+        )
+        refund._refresh_from_refund(resource)
         self.assertEqual(refund.payment_refund_status, "succeeded")
         self.assertEqual(refund.state, "payment_succeeded")
         self.assertNotEqual(refund.payment_refund_status, refund.fiscal_status)
+        self.assertEqual(refund.allocation_amounts, resource["allocationAmounts"])
+        self.assertEqual(refund.provider_reason_code, "provider-settled")
+        self.assertEqual(refund.provider_attempt_id, "refund_attempt_0123456789abcdefghjkmnpq")
 
     def test_provider_and_fiscal_acceptance_are_both_required_for_completed(self):
         original, attempt = self._accepted_original()
         refund_order = self._native_refund(original, partial=True)
         refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
-        refund._refresh_from_refund({
-            "id": "refund_0123456789abcdefghjkmnpq",
-            "status": "succeeded",
-            "providerOutcome": {"status": "succeeded"},
-            "fiscalCoordination": {
+        refund._refresh_from_refund(self._refund_resource(
+            refund,
+            fiscal={
                 "status": "accepted",
                 "timbroFiscalDocumentId": "323e4567-e89b-12d3-a456-426614174000",
                 "eNcf": "E3400000001",
                 "acceptedAt": "2026-09-11T07:02:00Z",
             },
-        })
+        ))
         self.assertEqual(refund.payment_refund_status, "succeeded")
         self.assertEqual(refund.fiscal_status, "accepted")
         self.assertEqual(refund.timbro_fiscal_document_id, "323e4567-e89b-12d3-a456-426614174000")
@@ -193,28 +223,23 @@ class PosTimbroRefundTests(PosTimbroTests):
         refund_order = self._native_refund(original, partial=True)
         refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
         with self.assertRaisesRegex(ValidationError, "sin la identidad"):
-            refund._refresh_from_refund({
-                "id": "refund_0123456789abcdefghjkmnpq",
-                "status": "succeeded",
-                "providerOutcome": {"status": "succeeded"},
-                "fiscalCoordination": {"status": "accepted"},
-            })
+            refund._refresh_from_refund(self._refund_resource(
+                refund, fiscal={"status": "accepted"},
+            ))
 
     def test_accepted_fiscal_coordination_identity_is_immutable(self):
         original, attempt = self._accepted_original()
         refund_order = self._native_refund(original, partial=True)
         refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
-        accepted = {
-            "id": "refund_0123456789abcdefghjkmnpq",
-            "status": "succeeded",
-            "providerOutcome": {"status": "succeeded"},
-            "fiscalCoordination": {
+        accepted = self._refund_resource(
+            refund,
+            fiscal={
                 "status": "accepted",
                 "timbroFiscalDocumentId": "323e4567-e89b-12d3-a456-426614174000",
                 "eNcf": "E3400000001",
                 "acceptedAt": "2026-09-11T07:02:00Z",
             },
-        }
+        )
         refund._refresh_from_refund(accepted)
         changed = dict(accepted)
         changed["fiscalCoordination"] = dict(
@@ -223,6 +248,15 @@ class PosTimbroRefundTests(PosTimbroTests):
         with self.assertRaisesRegex(ValidationError, "inmutable"):
             refund._refresh_from_refund(changed)
         self.assertEqual(refund.fiscal_e_ncf, "E3400000001")
+
+    def test_refund_rejects_allocation_amounts_that_do_not_equal_total(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        resource = self._refund_resource(refund)
+        resource["allocationAmounts"][0]["amount"]["minorUnits"] -= 1
+        with self.assertRaisesRegex(ValidationError, "no suman"):
+            refund._refresh_from_refund(resource)
 
     def test_neutralized_refund_without_gateway_id_cannot_restart(self):
         original, attempt = self._accepted_original()
@@ -293,12 +327,11 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertFalse(self.env["l10n_do_timbro.outbox"].sudo().search([
             ("move_id", "=", refund.refund_move_id.id),
         ]))
-        refund._refresh_from_refund({
-            "id": "refund_tip_only",
-            "status": "succeeded",
-            "providerOutcome": {"status": "succeeded"},
-            "fiscalCoordination": {"status": "not_requested"},
-        })
+        resource = self._refund_resource(
+            refund, fiscal={"status": "not_requested"},
+        )
+        resource["id"] = "refund_tip_only"
+        refund._refresh_from_refund(resource)
         self.assertEqual(refund.state, "completed")
         self.assertEqual(refund.fiscal_status, "not_requested")
 

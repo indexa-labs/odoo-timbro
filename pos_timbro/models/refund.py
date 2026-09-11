@@ -65,18 +65,16 @@ class CheckoutRefund(models.Model):
         "pos_timbro_refund_allocation_rel",
         "refund_id",
         "allocation_id",
-        string="Checkout allocations",
+        string="Authoritative Checkout allocations",
         readonly=True,
         copy=False,
         check_company=True,
     )
-    allocation_id = fields.Many2one(
-        "pos_timbro.checkout_allocation",
-        string="Primary Checkout allocation",
+    allocation_amounts = fields.Json(
+        string="Authoritative allocation amounts",
+        default=list,
         readonly=True,
         copy=False,
-        index=True,
-        check_company=True,
     )
     refund_order_id = fields.Many2one(
         "pos.order", string="Native POS refund order", readonly=True, copy=False, index=True,
@@ -125,6 +123,8 @@ class CheckoutRefund(models.Model):
     )
     provider_reference = fields.Char(readonly=True, copy=False)
     provider_message = fields.Text(readonly=True, copy=False)
+    provider_reason_code = fields.Char(readonly=True, copy=False, index=True)
+    provider_attempt_id = fields.Char(readonly=True, copy=False, index=True)
     fiscal_status = fields.Selection(
         [
             ("not_requested", "No solicitado"),
@@ -226,6 +226,7 @@ class CheckoutRefund(models.Model):
             "state": self.state,
             "paymentId": self.payment_id,
             "allocationIds": self.allocation_ids.mapped("allocation_id"),
+            "allocationAmounts": self.allocation_amounts or [],
             "refundOrderId": self.refund_order_id.id or False,
             "amount": {"currency": self.currency_id.name, "minorUnits": _minor_units(self.amount, self.currency_id)},
             "kind": self.kind,
@@ -234,6 +235,8 @@ class CheckoutRefund(models.Model):
                 "status": self.provider_status or "not_attempted",
                 "reference": self.provider_reference,
                 "message": self.provider_message,
+                "reasonCode": self.provider_reason_code,
+                "attemptId": self.provider_attempt_id,
             },
             "fiscalCoordination": {
                 "status": self.fiscal_status,
@@ -309,7 +312,7 @@ class CheckoutRefund(models.Model):
             ))
 
     @api.model
-    def _create_for_attempt(self, attempt, refund_order, *, reference=None, allocation_ids=None):
+    def _create_for_attempt(self, attempt, refund_order, *, reference=None):
         """Reserve a refund from one native POS refund order before network I/O.
 
         The native order owns the item quantities, tax IDs, negative exact total, and
@@ -370,8 +373,6 @@ class CheckoutRefund(models.Model):
         if amount <= 0 or amount > remaining:
             raise ValidationError(_("El importe de devolución supera el saldo capturado disponible."))
 
-        if allocation_ids:
-            raise ValidationError(_("Las asignaciones se derivan del Payment original y no se pueden elegir manualmente."))
         requested = attempt.allocation_ids
 
         sequence = self.search_count([("attempt_id", "=", attempt.id)]) + 1
@@ -391,6 +392,7 @@ class CheckoutRefund(models.Model):
             "source": {"id": source_id, "version": source_version},
             "reference": reference[:128],
             "amount": {"currency": currency.name, "minorUnits": _minor_units(amount, currency)},
+            "allocationIds": requested.mapped("allocation_id"),
         }
         refund = self.create({
             "order_id": attempt.order_id.id,
@@ -399,7 +401,7 @@ class CheckoutRefund(models.Model):
             "attempt_id": attempt.id,
             "payment_id": attempt.payment_id,
             "allocation_ids": [(6, 0, requested.ids)],
-            "allocation_id": requested[:1].id or False,
+            "allocation_amounts": [],
             "amount": amount,
             "kind": "full" if amount == captured and not reserved else "partial",
             "fiscal_required": bool(fiscal_lines),
@@ -436,12 +438,109 @@ class CheckoutRefund(models.Model):
             cursor = next_cursor
         return None
 
+    def _validate_refund_resource(self, resource):
+        """Validate the authoritative Refund identity and allocation ledger."""
+        self.ensure_one()
+        if not isinstance(resource, dict):
+            raise ValidationError(_("Checkout devolvió un Refund inválido."))
+        refund_id = resource.get("id")
+        if not refund_id or (self.refund_id and refund_id != self.refund_id):
+            raise ValidationError(_("Checkout devolvió una identidad de Refund distinta."))
+        if resource.get("paymentId") != self.payment_id:
+            raise ValidationError(_("Checkout devolvió un Refund para otro Payment."))
+        if resource.get("source") != {"id": self.source_id, "version": self.source_version}:
+            raise ValidationError(_("Checkout devolvió un Refund para otra coordenada de origen."))
+        if resource.get("reference") != self.reference:
+            raise ValidationError(_("Checkout devolvió una referencia de Refund distinta."))
+
+        expected_minor_units = _minor_units(self.amount, self.currency_id)
+        amount = resource.get("amount") or {}
+        if (
+            not isinstance(amount, dict)
+            or amount.get("currency") != self.currency_id.name
+            or isinstance(amount.get("minorUnits"), bool)
+            or amount.get("minorUnits") != expected_minor_units
+        ):
+            raise ValidationError(_("Checkout devolvió un importe o moneda de Refund distinto."))
+
+        allocation_ids = resource.get("allocationIds")
+        allocation_amounts = resource.get("allocationAmounts")
+        if (
+            not isinstance(allocation_ids, list)
+            or not allocation_ids
+            or any(not isinstance(allocation_id, str) or not allocation_id for allocation_id in allocation_ids)
+        ):
+            raise ValidationError(_("Checkout no devolvió las asignaciones autoritativas del Refund."))
+        if not isinstance(allocation_amounts, list) or not allocation_amounts:
+            raise ValidationError(_("Checkout no devolvió los importes autoritativos por asignación."))
+        if len(allocation_ids) != len(set(allocation_ids)):
+            raise ValidationError(_("Checkout devolvió asignaciones duplicadas para el Refund."))
+
+        requested_ids = self.request_json.get("allocationIds") or []
+        requested_set = set(requested_ids)
+        known = {
+            row.allocation_id: row
+            for row in self.attempt_id.allocation_ids
+        }
+        normalized_amounts = []
+        amount_ids = []
+        attributed_minor_units = 0
+        for entry in allocation_amounts:
+            if not isinstance(entry, dict):
+                raise ValidationError(_("Checkout devolvió una atribución de Refund inválida."))
+            allocation_id = entry.get("id")
+            entry_amount = entry.get("amount") or {}
+            if not isinstance(entry_amount, dict):
+                raise ValidationError(_("Checkout devolvió un importe por asignación inválido."))
+            minor_units = entry_amount.get("minorUnits")
+            if (
+                allocation_id not in known
+                or allocation_id not in requested_set
+                or entry_amount.get("currency") != self.currency_id.name
+                or isinstance(minor_units, bool)
+                or not isinstance(minor_units, int)
+                or minor_units <= 0
+            ):
+                raise ValidationError(_("Checkout devolvió una atribución ajena o inválida para el Refund."))
+            amount_ids.append(allocation_id)
+            attributed_minor_units += minor_units
+            normalized_amounts.append({
+                "id": allocation_id,
+                "amount": {
+                    "currency": self.currency_id.name,
+                    "minorUnits": minor_units,
+                },
+            })
+        if allocation_ids != amount_ids or len(amount_ids) != len(set(amount_ids)):
+            raise ValidationError(_("Las identidades y los importes por asignación del Refund no coinciden."))
+        if attributed_minor_units != expected_minor_units:
+            raise ValidationError(_("Los importes por asignación no suman el total exacto del Refund."))
+        return self.env["pos_timbro.checkout_allocation"].browse(
+            [known[allocation_id].id for allocation_id in allocation_ids]
+        ), normalized_amounts
+
     def _refresh_from_refund(self, resource):
         self.ensure_one()
+        allocations, allocation_amounts = self._validate_refund_resource(resource)
         provider = resource.get("providerOutcome") or {}
         fiscal = resource.get("fiscalCoordination") or {}
+        if not isinstance(provider, dict) or not isinstance(fiscal, dict):
+            raise ValidationError(_("Checkout devolvió estados de Refund inválidos."))
         payment_status = resource.get("status") or provider.get("status") or "unknown"
         fiscal_status = fiscal.get("status") or self.fiscal_status
+        if payment_status not in {
+            "pending", "processing", "succeeded", "declined", "unknown", "operator_required",
+        }:
+            raise ValidationError(_("Checkout devolvió un estado de Refund desconocido."))
+        provider_status = provider.get("status") or payment_status
+        if provider_status not in {
+            "not_attempted", "pending", "succeeded", "declined", "unknown", "operator_required",
+        }:
+            raise ValidationError(_("Checkout devolvió un estado de proveedor desconocido."))
+        if fiscal_status not in {
+            "not_requested", "pending", "accepted", "rejected", "operator_required",
+        }:
+            raise ValidationError(_("Checkout devolvió un estado de coordinación fiscal desconocido."))
         returned_fiscal_identity = (
             fiscal.get("timbroFiscalDocumentId"),
             fiscal.get("eNcf"),
@@ -466,13 +565,26 @@ class CheckoutRefund(models.Model):
                     "El Gateway devolvió una %(field)s distinta para una coordinación fiscal inmutable.",
                     field=label,
                 ))
+        returned_provider_attempt_id = provider.get("attemptId")
+        if (
+            self.provider_attempt_id
+            and returned_provider_attempt_id
+            and self.provider_attempt_id != returned_provider_attempt_id
+        ):
+            raise ValidationError(_(
+                "Checkout devolvió una identidad de intento de proveedor distinta para el mismo Refund."
+            ))
         values = {
             "refund_projection": resource,
             "refund_id": resource.get("id") or self.refund_id,
+            "allocation_ids": [(6, 0, allocations.ids)],
+            "allocation_amounts": allocation_amounts,
             "payment_refund_status": payment_status,
-            "provider_status": provider.get("status") or payment_status,
+            "provider_status": provider_status,
             "provider_reference": provider.get("reference"),
             "provider_message": provider.get("message"),
+            "provider_reason_code": provider.get("reasonCode"),
+            "provider_attempt_id": returned_provider_attempt_id or self.provider_attempt_id,
             "fiscal_status": fiscal_status,
             "timbro_fiscal_document_id": returned_fiscal_identity[0] or self.timbro_fiscal_document_id,
             "fiscal_e_ncf": returned_fiscal_identity[1] or self.fiscal_e_ncf,
