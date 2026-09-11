@@ -194,6 +194,12 @@ class TimbroClient:
             f"/v1/fiscal-operations/by-source/{quote(source_record_id, safe='')}/revisions/{revision}",
         )
 
+    def numbering_readiness(self) -> dict:
+        return self._request("GET", "/v1/fiscal-number-authorizations/readiness")
+
+    def certificate_custody_readiness(self) -> dict:
+        return self._request("GET", "/v1/certificate-custody/readiness")
+
     def list_received_documents(
         self,
         *,

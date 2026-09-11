@@ -10,6 +10,8 @@ UPDATE res_company
        timbro_credential_parameter = NULL,
        timbro_connection_state = 'not_configured',
        timbro_fiscal_readiness_state = 'unknown',
+       timbro_custody_readiness_state = 'unknown',
+       timbro_legal_issuer_id = NULL,
        timbro_payment_readiness_state = 'not_configured',
        timbro_received_sync_cursor = NULL,
        timbro_received_sync_source_connection_id = NULL,
@@ -19,6 +21,9 @@ UPDATE res_company
        timbro_received_sync_error = NULL,
        timbro_readiness_message = NULL,
        timbro_last_checked_at = NULL;
+
+-- Numbering readiness is a remote cache, not retained fiscal evidence.
+DELETE FROM l10n_do_timbro_numbering_readiness;
 
 -- Outbound work is retained for audit but can never be sent by this copy.
 UPDATE l10n_do_timbro_outbox

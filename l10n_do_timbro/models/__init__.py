@@ -7,6 +7,7 @@ from . import attachment
 from . import client
 from . import company
 from . import connection_attempt
+from . import numbering_readiness
 from . import outbox
 from . import projection
 from . import received_document

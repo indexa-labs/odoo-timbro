@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from odoo import _, api, fields, models, release
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.modules.module import get_manifest
 from psycopg2 import IntegrityError
 
 from .client import TimbroDirectConnectionClient, TimbroHttpError
@@ -218,7 +219,8 @@ class TimbroConnectionAttempt(models.Model):
         polling_secret = secrets.token_urlsafe(32)
         challenge = _base64url(hashlib.sha256(verifier.encode("ascii")).digest())
         namespace = str(uuid.uuid4())
-        version = f"Odoo {release.version}; l10n_do_timbro 19.0.1.1.0"
+        addon_version = get_manifest("l10n_do_timbro").get("version", "unknown")
+        version = f"Odoo {release.version}; l10n_do_timbro {addon_version}"
         try:
             with self.env.cr.savepoint():
                 attempt = self.sudo().with_context(l10n_do_timbro_connection_internal=True).create({

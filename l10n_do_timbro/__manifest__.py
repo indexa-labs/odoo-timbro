@@ -1,7 +1,7 @@
 {
     "name": "Dominican Republic Timbro connector",
     "summary": "Issue and receive Dominican electronic fiscal documents with Timbro",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "category": "Accounting/Localizations",
     "author": "Timbro contributors",
     "license": "LGPL-3",

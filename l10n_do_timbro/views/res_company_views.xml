@@ -12,6 +12,8 @@
                     <field name="timbro_source_connection_id"/>
                     <field name="timbro_connection_state"/>
                     <field name="timbro_fiscal_readiness_state"/>
+                    <field name="timbro_custody_readiness_state"/>
+                    <field name="timbro_legal_issuer_id" groups="base.group_no_one"/>
                     <field name="timbro_payment_readiness_state"/>
                     <field name="timbro_received_sync_state"/>
                     <field name="timbro_received_last_sync_at"/>
@@ -21,6 +23,16 @@
                     <field name="timbro_readiness_message"/>
                     <field name="timbro_last_checked_at"/>
                     <field name="timbro_numbering_mode"/>
+                    <field name="timbro_numbering_readiness_ids" readonly="1">
+                        <list create="0" delete="0" edit="0">
+                            <field name="document_type"/>
+                            <field name="status"/>
+                            <field name="next_available_sequence" optional="show"/>
+                            <field name="remaining_capacity" optional="show"/>
+                            <field name="expires_on" optional="show"/>
+                            <field name="unavailable_reason" optional="show"/>
+                        </list>
+                    </field>
                     <field name="timbro_commercial_name"/>
                     <field name="timbro_municipality_code"/>
                     <field name="timbro_province_code"/>

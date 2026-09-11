@@ -1,0 +1,84 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError
+
+from .readiness_projection import AUTHORIZATION_STATES, DOCUMENT_TYPES, UNAVAILABLE_REASONS
+
+
+UNAVAILABLE_REASON_LABELS = {
+    "authorization_missing": "Falta autorización",
+    "authorization_not_active": "La autorización no está activa",
+    "authorization_not_verified": "La autorización no está verificada",
+    "authorization_not_observed": "No se ha observado la autorización",
+    "range_exhausted": "Rango agotado",
+    "authorization_expiration_invalid": "Vencimiento inválido",
+    "authorization_expired": "Autorización vencida",
+    "authorization_range_overlap": "Rangos superpuestos",
+}
+AUTHORIZATION_STATE_LABELS = {
+    "active": "Activa",
+    "suspended": "Suspendida",
+    "cancelled": "Cancelada",
+    "superseded": "Reemplazada",
+    "exhausted": "Agotada",
+    "conflicting": "En conflicto",
+}
+
+
+class TimbroNumberingReadiness(models.Model):
+    _name = "l10n_do_timbro.numbering_readiness"
+    _description = "Timbro fiscal numbering readiness"
+    _order = "document_type"
+    _check_company_auto = True
+
+    company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
+    document_type = fields.Selection(
+        [(document_type, f"E{document_type}") for document_type in DOCUMENT_TYPES],
+        required=True,
+        readonly=True,
+    )
+    status = fields.Selection(
+        [("unknown", "Sin verificar"), ("ready", "Listo"), ("action_required", "Requiere atención")],
+        required=True,
+        default="unknown",
+        readonly=True,
+    )
+    unavailable_reason = fields.Selection(
+        [(reason, UNAVAILABLE_REASON_LABELS[reason]) for reason in sorted(UNAVAILABLE_REASONS)],
+        readonly=True,
+    )
+    authorization_id = fields.Char(readonly=True)
+    authorization_state = fields.Selection(
+        [(state, AUTHORIZATION_STATE_LABELS[state]) for state in sorted(AUTHORIZATION_STATES)],
+        readonly=True,
+    )
+    starts_at = fields.Char(string="Inicio", readonly=True)
+    ends_at = fields.Char(string="Fin", readonly=True)
+    next_available_sequence = fields.Char(string="Siguiente disponible", readonly=True)
+    remaining_capacity = fields.Char(string="Disponibles", readonly=True)
+    expires_on = fields.Date(string="Vence", readonly=True)
+    effective_on = fields.Date(string="Vigente al", readonly=True)
+    checked_at = fields.Datetime(string="Verificado", readonly=True)
+
+    _company_document_unique = models.Constraint(
+        "unique(company_id, document_type)",
+        "Each company can have only one Timbro readiness row per document type",
+    )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su or not self.env.context.get("l10n_do_timbro_readiness_internal"):
+            raise AccessError(_("Timbro readiness rows are managed only by the connector"))
+        return super().create(vals_list)
+
+    def write(self, values):
+        if not self.env.su or not self.env.context.get("l10n_do_timbro_readiness_internal"):
+            raise AccessError(_("Timbro readiness rows are managed only by the connector"))
+        return super().write(values)
+
+    def unlink(self):
+        if not self.env.su or not self.env.context.get("l10n_do_timbro_readiness_internal"):
+            raise AccessError(_("Timbro readiness rows are retained by the connector"))
+        return super().unlink()

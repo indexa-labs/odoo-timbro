@@ -2,9 +2,13 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 import os
+from urllib.parse import urlparse, urlunparse
 
-from odoo import _, fields, models
-from odoo.exceptions import UserError
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
+
+from .client import TimbroClient, TimbroHttpError
+from .readiness_projection import normalize_readiness
 
 
 class ResCompany(models.Model):
@@ -47,10 +51,25 @@ class ResCompany(models.Model):
     )
     timbro_readiness_message = fields.Text(readonly=True, copy=False)
     timbro_last_checked_at = fields.Datetime(readonly=True, copy=False)
+    timbro_legal_issuer_id = fields.Char(readonly=True, copy=False)
+    timbro_custody_readiness_state = fields.Selection(
+        [
+            ("unknown", "Sin verificar"),
+            ("not_configured", "No configurada"),
+            ("awaiting_certificate_registration", "Esperando certificado"),
+            ("unobserved", "Sin observación reciente"),
+            ("ready", "Lista"),
+            ("unavailable", "No disponible"),
+        ],
+        default="unknown",
+        readonly=True,
+        copy=False,
+    )
     timbro_fiscal_readiness_state = fields.Selection(
         [
             ("unknown", "Sin verificar"),
             ("not_ready", "No listo"),
+            ("partial", "Listo parcialmente"),
             ("ready", "Listo"),
             ("action_required", "Requiere atencion"),
         ],
@@ -95,6 +114,13 @@ class ResCompany(models.Model):
         required=True,
         help="Timbro administra la secuencia por defecto; la numeracion externa exige un rango exclusivo y verificado",
     )
+    timbro_numbering_readiness_ids = fields.One2many(
+        "l10n_do_timbro.numbering_readiness",
+        "company_id",
+        string="Disponibilidad de numeración fiscal",
+        readonly=True,
+        copy=False,
+    )
     timbro_commercial_name = fields.Char(string="Timbro commercial name", copy=False)
     timbro_municipality_code = fields.Char(string="Timbro municipality code", copy=False)
     timbro_province_code = fields.Char(string="Timbro province code", copy=False)
@@ -106,6 +132,7 @@ class ResCompany(models.Model):
     )
 
     def write(self, values):
+        values = dict(values)
         previous_source_connections = {
             company.id: company.timbro_source_connection_id for company in self
         }
@@ -114,6 +141,8 @@ class ResCompany(models.Model):
             "timbro_connection_state",
             "timbro_readiness_message",
             "timbro_last_checked_at",
+            "timbro_legal_issuer_id",
+            "timbro_custody_readiness_state",
             "timbro_fiscal_readiness_state",
             "timbro_payment_readiness_state",
             "timbro_received_sync_cursor",
@@ -134,10 +163,22 @@ class ResCompany(models.Model):
                     raise UserError(
                         _("Cancel or replace the Timbro connection before changing its origin, environment, or RNC")
                     )
+        if "timbro_source_connection_id" in values and any(
+            values["timbro_source_connection_id"] != company.timbro_source_connection_id
+            for company in self
+        ):
+            values.setdefault("timbro_legal_issuer_id", False)
+            values.setdefault("timbro_custody_readiness_state", "unknown")
+            values.setdefault("timbro_fiscal_readiness_state", "not_ready")
+            values.setdefault("timbro_last_checked_at", False)
         result = super().write(values)
         if "timbro_source_connection_id" in values:
             for company in self:
                 previous = previous_source_connections[company.id]
+                if previous != company.timbro_source_connection_id:
+                    company.timbro_numbering_readiness_ids.sudo().with_context(
+                        l10n_do_timbro_readiness_internal=True
+                    ).unlink()
                 if previous and previous != company.timbro_source_connection_id:
                     company._timbro_quarantine_replaced_received_work(previous)
         return result
@@ -184,6 +225,150 @@ class ResCompany(models.Model):
         return self.env["ir.config_parameter"].sudo().get_param(
             self.env["l10n_do_timbro.connection_attempt"]._company_credential_key(self.id)
         ) or None
+
+    def _timbro_readiness_client(self):
+        self.ensure_one()
+        return TimbroClient(self.timbro_origin, self._timbro_source_credential())
+
+    def _timbro_apply_readiness(self, projection):
+        self.ensure_one()
+        checked_at = fields.Datetime.now()
+        Readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
+            l10n_do_timbro_readiness_internal=True
+        )
+        existing = {
+            row.document_type: row
+            for row in Readiness.search([("company_id", "=", self.id)])
+        }
+        for values in projection["rows"]:
+            complete_values = {
+                "company_id": self.id,
+                "document_type": values["document_type"],
+                "status": values["status"],
+                "unavailable_reason": values.get("unavailable_reason") or False,
+                "authorization_id": values.get("authorization_id") or False,
+                "authorization_state": values.get("authorization_state") or False,
+                "starts_at": values.get("starts_at") or False,
+                "ends_at": values.get("ends_at") or False,
+                "next_available_sequence": values.get("next_available_sequence") or False,
+                "remaining_capacity": values.get("remaining_capacity") or False,
+                "expires_on": values.get("expires_on") or False,
+                "effective_on": values["effective_on"],
+                "checked_at": checked_at,
+            }
+            row = existing.pop(values["document_type"], None)
+            if row:
+                row.write(complete_values)
+            else:
+                Readiness.create(complete_values)
+        if existing:
+            Readiness.browse([row.id for row in existing.values()]).unlink()
+
+        ready_count = sum(row["status"] == "ready" for row in projection["rows"])
+        custody_status = projection["custody_status"]
+        if custody_status == "ready" and ready_count == len(projection["rows"]):
+            fiscal_state = "ready"
+            message = _("Certificado y rangos disponibles para los diez tipos de e-CF")
+        elif custody_status == "ready" and ready_count:
+            fiscal_state = "partial"
+            message = _(
+                "Certificado disponible; %(ready)s de %(total)s tipos de e-CF tienen numeración lista",
+                ready=ready_count,
+                total=len(projection["rows"]),
+            )
+        elif custody_status == "unavailable":
+            fiscal_state = "action_required"
+            message = _("La custodia del certificado no está disponible; revísala en Timbro")
+        elif custody_status == "ready":
+            fiscal_state = "action_required"
+            message = _("El certificado está disponible, pero ningún rango fiscal está listo")
+        else:
+            fiscal_state = "not_ready"
+            message = _("Completa la configuración del certificado y la numeración en Timbro")
+        self.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "timbro_legal_issuer_id": projection["legal_issuer_id"],
+            "timbro_custody_readiness_state": custody_status,
+            "timbro_fiscal_readiness_state": fiscal_state,
+            "timbro_readiness_message": message,
+            "timbro_last_checked_at": checked_at,
+        })
+
+    def _timbro_refresh_readiness(self, *, raise_on_error=False):
+        self.ensure_one()
+        try:
+            if self.timbro_connection_state != "connected" or not self.timbro_source_connection_id:
+                raise TimbroHttpError(
+                    "connection_not_ready",
+                    "Connect this Odoo company to Timbro before checking readiness",
+                    retryable=False,
+                    action="Complete the Timbro connection",
+                )
+            client = self._timbro_readiness_client()
+            projection = normalize_readiness(
+                client.numbering_readiness(),
+                client.certificate_custody_readiness(),
+                source_connection_id=self.timbro_source_connection_id,
+                environment=self.timbro_environment,
+            )
+            self._timbro_apply_readiness(projection)
+            return True
+        except TimbroHttpError as error:
+            blocked = error.status in {401, 403} or error.code == "credential_missing"
+            values = {
+                "timbro_readiness_message": _(
+                    "No fue posible verificar la preparación fiscal: %(message)s",
+                    message=str(error),
+                ),
+                "timbro_last_checked_at": fields.Datetime.now(),
+            }
+            if blocked:
+                values.update({
+                    "timbro_connection_state": "blocked",
+                    "timbro_fiscal_readiness_state": "action_required",
+                })
+            self.sudo().with_context(l10n_do_timbro_connection_internal=True).write(values)
+            if raise_on_error:
+                raise UserError(f"{values['timbro_readiness_message']}. {error.action}") from error
+            return False
+
+    def action_timbro_refresh_readiness(self):
+        self.ensure_one()
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(_("Only a system administrator can refresh Timbro readiness"))
+        self._timbro_refresh_readiness(raise_on_error=True)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Estado fiscal actualizado"),
+                "message": self.timbro_readiness_message,
+                "type": "success" if self.timbro_fiscal_readiness_state in {"ready", "partial"} else "warning",
+                "sticky": False,
+            },
+        }
+
+    def action_timbro_manage_numbering(self):
+        self.ensure_one()
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(_("Only a system administrator can manage Timbro numbering"))
+        attempt = self.env["l10n_do_timbro.connection_attempt"].sudo().search([
+            ("company_id", "=", self.id),
+            ("source_connection_id", "=", self.timbro_source_connection_id),
+            ("state", "=", "connected"),
+            ("verification_uri", "!=", False),
+        ], limit=1)
+        parsed = urlparse(attempt.verification_uri or "")
+        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+            raise UserError(_("Reconnect this company to obtain its secure Timbro workspace link"))
+        url = urlunparse((parsed.scheme, parsed.netloc, "/onboarding/numeracion", "", "", ""))
+        return {"type": "ir.actions.act_url", "url": url, "target": "new"}
+
+    @api.model
+    def _cron_timbro_refresh_readiness(self):
+        companies = self.sudo().search([("timbro_connection_state", "=", "connected")], limit=50)
+        for company in companies:
+            with self.env.cr.savepoint():
+                company._timbro_refresh_readiness()
 
     def action_timbro_connect(self):
         self.ensure_one()

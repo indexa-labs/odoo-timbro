@@ -10,6 +10,11 @@
         <field name="model_id" ref="model_l10n_do_timbro_connection_attempt"/>
         <field name="domain_force">[("company_id", "in", company_ids)]</field>
     </record>
+    <record id="rule_timbro_numbering_readiness_company" model="ir.rule">
+        <field name="name">Timbro numbering readiness company isolation</field>
+        <field name="model_id" ref="model_l10n_do_timbro_numbering_readiness"/>
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
     <record id="rule_timbro_received_document_company" model="ir.rule">
         <field name="name">Timbro received document company isolation</field>
         <field name="model_id" ref="model_l10n_do_timbro_received_document"/>
