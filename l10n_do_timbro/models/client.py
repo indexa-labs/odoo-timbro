@@ -125,8 +125,12 @@ class TimbroClient:
         return response.body
 
     def issue(self, request: dict, idempotency_key: str) -> dict:
+        # E44 and E46 carry their tagged, complete Fiscal intents through the
+        # advanced admission operation. Common sales documents retain the
+        # Source operation route and its smaller commercial vocabulary.
+        path = "/v1/fiscal-intent-admissions" if "intent" in request else "/v1/fiscal-operations"
         return self._request(
-            "POST", "/v1/fiscal-operations", request, {"Idempotency-Key": idempotency_key}
+            "POST", path, request, {"Idempotency-Key": idempotency_key}
         )
 
     def get(self, operation_id: str) -> dict:

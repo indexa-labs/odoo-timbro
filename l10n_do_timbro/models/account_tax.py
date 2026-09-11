@@ -25,8 +25,15 @@ class AccountTax(models.Model):
         default="none",
         help="Classify a legal-tip tax separately from the line's base ITBIS treatment.",
     )
+    timbro_special_regime_additional_code = fields.Selection(
+        [(code, code) for code in ("001", "002", "003", "004", "005")],
+        string="E44 additional-tax code",
+        help="Explicit official Type 44 other-additional-tax code. This is separate from the common legal-tip classification.",
+    )
 
-    @api.constrains("timbro_tax_treatment", "timbro_additional_tax")
+    @api.constrains("timbro_tax_treatment", "timbro_additional_tax", "timbro_special_regime_additional_code")
     def _check_timbro_tax_classification(self):
         if any(tax.timbro_additional_tax != "none" and tax.timbro_tax_treatment for tax in self):
             raise ValidationError(_("A Timbro additional tax cannot also have a base tax treatment."))
+        if any(tax.timbro_special_regime_additional_code and tax.timbro_tax_treatment for tax in self):
+            raise ValidationError(_("An E44 additional tax cannot also have a base tax treatment."))

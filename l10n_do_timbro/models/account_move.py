@@ -12,8 +12,13 @@ from .mapping import MappingError, build_issue_request
 class AccountMove(models.Model):
     _inherit = "account.move"
 
-    _timbro_supported_document_codes = frozenset({"31", "32", "33", "34", "45"})
+    _timbro_supported_document_codes = frozenset({"31", "32", "33", "34", "44", "45", "46"})
     _timbro_adjustment_document_codes = frozenset({"33", "34"})
+    _timbro_snapshot_fields = frozenset({
+        "timbro_special_regime_basis_kind", "timbro_special_regime_authority_reference",
+        "timbro_exporter_kind", "timbro_export_authority_reference", "timbro_payment_type",
+        "timbro_external_fiscal_number", "timbro_external_sequence_expires_on",
+    })
 
     _timbro_projected_fields = frozenset({
         "timbro_source_record_id",
@@ -84,6 +89,20 @@ class AccountMove(models.Model):
         copy=False,
     )
     timbro_government_authority_reference = fields.Char(string="Government authority reference", copy=False)
+    timbro_special_regime_basis_kind = fields.Selection(
+        [("special_law", "Special law"), ("ratified_contract", "Ratified contract"), ("ratified_agreement", "Ratified agreement")],
+        string="E44 legal basis", copy=False,
+    )
+    timbro_special_regime_authority_reference = fields.Char(string="E44 authority reference", copy=False)
+    timbro_exporter_kind = fields.Selection(
+        [("national_exporter", "National exporter"), ("free_zone_business", "Free-zone business")],
+        string="E46 exporter classification", copy=False,
+    )
+    timbro_export_authority_reference = fields.Char(string="E46 authority reference", copy=False)
+    timbro_payment_type = fields.Selection(
+        [("1", "Cash"), ("2", "Credit"), ("3", "Complimentary")],
+        string="Timbro payment type", copy=False,
+    )
 
     _timbro_external_fiscal_number_format = models.Constraint(
         "CHECK(timbro_external_fiscal_number IS NULL OR timbro_external_fiscal_number ~ '^E(31|32|33|34|44|45|46)[0-9]{10}$')",
@@ -123,10 +142,10 @@ class AccountMove(models.Model):
             if (
                 number
                 and move.company_id.timbro_numbering_mode == "external"
-                and document_type in {"31", "33", "45"}
+                and document_type in {"31", "33", "44", "45", "46"}
                 and not expiry
             ):
-                raise ValidationError(_("External E31, E33, and E45 numbering requires a sequence expiry."))
+                raise ValidationError(_("External E31, E33, E44, E45, and E46 numbering requires a sequence expiry."))
 
     @api.depends("company_id.timbro_numbering_mode")
     def _compute_timbro_external_numbering(self):
@@ -215,6 +234,10 @@ class AccountMove(models.Model):
             )
             if changed:
                 raise UserError(_("The external sequence expiry cannot change after an invoice is posted."))
+        if self._timbro_snapshot_fields.intersection(vals):
+            accepted = self.filtered(lambda move: move.timbro_operation_status in {"accepted", "accepted_with_findings"})
+            if accepted:
+                raise UserError(_("Accepted Timbro fiscal documents cannot change their fiscal source facts."))
         return super().write(vals)
 
     @api.depends("timbro_operation_id")
@@ -268,7 +291,7 @@ class AccountMove(models.Model):
         }
         if partner.country_id and partner.country_id.code != "DO" and partner.vat:
             buyer = {
-                "identity_kind": "foreign",
+                "identity_kind": getattr(partner, "timbro_e44_buyer_kind", False) or "foreign",
                 "foreign_identifier": partner.vat,
                 "legal_name": partner.name,
             }
@@ -285,21 +308,32 @@ class AccountMove(models.Model):
     def _timbro_snapshot(self):
         self.ensure_one()
         document_type = self._timbro_document_code()
-        if document_type not in (self._timbro_supported_document_codes | {"44", "46"}):
+        if document_type not in self._timbro_supported_document_codes:
             raise MappingError("document_type_missing", "The outgoing move has no supported Dominican document type", "Select an E31, E32, E33, E34, E45, E44, or E46 document type and retry.")
         buyer = self._timbro_buyer_snapshot(self.partner_id)
+        if document_type == "44" and "identity_kind" not in buyer:
+            buyer["identity_kind"] = "domestic"
         lines = []
         non_billable_net = 0
         non_billable_total = 0
         sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
-            additional_taxes = line.tax_ids.filtered(lambda tax: tax.timbro_additional_tax != "none")
-            if len(additional_taxes) > 1 or any(tax.timbro_additional_tax != "legal_tip" for tax in additional_taxes):
+            additional_taxes = line.tax_ids.filtered(
+                lambda tax: tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code
+            )
+            if any(tax.timbro_additional_tax == "legal_tip" for tax in additional_taxes) and document_type == "44":
+                raise MappingError("special_regime_additional_tax_ambiguous", "A generic legal-tip tax is ambiguous on E44", "Classify the line with an explicit E44 additional-tax code and retry.")
+            if document_type != "44" and any(tax.timbro_special_regime_additional_code for tax in additional_taxes):
+                raise MappingError("additional_tax_unsupported", "E44 additional-tax codes cannot be used on this document type", "Remove the E44 additional-tax classification and retry.")
+            legal_taxes = additional_taxes.filtered(lambda tax: tax.timbro_additional_tax == "legal_tip")
+            if len(legal_taxes) > 1 or any(
+                tax.timbro_additional_tax != "legal_tip" for tax in additional_taxes if not tax.timbro_special_regime_additional_code
+            ):
                 raise MappingError("additional_tax_unsupported", "The invoice line has an unsupported Timbro additional tax configuration", "Keep at most one legal-tip tax on a line and retry.")
             base_taxes = line.tax_ids - additional_taxes
             treatments = base_taxes.mapped("timbro_tax_treatment")
             treatment = treatments[0] if len(treatments) == 1 else None
-            legal_tip = additional_taxes[:1]
+            legal_tip = legal_taxes[:1]
             if legal_tip:
                 if self.currency_id.name != "DOP":
                     raise MappingError("legal_tip_foreign_currency", "Legal tip is not supported for foreign-currency Odoo invoices", "Use DOP for legal-tip documents or remove the legal-tip tax and retry.")
@@ -328,6 +362,10 @@ class AccountMove(models.Model):
                     raise MappingError("non_billable_tax_mismatch", "A non-billable line cannot carry a tax amount", "Use a zero-rated tax configuration for the non-billable line and retry.")
                 non_billable_net += sign * computed["total_excluded"]
                 non_billable_total += sign * computed["total_included"]
+            additional_codes = additional_taxes.filtered(lambda tax: tax.timbro_special_regime_additional_code).mapped("timbro_special_regime_additional_code")
+            if len(additional_codes) > 2:
+                raise MappingError("special_regime_additional_tax_invalid", "An E44 line can carry at most two additional-tax codes", "Keep one or two explicit E44 additional-tax codes on the line and retry.")
+            measurement_unit = getattr(line, "timbro_measurement_unit", False) or "43"
             lines.append(
                 {
                     "source_line_id": line.id,
@@ -338,6 +376,8 @@ class AccountMove(models.Model):
                     "gross_unit_price": self._timbro_gross_unit_price(line, base_taxes),
                     "tax_treatment": treatment,
                     "additional_tax": "legal_tip" if legal_tip else None,
+                    "additional_tax_codes": additional_codes,
+                    "measurement_unit": measurement_unit,
                 }
             )
         affected_move = self.debit_origin_id or self.reversed_entry_id
@@ -387,6 +427,27 @@ class AccountMove(models.Model):
             "affected_government_authority_reference": affected_government_authority_reference,
             "adjustment_correction": self.timbro_adjustment_correction,
             "adjustment_reason": self.timbro_adjustment_reason,
+            "issued_on": self.invoice_date,
+            "signed_at": fields.Datetime.now(),
+            "income_type": self.company_id.timbro_default_income_type,
+            "payment_type": self.timbro_payment_type or ("2" if self.invoice_payment_term_id else "1"),
+            "special_regime_basis_kind": self.timbro_special_regime_basis_kind,
+            "special_regime_authority_reference": self.timbro_special_regime_authority_reference,
+            "exporter_kind": self.timbro_exporter_kind,
+            "export_authority_reference": self.timbro_export_authority_reference,
+            "issuer": {
+                "tax_id": self.company_id.vat,
+                "legal_name": self.company_id.name,
+                "commercial_name": self.company_id.timbro_commercial_name or self.company_id.name,
+                "address": self.company_id.partner_id.contact_address or self.company_id.partner_id.street,
+                "municipality_code": self.company_id.timbro_municipality_code,
+                "province_code": self.company_id.timbro_province_code,
+                "phone": self.company_id.phone or self.company_id.partner_id.phone,
+                "email": self.company_id.email or self.company_id.partner_id.email,
+                "website": self.company_id.website,
+                "seller_code": self.company_id.timbro_seller_code,
+                "sales_zone": self.company_id.timbro_sales_zone,
+            },
             "lines": lines,
         }
         if self.company_id.timbro_numbering_mode == "external":
@@ -451,3 +512,25 @@ class AccountMove(models.Model):
                 raise UserError(_("This Timbro operation has an ambiguous outcome; reconcile it before retrying."))
         self._timbro_enqueue_issue()
         return True
+
+
+class AccountMoveLine(models.Model):
+    _inherit = "account.move.line"
+
+    timbro_measurement_unit = fields.Char(
+        string="Timbro measurement unit",
+        default="43",
+        copy=False,
+        help="Explicit DGII measurement-unit code used by complete E44/E46 intents.",
+    )
+
+
+class ResPartner(models.Model):
+    _inherit = "res.partner"
+
+    timbro_e44_buyer_kind = fields.Selection(
+        [("domestic", "Domestic taxpayer"), ("foreign_diplomat", "Foreign diplomat")],
+        string="E44 buyer identity",
+        copy=False,
+        help="Explicit Type 44 buyer identity for foreign customers; ordinary exports use the foreign customer identity.",
+    )

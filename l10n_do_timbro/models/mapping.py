@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -18,18 +20,14 @@ class MappingError(ValueError):
         self.action = action
 
 
-SUPPORTED_DOCUMENT_TYPES = {"31", "32", "33", "34", "45"}
-UNSUPPORTED_DOCUMENT_TYPES = {
-    "44": "The common Source contract has no special-regime document family for E44.",
-    "46": "The common Source contract has no export document family for E46.",
-}
+SUPPORTED_DOCUMENT_TYPES = {"31", "32", "33", "34", "44", "45", "46"}
 TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
 FOREIGN_CURRENCIES = {
     "BRL", "CAD", "CHF", "CHY", "XDR", "DKK", "EUR", "GBP", "JPY", "NOK",
     "SCP", "SEK", "USD", "VEF", "HTG", "MXN", "COP",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-EXPIRY_REQUIRED_DOCUMENT_TYPES = {"31", "33", "45"}
+EXPIRY_REQUIRED_DOCUMENT_TYPES = {"31", "33", "44", "45", "46"}
 EXPIRY_FORBIDDEN_DOCUMENT_TYPES = {"32", "34"}
 
 
@@ -63,11 +61,158 @@ def _sequence_expiry(value) -> str:
 
 def _document_type(snapshot: dict) -> str:
     document_type = str(snapshot.get("document_type") or "32")
-    if document_type in UNSUPPORTED_DOCUMENT_TYPES:
-        raise MappingError("document_type_unsupported", UNSUPPORTED_DOCUMENT_TYPES[document_type], "Use E31, E32, E33, E34, or E45 until a reviewed Source schema adds this document family.")
     if document_type not in SUPPORTED_DOCUMENT_TYPES:
         raise MappingError("document_type_unknown", f"E{document_type} is not supported by this connector", "Choose a supported Dominican electronic document type.")
     return document_type
+
+
+def _datetime(value, field: str) -> str:
+    if not value:
+        raise MappingError("missing_datetime", f"{field} is required", f"Set {field} and retry.")
+    return value.strftime("%d-%m-%Y %H:%M:%S") if hasattr(value, "strftime") else str(value)
+
+
+def _advanced_issuer(snapshot: dict) -> dict:
+    issuer = snapshot.get("issuer") or {}
+    required = {
+        "tax_id": issuer.get("tax_id") or snapshot.get("issuer_tax_id"),
+        "legal_name": issuer.get("legal_name") or snapshot.get("issuer_legal_name"),
+        "commercial_name": issuer.get("commercial_name") or snapshot.get("issuer_commercial_name"),
+        "address": issuer.get("address") or snapshot.get("issuer_address"),
+        "municipality_code": issuer.get("municipality_code") or snapshot.get("issuer_municipality_code"),
+        "province_code": issuer.get("province_code") or snapshot.get("issuer_province_code"),
+        "phone": issuer.get("phone") or snapshot.get("issuer_phone"),
+        "email": issuer.get("email") or snapshot.get("issuer_email"),
+        "website": issuer.get("website") or snapshot.get("issuer_website"),
+        "seller_code": issuer.get("seller_code") or snapshot.get("issuer_seller_code"),
+        "sales_zone": issuer.get("sales_zone") or snapshot.get("issuer_sales_zone"),
+    }
+    missing = [field for field, value in required.items() if not value]
+    if missing:
+        raise MappingError("issuer_identity_incomplete", "The advanced document issuer is missing: " + ", ".join(missing), "Complete the Timbro issuer fields on the company and retry.")
+    result = {key: str(value) for key, value in required.items()}
+    if snapshot.get("internal_invoice_number"):
+        result["internal_invoice_number"] = str(snapshot["internal_invoice_number"])
+    if snapshot.get("internal_order_number") is not None:
+        result["internal_order_number"] = str(snapshot["internal_order_number"])
+    return result
+
+
+def _advanced_buyer(snapshot: dict, document_type: str) -> dict:
+    buyer = snapshot.get("buyer") or {}
+    kind = buyer.get("identity_kind")
+    if document_type == "44":
+        if kind == "domestic":
+            return {"identity_kind": "domestic", **_domestic_buyer(snapshot)}
+        if kind == "foreign_diplomat":
+            identifier = buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier")
+            legal_name = buyer.get("legal_name") or snapshot.get("buyer_legal_name")
+            if not identifier or not legal_name:
+                raise MappingError("buyer_identity_missing", "A foreign diplomat buyer needs an identifier and legal name", "Set the E44 customer foreign identifier and name before retrying.")
+            return {"identity_kind": "foreign_diplomat", "foreign_identifier": str(identifier), "legal_name": str(legal_name)}
+        raise MappingError("special_regime_buyer_invalid", "E44 requires a domestic taxpayer or foreign diplomat buyer", "Classify the customer as domestic or foreign diplomat and retry.")
+    if kind != "foreign":
+        raise MappingError("export_buyer_invalid", "E46 requires an explicitly identified foreign customer", "Set the customer country outside the Dominican Republic and provide its foreign identifier.")
+    identifier = buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier")
+    legal_name = buyer.get("legal_name") or snapshot.get("buyer_legal_name")
+    if not identifier or not legal_name:
+        raise MappingError("buyer_identity_missing", "An export customer needs a foreign identifier and legal name", "Set the export customer foreign identifier and name before retrying.")
+    return {"identity_kind": "foreign", "foreign_identifier": str(identifier), "legal_name": str(legal_name)}
+
+
+def _advanced_line(line: dict, document_type: str) -> dict:
+    source_line_id = str(line.get("source_line_id") or "")
+    name = str(line.get("description") or line.get("name") or "")
+    measurement_unit = str(line.get("measurement_unit") or "")
+    if not source_line_id or not name or not measurement_unit:
+        raise MappingError("line_identity_incomplete", "An advanced document line needs an ID, description, and measurement unit", "Complete the line description and Timbro measurement unit, then retry.")
+    treatment = line.get("tax_treatment")
+    if treatment not in TAX_TREATMENTS:
+        raise MappingError("tax_treatment_missing", f"No explicit Timbro tax treatment is configured for line {source_line_id}", "Set the tax treatment on every invoice tax and retry.")
+    item_kind = line.get("item_kind", "good")
+    goods_or_service = "2" if item_kind == "service" else "1"
+    result = {
+        "source_line_id": source_line_id,
+        "name": name,
+        "quantity": _decimal(line.get("quantity"), 2, "quantity"),
+        "measurement_unit": measurement_unit,
+        "unit_price": _decimal(line.get("gross_unit_price", line.get("unit_price")), 4, "unit price"),
+        "goods_or_service_indicator": goods_or_service,
+    }
+    if document_type == "44":
+        if treatment != "exempt":
+            raise MappingError("special_regime_tax_mismatch", "E44 lines must be explicitly exempt", "Use an exempt tax treatment for every E44 line and retry.")
+        codes = line.get("additional_tax_codes") or []
+        if line.get("additional_tax") == "legal_tip" and not codes:
+            raise MappingError("special_regime_additional_tax_ambiguous", "E44 additional tax codes must be explicit; a generic legal-tip classification is ambiguous", "Classify the line with one or two official E44 additional-tax codes and retry.")
+        if len(codes) > 2 or any(str(code) not in {"001", "002", "003", "004", "005"} for code in codes):
+            raise MappingError("special_regime_additional_tax_invalid", "E44 additional tax codes must contain one or two official values from 001 through 005", "Correct the E44 additional-tax classification and retry.")
+        result.update({"billing_indicator": "4"})
+        if codes:
+            result["additional_tax_codes"] = [str(code) for code in codes]
+        return result
+    if line.get("additional_tax"):
+        raise MappingError("export_additional_tax_unsupported", "E46 has no additional-tax line representation", "Remove the additional tax from the export line and retry.")
+    if treatment != "zero_rated":
+        raise MappingError("export_tax_treatment_unsupported", "E46 admits only the explicit zero-rated billing treatment", "Classify every E46 line as zero-rated and retry.")
+    result["billing_indicator"] = "3"
+    return result
+
+
+def _advanced_issue_request(snapshot: dict, document_type: str, numbering_instruction: dict) -> dict:
+    currency = _currency(snapshot)
+    income_type = str(snapshot.get("income_type") or "01")
+    if income_type not in {"01", "02", "03", "04", "05", "06"}:
+        raise MappingError("income_type_invalid", "The advanced document income type is not supported", "Choose an income type from 01 through 06 and retry.")
+    payment_type = str(snapshot.get("payment_type") or ("2" if snapshot.get("payment_due") else "1"))
+    if payment_type not in {"1", "2", "3"}:
+        raise MappingError("payment_type_invalid", "The advanced document payment type is not supported", "Choose payment type 1, 2, or 3 and retry.")
+    if payment_type == "2" and not snapshot.get("payment_due"):
+        raise MappingError("payment_due_missing", "Credit payment requires a payment due date", "Set the invoice payment due date and retry.")
+    if payment_type != "2" and snapshot.get("payment_due"):
+        raise MappingError("payment_due_unexpected", "Only credit payment type accepts a payment due date", "Use credit payment type or clear the payment due date and retry.")
+    intent = {
+        "schema_version": f"timbro.fiscal-intent.type{document_type}.v2",
+        "document_type": document_type,
+        "currency": "DOP",
+        "issued_on": _date(snapshot.get("issued_on"), "invoice date"),
+        "signed_at": _datetime(snapshot.get("signed_at"), "signing timestamp"),
+        "issuer": _advanced_issuer(snapshot),
+        "income_type": income_type,
+        "payment_type": payment_type,
+        "lines": [_advanced_line(line, document_type) for line in snapshot.get("lines", [])],
+    }
+    if not intent["lines"]:
+        raise MappingError("empty_invoice", f"An E{document_type} document needs at least one line", "Add a line and retry.")
+    if currency["kind"] == "foreign":
+        intent["foreign_currency"] = {"currency_code": currency["currency_code"], "exchange_rate": currency["exchange_rate"]}
+    if snapshot.get("payment_due"):
+        intent["payment_due_on"] = _date(snapshot["payment_due"], "payment due date")
+    if snapshot.get("payment_allocations"):
+        intent["payment_allocations"] = snapshot["payment_allocations"]
+    if document_type == "44":
+        intent["buyer"] = _advanced_buyer(snapshot, document_type)
+        basis = snapshot.get("special_regime_basis_kind") or snapshot.get("basis_kind")
+        authority = snapshot.get("special_regime_authority_reference") or snapshot.get("authority_reference")
+        if basis not in {"special_law", "ratified_contract", "ratified_agreement"} or not authority:
+            raise MappingError("special_regime_eligibility_missing", "E44 needs an explicit legal basis and authority reference", "Set the E44 special-regime basis and authority reference, then retry.")
+        intent["caller_declared_eligibility"] = {"basis_kind": basis, "authority_reference": str(authority)}
+    else:
+        intent["export_customer"] = _advanced_buyer(snapshot, document_type)
+        exporter_kind = snapshot.get("exporter_kind")
+        authority = snapshot.get("export_authority_reference") or snapshot.get("authority_reference")
+        if exporter_kind not in {"national_exporter", "free_zone_business"} or not authority:
+            raise MappingError("export_eligibility_missing", "E46 needs an explicit exporter classification and authority reference", "Set the E46 exporter classification and authority reference, then retry.")
+        intent["export_eligibility"] = {"exporter_kind": exporter_kind, "authority_reference": str(authority)}
+    canonical = json.dumps(intent, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
+    return {
+        "source_record_id": str(snapshot["source_record_id"]),
+        "source_revision": int(snapshot.get("source_revision", 1)),
+        "source_content_sha256": hashlib.sha256(canonical).hexdigest(),
+        "printed_representation_profile": "a4",
+        "numbering_instruction": numbering_instruction,
+        "intent": intent,
+    }
 
 
 def _currency(snapshot: dict) -> dict:
@@ -214,6 +359,15 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
         raise MappingError("sequence_expiry_forbidden", f"External E{document_type} numbering does not accept a sequence expiry date", "Clear the sequence expiry date and retry.")
     if numbering_mode == "external" and sequence_expiry:
         sequence_expiry = _sequence_expiry(sequence_expiry)
+    numbering_instruction = {"kind": "central_assignment"}
+    if numbering_mode == "external":
+        numbering_instruction = {
+            "kind": "external_assignment",
+            "fiscal_number": str(external_number),
+            "sequence_expires_on": sequence_expiry,
+        }
+    if document_type in {"44", "46"}:
+        return _advanced_issue_request(snapshot, document_type, numbering_instruction)
     action = {"kind": "issue"}
     if document_type in {"33", "34"}:
         affected = snapshot.get("affected_operation_id")
@@ -229,13 +383,6 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central") -> d
         if document_type == "34" and correction == "correct_text" and _decimal(snapshot.get("amount_total"), 2, "total", absolute=True) != "0.00":
             raise MappingError("credit_text_correction_nonzero", "An E34 text correction must declare a zero total", "Set the credit-note total to exactly zero or choose an amounts correction.")
         action = {"kind": "debit_note" if document_type == "33" else "credit_note", "affected_fiscal_operation_id": str(affected), "correction": correction, "reason": reason}
-    numbering_instruction = {"kind": "central_assignment"}
-    if numbering_mode == "external":
-        numbering_instruction = {
-            "kind": "external_assignment",
-            "fiscal_number": str(external_number),
-            "sequence_expires_on": sequence_expiry,
-        }
     return {
         "action": action,
         "document": _source_document(snapshot, document_type),

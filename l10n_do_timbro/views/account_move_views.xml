@@ -5,6 +5,9 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='quantity']" position="after">
+                <field name="timbro_measurement_unit" optional="hide"/>
+            </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_timbro_artifacts" type="object" class="oe_stat_button" icon="fa-file-text-o" invisible="timbro_artifact_attachment_count == 0">
                     <field name="timbro_artifact_attachment_count" widget="statinfo" string="Fiscal artifacts"/>
@@ -22,6 +25,11 @@
                     <field name="timbro_adjustment_reason" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
                     <field name="timbro_government_entity_kind" invisible="l10n_latam_document_type_id_code != '45'"/>
                     <field name="timbro_government_authority_reference" invisible="l10n_latam_document_type_id_code != '45'"/>
+                    <field name="timbro_special_regime_basis_kind" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
+                    <field name="timbro_special_regime_authority_reference" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
+                    <field name="timbro_exporter_kind" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
+                    <field name="timbro_export_authority_reference" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
+                    <field name="timbro_payment_type" invisible="l10n_latam_document_type_id_code not in ['44', '46']" readonly="state != 'draft'"/>
                     <field name="timbro_source_record_id"/>
                     <field name="timbro_source_revision"/>
                     <field name="timbro_signed_document_status"/>

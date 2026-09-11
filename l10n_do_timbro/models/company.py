@@ -44,6 +44,15 @@ class ResCompany(models.Model):
         required=True,
         help="Central numbering is the supported first slice. External numbering requires a separately reviewed contract.",
     )
+    timbro_commercial_name = fields.Char(string="Timbro commercial name", copy=False)
+    timbro_municipality_code = fields.Char(string="Timbro municipality code", copy=False)
+    timbro_province_code = fields.Char(string="Timbro province code", copy=False)
+    timbro_seller_code = fields.Char(string="Timbro seller code", copy=False)
+    timbro_sales_zone = fields.Char(string="Timbro sales zone", copy=False)
+    timbro_default_income_type = fields.Selection(
+        [(code, code) for code in ("01", "02", "03", "04", "05", "06")],
+        string="Timbro default income type", default="01", required=True, copy=False,
+    )
 
     def _timbro_source_credential(self):
         self.ensure_one()

@@ -13,6 +13,12 @@
                     <field name="timbro_readiness_message"/>
                     <field name="timbro_last_checked_at"/>
                     <field name="timbro_numbering_mode"/>
+                    <field name="timbro_commercial_name"/>
+                    <field name="timbro_municipality_code"/>
+                    <field name="timbro_province_code"/>
+                    <field name="timbro_seller_code"/>
+                    <field name="timbro_sales_zone"/>
+                    <field name="timbro_default_income_type"/>
                 </group>
             </xpath>
         </field>

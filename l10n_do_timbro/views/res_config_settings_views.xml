@@ -18,6 +18,14 @@
                     <setting string="Numbering" help="Central numbering is the supported default. External assignment requires an approved e-NCF.">
                         <field name="timbro_numbering_mode" widget="radio"/>
                     </setting>
+                    <setting string="Fiscal issuer profile" help="Required issuer facts for E44 and E46 complete Fiscal intents.">
+                        <field name="timbro_commercial_name"/>
+                        <field name="timbro_municipality_code"/>
+                        <field name="timbro_province_code"/>
+                        <field name="timbro_seller_code"/>
+                        <field name="timbro_sales_zone"/>
+                        <field name="timbro_default_income_type"/>
+                    </setting>
                     <setting string="Readiness">
                         <field name="timbro_connection_state" readonly="1"/>
                         <field name="timbro_readiness_message" readonly="1"/>

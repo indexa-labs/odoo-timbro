@@ -82,6 +82,61 @@ class OdooIntegrationTests(TransactionCase):
         move._timbro_enqueue_issue()
         self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 1)
 
+    def test_post_maps_e44_complete_intent_with_explicit_eligibility(self):
+        self.company.write({
+            "vat": "131793916", "timbro_commercial_name": "Issuer", "timbro_municipality_code": "010101",
+            "timbro_province_code": "010000", "timbro_seller_code": "SELLER", "timbro_sales_zone": "ZONE",
+        })
+        exempt_tax = self.env["account.tax"].create({
+            "name": "Timbro E44 exempt", "amount": 0, "amount_type": "percent", "type_tax_use": "sale",
+            "company_id": self.company.id, "timbro_tax_treatment": "exempt",
+        })
+        additional_tax = self.env["account.tax"].create({
+            "name": "Timbro E44 code 001", "amount": 0, "amount_type": "percent", "type_tax_use": "sale",
+            "company_id": self.company.id, "timbro_special_regime_additional_code": "001",
+        })
+        partner = self.env["res.partner"].create({"name": "Special regime buyer", "vat": "101010101"})
+        move = self._invoice(
+            document_type="44", partner=partner,
+            timbro_special_regime_basis_kind="special_law",
+            timbro_special_regime_authority_reference="Ley 8-90",
+            invoice_line_ids=[(0, 0, {
+                "name": "Exempt service", "account_id": self.income.id, "quantity": 1,
+                "price_unit": 100, "tax_ids": [(6, 0, (exempt_tax | additional_tax).ids)],
+            })],
+        )
+        move.action_post()
+        payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1).payload_json)
+        self.assertEqual(payload["intent"]["document_type"], "44")
+        self.assertEqual(payload["intent"]["lines"][0]["additional_tax_codes"], ["001"])
+        self.assertEqual(payload["intent"]["caller_declared_eligibility"]["authority_reference"], "Ley 8-90")
+
+    def test_post_maps_e46_foreign_customer_and_export_eligibility(self):
+        self.company.write({
+            "vat": "131793916", "timbro_commercial_name": "Issuer", "timbro_municipality_code": "010101",
+            "timbro_province_code": "010000", "timbro_seller_code": "SELLER", "timbro_sales_zone": "ZONE",
+        })
+        zero_tax = self.env["account.tax"].create({
+            "name": "Timbro E46 zero", "amount": 0, "amount_type": "percent", "type_tax_use": "sale",
+            "company_id": self.company.id, "timbro_tax_treatment": "zero_rated",
+        })
+        country = self.env["res.country"].search([("code", "=", "US")], limit=1)
+        partner = self.env["res.partner"].create({"name": "Export customer", "vat": "US-TAX-46", "country_id": country.id})
+        move = self._invoice(
+            document_type="46", partner=partner,
+            timbro_exporter_kind="national_exporter",
+            timbro_export_authority_reference="RNC 131793916",
+            invoice_line_ids=[(0, 0, {
+                "name": "Exported good", "account_id": self.income.id, "quantity": 2,
+                "price_unit": 500, "tax_ids": [(6, 0, zero_tax.ids)],
+            })],
+        )
+        move.action_post()
+        payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1).payload_json)
+        self.assertEqual(payload["intent"]["document_type"], "46")
+        self.assertEqual(payload["intent"]["export_customer"]["identity_kind"], "foreign")
+        self.assertEqual(payload["intent"]["export_eligibility"]["exporter_kind"], "national_exporter")
+
     def test_legal_tip_tax_is_separate_and_reconciles_posted_totals(self):
         legal_tip_tax = self.env["account.tax"].create({
             "name": "Timbro legal tip",
