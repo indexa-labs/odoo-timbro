@@ -364,6 +364,7 @@ class PosTimbroTests(CommonPosTest):
             "sale": attempt.sale_json,
             "amount": {"currency": self.dop.name, "minorUnits": int(attempt.amount * 100)},
             "fiscalDocument": {
+                "revision": 1,
                 "status": "accepted",
                 "externalReference": {
                     "provider": "timbro",
@@ -406,6 +407,99 @@ class PosTimbroTests(CommonPosTest):
         row.invalidate_recordset()
         self.assertEqual(row.state, "blocked")
         self.assertEqual(row.last_error_code, "checkout_payment_amount_conflict")
+
+    def test_checkout_invoice_source_flows_to_one_fiscal_reference_callback(self):
+        order, _line = self._draft_checkout_order()
+        order.with_context(timbro_checkout_internal=True).write({"to_invoice": True})
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        recipient = {
+            "revision": 4,
+            "type": "consumer",
+            "buyer": None,
+            "governmentEligibility": None,
+        }
+        normalized = {
+            "status": "succeeded",
+            "fiscalRecipient": recipient,
+            "voluntaryTip": {"minorUnits": 0},
+            "allocations": [{
+                "id": "checkout-allocation-e2e",
+                "amount": {"currency": self.dop.name, "minorUnits": 11800},
+                "paymentMethodSummary": {"kind": "card"},
+            }],
+        }
+        attempt.with_context(timbro_checkout_internal=True).write({
+            "payment_id": "payment-e2e",
+            "payment_status": "succeeded",
+            "payment_projection": normalized,
+            "state": "reconciling",
+            "locked": True,
+        })
+        attempt.invalidate_recordset()
+        order.invalidate_recordset()
+        attempt._apply_succeeded(normalized)
+        attempt.with_context(timbro_checkout_internal=True).write({
+            "state": "succeeded", "locked": False,
+        })
+        order.invalidate_recordset()
+        move = order.account_move
+        self.assertTrue(move)
+        self.assertEqual(move.timbro_source_id, attempt.source_id)
+        self.assertEqual(move.timbro_source_version, attempt.source_version)
+        fiscal_row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)], limit=1)
+        self.assertTrue(fiscal_row)
+
+        projection = {
+            "id": "operation-checkout-e2e",
+            "outcome": {
+                "outcome": "accepted",
+                "terminality": "terminal",
+                "fiscal_identity": {"fiscal_number": "E320000000004"},
+            },
+            "latest_event": {
+                "event_id": "00000000-0000-0000-0000-000000000004",
+                "sequence": "7",
+                "occurred_at": "2026-09-11T15:30:00Z",
+            },
+            "signed_document": {"status": "not_applicable"},
+            "printed_representation": {"status": "not_applicable"},
+            "diagnostics": [],
+        }
+
+        pending_projection = deepcopy(projection)
+        pending_projection["outcome"]["terminality"] = "pending"
+        fiscal_row.with_context(timbro_internal_outbox=True)._apply_projection(pending_projection)
+        self.assertEqual(self.env["pos_timbro.fiscal_reference_outbox"].sudo().search_count([
+            ("move_id", "=", move.id),
+        ]), 0)
+
+        class FakeClient:
+            def issue(self, payload):
+                return projection
+
+            def get(self, operation_id):
+                if operation_id != "operation-checkout-e2e":
+                    raise AssertionError(operation_id)
+                return projection
+
+        fiscal_row.sudo().with_context(timbro_internal_outbox=True).write({
+            "state": "processing", "lease_token": "fiscal-e2e-lease",
+        })
+        with patch.object(type(fiscal_row), "_client", return_value=FakeClient()):
+            fiscal_row._process_claimed()
+        callback = self.env["pos_timbro.fiscal_reference_outbox"].sudo().search([
+            ("move_id", "=", move.id),
+        ])
+        self.assertEqual(len(callback), 1)
+        self.assertEqual(callback.fiscal_document_revision, 4)
+        self.assertEqual(callback.accepted_at, projection["latest_event"]["occurred_at"])
+
+        # A repeated accepted projection is harmless and cannot create a
+        # second durable callback for the same immutable operation.
+        fiscal_row.with_context(timbro_internal_outbox=True)._apply_projection(projection)
+        self.assertEqual(self.env["pos_timbro.fiscal_reference_outbox"].sudo().search_count([
+            ("move_id", "=", move.id),
+        ]), 1)
 
     def test_checkout_configuration_requires_enabled_method_and_tip_product(self):
         method = self.bank_payment_method.copy(default={

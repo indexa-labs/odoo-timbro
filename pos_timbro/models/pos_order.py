@@ -489,7 +489,9 @@ class PosOrder(models.Model):
                 })
             vals = {"attempt_id": attempt.id, "allocation_id": allocation["id"], "amount": allocation["amount"]["minorUnits"] / (10 ** self.currency_id.decimal_places), "payment_method_summary": allocation.get("paymentMethodSummary"), "pos_payment_id": payment.id}
             if not row:
-                self.env["pos_timbro.checkout_allocation"].create(vals)
+                self.env["pos_timbro.checkout_allocation"].sudo().with_context(
+                    timbro_checkout_internal=True,
+                ).create(vals)
             else:
                 row.with_context(timbro_checkout_internal=True).write({"pos_payment_id": payment.id})
         self._compute_prices()
@@ -686,6 +688,34 @@ class PosOrder(models.Model):
             if fiscal_recipient:
                 vals["timbro_checkout_fiscal_recipient"] = fiscal_recipient
         return vals
+
+    def _create_invoice(self, move_vals):
+        """Carry the retained Checkout source coordinate into the invoice.
+
+        ``account.move`` protects fiscal source identity fields because they
+        are authoritative projection data.  POS is the one internal caller
+        that has the retained succeeded Checkout attempt at invoice creation,
+        so pass that identity through the narrowly scoped projection context.
+        """
+        self.ensure_one()
+        attempt = self.checkout_attempt_id
+        if (
+            attempt
+            and attempt.state in ("reconciling", "succeeded")
+            and attempt.payment_status == "succeeded"
+            and attempt.payment_id
+            and attempt.source_id
+            and attempt.source_version
+        ):
+            move_vals = dict(move_vals)
+            move_vals.update({
+                "timbro_source_id": attempt.source_id,
+                "timbro_source_version": attempt.source_version,
+            })
+            return super(PosOrder, self.with_context(
+                l10n_do_timbro_internal_projection=True,
+            ))._create_invoice(move_vals)
+        return super()._create_invoice(move_vals)
 
     def _get_invoice_lines_values(self, line_values, pos_line, move_type):
         values = super()._get_invoice_lines_values(line_values, pos_line, move_type)

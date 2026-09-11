@@ -10,7 +10,7 @@ import json
 import logging
 import uuid
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from odoo import api, fields, models, _
 from psycopg2 import IntegrityError
@@ -92,6 +92,11 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         if normalized.get("status") not in {"accepted", "accepted_with_findings"}:
             return self.browse()
         operation_id = projection.get("operation_id") or projection.get("id")
+        outcome = projection.get("outcome") or {}
+        outcome_name = outcome.get("outcome") if isinstance(outcome, dict) else outcome
+        terminality = outcome.get("terminality") if isinstance(outcome, dict) else None
+        if outcome_name not in {"accepted", "accepted_with_findings"} or terminality != "terminal":
+            return self.browse()
         fiscal_number = normalized.get("fiscal_number")
         latest_event = projection.get("latest_event") or {}
         accepted_at = latest_event.get("occurred_at") if isinstance(latest_event, dict) else None
@@ -114,7 +119,9 @@ class CheckoutFiscalReferenceOutbox(models.Model):
             return self.browse()
         currency = attempt.currency_id.name
         amount_minor_units = int(
-            (Decimal(str(attempt.amount)) * (10 ** attempt.currency_id.decimal_places)).quantize(Decimal("1"))
+            (Decimal(str(attempt.amount)) * (Decimal(10) ** attempt.currency_id.decimal_places)).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP,
+            )
         )
         request = build_fiscal_reference_request(
             revision=revision,
@@ -256,6 +263,7 @@ class CheckoutFiscalReferenceOutbox(models.Model):
                         sale=self.sale_json,
                         currency=self.currency,
                         amount_minor_units=self.amount_minor_units,
+                        fiscal_document_revision=self.fiscal_document_revision,
                         operation_id=self.timbro_operation_id,
                         e_ncf=self.e_ncf,
                         accepted_at=self.accepted_at,
