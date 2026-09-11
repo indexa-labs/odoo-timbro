@@ -607,6 +607,21 @@ class OdooIntegrationTests(TransactionCase):
             ("timbro_artifact_id", "=", "artifact-idempotent"),
         ]), 1)
 
+        changed = TimbroArtifact(
+            artifact_id=artifact.artifact_id,
+            content=b"<changed/>",
+            media_type="application/xml",
+            sha256="b" * 64,
+            byte_length=10,
+        )
+        with self.assertRaises(TimbroHttpError) as raised:
+            row._create_artifact_attachment(
+                changed,
+                "op-idempotent",
+                "signed_complete_document",
+            )
+        self.assertEqual(raised.exception.code, "artifact_identity_conflict")
+
     def test_partial_artifact_retry_reuses_archived_sibling(self):
         move, row = self._process_projection(self._projection("op-partial", "accepted", "ready", "pending"))
         self.assertEqual(row.state, "retry")
@@ -718,7 +733,6 @@ class OdooIntegrationTests(TransactionCase):
         identity_domain = [
             ("company_id", "=", self.company.id),
             ("timbro_artifact_id", "=", artifact.artifact_id),
-            ("timbro_artifact_sha256", "=", artifact.sha256),
         ]
         real_search = Attachment.search
         identity_searches = 0

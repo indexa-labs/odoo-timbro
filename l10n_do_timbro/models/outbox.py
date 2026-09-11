@@ -282,13 +282,14 @@ class TimbroOutbox(models.Model):
         identity_domain = [
             ("company_id", "=", self.company_id.id),
             ("timbro_artifact_id", "=", artifact.artifact_id),
-            ("timbro_artifact_sha256", "=", artifact.sha256),
         ]
         identity_existing = Attachment.search(identity_domain, limit=1)
         if identity_existing and (
             identity_existing.res_model != "account.move"
             or identity_existing.res_id != self.move_id.id
             or identity_existing.timbro_operation_id != operation_id
+            or identity_existing.timbro_artifact_kind != kind
+            or identity_existing.timbro_artifact_sha256 != artifact.sha256
         ):
             raise TimbroHttpError(
                 "artifact_identity_conflict",
@@ -325,6 +326,8 @@ class TimbroOutbox(models.Model):
                 identity_existing.res_model != "account.move"
                 or identity_existing.res_id != self.move_id.id
                 or identity_existing.timbro_operation_id != operation_id
+                or identity_existing.timbro_artifact_kind != kind
+                or identity_existing.timbro_artifact_sha256 != artifact.sha256
             ):
                 raise TimbroHttpError(
                     "artifact_identity_conflict",

@@ -11,6 +11,12 @@ UPDATE res_company
        timbro_connection_state = 'not_configured',
        timbro_fiscal_readiness_state = 'unknown',
        timbro_payment_readiness_state = 'not_configured',
+       timbro_received_sync_cursor = NULL,
+       timbro_received_sync_source_connection_id = NULL,
+       timbro_received_sync_environment = NULL,
+       timbro_received_sync_state = 'not_started',
+       timbro_received_last_sync_at = NULL,
+       timbro_received_sync_error = NULL,
        timbro_readiness_message = NULL,
        timbro_last_checked_at = NULL;
 
@@ -23,6 +29,26 @@ UPDATE l10n_do_timbro_outbox
        last_error_code = 'database_neutralized',
        last_error_message = 'Outbound Timbro work was blocked while neutralizing a copied database.',
        completed_at = NULL
+ WHERE state IN ('pending', 'retry', 'processing');
+
+-- Inbound fiscal evidence remains visible, but incomplete downloads and
+-- commercial decisions belong to the source installation and must not resume.
+UPDATE l10n_do_timbro_received_document
+   SET hydration_state = 'action_required',
+       next_attempt_at = NULL,
+       lease_until = NULL,
+       lease_token = NULL,
+       last_error_code = 'database_neutralized',
+       last_error_message = 'Inbound Timbro work was blocked while neutralizing a copied database.'
+ WHERE hydration_state IN ('metadata_pending', 'artifact_pending', 'retry', 'processing');
+
+UPDATE l10n_do_timbro_received_response_outbox
+   SET state = 'blocked',
+       next_attempt_at = NULL,
+       lease_until = NULL,
+       lease_token = NULL,
+       last_error_code = 'database_neutralized',
+       last_error_message = 'The commercial response belongs to the source database and cannot be resumed.'
  WHERE state IN ('pending', 'retry', 'processing');
 
 -- Retain the connection audit trail without allowing a copied worker to

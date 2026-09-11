@@ -7,7 +7,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
 try:
@@ -17,6 +17,8 @@ except ImportError:  # direct import for the dependency-free transport tests
 
 
 TIMBRO_CONTRACT_VERSION = "2026-09-04"
+MAX_HTTP_RESPONSE_BYTES = 10 * 1024 * 1024
+MAX_ERROR_RESPONSE_BYTES = 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,14 @@ class TimbroResponse:
 @dataclass(frozen=True)
 class TimbroArtifact:
     artifact_id: str
+    content: bytes
+    media_type: str
+    sha256: str
+    byte_length: int
+
+
+@dataclass(frozen=True)
+class TimbroReceivedDocumentArtifact:
     content: bytes
     media_type: str
     sha256: str
@@ -83,14 +93,36 @@ class UrllibTransport:
         request = Request(url, data=body, headers=headers, method=method)
         try:
             with urlopen(request, timeout=30) as response:  # noqa: S310 - HTTPS is enforced by client
-                raw = response.read()
+                declared_length = response.headers.get("Content-Length")
+                try:
+                    declared_too_large = (
+                        declared_length is not None
+                        and int(declared_length) > MAX_HTTP_RESPONSE_BYTES
+                    )
+                except ValueError:
+                    declared_too_large = False
+                if declared_too_large:
+                    raise TimbroHttpError(
+                        "response_too_large",
+                        "Timbro returned a response larger than the connector limit",
+                        retryable=False,
+                        action="Inspect the resource in Timbro before retrying",
+                    )
+                raw = response.read(MAX_HTTP_RESPONSE_BYTES + 1)
+                if len(raw) > MAX_HTTP_RESPONSE_BYTES:
+                    raise TimbroHttpError(
+                        "response_too_large",
+                        "Timbro returned a response larger than the connector limit",
+                        retryable=False,
+                        action="Inspect the resource in Timbro before retrying",
+                    )
                 content_type = response.headers.get("Content-Type", "")
                 decoded = json.loads(raw.decode("utf-8")) if raw and "json" in content_type else raw
                 return TimbroResponse(response.status, decoded, dict(response.headers.items()))
         except HTTPError as exc:
             # Do not include the provider body: it can contain credentials or
             # personally identifying invoice data.
-            body = exc.read()
+            body = exc.read(MAX_ERROR_RESPONSE_BYTES + 1)
             problem = {}
             try:
                 problem = json.loads(body.decode("utf-8")) if body else {}
@@ -161,6 +193,133 @@ class TimbroClient:
             "GET",
             f"/v1/fiscal-operations/by-source/{quote(source_record_id, safe='')}/revisions/{revision}",
         )
+
+    def list_received_documents(
+        self,
+        *,
+        cursor: str | None = None,
+        limit: int = 20,
+        state: str | None = None,
+        response: str | None = None,
+        recovery: str | None = None,
+    ) -> dict:
+        query = urlencode({
+            key: value
+            for key, value in {
+                "cursor": cursor,
+                "limit": limit,
+                "state": state,
+                "response": response,
+                "recovery": recovery,
+            }.items()
+            if value is not None
+        })
+        return self._request("GET", f"/v1/received-documents{'?' + query if query else ''}")
+
+    def get_received_document(self, fiscal_reception_id: str) -> dict:
+        return self._request(
+            "GET",
+            f"/v1/received-documents/{quote(fiscal_reception_id, safe='')}",
+        )
+
+    def respond_to_received_document(
+        self,
+        fiscal_reception_id: str,
+        decision: str,
+        motive: str | None = None,
+    ) -> dict:
+        body = {"decision": decision}
+        if motive is not None:
+            body["motive"] = motive
+        return self._request(
+            "POST",
+            f"/v1/received-documents/{quote(fiscal_reception_id, safe='')}/commercial-response",
+            body,
+        )
+
+    def received_document_artifact(
+        self,
+        fiscal_reception_id: str,
+    ) -> TimbroReceivedDocumentArtifact:
+        path = f"/v1/received-documents/{quote(fiscal_reception_id, safe='')}/signed-document"
+        response = self.transport.request(
+            "GET",
+            f"{self.origin}{path}",
+            {
+                "Accept": "application/xml",
+                "Authorization": f"Bearer {self.credential}",
+                "Timbro-Version": TIMBRO_CONTRACT_VERSION,
+            },
+            None,
+        )
+        if response.status < 200 or response.status >= 300:
+            if isinstance(response.body, dict):
+                raise _problem_error(response.body, response.status)
+            raise TimbroHttpError(
+                "received_document_http_error",
+                f"Timbro returned HTTP {response.status}",
+                status=response.status,
+                path=path,
+                retryable=is_retryable_http(response.status),
+                action="Retry the received document download",
+            )
+        if not isinstance(response.body, bytes):
+            raise TimbroHttpError(
+                "received_document_not_binary",
+                "Timbro returned a non-binary received document",
+                path=path,
+                retryable=True,
+                action="Retry the received document download",
+            )
+        headers = {key.lower(): value for key, value in (response.headers or {}).items()}
+        media_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if media_type != "application/xml":
+            raise TimbroHttpError(
+                "received_document_media_type_invalid",
+                "Timbro returned a received document with the wrong media type",
+                path=path,
+                retryable=True,
+                action="Retry the received document download",
+            )
+        expected_digest = headers.get("timbro-artifact-sha256", "")
+        expected_length = headers.get("content-length", "")
+        if not expected_digest or not expected_length:
+            raise TimbroHttpError(
+                "received_document_integrity_missing",
+                "The received document is missing its media type, digest, or byte length",
+                path=path,
+                retryable=True,
+                action="Retry the received document download",
+            )
+        try:
+            byte_length = int(expected_length)
+        except (TypeError, ValueError) as exc:
+            raise TimbroHttpError(
+                "received_document_length_invalid",
+                "The received document byte length is invalid",
+                path=path,
+                retryable=True,
+                action="Retry the received document download",
+            ) from exc
+        content = response.body
+        if len(content) > 10 * 1024 * 1024:
+            raise TimbroHttpError(
+                "received_document_size_invalid",
+                "The received document exceeds the 10 MB import limit",
+                path=path,
+                retryable=False,
+                action="Inspect the received document in Timbro",
+            )
+        digest = hashlib.sha256(content).hexdigest()
+        if byte_length != len(content) or digest != expected_digest:
+            raise TimbroHttpError(
+                "received_document_integrity_mismatch",
+                "The received document bytes do not match their integrity headers",
+                path=path,
+                retryable=True,
+                action="Retry the received document download and inspect Timbro if it persists",
+            )
+        return TimbroReceivedDocumentArtifact(content, media_type, digest, byte_length)
 
     def artifact(self, operation_id: str, artifact_kind: str) -> TimbroArtifact:
         path = f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}"

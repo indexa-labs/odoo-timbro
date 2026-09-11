@@ -19,6 +19,7 @@ class IrAttachment(models.Model):
         [
             ("signed_complete_document", "Signed complete document"),
             ("printed_representation", "Printed representation"),
+            ("received_signed_document", "Received signed document"),
         ],
         string="Timbro artifact kind", index=True, copy=False, readonly=True,
     )
@@ -30,8 +31,8 @@ class IrAttachment(models.Model):
     )
 
     _timbro_artifact_identity_company_unique = models.Constraint(
-        "unique(company_id, timbro_artifact_id, timbro_artifact_sha256)",
-        "A Timbro artifact identity and digest can only be archived once per company.",
+        "unique(company_id, timbro_artifact_id)",
+        "A Timbro artifact identity can only be archived once per company.",
     )
 
     @api.model_create_multi

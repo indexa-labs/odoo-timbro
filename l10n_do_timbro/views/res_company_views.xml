@@ -13,6 +13,11 @@
                     <field name="timbro_connection_state"/>
                     <field name="timbro_fiscal_readiness_state"/>
                     <field name="timbro_payment_readiness_state"/>
+                    <field name="timbro_received_sync_state"/>
+                    <field name="timbro_received_last_sync_at"/>
+                    <field name="timbro_received_sync_error"/>
+                    <field name="timbro_received_sync_source_connection_id" groups="base.group_no_one"/>
+                    <field name="timbro_received_sync_environment" groups="base.group_no_one"/>
                     <field name="timbro_readiness_message"/>
                     <field name="timbro_last_checked_at"/>
                     <field name="timbro_numbering_mode"/>

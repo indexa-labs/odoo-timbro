@@ -21,6 +21,7 @@ class AccountMove(models.Model):
     })
 
     _timbro_projected_fields = frozenset({
+        "timbro_received_document_id",
         "timbro_source_record_id",
         "timbro_source_revision",
         "timbro_operation_id",
@@ -42,6 +43,20 @@ class AccountMove(models.Model):
         "timbro_last_error_message",
         "timbro_last_attempt_at",
     })
+
+    timbro_received_document_id = fields.Many2one(
+        "l10n_do_timbro.received_document",
+        string="Comprobante recibido de Timbro",
+        readonly=True,
+        copy=False,
+        check_company=True,
+        index=True,
+        ondelete="restrict",
+    )
+    _timbro_received_document_unique = models.Constraint(
+        "unique(timbro_received_document_id)",
+        "A received Timbro document can create only one vendor bill.",
+    )
 
     timbro_source_record_id = fields.Char(string="Timbro source record", readonly=True, copy=False, index=True)
     timbro_source_revision = fields.Integer(string="Timbro source revision", readonly=True, copy=False, default=1)
@@ -517,12 +532,39 @@ class AccountMove(models.Model):
 class AccountMoveLine(models.Model):
     _inherit = "account.move.line"
 
+    timbro_received_document_line_id = fields.Many2one(
+        "l10n_do_timbro.received_document_line",
+        string="Linea de comprobante recibido de Timbro",
+        readonly=True,
+        copy=False,
+        check_company=True,
+        index=True,
+        ondelete="restrict",
+    )
+    _timbro_received_document_line_unique = models.Constraint(
+        "unique(timbro_received_document_line_id)",
+        "A received Timbro line can belong to only one vendor bill line.",
+    )
+
     timbro_measurement_unit = fields.Char(
         string="Timbro measurement unit",
         default="43",
         copy=False,
         help="Explicit DGII measurement-unit code used by complete E44/E46 intents.",
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any("timbro_received_document_line_id" in values for values in vals_list):
+            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
+                raise AccessError(_("Timbro received-line links are maintained by the connector."))
+        return super().create(vals_list)
+
+    def write(self, values):
+        if "timbro_received_document_line_id" in values:
+            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
+                raise AccessError(_("Timbro received-line links are maintained by the connector."))
+        return super().write(values)
 
 
 class ResPartner(models.Model):
