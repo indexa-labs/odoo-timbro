@@ -357,7 +357,8 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         if not result["caller_declared_eligibility"]:
             raise MappingError("special_regime_eligibility_missing", "E44 requires a caller-declared legal basis", "Set the E44 legal basis and authority reference before retrying.")
     elif document_type == "45":
-        result["government_customer"] = _buyer(snapshot, required=True).get("buyer", _buyer(snapshot, required=True))
+        government_buyer = _buyer(snapshot, required=True)
+        result["government_customer"] = government_buyer.get("buyer", government_buyer)
         entity_kind = snapshot.get("government_entity_kind") or "central_government"
         authority = snapshot.get("government_authority_reference")
         if entity_kind not in GOVERNMENT_KINDS or not authority:
