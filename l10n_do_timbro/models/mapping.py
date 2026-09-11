@@ -47,6 +47,7 @@ MEASUREMENT_UNITS = {
     "31": "31", "43": "43", "un": "31", "u": "31", "kg": "8", "l": "9", "m": "10",
 }
 GOVERNMENT_KINDS = {"central_government", "decentralized_or_autonomous", "social_security", "other_noncommercial_government"}
+SPECIAL_REGIME_BASIS_KINDS = {"special_law", "ratified_contract", "ratified_agreement"}
 
 
 def _decimal(value, places: int, field: str, *, absolute: bool = False) -> str:
@@ -353,17 +354,28 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         for line in result["lines"]:
             if line["billing_indicator"] != "4":
                 raise MappingError("special_regime_tax_invalid", "E44 lines must be exempt", "Use an exempt tax treatment for every E44 line.")
-        result["caller_declared_eligibility"] = snapshot.get("special_regime_basis") or snapshot.get("caller_declared_eligibility")
-        if not result["caller_declared_eligibility"]:
-            raise MappingError("special_regime_eligibility_missing", "E44 requires a caller-declared legal basis", "Set the E44 legal basis and authority reference before retrying.")
+        eligibility = snapshot.get("special_regime_basis") or snapshot.get("caller_declared_eligibility")
+        if (
+            not isinstance(eligibility, dict)
+            or eligibility.get("basis_kind") not in SPECIAL_REGIME_BASIS_KINDS
+            or not isinstance(eligibility.get("authority_reference"), str)
+            or not eligibility["authority_reference"].strip()
+        ):
+            raise MappingError(
+                "special_regime_eligibility_missing",
+                "E44 requires a caller-declared legal basis",
+                "Set the E44 legal basis and authority reference before retrying.",
+            )
+        result["caller_declared_eligibility"] = dict(eligibility)
+        result["caller_declared_eligibility"]["authority_reference"] = eligibility["authority_reference"].strip()
     elif document_type == "45":
         government_buyer = _buyer(snapshot, required=True)
         result["government_customer"] = government_buyer.get("buyer", government_buyer)
-        entity_kind = snapshot.get("government_entity_kind") or "central_government"
+        entity_kind = snapshot.get("government_entity_kind")
         authority = snapshot.get("government_authority_reference")
-        if entity_kind not in GOVERNMENT_KINDS or not authority:
+        if entity_kind not in GOVERNMENT_KINDS or not isinstance(authority, str) or not authority.strip():
             raise MappingError("government_eligibility_invalid", "E45 needs an explicit government classification and authority reference", "Complete the government eligibility fields and retry.")
-        result["government_eligibility"] = {"entity_kind": entity_kind, "authority_reference": str(authority)}
+        result["government_eligibility"] = {"entity_kind": entity_kind, "authority_reference": authority.strip()}
     else:
         buyer = snapshot.get("buyer") or {}
         result["export_customer"] = {
@@ -371,7 +383,25 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
             "foreign_identifier": _text(buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier"), "export customer identifier", 20),
             "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "export customer legal name", 150),
         }
-        result["export_eligibility"] = snapshot.get("export_eligibility") or {"exporter_kind": snapshot.get("exporter_kind") or "national_exporter", "authority_reference": _text(snapshot.get("export_authority_reference"), "export authority reference", 200)}
+        eligibility = snapshot.get("export_eligibility")
+        if eligibility is None:
+            eligibility = {
+                "exporter_kind": snapshot.get("exporter_kind"),
+                "authority_reference": snapshot.get("export_authority_reference"),
+            }
+        if (
+            not isinstance(eligibility, dict)
+            or eligibility.get("exporter_kind") not in {"national_exporter", "free_zone_business"}
+            or not isinstance(eligibility.get("authority_reference"), str)
+            or not eligibility["authority_reference"].strip()
+        ):
+            raise MappingError(
+                "export_eligibility_invalid",
+                "E46 requires an explicit exporter classification and authority reference",
+                "Set the E46 exporter classification and authority reference before retrying.",
+            )
+        result["export_eligibility"] = dict(eligibility)
+        result["export_eligibility"]["authority_reference"] = eligibility["authority_reference"].strip()
     return result
 
 

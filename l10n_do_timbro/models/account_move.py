@@ -625,7 +625,26 @@ class AccountMove(models.Model):
             if outbox.move_id != move:
                 raise UserError(_("Timbro outbox company isolation check failed."))
 
+    def _timbro_assert_posting_readiness(self):
+        for move in self.filtered(lambda record: record._timbro_is_supported_document()):
+            company = move.company_id
+            if company.timbro_connection_state != "connected":
+                raise UserError(_(
+                    "Connect this Odoo company to Timbro before posting fiscal documents."
+                ))
+            if not company._timbro_source_credential():
+                raise UserError(_(
+                    "Configure the Timbro credential environment variable before posting fiscal documents."
+                ))
+            if company.timbro_fiscal_readiness_state != "ready":
+                raise UserError(_(
+                    "Timbro fiscal readiness is %(state)s; refresh readiness and complete the applicable %(mode)s requirements before posting.",
+                    state=company.timbro_fiscal_readiness_state or "unknown",
+                    mode=("external-numbering" if company.timbro_numbering_mode == "external" else "central-numbering"),
+                ))
+
     def _post(self, soft=True):
+        self._timbro_assert_posting_readiness()
         moves = super()._post(soft=soft)
         moves._timbro_enqueue_issue()
         return moves

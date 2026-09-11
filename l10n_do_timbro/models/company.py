@@ -28,7 +28,7 @@ class ResCompany(models.Model):
         string="Variable de entorno de credencial",
         copy=False,
         groups="base.group_system",
-        help="Variable opcional del entorno con la credencial de esta empresa; si falta, el conector se bloquea",
+        help="Nombre obligatorio de la variable de entorno que contiene la credencial sensible; Odoo nunca guarda su valor",
     )
     timbro_environment = fields.Selection(
         [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
@@ -250,12 +250,8 @@ class ResCompany(models.Model):
 
     def _timbro_source_credential(self):
         self.ensure_one()
-        key = self.timbro_credential_parameter
-        if key:
-            return os.environ.get(key)
-        return self.env["ir.config_parameter"].sudo().get_param(
-            self.env["l10n_do_timbro.connection_attempt"]._company_credential_key(self.id)
-        ) or None
+        key = (self.timbro_credential_parameter or "").strip()
+        return os.environ.get(key) if key else None
 
     def _timbro_readiness_client(self):
         self.ensure_one()
@@ -295,9 +291,19 @@ class ResCompany(models.Model):
         if existing:
             Readiness.browse([row.id for row in existing.values()]).unlink()
 
-        ready_count = sum(row["status"] == "ready" for row in projection["rows"])
+        # External numbering is supplied and checked on each source document;
+        # central Timbro ranges are therefore not an applicable readiness gate
+        # in that mode. Keep projecting all ten rows for visibility and future
+        # mode changes, while evaluating only the applicable authority here.
+        applicable_rows = [] if self.timbro_numbering_mode == "external" else projection["rows"]
+        ready_count = sum(row["status"] == "ready" for row in applicable_rows)
         custody_status = projection["custody_status"]
-        if custody_status == "ready" and ready_count == len(projection["rows"]):
+        if custody_status == "ready" and self.timbro_numbering_mode == "external":
+            fiscal_state = "ready"
+            message = _(
+                "Certificado disponible; la numeración externa se verificará en cada comprobante"
+            )
+        elif custody_status == "ready" and ready_count == len(applicable_rows):
             fiscal_state = "ready"
             message = _("Certificado y rangos disponibles para los diez tipos de e-CF")
         elif custody_status == "ready" and ready_count:
@@ -305,7 +311,7 @@ class ResCompany(models.Model):
             message = _(
                 "Certificado disponible; %(ready)s de %(total)s tipos de e-CF tienen numeración lista",
                 ready=ready_count,
-                total=len(projection["rows"]),
+                total=len(applicable_rows),
             )
         elif custody_status == "unavailable":
             fiscal_state = "action_required"

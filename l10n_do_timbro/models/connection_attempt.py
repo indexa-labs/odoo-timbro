@@ -148,10 +148,6 @@ class TimbroConnectionAttempt(models.Model):
     def unlink(self):
         raise AccessError(_("Timbro connection attempts are retained for audit"))
 
-    @api.model
-    def _company_credential_key(self, company_id: int) -> str:
-        return f"l10n_do_timbro.company.{company_id}.source_credential"
-
     def _secret_key(self, kind: str) -> str:
         self.ensure_one()
         if kind not in SECRET_KINDS:
@@ -426,6 +422,11 @@ class TimbroConnectionAttempt(models.Model):
                 next_attempt_at=fields.Datetime.now(),
             )
         elif remote_state == "confirmed":
+            credential_parameter = (self.company_id.timbro_credential_parameter or "").strip()
+            credential_action = _(
+                "Copy the one-time Source credential from Timbro into deployment secret %(parameter)s, restart Odoo, then refresh fiscal readiness",
+                parameter=credential_parameter or _("the configured credential environment variable"),
+            )
             self._finish_step(
                 token,
                 "action_required",
@@ -437,9 +438,11 @@ class TimbroConnectionAttempt(models.Model):
                 lease_token=False,
             )
             self.company_id.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
-                "timbro_connection_state": "blocked",
+                "timbro_connection_state": "connected",
+                "timbro_fiscal_readiness_state": "action_required",
                 "timbro_readiness_message": _(
-                    "The confirmed connection credential is unavailable; contact Timbro support"
+                    "The connection is confirmed but its credential is unavailable. %(action)s",
+                    action=credential_action,
                 ),
             })
         else:
@@ -517,18 +520,22 @@ class TimbroConnectionAttempt(models.Model):
                 action="Contact Timbro support before retrying this connection",
             )
         self._assert_lease(token)
-        parameters = self.env["ir.config_parameter"].sudo()
-        parameters.set_param(self._company_credential_key(self.company_id.id), credential)
-        self.company_id.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+        credential_parameter = (self.company_id.timbro_credential_parameter or "").strip()
+        credential_available = bool(credential_parameter and self.company_id._timbro_source_credential())
+        company_values = {
             "timbro_source_connection_id": self.source_connection_id,
             "timbro_connection_state": "connected",
-            "timbro_fiscal_readiness_state": "not_ready",
+            "timbro_fiscal_readiness_state": "not_ready" if credential_available else "action_required",
             "timbro_payment_readiness_state": "not_configured",
             "timbro_readiness_message": _(
                 "Connection confirmed; configure and verify fiscal numbering before issuing documents"
+            ) if credential_available else _(
+                "Connection confirmed, but no usable credential was found. Copy the one-time Source credential from Timbro into deployment secret %(parameter)s, restart Odoo, then refresh fiscal readiness",
+                parameter=credential_parameter or _("the configured credential environment variable"),
             ),
             "timbro_last_checked_at": fields.Datetime.now(),
-        })
+        }
+        self.company_id.sudo().with_context(l10n_do_timbro_connection_internal=True).write(company_values)
         self._purge_attempt_secrets()
         self._finish_step(
             token,

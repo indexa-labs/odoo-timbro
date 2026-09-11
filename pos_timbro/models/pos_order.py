@@ -26,6 +26,12 @@ CHECKOUT_TAX_RATES = {
     "exempt": Decimal("0"),
     "non_billable": Decimal("0"),
 }
+GOVERNMENT_ENTITY_KINDS = frozenset({
+    "central_government",
+    "decentralized_or_autonomous",
+    "social_security",
+    "other_noncommercial_government",
+})
 
 
 def _decimal_text(value, quantum=CHECKOUT_MONEY_QUANTUM):
@@ -657,10 +663,15 @@ class PosOrder(models.Model):
             raise ValidationError(_("El tipo de comprobante POS no está habilitado para este flujo."))
         if code in {"31", "45"} and not partner.vat:
             raise ValidationError(_("El tipo E%(code)s requiere seleccionar un cliente con RNC o cédula.", code=code))
-        if code == "45" and not order.get("timbro_government_authority_reference"):
-            raise ValidationError(_("El tipo E45 requiere la referencia de autoridad gubernamental antes de cobrar."))
+        if code == "45" and (
+            order.get("timbro_government_entity_kind") not in GOVERNMENT_ENTITY_KINDS
+            or not isinstance(order.get("timbro_government_authority_reference"), str)
+            or not order["timbro_government_authority_reference"].strip()
+        ):
+            raise ValidationError(_(
+                "El tipo E45 requiere una clasificación gubernamental y referencia de autoridad explícitas antes de cobrar."
+            ))
         order["timbro_document_code"] = code
-        order.setdefault("timbro_government_entity_kind", "central_government")
         order["to_invoice"] = True
         return order
 
@@ -750,9 +761,13 @@ class PosOrder(models.Model):
                     "Una factura E32 superior a %(amount)s requiere RNC o cédula del comprador.",
                     amount=E32_ANONYMOUS_MAX_TOTAL,
                 ))
-            if order.timbro_document_code == "45" and not order.timbro_government_authority_reference:
+            if order.timbro_document_code == "45" and (
+                order.timbro_government_entity_kind not in GOVERNMENT_ENTITY_KINDS
+                or not isinstance(order.timbro_government_authority_reference, str)
+                or not order.timbro_government_authority_reference.strip()
+            ):
                 raise ValidationError(_(
-                    "El tipo E45 requiere la referencia de autoridad gubernamental."
+                    "El tipo E45 requiere una clasificación gubernamental y referencia de autoridad explícitas."
                 ))
             order._timbro_validate_persisted_payment_methods()
 

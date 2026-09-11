@@ -116,6 +116,24 @@ class TimbroReadinessTests(TransactionCase):
         self.assertEqual(self.company.timbro_fiscal_readiness_state, "ready")
         self.assertEqual(len(self.company.timbro_numbering_readiness_ids), 10)
 
+    def test_external_numbering_does_not_require_central_ranges(self):
+        self._connect()
+        self.company.timbro_numbering_mode = "external"
+
+        class ExternalClient:
+            def numbering_readiness(self):
+                return numbering_readiness(ready=())
+
+            def certificate_custody_readiness(self):
+                return custody_readiness()
+
+        with patch.object(type(self.company), "_timbro_readiness_client", return_value=ExternalClient()):
+            self.company.action_timbro_refresh_readiness()
+        self.company.invalidate_recordset()
+        self.assertEqual(self.company.timbro_fiscal_readiness_state, "ready")
+        self.assertIn("numeración externa", self.company.timbro_readiness_message)
+        self.assertEqual(len(self.company.timbro_numbering_readiness_ids), 10)
+
     def test_readiness_cache_is_connector_owned(self):
         self._connect()
         Readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(

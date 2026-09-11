@@ -24,6 +24,12 @@ class CheckoutMappingError(ValueError):
 
 DOCUMENT_TYPES = {"31": "fiscal_credit", "32": "consumer", "45": "government"}
 CHECKOUT_TYPES = frozenset(DOCUMENT_TYPES.values())
+GOVERNMENT_ENTITY_KINDS = frozenset({
+    "central_government",
+    "decentralized_or_autonomous",
+    "social_security",
+    "other_noncommercial_government",
+})
 TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
 UNITS = {"unit", "kilogram", "litre", "metre", "piece"}
 PAYMENT_STATUSES = {
@@ -373,11 +379,19 @@ def build_checkout_payment_request(
         "isTypeLocked": False,
         "isBuyerLocked": False,
     }
-    if document_type == "government" and snapshot.get("government_authority_reference"):
+    if document_type == "government":
+        entity_kind = snapshot.get("government_entity_kind")
+        authority = snapshot.get("government_authority_reference")
+        if entity_kind not in GOVERNMENT_ENTITY_KINDS or not authority:
+            raise _error(
+                "checkout_government_eligibility_missing",
+                "A government Checkout requires an explicit entity classification and authority reference",
+                "Complete both government eligibility fields before preparing the payment link.",
+            )
         invoicing["governmentEligibility"] = {
-            "entityKind": snapshot.get("government_entity_kind") or "central_government",
+            "entityKind": entity_kind,
             "authorityReference": _bounded_text(
-                snapshot["government_authority_reference"], "government authority reference", 128
+                authority, "government authority reference", 128
             ),
         }
     request = {
