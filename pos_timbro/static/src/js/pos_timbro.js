@@ -28,6 +28,9 @@ const DOCUMENTS = [
 const CHECKOUT_LOCKED_STATES = new Set([
     "reserved",
     "creating",
+    "collecting",
+    "reconciling",
+    "releasing",
     "awaiting_payment",
     "payment_processing",
     "succeeded",
@@ -52,11 +55,19 @@ patch(PosOrder.prototype, {
         this.timbro_document_code =
             vals.timbro_document_code || this.config.timbro_default_document_code || "32";
         this.timbro_fiscal_state = vals.timbro_fiscal_state || false;
-        this.timbro_checkout_attempt_id = vals.timbro_checkout_attempt_id || false;
-        this.timbro_checkout_state = vals.timbro_checkout_state || false;
-        this.timbro_checkout_payment_status = vals.timbro_checkout_payment_status || false;
-        this.timbro_checkout_url = vals.timbro_checkout_url || false;
-        this.timbro_checkout_locked = Boolean(vals.timbro_checkout_locked);
+        // These names are the persisted Odoo fields. Keep the `timbro_*`
+        // properties local to the POS model so the browser never needs the
+        // server-only attempt model.
+        this.timbro_checkout_attempt_id =
+            vals.timbro_checkout_attempt_id || vals.checkout_attempt_id || false;
+        this.timbro_checkout_state =
+            vals.timbro_checkout_state || vals.checkout_attempt_state || false;
+        this.timbro_checkout_payment_status =
+            vals.timbro_checkout_payment_status || vals.checkout_payment_status || false;
+        this.timbro_checkout_url = vals.timbro_checkout_url || vals.checkout_url || false;
+        this.timbro_checkout_locked = Boolean(
+            vals.timbro_checkout_locked ?? vals.checkout_locked
+        );
         const anonymousPartnerId = this.config.timbro_anonymous_partner_id?.id || this.config.timbro_anonymous_partner_id;
         if (this.config.timbro_enabled && !this.partner_id && anonymousPartnerId) {
             this.partner_id = this.models["res.partner"].get(anonymousPartnerId);
@@ -130,7 +141,7 @@ patch(ControlButtons.prototype, {
         return order.applyTimbroCheckoutProjection(projection);
     },
     async clickTimbroCheckout() {
-        const order = this.currentOrder;
+        let order = this.currentOrder;
         if (!order || order.isEmpty()) {
             this.dialog.add(AlertDialog, {
                 title: _t("Cuenta vacía"),
@@ -139,7 +150,15 @@ patch(ControlButtons.prototype, {
             return;
         }
         try {
-            await this.pos.syncAllOrders({ orders: [order], throw: true, force: true });
+            const syncedOrders = await this.pos.syncAllOrders({
+                orders: [order],
+                throw: true,
+                force: true,
+            });
+            const syncedOrder = syncedOrders?.find((candidate) => candidate.uuid === order.uuid);
+            if (syncedOrder) {
+                order = syncedOrder;
+            }
             if (typeof order.id !== "number") {
                 throw new Error(_t("La cuenta todavía no está guardada en Odoo"));
             }

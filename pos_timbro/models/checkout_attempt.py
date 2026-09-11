@@ -24,7 +24,10 @@ from .checkout_mapping import (
 _logger = logging.getLogger(__name__)
 
 ACTIVE_STATES = ("reserved", "creating", "collecting", "releasing", "reconciling")
-TERMINAL_STATES = ("succeeded", "canceled", "expired", "declined", "failed")
+# A failed coordination step is recoverable: the durable row may have been
+# committed before a process or network failure. Reconcile it after restart
+# instead of treating the local error as a remote terminal outcome.
+TERMINAL_STATES = ("succeeded", "canceled", "expired", "declined")
 LEASE_MINUTES = 5
 
 
@@ -207,7 +210,9 @@ class CheckoutAttempt(models.Model):
             self.write(values)
             return normalized
         if normalized["status"] == "declined":
-            values.update({"state": "declined", "locked": True, "completed_at": fields.Datetime.now()})
+            # A definitive decline leaves no authorization to release. Allow
+            # the operator to start a fresh attempt for the same draft check.
+            values.update({"state": "declined", "locked": False, "completed_at": fields.Datetime.now()})
             self.write(values)
             return normalized
         if normalized["status"] == "succeeded":
