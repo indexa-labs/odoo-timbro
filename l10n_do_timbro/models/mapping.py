@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 
@@ -29,6 +30,7 @@ FOREIGN_CURRENCIES = {
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 EXPIRY_REQUIRED_DOCUMENT_TYPES = {"31", "33", "44", "45", "46"}
 EXPIRY_FORBIDDEN_DOCUMENT_TYPES = {"32", "34"}
+PAYMENT_METHODS = {"1", "2", "3", "4", "5", "6", "7", "8"}
 
 
 def _decimal(value, places: int, field: str, *, absolute: bool = False) -> str:
@@ -46,10 +48,32 @@ def _decimal(value, places: int, field: str, *, absolute: bool = False) -> str:
     return format(number.quantize(quantum), "f")
 
 
+def _positive_decimal(value, places: int, field: str, *, integer_digits: int = 16) -> str:
+    result = _decimal(value, places, field)
+    number = Decimal(result)
+    if number <= 0:
+        raise MappingError("non_positive_decimal", f"{field} must be greater than zero", f"Correct {field} and retry.")
+    if len(result.split(".", 1)[0]) > integer_digits:
+        raise MappingError("decimal_range", f"{field} has too many integer digits", f"Correct {field} and retry.")
+    return result
+
+
+def _bounded_text(value, field: str, maximum: int) -> str:
+    result = str(value or "")
+    if not result.strip() or len(result) > maximum:
+        raise MappingError("text_invalid", f"{field} must be nonblank and at most {maximum} characters", f"Correct {field} and retry.")
+    return result
+
+
 def _date(value, field: str) -> str:
     if not value:
         raise MappingError("missing_date", f"{field} is required", f"Set {field} and retry.")
-    return value.strftime("%d-%m-%Y") if hasattr(value, "strftime") else str(value)
+    result = value.strftime("%d-%m-%Y") if hasattr(value, "strftime") else str(value)
+    try:
+        datetime.strptime(result, "%d-%m-%Y")
+    except (TypeError, ValueError) as exc:
+        raise MappingError("invalid_date", f"{field} is not a valid Source date", f"Use the day-month-year date format for {field} and retry.") from exc
+    return result
 
 
 def _sequence_expiry(value) -> str:
@@ -69,7 +93,12 @@ def _document_type(snapshot: dict) -> str:
 def _datetime(value, field: str) -> str:
     if not value:
         raise MappingError("missing_datetime", f"{field} is required", f"Set {field} and retry.")
-    return value.strftime("%d-%m-%Y %H:%M:%S") if hasattr(value, "strftime") else str(value)
+    result = value.strftime("%d-%m-%Y %H:%M:%S") if hasattr(value, "strftime") else str(value)
+    try:
+        datetime.strptime(result, "%d-%m-%Y %H:%M:%S")
+    except (TypeError, ValueError) as exc:
+        raise MappingError("invalid_datetime", f"{field} is not a valid Source timestamp", f"Use day-month-year plus time for {field} and retry.") from exc
+    return result
 
 
 def _advanced_issuer(snapshot: dict) -> dict:
@@ -90,11 +119,38 @@ def _advanced_issuer(snapshot: dict) -> dict:
     missing = [field for field, value in required.items() if not value]
     if missing:
         raise MappingError("issuer_identity_incomplete", "The advanced document issuer is missing: " + ", ".join(missing), "Complete the Timbro issuer fields on the company and retry.")
-    result = {key: str(value) for key, value in required.items()}
+    result = {}
+    for key, value in required.items():
+        if key == "tax_id":
+            normalized = re.sub(r"[- ]", "", str(value))
+            if not re.fullmatch(r"[0-9]{9}(?:[0-9]{2})?", normalized):
+                raise MappingError("issuer_identity_invalid", "The issuer tax ID is not a Dominican RNC or cedula", "Correct the company VAT and retry.")
+            result[key] = normalized
+        elif key in {"municipality_code", "province_code"}:
+            normalized = str(value)
+            if not re.fullmatch(r"[0-9]{6}", normalized):
+                raise MappingError("issuer_location_invalid", f"The issuer {key} is not a six-digit Source code", f"Correct the company {key} and retry.")
+            result[key] = normalized
+        elif key == "phone":
+            normalized = str(value)
+            if not re.fullmatch(r"[0-9]{3}-[0-9]{3}-[0-9]{4}", normalized):
+                raise MappingError("issuer_phone_invalid", "The issuer phone must use the Source phone format", "Use NNN-NNN-NNNN for the company phone and retry.")
+            result[key] = normalized
+        elif key == "email":
+            normalized = str(value)
+            if len(normalized) > 80 or re.search(r"\s", normalized) or not re.fullmatch(r"[^@]+@[^@]+\.[^@]+", normalized):
+                raise MappingError("issuer_email_invalid", "The issuer email is not a valid Source email", "Correct the company email and retry.")
+            result[key] = normalized
+        else:
+            limits = {"legal_name": 150, "commercial_name": 150, "address": 100, "website": 50, "seller_code": 60, "sales_zone": 20}
+            result[key] = _bounded_text(value, f"issuer {key}", limits[key])
     if snapshot.get("internal_invoice_number"):
-        result["internal_invoice_number"] = str(snapshot["internal_invoice_number"])
+        result["internal_invoice_number"] = _bounded_text(snapshot["internal_invoice_number"], "internal invoice number", 20)
     if snapshot.get("internal_order_number") is not None:
-        result["internal_order_number"] = str(snapshot["internal_order_number"])
+        order_number = str(snapshot["internal_order_number"])
+        if not re.fullmatch(r"[0-9]{1,20}", order_number):
+            raise MappingError("internal_order_number_invalid", "The internal order number must contain at most 20 digits", "Correct the order number and retry.")
+        result["internal_order_number"] = order_number
     return result
 
 
@@ -103,13 +159,14 @@ def _advanced_buyer(snapshot: dict, document_type: str) -> dict:
     kind = buyer.get("identity_kind")
     if document_type == "44":
         if kind == "domestic":
-            return {"identity_kind": "domestic", **_domestic_buyer(snapshot)}
+            domestic = _domestic_buyer(snapshot)
+            return {"identity_kind": "domestic", "tax_id": domestic["tax_id"], "legal_name": domestic["legal_name"]}
         if kind == "foreign_diplomat":
             identifier = buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier")
             legal_name = buyer.get("legal_name") or snapshot.get("buyer_legal_name")
             if not identifier or not legal_name:
                 raise MappingError("buyer_identity_missing", "A foreign diplomat buyer needs an identifier and legal name", "Set the E44 customer foreign identifier and name before retrying.")
-            return {"identity_kind": "foreign_diplomat", "foreign_identifier": str(identifier), "legal_name": str(legal_name)}
+            return {"identity_kind": "foreign_diplomat", "foreign_identifier": _bounded_text(identifier, "foreign diplomat identifier", 20), "legal_name": _bounded_text(legal_name, "foreign diplomat legal name", 150)}
         raise MappingError("special_regime_buyer_invalid", "E44 requires a domestic taxpayer or foreign diplomat buyer", "Classify the customer as domestic or foreign diplomat and retry.")
     if kind != "foreign":
         raise MappingError("export_buyer_invalid", "E46 requires an explicitly identified foreign customer", "Set the customer country outside the Dominican Republic and provide its foreign identifier.")
@@ -117,7 +174,7 @@ def _advanced_buyer(snapshot: dict, document_type: str) -> dict:
     legal_name = buyer.get("legal_name") or snapshot.get("buyer_legal_name")
     if not identifier or not legal_name:
         raise MappingError("buyer_identity_missing", "An export customer needs a foreign identifier and legal name", "Set the export customer foreign identifier and name before retrying.")
-    return {"identity_kind": "foreign", "foreign_identifier": str(identifier), "legal_name": str(legal_name)}
+    return {"identity_kind": "foreign", "foreign_identifier": _bounded_text(identifier, "export customer identifier", 20), "legal_name": _bounded_text(legal_name, "export customer legal name", 150)}
 
 
 def _advanced_line(line: dict, document_type: str) -> dict:
@@ -126,6 +183,10 @@ def _advanced_line(line: dict, document_type: str) -> dict:
     measurement_unit = str(line.get("measurement_unit") or "")
     if not source_line_id or not name or not measurement_unit:
         raise MappingError("line_identity_incomplete", "An advanced document line needs an ID, description, and measurement unit", "Complete the line description and Timbro measurement unit, then retry.")
+    source_line_id = _bounded_text(source_line_id, "source line ID", 128)
+    name = _bounded_text(name, "line name", 80)
+    if not re.fullmatch(r"[1-9]|[1-5][0-9]|6[0-2]", measurement_unit):
+        raise MappingError("measurement_unit_invalid", "The line measurement unit is not a Source code", "Use a measurement unit code from 1 through 62 and retry.")
     treatment = line.get("tax_treatment")
     if treatment not in TAX_TREATMENTS:
         raise MappingError("tax_treatment_missing", f"No explicit Timbro tax treatment is configured for line {source_line_id}", "Set the tax treatment on every invoice tax and retry.")
@@ -134,7 +195,7 @@ def _advanced_line(line: dict, document_type: str) -> dict:
     result = {
         "source_line_id": source_line_id,
         "name": name,
-        "quantity": _decimal(line.get("quantity"), 2, "quantity"),
+        "quantity": _positive_decimal(line.get("quantity"), 2, "quantity"),
         "measurement_unit": measurement_unit,
         "unit_price": _decimal(line.get("gross_unit_price", line.get("unit_price")), 4, "unit price"),
         "goods_or_service_indicator": goods_or_service,
@@ -144,7 +205,7 @@ def _advanced_line(line: dict, document_type: str) -> dict:
             raise MappingError("special_regime_tax_mismatch", "E44 lines must be explicitly exempt", "Use an exempt tax treatment for every E44 line and retry.")
         codes = line.get("additional_tax_codes") or []
         if line.get("additional_tax") == "legal_tip" and not codes:
-            raise MappingError("special_regime_additional_tax_ambiguous", "E44 additional tax codes must be explicit; a generic legal-tip classification is ambiguous", "Classify the line with one or two official E44 additional-tax codes and retry.")
+            raise MappingError("special_regime_additional_tax_ambiguous", "E44 legal tip requires its explicit additional-tax code", "Classify the line with official E44 additional-tax code 001 and retry.")
         if len(codes) > 2 or any(str(code) not in {"001", "002", "003", "004", "005"} for code in codes):
             raise MappingError("special_regime_additional_tax_invalid", "E44 additional tax codes must contain one or two official values from 001 through 005", "Correct the E44 additional-tax classification and retry.")
         result.update({"billing_indicator": "4"})
@@ -171,6 +232,13 @@ def _advanced_issue_request(snapshot: dict, document_type: str, numbering_instru
         raise MappingError("payment_due_missing", "Credit payment requires a payment due date", "Set the invoice payment due date and retry.")
     if payment_type != "2" and snapshot.get("payment_due"):
         raise MappingError("payment_due_unexpected", "Only credit payment type accepts a payment due date", "Use credit payment type or clear the payment due date and retry.")
+    source_record_id = _bounded_text(snapshot.get("source_record_id"), "source record ID", 128)
+    try:
+        source_revision = int(snapshot.get("source_revision", 1))
+    except (TypeError, ValueError) as exc:
+        raise MappingError("source_revision_invalid", "The source revision is not an integer", "Use a positive source revision and retry.") from exc
+    if not 1 <= source_revision <= 2_147_483_647:
+        raise MappingError("source_revision_invalid", "The source revision is outside the Source range", "Use a positive source revision and retry.")
     intent = {
         "schema_version": f"timbro.fiscal-intent.type{document_type}.v2",
         "document_type": document_type,
@@ -189,7 +257,18 @@ def _advanced_issue_request(snapshot: dict, document_type: str, numbering_instru
     if snapshot.get("payment_due"):
         intent["payment_due_on"] = _date(snapshot["payment_due"], "payment due date")
     if snapshot.get("payment_allocations"):
-        intent["payment_allocations"] = snapshot["payment_allocations"]
+        allocations = snapshot["payment_allocations"]
+        if not isinstance(allocations, list) or len(allocations) > 7:
+            raise MappingError("payment_allocations_invalid", "Payment allocations must contain at most seven entries", "Correct the payment allocation table and retry.")
+        normalized_allocations = []
+        for index, allocation in enumerate(allocations):
+            if not isinstance(allocation, dict) or str(allocation.get("method")) not in PAYMENT_METHODS:
+                raise MappingError("payment_method_invalid", f"Payment allocation {index + 1} has an unsupported method", "Use a payment method from 1 through 8 and retry.")
+            normalized_allocations.append({
+                "method": str(allocation["method"]),
+                "amount": _positive_decimal(allocation.get("amount"), 2, f"payment allocation {index + 1} amount"),
+            })
+        intent["payment_allocations"] = normalized_allocations
     if document_type == "44":
         intent["buyer"] = _advanced_buyer(snapshot, document_type)
         basis = snapshot.get("special_regime_basis_kind") or snapshot.get("basis_kind")
@@ -206,8 +285,8 @@ def _advanced_issue_request(snapshot: dict, document_type: str, numbering_instru
         intent["export_eligibility"] = {"exporter_kind": exporter_kind, "authority_reference": str(authority)}
     canonical = json.dumps(intent, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     return {
-        "source_record_id": str(snapshot["source_record_id"]),
-        "source_revision": int(snapshot.get("source_revision", 1)),
+        "source_record_id": source_record_id,
+        "source_revision": source_revision,
         "source_content_sha256": hashlib.sha256(canonical).hexdigest(),
         "printed_representation_profile": "a4",
         "numbering_instruction": numbering_instruction,
@@ -227,7 +306,8 @@ def _currency(snapshot: dict) -> dict:
         rate = value.get("exchange_rate")
     if rate is None:
         raise MappingError("exchange_rate_missing", "A foreign currency needs an exchange rate", "Set the Odoo currency rate and retry.")
-    return {"kind": "foreign", "currency_code": code, "exchange_rate": _decimal(rate, 4, "exchange rate")}
+    normalized_rate = _positive_decimal(rate, 4, "exchange rate", integer_digits=3)
+    return {"kind": "foreign", "currency_code": code, "exchange_rate": normalized_rate}
 
 
 def _domestic_buyer(snapshot: dict) -> dict:

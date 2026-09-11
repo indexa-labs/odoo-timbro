@@ -86,6 +86,7 @@ class OdooIntegrationTests(TransactionCase):
         self.company.write({
             "vat": "131793916", "timbro_commercial_name": "Issuer", "timbro_municipality_code": "010101",
             "timbro_province_code": "010000", "timbro_seller_code": "SELLER", "timbro_sales_zone": "ZONE",
+            "phone": "809-555-0100", "email": "issuer@example.com", "website": "https://issuer.example",
         })
         exempt_tax = self.env["account.tax"].create({
             "name": "Timbro E44 exempt", "amount": 0, "amount_type": "percent", "type_tax_use": "sale",
@@ -115,6 +116,7 @@ class OdooIntegrationTests(TransactionCase):
         self.company.write({
             "vat": "131793916", "timbro_commercial_name": "Issuer", "timbro_municipality_code": "010101",
             "timbro_province_code": "010000", "timbro_seller_code": "SELLER", "timbro_sales_zone": "ZONE",
+            "phone": "809-555-0100", "email": "issuer@example.com", "website": "https://issuer.example",
         })
         zero_tax = self.env["account.tax"].create({
             "name": "Timbro E46 zero", "amount": 0, "amount_type": "percent", "type_tax_use": "sale",
