@@ -3,7 +3,7 @@
     "summary": "Dominican fiscal POS handoff through Odoo invoices and Timbro",
     "version": "19.0.2.1.0",
     "category": "Point of Sale",
-    "author": "Timbro contributors",
+    "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.dev",
     "depends": ["l10n_do_timbro", "point_of_sale"],

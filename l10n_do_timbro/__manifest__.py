@@ -3,7 +3,7 @@
     "summary": "Issue and receive Dominican electronic fiscal documents with Timbro",
     "version": "19.0.2.0.0",
     "category": "Accounting/Localizations",
-    "author": "Timbro contributors",
+    "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.dev",
     "depends": ["account", "l10n_do", "l10n_latam_invoice_document"],
