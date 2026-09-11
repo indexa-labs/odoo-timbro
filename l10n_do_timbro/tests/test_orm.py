@@ -219,6 +219,17 @@ class OdooIntegrationTests(TransactionCase):
         with patch.dict(os.environ, {"TIMBRO_MISSING_CREDENTIAL": "environment-credential"}):
             self.assertEqual(self.company._timbro_source_credential(), "environment-credential")
 
+    def test_connection_requires_a_deployment_credential_variable_name(self):
+        self.company.write({
+            "vat": "101234567",
+            "timbro_origin": "https://api.timbro.dev",
+            "timbro_credential_parameter": "   ",
+        })
+        with self.assertRaisesRegex(ValidationError, "deployment credential environment variable"):
+            self.env["l10n_do_timbro.connection_attempt"]._start_for_company(
+                self.company, process=False
+            )
+
     def test_post_maps_discounted_tax_inclusive_line_and_recovers_same_source_coordinate(self):
         move = self._invoice()
         move.action_post()

@@ -189,6 +189,10 @@ class TimbroConnectionAttempt(models.Model):
         company.ensure_one()
         if not self.env.user.has_group("base.group_system"):
             raise AccessError(_("Only an Odoo administrator can connect Timbro"))
+        if not (company.timbro_credential_parameter or "").strip():
+            raise ValidationError(_(
+                "Configure the name of the deployment credential environment variable before starting hosted Timbro authorization"
+            ))
         active = self.sudo().search(
             [("company_id", "=", company.id), ("state", "in", ACTIVE_STATES)],
             order="create_date desc, id desc",
