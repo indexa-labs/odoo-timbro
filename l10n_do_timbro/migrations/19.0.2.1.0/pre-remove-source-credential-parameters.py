@@ -7,6 +7,6 @@ def migrate(cr, version):
     cr.execute(
         """
         DELETE FROM ir_config_parameter
-         WHERE key LIKE 'l10n_do_timbro.company.%.source_credential'
+         WHERE key ~ '^l10n_do_timbro[.]company[.][0-9]+[.]source_credential$'
         """
     )
