@@ -33,30 +33,30 @@
                         </div>
                     </setting>
                     <setting string="Perfil del emisor fiscal" help="Datos adicionales del emisor requeridos para los comprobantes E44 y E46">
-                        <div class="content-group">
-                            <div class="row mt16">
-                                <label for="timbro_commercial_name" string="Nombre comercial" class="col-lg-4 o_light_label"/>
-                                <field name="timbro_commercial_name"/>
+                        <div class="content-group row">
+                            <div class="col-12 col-lg-6 mt16">
+                                <label for="timbro_commercial_name" string="Nombre comercial" class="o_form_label d-block"/>
+                                <field name="timbro_commercial_name" class="w-100"/>
                             </div>
-                            <div class="row mt16">
-                                <label for="timbro_municipality_code" string="Código de municipio" class="col-lg-4 o_light_label"/>
-                                <field name="timbro_municipality_code"/>
+                            <div class="col-12 col-lg-6 mt16">
+                                <label for="timbro_municipality_code" string="Código de municipio" class="o_form_label d-block"/>
+                                <field name="timbro_municipality_code" class="w-100"/>
                             </div>
-                            <div class="row mt16">
-                                <label for="timbro_province_code" string="Código de provincia" class="col-lg-4 o_light_label"/>
-                                <field name="timbro_province_code"/>
+                            <div class="col-12 col-lg-6 mt16">
+                                <label for="timbro_province_code" string="Código de provincia" class="o_form_label d-block"/>
+                                <field name="timbro_province_code" class="w-100"/>
                             </div>
-                            <div class="row mt16">
-                                <label for="timbro_seller_code" string="Código del vendedor" class="col-lg-4 o_light_label"/>
-                                <field name="timbro_seller_code"/>
+                            <div class="col-12 col-lg-6 mt16">
+                                <label for="timbro_seller_code" string="Código del vendedor" class="o_form_label d-block"/>
+                                <field name="timbro_seller_code" class="w-100"/>
                             </div>
-                            <div class="row mt16">
-                                <label for="timbro_sales_zone" string="Zona de ventas" class="col-lg-4 o_light_label"/>
-                                <field name="timbro_sales_zone"/>
+                            <div class="col-12 col-lg-6 mt16">
+                                <label for="timbro_sales_zone" string="Zona de ventas" class="o_form_label d-block"/>
+                                <field name="timbro_sales_zone" class="w-100"/>
                             </div>
-                            <div class="row mt16">
-                                <label for="timbro_default_income_type" string="Tipo de ingreso predeterminado" class="col-lg-4 o_light_label"/>
-                                <field name="timbro_default_income_type"/>
+                            <div class="col-12 col-lg-6 mt16">
+                                <label for="timbro_default_income_type" string="Tipo de ingreso predeterminado" class="o_form_label d-block"/>
+                                <field name="timbro_default_income_type" class="w-100"/>
                             </div>
                         </div>
                     </setting>
