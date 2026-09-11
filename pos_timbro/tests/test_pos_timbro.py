@@ -213,6 +213,10 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(order.account_move.state, "posted")
         self.assertEqual(order.account_move.l10n_latam_document_type_id.code, "32")
         self.assertEqual(order.timbro_fiscal_state, "fiscal_pending")
+        self.assertEqual(
+            order.account_move._timbro_snapshot()["payment_allocations"],
+            [{"method": "1", "amount": "118.00"}],
+        )
 
         invoice_id = order.account_move.id
         payment_count = self.env["pos.payment"].search_count([("pos_order_id", "=", order.id)])

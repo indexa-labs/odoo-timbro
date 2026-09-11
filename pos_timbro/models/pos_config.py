@@ -4,7 +4,7 @@
 import os
 
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 from .checkout_client import TimbroPaymentsClient
 
@@ -187,3 +187,14 @@ class PosPaymentMethod(models.Model):
         string="Método Checkout dedicado",
         help="Este método bancario solo recibe asignaciones capturadas por Checkout Timbro.",
     )
+
+    def _timbro_dgii_payment_method(self):
+        self.ensure_one()
+        if self.type == "cash":
+            return "1"
+        if self.type == "bank" and self.payment_method_type == "terminal":
+            return "3"
+        raise UserError(_(
+            "El método de pago %(method)s no tiene una forma de pago DGII admitida por Timbro POS.",
+            method=self.display_name,
+        ))

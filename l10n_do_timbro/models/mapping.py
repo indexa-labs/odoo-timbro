@@ -201,8 +201,12 @@ def _totals(snapshot: dict, *, adjustment: bool = False) -> dict:
 
 def _allocations(snapshot: dict) -> list[dict]:
     allocations = snapshot.get("payment_allocations") or snapshot.get("checkout_allocations") or []
-    if not isinstance(allocations, list) or len(allocations) > 7:
-        raise MappingError("payment_allocations_invalid", "A fiscal payment table accepts at most seven captured allocations", "Correct the payment allocation table and retry.")
+    if not isinstance(allocations, list):
+        raise MappingError(
+            "payment_allocations_invalid",
+            "Payment allocations must be a list",
+            "Correct the payment allocation table and retry.",
+        )
     grouped: dict[str, Decimal] = {}
     for allocation in allocations:
         method = PAYMENT_METHODS.get(str(allocation.get("method") or allocation.get("payment_method") or "").lower())
@@ -212,6 +216,12 @@ def _allocations(snapshot: dict) -> list[dict]:
         if Decimal(amount) <= 0:
             raise MappingError("payment_allocation_invalid", "Payment allocation amounts must be positive", "Correct the captured allocation and retry.")
         grouped[method] = grouped.get(method, Decimal("0")) + Decimal(amount)
+    if len(grouped) > 7:
+        raise MappingError(
+            "payment_allocations_invalid",
+            "A fiscal payment table accepts at most seven DGII payment methods",
+            "Correct the payment method table and retry.",
+        )
     return [{"method": method, "amount": format(amount.quantize(Decimal("0.01")), "f")} for method, amount in sorted(grouped.items())]
 
 
@@ -249,7 +259,12 @@ def _sales_snapshot(snapshot: dict, document_type: str) -> dict:
     adjustment = document_type in {"33", "34"}
     currency, _foreign = _currency(snapshot)
     result = {"currency": currency, **_shared(snapshot, adjustment=adjustment)}
-    buyer = _simple_buyer(snapshot, required=document_type in {"31", "33", "34"})
+    if adjustment:
+        buyer = _buyer(snapshot, required=True)
+        if buyer.get("identity_kind") == "domestic":
+            buyer = {"identity_kind": "domestic", **buyer["buyer"]}
+    else:
+        buyer = _simple_buyer(snapshot, required=document_type == "31")
     if document_type == "32" and buyer.get("identity_kind") not in {"anonymous", "foreign"}:
         buyer = {"identity_kind": "domestic", **buyer}
     result.update({
@@ -263,8 +278,6 @@ def _sales_snapshot(snapshot: dict, document_type: str) -> dict:
     allocations = _allocations(snapshot)
     if allocations and document_type != "34":
         result["payment_allocations"] = allocations
-    if adjustment:
-        result["buyer"] = {"identity_kind": "domestic", "buyer": result["buyer"]}
     return result
 
 

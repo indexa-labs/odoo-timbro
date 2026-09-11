@@ -42,6 +42,7 @@ PAYMENT_STATUSES = {
 }
 MONEY_PATTERN = re.compile(r"^(0|[1-9][0-9]{0,15})(?:\.([0-9]{1,6}))?$")
 FOREIGN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,19}$")
+CARD_PAYMENT_KINDS = frozenset({"card", "google_pay", "apple_pay"})
 
 
 def _error(code: str, message: str, action: str) -> CheckoutMappingError:
@@ -144,6 +145,48 @@ def _source(source: dict) -> dict:
         "id": _bounded_text(source.get("id"), "source.id", 256),
         "version": _bounded_text(source.get("version"), "source.version", 128),
     }
+
+
+def dgii_payment_method_for_summary(summary) -> str:
+    """Project Checkout's captured method into one DGII payment-table code."""
+    if summary is None:
+        return "8"
+    if not isinstance(summary, dict):
+        raise _error(
+            "checkout_payment_method_invalid",
+            "Checkout returned an invalid captured payment method",
+            "Keep the check locked and retrieve the Payment again.",
+        )
+    kind = summary.get("kind")
+    if kind not in CARD_PAYMENT_KINDS:
+        raise _error(
+            "checkout_payment_method_unknown",
+            "Checkout returned an unknown captured payment method",
+            "Update the connector before issuing the fiscal document.",
+        )
+    allowed_keys = {"kind", "brand", "last4"} if kind == "card" else {"kind"}
+    if set(summary) - allowed_keys:
+        raise _error(
+            "checkout_payment_method_invalid",
+            "Checkout returned unsupported captured payment method fields",
+            "Keep the check locked and retrieve the Payment again.",
+        )
+    if kind == "card":
+        brand = summary.get("brand")
+        last4 = summary.get("last4")
+        if brand is not None and (not isinstance(brand, str) or not brand or len(brand) > 32):
+            raise _error(
+                "checkout_payment_method_invalid",
+                "Checkout returned an invalid card brand",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+        if last4 is not None and not re.fullmatch(r"[0-9]{4}", str(last4)):
+            raise _error(
+                "checkout_payment_method_invalid",
+                "Checkout returned invalid card last-four digits",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+    return "3"
 
 
 def _buyer(snapshot: dict) -> dict:
@@ -530,11 +573,15 @@ def normalize_checkout_payment(
                     "A captured allocation must be greater than zero",
                     "Keep the check locked and reconcile the Payment in Timbro.",
                 )
+            payment_method_summary = raw.get("paymentMethodSummary")
             allocations.append(
                 {
                     "id": allocation_id,
                     "amount": allocation_amount,
-                    "paymentMethodSummary": raw.get("paymentMethodSummary"),
+                    "paymentMethodSummary": payment_method_summary,
+                    "dgiiPaymentMethod": dgii_payment_method_for_summary(
+                        payment_method_summary
+                    ),
                 }
             )
         if sum(item["amount"]["minorUnits"] for item in allocations) != total_amount["minorUnits"]:

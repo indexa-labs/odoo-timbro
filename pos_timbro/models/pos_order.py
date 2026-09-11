@@ -8,6 +8,11 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html2plaintext
 
+from .checkout_mapping import dgii_payment_method_for_summary
+from .payment_projection import (
+    PaymentProjectionError,
+    reconciled_fiscal_payment_allocations,
+)
 from .pos_config import ORDINARY_DOCUMENT_CODES
 
 
@@ -781,16 +786,40 @@ class AccountMove(models.Model):
                     snapshot["amount_untaxed"] -= computed["total_excluded"]
                     snapshot["amount_tax"] -= computed["total_included"] - computed["total_excluded"]
                     snapshot["amount_total"] -= computed["total_included"]
-            allocations = move.pos_order_ids.mapped("checkout_attempt_id.allocation_ids")
-            if allocations:
-                snapshot["payment_allocations"] = [
+            checkout_allocations = move.pos_order_ids.mapped(
+                "checkout_attempt_id.allocation_ids"
+            )
+            if checkout_allocations:
+                payment_entries = [
                     {
-                        "allocation_id": allocation.allocation_id,
-                        "method": allocation.payment_method_summary or "other",
+                        "method": dgii_payment_method_for_summary(
+                            allocation.payment_method_summary
+                        ),
                         "amount": allocation.amount,
                     }
-                    for allocation in allocations
+                    for allocation in checkout_allocations
                 ]
+            else:
+                payment_entries = [
+                    {
+                        "method": payment.payment_method_id._timbro_dgii_payment_method(),
+                        "amount": payment.amount,
+                    }
+                    for payment in move.pos_order_ids.mapped("payment_ids")
+                    if payment.amount > 0
+                ]
+            try:
+                fiscal_allocations = reconciled_fiscal_payment_allocations(
+                    payment_entries,
+                    snapshot["amount_total"],
+                )
+            except PaymentProjectionError as error:
+                raise UserError(_(
+                    "Los pagos de la orden no se pueden representar en la tabla fiscal: %(error)s",
+                    error=str(error),
+                )) from error
+            if fiscal_allocations:
+                snapshot["payment_allocations"] = fiscal_allocations
             fiscal = move.timbro_checkout_fiscal_recipient or {}
             buyer = fiscal.get("buyer") or {}
             if buyer.get("identityKind") == "domestic":
