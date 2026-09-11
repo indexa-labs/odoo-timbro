@@ -39,7 +39,7 @@ def _digest(value):
 
 class CheckoutAttempt(models.Model):
     _name = "pos_timbro.checkout_attempt"
-    _description = "Timbro Checkout POS Attempt"
+    _description = "Intento POS de Timbro Checkout"
     _order = "id desc"
     _check_company_auto = True
 
@@ -120,9 +120,9 @@ class CheckoutAttempt(models.Model):
             "creating": _("Estamos creando el cobro seguro."),
             "collecting": _("El cliente debe completar el pago en Checkout."),
             "reconciling": _("Estamos confirmando el resultado del pago."),
-            "releasing": _("La autorización se está liberando; la caja sigue bloqueada."),
+            "releasing": _("La autorización se está liberando; la cuenta sigue bloqueada."),
             "succeeded": _("Pago confirmado; el pedido se está contabilizando."),
-            "canceled": _("El intento fue cancelado y la caja puede iniciar un nuevo cobro."),
+            "canceled": _("El intento fue cancelado y la cuenta puede iniciar un nuevo cobro."),
             "expired": _("El intento expiró; confirme el estado antes de iniciar otro cobro."),
             "declined": _("El pago fue rechazado; puede iniciar un nuevo intento."),
             "failed": _("El cobro requiere atención del operador."),
@@ -133,7 +133,7 @@ class CheckoutAttempt(models.Model):
         return {
             "reserved": _("Abra Checkout para continuar."),
             "collecting": _("Espere la confirmación o consulte el estado."),
-            "releasing": _("Consulte el estado nuevamente antes de liberar la caja."),
+            "releasing": _("Consulte el estado nuevamente antes de liberar la cuenta."),
             "failed": _("Revise el error y use Reintentar después de reconciliar el pago."),
         }.get(self.state, "")
 
@@ -332,7 +332,7 @@ class CheckoutAttempt(models.Model):
 
 class CheckoutAllocation(models.Model):
     _name = "pos_timbro.checkout_allocation"
-    _description = "Captured Timbro Checkout Allocation"
+    _description = "Asignación capturada de Timbro Checkout"
     _order = "id"
     _check_company_auto = True
 

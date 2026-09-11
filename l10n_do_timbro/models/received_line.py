@@ -12,7 +12,7 @@ _INTERNAL = "l10n_do_timbro_received_internal"
 
 class TimbroReceivedDocumentLine(models.Model):
     _name = "l10n_do_timbro.received_document_line"
-    _description = "Timbro received electronic fiscal document line"
+    _description = "Línea de documento fiscal electrónico recibido de Timbro"
     _order = "line_number, id"
     _check_company_auto = True
 

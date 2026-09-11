@@ -78,7 +78,7 @@ def _utc_naive(value: object) -> datetime:
 
 class TimbroReceivedDocument(models.Model):
     _name = "l10n_do_timbro.received_document"
-    _description = "Timbro received electronic fiscal document"
+    _description = "Documento fiscal electrónico recibido de Timbro"
     _order = "received_at desc, id desc"
     _rec_name = "fiscal_number"
     _check_company_auto = True

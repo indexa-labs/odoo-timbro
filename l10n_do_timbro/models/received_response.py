@@ -19,7 +19,7 @@ _INTERNAL = "l10n_do_timbro_received_internal"
 
 class TimbroReceivedResponseOutbox(models.Model):
     _name = "l10n_do_timbro.received_response_outbox"
-    _description = "Timbro received document commercial response outbox"
+    _description = "Bandeja de salida de respuestas comerciales de documentos recibidos de Timbro"
     _order = "next_attempt_at, id"
     _check_company_auto = True
 

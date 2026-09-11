@@ -40,9 +40,9 @@
         </field>
     </record>
     <record id="outbox_action" model="ir.actions.act_window">
-        <field name="name">Timbro fiscal outbox</field>
+        <field name="name">Bandeja de salida fiscal de Timbro</field>
         <field name="res_model">l10n_do_timbro.outbox</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_timbro_outbox" name="Timbro fiscal outbox" parent="account.menu_finance_configuration" action="outbox_action" groups="l10n_do_timbro.group_timbro_manager"/>
+    <menuitem id="menu_timbro_outbox" name="Bandeja de salida fiscal de Timbro" parent="account.menu_finance_configuration" action="outbox_action" groups="l10n_do_timbro.group_timbro_manager"/>
 </odoo>

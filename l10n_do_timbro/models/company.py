@@ -15,17 +15,17 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     timbro_origin = fields.Char(
-        string="Timbro HTTPS origin",
+        string="Origen HTTPS de Timbro",
         help="Origen HTTPS exacto para la API fiscal de Timbro",
     )
     timbro_source_connection_id = fields.Char(
-        string="Timbro source connection ID",
+        string="ID de conexión de origen de Timbro",
         readonly=True,
         copy=False,
         help="Identificador no secreto que Timbro entrega al completar la conexión",
     )
     timbro_credential_parameter = fields.Char(
-        string="Credential environment variable",
+        string="Variable de entorno de credencial",
         copy=False,
         groups="base.group_system",
         help="Variable opcional del entorno con la credencial de esta empresa; si falta, el conector se bloquea",
@@ -44,14 +44,15 @@ class ResCompany(models.Model):
             ("connected", "Conectada"),
             ("blocked", "Bloqueada"),
         ],
+        string="Estado de conexión Timbro",
         default="not_configured",
         readonly=True,
         copy=False,
         tracking=True,
     )
-    timbro_readiness_message = fields.Text(readonly=True, copy=False)
-    timbro_last_checked_at = fields.Datetime(readonly=True, copy=False)
-    timbro_legal_issuer_id = fields.Char(readonly=True, copy=False)
+    timbro_readiness_message = fields.Text(string="Mensaje de disponibilidad", readonly=True, copy=False)
+    timbro_last_checked_at = fields.Datetime(string="Última verificación", readonly=True, copy=False)
+    timbro_legal_issuer_id = fields.Char(string="ID del emisor legal Timbro", readonly=True, copy=False)
     timbro_custody_readiness_state = fields.Selection(
         [
             ("unknown", "Sin verificar"),
@@ -61,6 +62,7 @@ class ResCompany(models.Model):
             ("ready", "Lista"),
             ("unavailable", "No disponible"),
         ],
+        string="Disponibilidad de custodia Timbro",
         default="unknown",
         readonly=True,
         copy=False,
@@ -73,6 +75,7 @@ class ResCompany(models.Model):
             ("ready", "Listo"),
             ("action_required", "Requiere atención"),
         ],
+        string="Disponibilidad fiscal Timbro",
         default="unknown",
         readonly=True,
         copy=False,
@@ -84,14 +87,16 @@ class ResCompany(models.Model):
             ("ready", "Listo"),
             ("action_required", "Requiere atención"),
         ],
+        string="Disponibilidad de pagos Timbro",
         default="not_configured",
         readonly=True,
         copy=False,
     )
-    timbro_received_sync_cursor = fields.Char(readonly=True, copy=False)
-    timbro_received_sync_source_connection_id = fields.Char(readonly=True, copy=False)
+    timbro_received_sync_cursor = fields.Char(string="Cursor de sincronización recibida", readonly=True, copy=False)
+    timbro_received_sync_source_connection_id = fields.Char(string="ID de conexión de origen recibida", readonly=True, copy=False)
     timbro_received_sync_environment = fields.Selection(
         [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
+        string="Entorno de sincronización recibida",
         readonly=True,
         copy=False,
     )
@@ -102,14 +107,16 @@ class ResCompany(models.Model):
             ("retry", "Reintentando"),
             ("action_required", "Requiere atención"),
         ],
+        string="Estado de sincronización recibida",
         default="not_started",
         readonly=True,
         copy=False,
     )
-    timbro_received_last_sync_at = fields.Datetime(readonly=True, copy=False)
-    timbro_received_sync_error = fields.Text(readonly=True, copy=False)
+    timbro_received_last_sync_at = fields.Datetime(string="Última sincronización recibida", readonly=True, copy=False)
+    timbro_received_sync_error = fields.Text(string="Error de sincronización recibida", readonly=True, copy=False)
     timbro_numbering_mode = fields.Selection(
         [("central", "Numeración administrada por Timbro"), ("external", "Numeración externa (avanzada)")],
+        string="Modo de numeración Timbro",
         default="central",
         required=True,
         help="Timbro administra la secuencia por defecto; la numeración externa exige un rango exclusivo y verificado",
@@ -121,14 +128,14 @@ class ResCompany(models.Model):
         readonly=True,
         copy=False,
     )
-    timbro_commercial_name = fields.Char(string="Timbro commercial name", copy=False)
-    timbro_municipality_code = fields.Char(string="Timbro municipality code", copy=False)
-    timbro_province_code = fields.Char(string="Timbro province code", copy=False)
-    timbro_seller_code = fields.Char(string="Timbro seller code", copy=False)
-    timbro_sales_zone = fields.Char(string="Timbro sales zone", copy=False)
+    timbro_commercial_name = fields.Char(string="Nombre comercial del emisor", copy=False)
+    timbro_municipality_code = fields.Char(string="Código de municipio del emisor", copy=False)
+    timbro_province_code = fields.Char(string="Código de provincia del emisor", copy=False)
+    timbro_seller_code = fields.Char(string="Código del vendedor", copy=False)
+    timbro_sales_zone = fields.Char(string="Zona de ventas", copy=False)
     timbro_default_income_type = fields.Selection(
         [(code, code) for code in ("01", "02", "03", "04", "05", "06")],
-        string="Timbro default income type", default="01", required=True, copy=False,
+        string="Tipo de ingreso fiscal predeterminado", default="01", required=True, copy=False,
     )
 
     def _timbro_installation_identity(self):

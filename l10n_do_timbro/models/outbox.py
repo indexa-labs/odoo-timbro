@@ -24,7 +24,7 @@ class LeaseLost(RuntimeError):
 
 class TimbroOutbox(models.Model):
     _name = "l10n_do_timbro.outbox"
-    _description = "Timbro fiscal operation outbox"
+    _description = "Bandeja de salida de operaciones fiscales de Timbro"
     _order = "next_attempt_at, id"
     _check_company_auto = True
 
@@ -35,8 +35,8 @@ class TimbroOutbox(models.Model):
     payload_json = fields.Text(required=True, readonly=True)
     operation_id = fields.Char(readonly=True, index=True)
     state = fields.Selection(
-        [("pending", "Pending"), ("processing", "Processing"), ("retry", "Retry"),
-         ("succeeded", "Succeeded"), ("blocked", "Blocked")],
+        [("pending", "Pendiente"), ("processing", "Procesando"), ("retry", "Reintentar"),
+         ("succeeded", "Completado"), ("blocked", "Bloqueado")],
         required=True, default="pending", index=True, readonly=True,
     )
     attempt_count = fields.Integer(default=0, readonly=True)

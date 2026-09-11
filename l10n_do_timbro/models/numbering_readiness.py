@@ -29,24 +29,27 @@ AUTHORIZATION_STATE_LABELS = {
 
 class TimbroNumberingReadiness(models.Model):
     _name = "l10n_do_timbro.numbering_readiness"
-    _description = "Timbro fiscal numbering readiness"
+    _description = "Disponibilidad de numeración fiscal de Timbro"
     _order = "document_type"
     _check_company_auto = True
 
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
     document_type = fields.Selection(
         [(document_type, f"E{document_type}") for document_type in DOCUMENT_TYPES],
+        string="Tipo de comprobante",
         required=True,
         readonly=True,
     )
     status = fields.Selection(
         [("unknown", "Sin verificar"), ("ready", "Listo"), ("action_required", "Requiere atención")],
+        string="Estado",
         required=True,
         default="unknown",
         readonly=True,
     )
     unavailable_reason = fields.Selection(
         [(reason, UNAVAILABLE_REASON_LABELS[reason]) for reason in sorted(UNAVAILABLE_REASONS)],
+        string="Motivo de indisponibilidad",
         readonly=True,
     )
     authorization_id = fields.Char(readonly=True)

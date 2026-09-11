@@ -30,7 +30,7 @@ _logger = logging.getLogger(__name__)
 
 class CheckoutFiscalReferenceOutbox(models.Model):
     _name = "pos_timbro.fiscal_reference_outbox"
-    _description = "Timbro Checkout fiscal reference outbox"
+    _description = "Bandeja de salida de referencias fiscales de Timbro Checkout"
     _order = "next_attempt_at, id"
     _check_company_auto = True
 
@@ -55,11 +55,11 @@ class CheckoutFiscalReferenceOutbox(models.Model):
     idempotency_key = fields.Char(required=True, readonly=True, copy=False, index=True)
     state = fields.Selection(
         [
-            ("pending", "Pending"),
-            ("processing", "Processing"),
-            ("retry", "Retry"),
-            ("succeeded", "Delivered"),
-            ("blocked", "Action required"),
+            ("pending", "Pendiente"),
+            ("processing", "Procesando"),
+            ("retry", "Reintentar"),
+            ("succeeded", "Entregada"),
+            ("blocked", "Requiere acción"),
         ],
         required=True,
         default="pending",

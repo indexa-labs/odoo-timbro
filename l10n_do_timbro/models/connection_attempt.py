@@ -74,7 +74,7 @@ def _remote_state(payload: dict) -> str:
 
 class TimbroConnectionAttempt(models.Model):
     _name = "l10n_do_timbro.connection_attempt"
-    _description = "Timbro outbound connection attempt"
+    _description = "Intento de conexión saliente de Timbro"
     _order = "create_date desc, id desc"
     _check_company_auto = True
 

@@ -37,7 +37,7 @@ def _minor_units(amount, currency):
 
 class CheckoutRefund(models.Model):
     _name = "pos_timbro.checkout_refund"
-    _description = "Timbro Checkout POS Refund"
+    _description = "Devolución POS de Timbro Checkout"
     _order = "id desc"
     _check_company_auto = True
 
@@ -59,29 +59,29 @@ class CheckoutRefund(models.Model):
         "pos_timbro.checkout_attempt", required=True, ondelete="restrict", index=True, copy=False,
         check_company=True,
     )
-    payment_id = fields.Char(string="Checkout Payment", required=True, readonly=True, copy=False, index=True)
+    payment_id = fields.Char(string="Pago Checkout", required=True, readonly=True, copy=False, index=True)
     allocation_ids = fields.Many2many(
         "pos_timbro.checkout_allocation",
         "pos_timbro_refund_allocation_rel",
         "refund_id",
         "allocation_id",
-        string="Authoritative Checkout allocations",
+        string="Asignaciones autoritativas de Checkout",
         readonly=True,
         copy=False,
         check_company=True,
     )
     allocation_amounts = fields.Json(
-        string="Authoritative allocation amounts",
+        string="Importes de asignaciones autoritativas",
         default=list,
         readonly=True,
         copy=False,
     )
     refund_order_id = fields.Many2one(
-        "pos.order", string="Native POS refund order", readonly=True, copy=False, index=True,
+        "pos.order", string="Orden POS nativa de devolución", readonly=True, copy=False, index=True,
         ondelete="restrict", check_company=True,
     )
     refund_move_id = fields.Many2one(
-        "account.move", string="Odoo refund move", readonly=True, copy=False, index=True,
+        "account.move", string="Movimiento de devolución de Odoo", readonly=True, copy=False, index=True,
         ondelete="restrict", check_company=True,
     )
     currency_id = fields.Many2one(related="attempt_id.currency_id", store=True, readonly=True)
@@ -90,15 +90,15 @@ class CheckoutRefund(models.Model):
         [("partial", "Parcial"), ("full", "Total")], required=True, readonly=True, copy=False,
     )
     fiscal_required = fields.Boolean(
-        string="Fiscal E34 required", default=True, readonly=True, copy=False,
-        help="A refund containing only non-fiscal money is never sent as an E34 note.",
+        string="Requiere nota fiscal E34", default=True, readonly=True, copy=False,
+        help="Una devolución que contiene solo dinero no fiscal nunca se envía como nota E34.",
     )
     reference = fields.Char(required=True, readonly=True, copy=False)
     source_id = fields.Char(required=True, readonly=True, copy=False, index=True)
     source_version = fields.Char(required=True, readonly=True, copy=False)
     idempotency_key = fields.Char(required=True, readonly=True, copy=False, index=True)
     request_json = fields.Json(required=True, readonly=True, copy=False)
-    refund_id = fields.Char(string="Gateway refund", readonly=True, copy=False, index=True)
+    refund_id = fields.Char(string="Devolución del Gateway", readonly=True, copy=False, index=True)
     refund_projection = fields.Json(readonly=True, copy=False)
     payment_refund_status = fields.Selection(
         [
@@ -139,7 +139,7 @@ class CheckoutRefund(models.Model):
     fiscal_accepted_at = fields.Char(
         readonly=True,
         copy=False,
-        help="RFC 3339 timestamp returned by Timbro for the accepted E34.",
+        help="Marca de tiempo RFC 3339 devuelta por Timbro para el E34 aceptado.",
     )
     state = fields.Selection(
         [

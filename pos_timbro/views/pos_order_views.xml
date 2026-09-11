@@ -7,13 +7,13 @@
         <field name="arch" type="xml">
             <header position="inside">
                 <button name="action_timbro_checkout_refund_reserve" type="object"
-                        string="Reserve Checkout refund" class="oe_highlight"
+                        string="Reservar devolución Checkout" class="oe_highlight"
                         invisible="not is_refund or state not in ('paid', 'done')"/>
                 <button name="action_timbro_checkout_refund_process" type="object"
-                        string="Process Checkout refund"
+                        string="Procesar devolución Checkout"
                         invisible="not is_refund or not checkout_refund_state or checkout_refund_state in ('completed', 'payment_declined', 'blocked')"/>
                 <button name="action_timbro_checkout_refund_attach_fiscal" type="object"
-                        string="Retry fiscal coordination"
+                        string="Reintentar coordinación fiscal"
                         invisible="not is_refund or checkout_refund_state != 'fiscal_pending'"/>
             </header>
             <field name="fiscal_position_id" position="after">

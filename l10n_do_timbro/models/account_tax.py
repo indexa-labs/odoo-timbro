@@ -12,23 +12,23 @@ class AccountTax(models.Model):
         [
             ("itbis_18", "ITBIS 18%"),
             ("itbis_16", "ITBIS 16%"),
-            ("zero_rated", "Zero rated"),
-            ("exempt", "Exempt"),
-            ("non_billable", "Non-billable"),
+            ("zero_rated", "Tasa cero"),
+            ("exempt", "Exento"),
+            ("non_billable", "No facturable"),
         ],
-        string="Timbro tax treatment",
-        help="Explicit source mapping only; this connector does not calculate Dominican tax rules.",
+        string="Tratamiento fiscal Timbro",
+        help="Solo establece el mapeo de origen; este conector no calcula las reglas fiscales dominicanas.",
     )
     timbro_additional_tax = fields.Selection(
-        [("none", "Base fiscal tax"), ("legal_tip", "Legal tip")],
-        string="Timbro additional tax",
+        [("none", "Impuesto fiscal base"), ("legal_tip", "Propina legal")],
+        string="Impuesto adicional Timbro",
         default="none",
-        help="Classify a legal-tip tax separately from the line's base ITBIS treatment.",
+        help="Clasifica una propina legal por separado del tratamiento ITBIS base de la línea.",
     )
     timbro_special_regime_additional_code = fields.Selection(
         [(code, code) for code in ("001", "002", "003", "004", "005")],
-        string="E44 additional-tax code",
-        help="Explicit official Type 44 other-additional-tax code. This is separate from the common legal-tip classification.",
+        string="Código de impuesto adicional E44",
+        help="Código oficial explícito de otro impuesto adicional del Tipo 44. Es independiente de la clasificación común de propina legal.",
     )
 
     @api.constrains("timbro_tax_treatment", "timbro_additional_tax", "timbro_special_regime_additional_code")

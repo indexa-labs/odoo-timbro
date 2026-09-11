@@ -12,11 +12,11 @@
             </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_timbro_artifacts" type="object" class="oe_stat_button" icon="fa-file-text-o" invisible="timbro_artifact_attachment_count == 0">
-                    <field name="timbro_artifact_attachment_count" widget="statinfo" string="Fiscal artifacts"/>
+                    <field name="timbro_artifact_attachment_count" widget="statinfo" string="Artefactos fiscales"/>
                 </button>
             </xpath>
             <xpath expr="//sheet" position="inside">
-                <group string="Timbro fiscal operation" invisible="move_type not in ['out_invoice', 'out_refund', 'in_invoice', 'in_refund']">
+                <group string="Operación fiscal Timbro" invisible="move_type not in ['out_invoice', 'out_refund', 'in_invoice', 'in_refund']">
                     <field name="timbro_operation_status"/>
                     <field name="timbro_operation_id"/>
                     <field name="timbro_fiscal_number"/>

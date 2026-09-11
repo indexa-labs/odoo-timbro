@@ -61,19 +61,19 @@ class AccountMove(models.Model):
 
     timbro_source_id = fields.Char(string="ID de origen Timbro", readonly=True, copy=False, index=True)
     timbro_source_version = fields.Char(string="Versión de origen Timbro", readonly=True, copy=False, default="v1")
-    timbro_operation_id = fields.Char(string="Timbro operation", readonly=True, copy=False, index=True)
+    timbro_operation_id = fields.Char(string="Operación Timbro", readonly=True, copy=False, index=True)
     timbro_operation_status = fields.Selection(
         [
-            ("not_queued", "Not queued"),
-            ("queued", "Queued"),
-            ("processing", "Processing"),
-            ("accepted", "Accepted"),
-            ("accepted_with_findings", "Accepted with findings"),
-            ("rejected", "Rejected"),
-            ("authority_rejected", "Rejected by DGII"),
-            ("outcome_unknown", "Outcome unknown"),
-            ("intervention_required", "Intervention required"),
-            ("blocked", "Blocked"),
+            ("not_queued", "No enviado a cola"),
+            ("queued", "En cola"),
+            ("processing", "Procesando"),
+            ("accepted", "Aceptado"),
+            ("accepted_with_findings", "Aceptado con observaciones"),
+            ("rejected", "Rechazado"),
+            ("authority_rejected", "Rechazado por DGII"),
+            ("outcome_unknown", "Resultado desconocido"),
+            ("intervention_required", "Requiere intervención"),
+            ("blocked", "Bloqueado"),
         ],
         default="not_queued",
         readonly=True,
@@ -82,7 +82,7 @@ class AccountMove(models.Model):
     )
     timbro_fiscal_number = fields.Char(string="eNCF", readonly=True, copy=False, index=True)
     timbro_accepted_at = fields.Char(
-        string="Aceptado por Timbro en",
+        string="Fecha de aceptación en Timbro",
         readonly=True,
         copy=False,
         help="Instante RFC 3339 autoritativo en que Timbro aceptó el documento fiscal.",
@@ -90,40 +90,40 @@ class AccountMove(models.Model):
     timbro_external_fiscal_number = fields.Char(
         string="e-NCF externo",
         copy=False,
-        help="Explicit approved number used only when the company selects external numbering.",
+        help="Número aprobado explícito que se usa solo cuando la empresa selecciona numeración externa.",
     )
     timbro_external_sequence_expires_on = fields.Date(
-        string="External sequence expiry",
+        string="Vencimiento de secuencia externa",
         copy=False,
         help="Fecha de vencimiento de la secuencia externa cuando la familia de comprobante la exige.",
     )
     timbro_external_numbering = fields.Boolean(compute="_compute_timbro_external_numbering")
     timbro_adjustment_correction = fields.Selection(
-        [("cancel", "Cancel"), ("correct_text", "Correct text"), ("correct_amounts", "Correct amounts")],
-        string="Timbro adjustment correction",
+        [("cancel", "Anular"), ("correct_text", "Corregir texto"), ("correct_amounts", "Corregir importes")],
+        string="Corrección de ajuste Timbro",
         copy=False,
     )
-    timbro_adjustment_reason = fields.Char(string="Timbro adjustment reason", copy=False)
+    timbro_adjustment_reason = fields.Char(string="Motivo del ajuste Timbro", copy=False)
     timbro_government_entity_kind = fields.Selection(
-        [("central_government", "Central government"), ("decentralized_or_autonomous", "Decentralized or autonomous"),
-         ("social_security", "Social security"), ("other_noncommercial_government", "Other noncommercial government")],
-        string="Government entity",
+        [("central_government", "Gobierno central"), ("decentralized_or_autonomous", "Descentralizada o autónoma"),
+         ("social_security", "Seguridad social"), ("other_noncommercial_government", "Otra entidad gubernamental no comercial")],
+        string="Entidad gubernamental",
         copy=False,
     )
-    timbro_government_authority_reference = fields.Char(string="Government authority reference", copy=False)
+    timbro_government_authority_reference = fields.Char(string="Referencia de autoridad gubernamental", copy=False)
     timbro_special_regime_basis_kind = fields.Selection(
-        [("special_law", "Special law"), ("ratified_contract", "Ratified contract"), ("ratified_agreement", "Ratified agreement")],
-        string="E44 legal basis", copy=False,
+        [("special_law", "Ley especial"), ("ratified_contract", "Contrato ratificado"), ("ratified_agreement", "Acuerdo ratificado")],
+        string="Base legal E44", copy=False,
     )
-    timbro_special_regime_authority_reference = fields.Char(string="E44 authority reference", copy=False)
+    timbro_special_regime_authority_reference = fields.Char(string="Referencia de autoridad E44", copy=False)
     timbro_exporter_kind = fields.Selection(
-        [("national_exporter", "National exporter"), ("free_zone_business", "Free-zone business")],
-        string="E46 exporter classification", copy=False,
+        [("national_exporter", "Exportador nacional"), ("free_zone_business", "Empresa de zona franca")],
+        string="Clasificación de exportador E46", copy=False,
     )
-    timbro_export_authority_reference = fields.Char(string="E46 authority reference", copy=False)
+    timbro_export_authority_reference = fields.Char(string="Referencia de autoridad E46", copy=False)
     timbro_payment_type = fields.Selection(
-        [("1", "Cash"), ("2", "Credit"), ("3", "Complimentary")],
-        string="Timbro payment type", copy=False,
+        [("1", "Efectivo"), ("2", "Crédito"), ("3", "Gratuito")],
+        string="Tipo de pago Timbro", copy=False,
     )
     timbro_withholding_authority_reference = fields.Char(
         string="Referencia legal de retención",
@@ -180,55 +180,57 @@ class AccountMove(models.Model):
             move.timbro_external_numbering = move.company_id.timbro_numbering_mode == "external"
     timbro_signed_document_status = fields.Selection(
         [
-            ("not_ready", "Not ready"),
-            ("not_applicable", "Not applicable"),
-            ("pending", "Pending"),
-            ("ready", "Ready"),
-            ("unavailable", "Unavailable"),
+            ("not_ready", "No listo"),
+            ("not_applicable", "No aplica"),
+            ("pending", "Pendiente"),
+            ("ready", "Listo"),
+            ("unavailable", "No disponible"),
         ],
+        string="Estado del documento firmado Timbro",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_signed_document_sha256 = fields.Char(readonly=True, copy=False)
-    timbro_signed_document_artifact_id = fields.Char(readonly=True, copy=False)
+    timbro_signed_document_sha256 = fields.Char(string="SHA-256 del documento firmado Timbro", readonly=True, copy=False)
+    timbro_signed_document_artifact_id = fields.Char(string="ID de artefacto del documento firmado Timbro", readonly=True, copy=False)
     timbro_printed_representation_status = fields.Selection(
         [
-            ("not_ready", "Not ready"),
-            ("not_applicable", "Not applicable"),
-            ("pending", "Pending"),
-            ("ready", "Ready"),
-            ("unavailable", "Unavailable"),
+            ("not_ready", "No listo"),
+            ("not_applicable", "No aplica"),
+            ("pending", "Pendiente"),
+            ("ready", "Listo"),
+            ("unavailable", "No disponible"),
         ],
+        string="Estado de la representación impresa Timbro",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_printed_representation_sha256 = fields.Char(readonly=True, copy=False)
-    timbro_printed_representation_artifact_id = fields.Char(readonly=True, copy=False)
-    timbro_printed_representation_profile = fields.Char(readonly=True, copy=False)
-    timbro_printed_representation_profile_version = fields.Char(readonly=True, copy=False)
-    timbro_printed_representation_result_code = fields.Char(readonly=True, copy=False)
-    timbro_printed_representation_size = fields.Integer(readonly=True, copy=False)
-    timbro_printed_representation_page_count = fields.Integer(readonly=True, copy=False)
+    timbro_printed_representation_sha256 = fields.Char(string="SHA-256 de la representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_artifact_id = fields.Char(string="ID de artefacto de la representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_profile = fields.Char(string="Perfil de representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_profile_version = fields.Char(string="Versión del perfil de representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_result_code = fields.Char(string="Código de resultado de representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_size = fields.Integer(string="Tamaño de representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_page_count = fields.Integer(string="Páginas de representación impresa Timbro", readonly=True, copy=False)
     timbro_artifact_archive_status = fields.Selection(
         [
-            ("not_ready", "Not ready"),
-            ("pending", "Pending archival"),
-            ("partial", "Partially archived"),
-            ("ready", "Archived"),
-            ("action_required", "Action required"),
+            ("not_ready", "No listo"),
+            ("pending", "Pendiente de archivo"),
+            ("partial", "Archivado parcialmente"),
+            ("ready", "Archivado"),
+            ("action_required", "Requiere acción"),
         ],
-        string="Timbro artifact archive status",
+        string="Estado de archivo de artefactos Timbro",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_last_error_code = fields.Char(readonly=True, copy=False)
-    timbro_last_error_message = fields.Text(readonly=True, copy=False)
-    timbro_last_attempt_at = fields.Datetime(readonly=True, copy=False)
+    timbro_last_error_code = fields.Char(string="Código del último error Timbro", readonly=True, copy=False)
+    timbro_last_error_message = fields.Text(string="Mensaje del último error Timbro", readonly=True, copy=False)
+    timbro_last_attempt_at = fields.Datetime(string="Último intento Timbro", readonly=True, copy=False)
     timbro_artifact_attachment_count = fields.Integer(
-        string="Timbro fiscal artifacts",
+        string="Artefactos fiscales Timbro",
         compute="_compute_timbro_artifact_attachment_count",
         compute_sudo=True,
     )
@@ -698,8 +700,8 @@ class ResPartner(models.Model):
         ),
     )
     timbro_e44_buyer_kind = fields.Selection(
-        [("domestic", "Domestic taxpayer"), ("foreign_diplomat", "Foreign diplomat")],
-        string="E44 buyer identity",
+        [("domestic", "Contribuyente dominicano"), ("foreign_diplomat", "Diplomático extranjero")],
+        string="Identidad del comprador E44",
         copy=False,
-        help="Explicit Type 44 buyer identity for foreign customers; ordinary exports use the foreign customer identity.",
+        help="Identidad explícita del comprador del Tipo 44 para clientes extranjeros; las exportaciones ordinarias usan la identidad del cliente extranjero.",
     )

@@ -121,12 +121,30 @@ class PosOrder(models.Model):
         "pos_timbro.checkout_attempt", compute="_compute_checkout_projection", store=True,
         string="Intento Checkout", readonly=True, copy=False,
     )
-    checkout_attempt_state = fields.Selection(related="checkout_attempt_id.state", store=True, readonly=True, copy=False)
-    checkout_payment_status = fields.Char(related="checkout_attempt_id.payment_status", store=True, readonly=True, copy=False)
-    checkout_payment_id = fields.Char(related="checkout_attempt_id.payment_id", store=True, readonly=True, copy=False)
-    checkout_url = fields.Char(related="checkout_attempt_id.checkout_url", store=True, readonly=True, copy=False)
-    checkout_locked = fields.Boolean(related="checkout_attempt_id.locked", store=True, readonly=True, copy=False)
-    checkout_message = fields.Text(related="checkout_attempt_id.last_error_message", store=True, readonly=True, copy=False)
+    checkout_attempt_state = fields.Selection(
+        related="checkout_attempt_id.state", string="Estado del intento Checkout",
+        store=True, readonly=True, copy=False,
+    )
+    checkout_payment_status = fields.Char(
+        related="checkout_attempt_id.payment_status", string="Estado del pago Checkout",
+        store=True, readonly=True, copy=False,
+    )
+    checkout_payment_id = fields.Char(
+        related="checkout_attempt_id.payment_id", string="ID del pago Checkout",
+        store=True, readonly=True, copy=False,
+    )
+    checkout_url = fields.Char(
+        related="checkout_attempt_id.checkout_url", string="Enlace de Checkout",
+        store=True, readonly=True, copy=False,
+    )
+    checkout_locked = fields.Boolean(
+        related="checkout_attempt_id.locked", string="Cuenta bloqueada por Checkout",
+        store=True, readonly=True, copy=False,
+    )
+    checkout_message = fields.Text(
+        related="checkout_attempt_id.last_error_message", string="Mensaje de Checkout",
+        store=True, readonly=True, copy=False,
+    )
     checkout_refund_ids = fields.One2many(
         "pos_timbro.checkout_refund", "order_id", string="Devoluciones Checkout", readonly=True, copy=False,
     )

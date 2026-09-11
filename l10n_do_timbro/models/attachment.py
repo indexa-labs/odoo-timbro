@@ -13,21 +13,21 @@ class IrAttachment(models.Model):
     _inherit = "ir.attachment"
 
     timbro_artifact_id = fields.Char(
-        string="Timbro artifact ID", index=True, copy=False, readonly=True,
+        string="ID del artefacto Timbro", index=True, copy=False, readonly=True,
     )
     timbro_artifact_kind = fields.Selection(
         [
-            ("signed_complete_document", "Signed complete document"),
-            ("printed_representation", "Printed representation"),
-            ("received_signed_document", "Received signed document"),
+            ("signed_complete_document", "Documento completo firmado"),
+            ("printed_representation", "Representación impresa"),
+            ("received_signed_document", "Documento firmado recibido"),
         ],
-        string="Timbro artifact kind", index=True, copy=False, readonly=True,
+        string="Tipo de artefacto Timbro", index=True, copy=False, readonly=True,
     )
     timbro_artifact_sha256 = fields.Char(
-        string="Timbro artifact SHA-256", index=True, copy=False, readonly=True,
+        string="SHA-256 del artefacto Timbro", index=True, copy=False, readonly=True,
     )
     timbro_operation_id = fields.Char(
-        string="Timbro operation", index=True, copy=False, readonly=True,
+        string="Operación Timbro", index=True, copy=False, readonly=True,
     )
 
     _timbro_artifact_identity_company_unique = models.Constraint(
