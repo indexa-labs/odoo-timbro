@@ -1,6 +1,6 @@
 """Community Odoo 19 install/integration coverage."""
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from psycopg2 import IntegrityError
@@ -66,6 +66,110 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(group.privilege_id, self.env.ref("account.res_groups_privilege_accounting"))
         self.assertEqual(self.env.ref("l10n_do_timbro.l10n_do_document_type_e32").code, "32")
         self.assertIn("company_ids", self.env.ref("l10n_do_timbro.rule_timbro_outbox_company").domain_force)
+
+    def test_outbound_connection_binds_company_and_confirms_in_durable_steps(self):
+        self.company.write({
+            "vat": "1-01-23456-7",
+            "timbro_environment": "sandbox",
+            "timbro_credential_parameter": False,
+            "timbro_origin": "https://api.timbro.dev",
+        })
+        Attempt = self.env["l10n_do_timbro.connection_attempt"]
+        attempt = Attempt._start_for_company(self.company, process=False)
+        request_id = "10000000-0000-4000-8000-000000000001"
+        source_id = "20000000-0000-4000-8000-000000000002"
+
+        class FakeDirectClient:
+            def __init__(self):
+                self.requests = []
+
+            def create(self, payload):
+                self.requests.append(payload)
+                return {
+                    "request_id": request_id,
+                    "user_code": "ABC234EFGH",
+                    "verification_uri": "https://app.timbro.dev/onboarding/direct-connection?user_code=ABC234EFGH",
+                    "expires_at": "2030-01-01T00:00:00Z",
+                    "polling_secret": payload["polling_secret"],
+                }
+
+            def poll(self, received_request_id, polling_secret):
+                self.assert_secret(polling_secret)
+                return {
+                    "request_id": received_request_id,
+                    "state": "approved",
+                    "source_connection_id": source_id,
+                    "expires_at": "2030-01-01T00:00:00Z",
+                }
+
+            def exchange(self, received_request_id, polling_secret, verifier):
+                self.assert_secret(polling_secret)
+                assert verifier
+                return {
+                    "request_id": received_request_id,
+                    "state": "exchanged",
+                    "source_connection_id": source_id,
+                    "credential": "source.pending-secret",
+                }
+
+            def confirm(self, received_source_id, credential):
+                assert credential == "source.pending-secret"
+                return {"source_connection_id": received_source_id, "confirmed": True}
+
+            @staticmethod
+            def assert_secret(value):
+                assert value and len(value) >= 43
+
+        client = FakeDirectClient()
+
+        def process(stage):
+            attempt.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+                "state": stage,
+                "lease_token": f"lease-{stage}",
+                "lease_until": fields.Datetime.now(),
+            })
+            with patch.object(type(attempt), "_direct_client", autospec=True, return_value=client):
+                attempt._process_claimed()
+            attempt.invalidate_recordset()
+
+        process("queued_create")
+        self.assertEqual(attempt.state, "pending_approval")
+        self.assertEqual(attempt.company_tax_id, "101234567")
+        self.assertEqual(client.requests[0]["company_tax_id"], "101234567")
+        self.assertEqual(client.requests[0]["client_request_id"], attempt.client_request_id)
+        self.assertTrue(attempt.verification_uri.startswith("https://app.timbro.dev/"))
+
+        process("pending_approval")
+        self.assertEqual(attempt.state, "approved")
+        process("approved")
+        self.assertEqual(attempt.state, "credential_received")
+        self.assertEqual(attempt._secret("pending_credential"), "source.pending-secret")
+        process("credential_received")
+        self.assertEqual(attempt.state, "connected")
+        self.assertEqual(self.company.timbro_connection_state, "connected")
+        self.assertEqual(self.company.timbro_source_connection_id, source_id)
+        self.assertEqual(self.company._timbro_source_credential(), "source.pending-secret")
+        self.assertFalse(attempt.active_company_key)
+        for kind in ("polling_secret", "code_verifier", "pending_credential"):
+            self.assertFalse(attempt._secret(kind))
+
+    def test_connection_requires_system_administrator_and_reuses_active_attempt(self):
+        self.company.write({"vat": "101234567", "timbro_origin": "https://api.timbro.dev"})
+        Attempt = self.env["l10n_do_timbro.connection_attempt"]
+        first = Attempt._start_for_company(self.company, process=False)
+        self.assertEqual(Attempt._start_for_company(self.company, process=False), first)
+        with self.assertRaises(AccessError):
+            Attempt.with_user(self.account_user)._start_for_company(self.company, process=False)
+        with self.assertRaises(UserError):
+            self.company.write({"vat": "101234568"})
+
+        first.action_cancel()
+        self.assertEqual(first.state, "cancelled")
+        self.assertEqual(self.company.timbro_connection_state, "not_configured")
+        self.assertFalse(first.active_company_key)
+        for kind in ("polling_secret", "code_verifier", "pending_credential"):
+            self.assertFalse(first._secret(kind))
+        self.company.write({"vat": "101234568"})
 
     def test_post_maps_discounted_tax_inclusive_line_and_is_idempotent(self):
         move = self._invoice()

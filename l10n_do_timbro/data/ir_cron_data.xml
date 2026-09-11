@@ -9,4 +9,13 @@
         <field name="interval_type">minutes</field>
         <field name="active">True</field>
     </record>
+    <record id="ir_cron_timbro_connection_drain" model="ir.cron">
+        <field name="name">Timbro connection authorization drain</field>
+        <field name="model_id" ref="model_l10n_do_timbro_connection_attempt"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_drain()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
 </odoo>

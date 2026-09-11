@@ -6,19 +6,27 @@
         <field name="inherit_id" ref="account.res_config_settings_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//app[@name='account']" position="inside">
-                <block title="Timbro fiscal connector" name="timbro_connector">
-                    <setting string="Timbro HTTPS origin" help="Exact HTTPS origin for fiscal operation submission.">
-                        <field name="timbro_origin" placeholder="https://api.example.test"/>
+                <block title="Facturacion electronica con Timbro" name="timbro_connector">
+                    <setting string="Servicio de Timbro" help="Origen HTTPS exacto para conectar y emitir comprobantes">
+                        <field name="timbro_origin" placeholder="https://api.timbro.dev"/>
+                        <field name="timbro_environment" widget="radio"/>
                     </setting>
-                    <setting string="Source connection" help="The connection identifier is non-secret. Store the credential only in the deployment secret boundary.">
+                    <setting string="Conexion" help="Autorice esta empresa de Odoo en Timbro; el proceso funciona con acceso saliente a Internet">
+                        <button name="action_timbro_connect" type="object" string="Conectar Timbro"
+                                class="btn-primary" invisible="timbro_connection_state == 'connected'"/>
+                        <button name="action_timbro_connection_attempts" type="object" string="Ver solicitudes"
+                                class="btn-link"/>
+                        <field name="timbro_connection_state" readonly="1"/>
                         <field name="timbro_source_connection_id" readonly="1"/>
-                        <field name="timbro_credential_parameter" groups="base.group_system"/>
-                        <div class="text-muted">Credential values are never displayed or stored in ordinary fields</div>
+                        <div class="text-muted">La credencial queda restringida a los parametros del sistema y el conector no la devuelve en sus pantallas</div>
                     </setting>
-                    <setting string="Numbering" help="Central numbering is the supported default. External assignment requires an approved e-NCF.">
+                    <setting string="Credencial administrada externamente" help="Nombre opcional de una variable de entorno con la credencial; si falta, Timbro se bloquea">
+                        <field name="timbro_credential_parameter" groups="base.group_system"/>
+                    </setting>
+                    <setting string="Numeracion fiscal" help="Timbro administra la secuencia por defecto; la asignacion externa exige un rango e-NCF exclusivo y verificado">
                         <field name="timbro_numbering_mode" widget="radio"/>
                     </setting>
-                    <setting string="Fiscal issuer profile" help="Required issuer facts for E44 and E46 complete Fiscal intents.">
+                    <setting string="Perfil del emisor fiscal" help="Datos adicionales del emisor requeridos para los comprobantes E44 y E46">
                         <field name="timbro_commercial_name"/>
                         <field name="timbro_municipality_code"/>
                         <field name="timbro_province_code"/>
@@ -26,8 +34,9 @@
                         <field name="timbro_sales_zone"/>
                         <field name="timbro_default_income_type"/>
                     </setting>
-                    <setting string="Readiness">
-                        <field name="timbro_connection_state" readonly="1"/>
+                    <setting string="Estado fiscal">
+                        <field name="timbro_fiscal_readiness_state" readonly="1"/>
+                        <field name="timbro_payment_readiness_state" readonly="1"/>
                         <field name="timbro_readiness_message" readonly="1"/>
                     </setting>
                 </block>

@@ -6,10 +6,13 @@
         <field name="inherit_id" ref="account.view_company_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='country_id']" position="after">
-                <group string="Timbro fiscal connector">
+                <group string="Facturacion electronica con Timbro">
                     <field name="timbro_origin"/>
+                    <field name="timbro_environment"/>
                     <field name="timbro_source_connection_id"/>
                     <field name="timbro_connection_state"/>
+                    <field name="timbro_fiscal_readiness_state"/>
+                    <field name="timbro_payment_readiness_state"/>
                     <field name="timbro_readiness_message"/>
                     <field name="timbro_last_checked_at"/>
                     <field name="timbro_numbering_mode"/>

@@ -16,6 +16,9 @@ except ImportError:  # direct import for the dependency-free transport tests
     from retry import is_retryable_http
 
 
+TIMBRO_CONTRACT_VERSION = "2026-09-04"
+
+
 @dataclass(frozen=True)
 class TimbroResponse:
     status: int
@@ -42,6 +45,35 @@ class TimbroHttpError(RuntimeError):
         self.problems = problems
         self.retryable = retryable
         self.action = action
+
+
+def _validated_origin(origin: str, transport=None) -> str:
+    try:
+        parsed = urlparse((origin or "").rstrip("/"))
+        userinfo = parsed.username or parsed.password
+    except ValueError as exc:
+        raise TimbroHttpError(
+            "invalid_origin",
+            "Timbro origin is malformed",
+            retryable=False,
+            action="Configure the exact HTTPS Timbro origin.",
+        ) from exc
+    allow_http = bool(transport and getattr(transport, "allow_http_for_tests", False))
+    if (
+        parsed.scheme not in ({"https", "http"} if allow_http else {"https"})
+        or not parsed.netloc
+        or userinfo
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise TimbroHttpError(
+            "invalid_origin",
+            "Timbro origin must be an HTTPS origin",
+            retryable=False,
+            action="Configure the exact HTTPS Timbro origin in Accounting settings.",
+        )
+    return origin.rstrip("/")
 
 
 class UrllibTransport:
@@ -78,19 +110,6 @@ class TimbroClient:
     """Small reviewed boundary around the source fiscal-operations API."""
 
     def __init__(self, origin: str, credential: str, transport=None):
-        try:
-            parsed = urlparse((origin or "").rstrip("/"))
-            userinfo = parsed.username or parsed.password
-        except ValueError as exc:
-            raise TimbroHttpError("invalid_origin", "Timbro origin is malformed", retryable=False, action="Configure the exact HTTPS Timbro origin.") from exc
-        allow_http = bool(transport and getattr(transport, "allow_http_for_tests", False))
-        if parsed.scheme not in ({"https", "http"} if allow_http else {"https"}) or not parsed.netloc or userinfo or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
-            raise TimbroHttpError(
-                "invalid_origin",
-                "Timbro origin must be an HTTPS URL",
-                retryable=False,
-                action="Configure the exact HTTPS Timbro origin in Accounting settings.",
-            )
         if not credential:
             raise TimbroHttpError(
                 "credential_missing",
@@ -98,7 +117,7 @@ class TimbroClient:
                 retryable=False,
                 action="Configure the sensitive credential through the deployment secret boundary.",
             )
-        self.origin = origin.rstrip("/")
+        self.origin = _validated_origin(origin, transport)
         self.credential = credential
         self.transport = transport or UrllibTransport()
 
@@ -108,6 +127,7 @@ class TimbroClient:
             "Accept": "application/json",
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.credential}",
+            "Timbro-Version": TIMBRO_CONTRACT_VERSION,
         }
         headers.update(extra_headers or {})
         response = self.transport.request(method, f"{self.origin}{path}", headers, payload)
@@ -146,7 +166,12 @@ class TimbroClient:
         path = f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}"
         response = self.transport.request(
             "GET", f"{self.origin}{path}",
-            {"Accept": "application/pdf, application/xml, application/octet-stream", "Authorization": f"Bearer {self.credential}"}, None,
+            {
+                "Accept": "application/pdf, application/xml, application/octet-stream",
+                "Authorization": f"Bearer {self.credential}",
+                "Timbro-Version": TIMBRO_CONTRACT_VERSION,
+            },
+            None,
         )
         if response.status < 200 or response.status >= 300:
             if isinstance(response.body, dict):
@@ -213,6 +238,95 @@ class TimbroClient:
             headers.get("content-type", "application/octet-stream"),
             digest,
             len(content),
+        )
+
+
+class TimbroDirectConnectionClient:
+    """Unauthenticated, secret-bound device flow used by outbound-only Odoo installs."""
+
+    def __init__(self, origin: str, transport=None):
+        self.origin = _validated_origin(origin, transport)
+        self.transport = transport or UrllibTransport()
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: dict | None = None,
+        headers: dict[str, str] | None = None,
+        empty_ok: bool = False,
+    ) -> dict | None:
+        payload = (
+            json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if body is not None
+            else None
+        )
+        request_headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Timbro-Version": TIMBRO_CONTRACT_VERSION,
+        }
+        request_headers.update(headers or {})
+        response = self.transport.request(
+            method,
+            f"{self.origin}{path}",
+            request_headers,
+            payload,
+        )
+        if response.status < 200 or response.status >= 300:
+            raise _problem_error(
+                response.body if isinstance(response.body, dict) else {},
+                response.status,
+            )
+        if empty_ok and response.status == 204:
+            return None
+        if not isinstance(response.body, dict):
+            raise TimbroHttpError(
+                "invalid_json_response",
+                "Timbro returned a successful response without a JSON resource",
+                status=response.status,
+                path=path,
+                retryable=True,
+                action="Retry the connection operation and inspect Timbro if it persists.",
+            )
+        return response.body
+
+    def create(self, request: dict) -> dict:
+        return self._request("POST", "/v1/direct-connection-requests", body=request)
+
+    def poll(self, request_id: str, polling_secret: str) -> dict:
+        path = f"/v1/direct-connection-requests/{quote(request_id, safe='')}/poll"
+        return self._request(
+            "GET",
+            path,
+            headers={"X-Timbro-Polling-Secret": polling_secret},
+        )
+
+    def exchange(self, request_id: str, polling_secret: str, code_verifier: str) -> dict:
+        path = f"/v1/direct-connection-requests/{quote(request_id, safe='')}/exchange"
+        return self._request(
+            "POST",
+            path,
+            body={"code_verifier": code_verifier},
+            headers={"X-Timbro-Polling-Secret": polling_secret},
+        )
+
+    def confirm(self, source_connection_id: str, credential: str) -> dict:
+        path = f"/v1/source-connections/{quote(source_connection_id, safe='')}/confirm"
+        return self._request(
+            "POST",
+            path,
+            headers={"Authorization": f"Bearer {credential}"},
+        )
+
+    def cancel(self, request_id: str, polling_secret: str) -> None:
+        path = f"/v1/direct-connection-requests/{quote(request_id, safe='')}/cancel"
+        self._request(
+            "POST",
+            path,
+            headers={"X-Timbro-Polling-Secret": polling_secret},
+            empty_ok=True,
         )
 
 

@@ -9,6 +9,8 @@ UPDATE res_company
        timbro_source_connection_id = NULL,
        timbro_credential_parameter = NULL,
        timbro_connection_state = 'not_configured',
+       timbro_fiscal_readiness_state = 'unknown',
+       timbro_payment_readiness_state = 'not_configured',
        timbro_readiness_message = NULL,
        timbro_last_checked_at = NULL;
 
@@ -23,6 +25,19 @@ UPDATE l10n_do_timbro_outbox
        completed_at = NULL
  WHERE state IN ('pending', 'retry', 'processing');
 
+-- Retain the connection audit trail without allowing a copied worker to
+-- resume an authorization created by the source database.
+UPDATE l10n_do_timbro_connection_attempt
+   SET state = 'action_required',
+       active_company_key = NULL,
+       resume_state = NULL,
+       next_attempt_at = NULL,
+       lease_until = NULL,
+       lease_token = NULL,
+       last_error_code = 'database_neutralized',
+       last_error_message = 'This connection attempt belongs to the source database and cannot be resumed.'
+ WHERE state IN ('queued_create', 'pending_approval', 'approved', 'credential_received', 'cancel_requested');
+
 -- Future stored credential fields must be added to the explicit company
 -- UPDATE above by their migration. This keeps required fields and enum
 -- readiness states valid instead of guessing their shape here.
@@ -30,6 +45,9 @@ UPDATE l10n_do_timbro_outbox
 -- A future credential stored in ir.config_parameter is a usable authority
 -- reference even when its value is encrypted or write-only in the UI.
 DELETE FROM ir_config_parameter
- WHERE lower(key) LIKE '%timbro%credential%'
+ WHERE key = 'l10n_do_timbro.installation_id'
+    OR key LIKE 'l10n_do_timbro.connection.%'
+    OR key LIKE 'l10n_do_timbro.company.%.source_credential'
+    OR lower(key) LIKE '%timbro%credential%'
     OR lower(key) LIKE '%timbro%secret%'
     OR lower(key) LIKE '%timbro%token%';

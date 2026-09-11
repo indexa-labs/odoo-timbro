@@ -1,7 +1,7 @@
 {
     "name": "Dominican Republic Timbro connector",
     "summary": "Queue Dominican electronic sales documents for Timbro",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Accounting/Localizations",
     "author": "Timbro contributors",
     "license": "LGPL-3",
@@ -14,6 +14,7 @@
         "data/l10n_latam_document_type.xml",
         "data/ir_cron_data.xml",
         "views/res_config_settings_views.xml",
+        "views/connection_attempt_views.xml",
         "views/res_company_views.xml",
         "views/res_partner_views.xml",
         "views/account_tax_views.xml",
