@@ -33,12 +33,32 @@
                         </div>
                     </setting>
                     <setting string="Perfil del emisor fiscal" help="Datos adicionales del emisor requeridos para los comprobantes E44 y E46">
-                        <field name="timbro_commercial_name"/>
-                        <field name="timbro_municipality_code"/>
-                        <field name="timbro_province_code"/>
-                        <field name="timbro_seller_code"/>
-                        <field name="timbro_sales_zone"/>
-                        <field name="timbro_default_income_type"/>
+                        <div class="content-group">
+                            <div class="row mt16">
+                                <label for="timbro_commercial_name" string="Nombre comercial" class="col-lg-4 o_light_label"/>
+                                <field name="timbro_commercial_name"/>
+                            </div>
+                            <div class="row mt16">
+                                <label for="timbro_municipality_code" string="Código de municipio" class="col-lg-4 o_light_label"/>
+                                <field name="timbro_municipality_code"/>
+                            </div>
+                            <div class="row mt16">
+                                <label for="timbro_province_code" string="Código de provincia" class="col-lg-4 o_light_label"/>
+                                <field name="timbro_province_code"/>
+                            </div>
+                            <div class="row mt16">
+                                <label for="timbro_seller_code" string="Código del vendedor" class="col-lg-4 o_light_label"/>
+                                <field name="timbro_seller_code"/>
+                            </div>
+                            <div class="row mt16">
+                                <label for="timbro_sales_zone" string="Zona de ventas" class="col-lg-4 o_light_label"/>
+                                <field name="timbro_sales_zone"/>
+                            </div>
+                            <div class="row mt16">
+                                <label for="timbro_default_income_type" string="Tipo de ingreso predeterminado" class="col-lg-4 o_light_label"/>
+                                <field name="timbro_default_income_type"/>
+                            </div>
+                        </div>
                     </setting>
                     <setting string="Estado fiscal">
                         <button name="action_timbro_refresh_readiness" type="object"
