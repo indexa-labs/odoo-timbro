@@ -90,6 +90,50 @@ class TimbroPaymentsClient:
     def get_payment(self, payment_id: str) -> dict:
         return self._request("GET", f"/v1/payments/{quote(payment_id, safe='')}")
 
+    def create_refund(self, request: dict, idempotency_key: str) -> dict:
+        """Create a durable full or partial refund request for a captured Payment."""
+        return self._request(
+            "POST", "/v1/refunds", body=request, idempotency_key=idempotency_key
+        )
+
+    def get_refund(self, refund_id: str) -> dict:
+        """Read the authoritative refund projection after an uncertain request."""
+        return self._request("GET", f"/v1/refunds/{quote(refund_id, safe='')}")
+
+    def attach_refund_fiscal_coordination(
+        self,
+        refund_id: str,
+        request: dict,
+        idempotency_key: str,
+    ) -> dict:
+        """Record an externally accepted fiscal note without asserting payment success."""
+        return self._request(
+            "POST",
+            f"/v1/refunds/{quote(refund_id, safe='')}/fiscal-coordination",
+            body=request,
+            idempotency_key=idempotency_key,
+        )
+
+    def list_refunds(
+        self,
+        *,
+        payment_id: str | None = None,
+        cursor: str | None = None,
+        limit: int = 20,
+    ) -> dict:
+        query = urlencode(
+            [
+                (key, value)
+                for key, value in (
+                    ("paymentId", payment_id),
+                    ("cursor", cursor),
+                    ("limit", str(limit)),
+                )
+                if value is not None
+            ]
+        )
+        return self._request("GET", f"/v1/refunds?{query}")
+
     def cancel_payment(self, payment_id: str, idempotency_key: str) -> dict:
         """Request cancellation; callers must GET before treating release as confirmed."""
         return self._request(

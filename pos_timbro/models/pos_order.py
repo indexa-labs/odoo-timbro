@@ -127,6 +127,16 @@ class PosOrder(models.Model):
     checkout_url = fields.Char(related="checkout_attempt_id.checkout_url", store=True, readonly=True, copy=False)
     checkout_locked = fields.Boolean(related="checkout_attempt_id.locked", store=True, readonly=True, copy=False)
     checkout_message = fields.Text(related="checkout_attempt_id.last_error_message", store=True, readonly=True, copy=False)
+    checkout_refund_ids = fields.One2many(
+        "pos_timbro.checkout_refund", "order_id", string="Devoluciones Checkout", readonly=True, copy=False,
+    )
+    checkout_refund_id = fields.Many2one(
+        "pos_timbro.checkout_refund", compute="_compute_checkout_refund_projection", store=True,
+        string="Última devolución Checkout", readonly=True, copy=False,
+    )
+    checkout_refund_state = fields.Selection(
+        related="checkout_refund_id.state", store=True, readonly=True, copy=False,
+    )
 
     @api.depends(
         "state", "config_id.timbro_enabled", "account_move",
@@ -155,6 +165,11 @@ class PosOrder(models.Model):
     def _compute_checkout_projection(self):
         for order in self:
             order.checkout_attempt_id = order.checkout_attempt_ids.sorted(key=lambda attempt: attempt.id, reverse=True)[:1]
+
+    @api.depends("checkout_refund_ids", "checkout_refund_ids.state", "checkout_refund_ids.refund_id")
+    def _compute_checkout_refund_projection(self):
+        for order in self:
+            order.checkout_refund_id = order.checkout_refund_ids.sorted(key=lambda refund: refund.id, reverse=True)[:1]
 
     def _timbro_checkout_active_attempt(self):
         self.ensure_one()
@@ -429,6 +444,30 @@ class PosOrder(models.Model):
         if not attempt:
             raise UserError(_("Este pedido no tiene un intento Checkout activo."))
         return attempt.action_cancel()
+
+    def action_timbro_checkout_refund_reserve(self, amount, reference=None, allocation_ids=None):
+        self.ensure_one()
+        attempt = self.checkout_attempt_id
+        if not attempt or attempt.state != "succeeded":
+            raise UserError(_("Este pedido no tiene un Payment Checkout capturado y conciliado."))
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(
+            attempt, amount, reference=reference, allocation_ids=allocation_ids,
+        )
+        return refund._safe_projection()
+
+    def action_timbro_checkout_refund_process(self):
+        self.ensure_one()
+        refund = self.checkout_refund_id
+        if not refund:
+            raise UserError(_("Este pedido no tiene una devolución Checkout reservada."))
+        return refund.action_process()
+
+    def action_timbro_checkout_refund_attach_fiscal(self, fiscal_document_id, reference):
+        self.ensure_one()
+        refund = self.checkout_refund_id
+        if not refund:
+            raise UserError(_("Este pedido no tiene una devolución Checkout."))
+        return refund.action_attach_fiscal_coordination(fiscal_document_id, reference)
 
     def _timbro_checkout_apply_projection(self, attempt, normalized):
         self.ensure_one()

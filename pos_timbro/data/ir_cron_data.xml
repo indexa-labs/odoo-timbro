@@ -18,4 +18,13 @@
         <field name="interval_type">minutes</field>
         <field name="active">True</field>
     </record>
+    <record id="ir_cron_timbro_checkout_refund_recovery" model="ir.cron">
+        <field name="name">Timbro Checkout: recuperar devoluciones</field>
+        <field name="model_id" ref="model_pos_timbro_checkout_refund"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_recover(50)</field>
+        <field name="interval_number">2</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
 </odoo>

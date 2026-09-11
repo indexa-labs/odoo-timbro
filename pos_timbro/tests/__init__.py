@@ -2,3 +2,4 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from . import test_pos_timbro
+from . import test_refund

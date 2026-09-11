@@ -14,13 +14,22 @@ not download an invoice PDF. The receipt and order list show commercial paid,
 fiscal pending, fiscal issued, or action required separately.
 
 This slice supports E31, E32, and E45 ordinary sales, plus the existing cash
-and payment-terminal tenders. It deliberately excludes QR payments, refunds,
-restaurant/table behavior, purchasing, and provider-specific browser work.
+and payment-terminal tenders. Checkout refunds are server-owned and durable: a
+full or partial request links the original Payment and captured allocations to
+one Odoo credit note, retains provider and fiscal-note outcomes separately, and
+reuses the same idempotency key while recovering an uncertain request. It
+deliberately excludes QR payments, restaurant/table behavior, purchasing, and
+provider-specific browser work.
 
 The anonymous partner must belong to the POS company (or be shared), have no
 RNC or other `vat` value, and be configured before the POS is enabled. A buyer
 selected with the ordinary Odoo partner selector may carry its own fiscal
 identity. The adapter never invents a taxpayer identifier.
+
+Provider success does not mean that an E34 credit note was accepted. A refund
+can remain in `fiscal_pending` until the related Odoo move is accepted by the
+fiscal connector; `payment_unknown`, `operator_required`, and `failed` states
+direct operators to retrieve the Gateway Refund before retrying.
 
 Anonymous E32 sales are limited to DOP 250,000; above that amount the cashier
 must select an identified buyer with an RNC or cédula before payment.
