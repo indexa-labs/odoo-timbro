@@ -14,15 +14,27 @@ class PosOrder(models.Model):
     _inherit = "pos.order"
 
     @api.model
-    def _load_pos_data_fields(self, config):
-        fields_to_load = list(super()._load_pos_data_fields(config))
-        for name in (
-            "id", "uuid", "checkout_attempt_id", "checkout_attempt_state", "checkout_payment_status",
+    def _load_pos_data_read(self, records, config):
+        # `pos.order` intentionally leaves `_load_pos_data_fields` empty in
+        # Community 19, which makes the generic loader retain the complete
+        # native order shape. Turning that empty list into a connector-only
+        # field list drops fields such as `state` and breaks consumers including
+        # pos_self_order. Preserve the upstream projection and add only our
+        # fields to each returned record.
+        result = super()._load_pos_data_read(records, config)
+        if not result:
+            return result
+        extra_fields = (
+            "checkout_attempt_id", "checkout_attempt_state", "checkout_payment_status",
             "checkout_payment_id", "checkout_url", "checkout_locked", "checkout_message",
-        ):
-            if name not in fields_to_load:
-                fields_to_load.append(name)
-        return fields_to_load
+        )
+        extra_by_id = {
+            values["id"]: values
+            for values in records.read(list(extra_fields), load=False)
+        }
+        for values in result:
+            values.update(extra_by_id.get(values["id"], {}))
+        return result
 
     timbro_document_code = fields.Selection(
         selection=[
