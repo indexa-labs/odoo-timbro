@@ -552,12 +552,21 @@ class AccountMove(models.Model):
                 continue
             tip_lines = move.invoice_line_ids.filtered(lambda line: line.timbro_checkout_tip)
             tip_ids = {line.id for line in tip_lines}
-            if not tip_ids:
-                continue
-            snapshot["lines"] = [line for line in snapshot["lines"] if line.get("source_line_id") not in tip_ids]
-            for line in tip_lines:
-                computed = move._timbro_tax_totals(line)
-                snapshot["amount_untaxed"] -= computed["total_excluded"]
-                snapshot["amount_tax"] -= computed["total_included"] - computed["total_excluded"]
-                snapshot["amount_total"] -= computed["total_included"]
+            if tip_ids:
+                snapshot["lines"] = [line for line in snapshot["lines"] if line.get("source_line_id") not in tip_ids]
+                for line in tip_lines:
+                    computed = move._timbro_tax_totals(line)
+                    snapshot["amount_untaxed"] -= computed["total_excluded"]
+                    snapshot["amount_tax"] -= computed["total_included"] - computed["total_excluded"]
+                    snapshot["amount_total"] -= computed["total_included"]
+            allocations = move.pos_order_ids.mapped("checkout_attempt_id.allocation_ids")
+            if allocations:
+                snapshot["payment_allocations"] = [
+                    {
+                        "allocation_id": allocation.allocation_id,
+                        "method": allocation.payment_method_summary or "other",
+                        "amount": allocation.amount,
+                    }
+                    for allocation in allocations
+                ]
         return snapshot

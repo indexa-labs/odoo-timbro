@@ -171,20 +171,28 @@ class OdooIntegrationTests(TransactionCase):
             self.assertFalse(first._secret(kind))
         self.company.write({"vat": "101234568"})
 
-    def test_post_maps_discounted_tax_inclusive_line_and_is_idempotent(self):
+    def test_post_maps_discounted_tax_inclusive_line_and_recovers_same_source_coordinate(self):
         move = self._invoice()
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
         self.assertEqual(len(row), 1)
-        self.assertEqual(
-            row.idempotency_key,
-            f"odoo-company-{self.company.id}-account-move-{move.id}-r1",
-        )
         payload = __import__("json").loads(row.payload_json)
-        self.assertEqual(payload["document"]["sale"]["lines"][0]["unit_price"], "106.2000")
-        self.assertEqual(payload["document"]["sale"]["internal_invoice_number"], move.name)
+        self.assertEqual(payload["document"]["snapshot"]["lines"][0]["unit_price"], "106.2000")
+        self.assertEqual(payload["id"], move.timbro_source_id)
+        self.assertEqual(payload["version"], move.timbro_source_version)
         move._timbro_enqueue_issue()
         self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 1)
+
+    def test_explicit_foreign_fiscal_identity_survives_missing_country(self):
+        partner = self.env["res.partner"].create({
+            "name": "Checkout foreign buyer",
+            "vat": "FOREIGN-123",
+            "timbro_fiscal_identity_kind": "foreign",
+        })
+        move = self._invoice(partner=partner)
+        buyer = move._timbro_buyer_snapshot(partner)
+        self.assertEqual(buyer["identity_kind"], "foreign")
+        self.assertEqual(buyer["foreign_identifier"], "FOREIGN-123")
 
     def test_post_maps_e44_complete_intent_with_explicit_eligibility(self):
         self.company.write({
@@ -212,9 +220,9 @@ class OdooIntegrationTests(TransactionCase):
         )
         move.action_post()
         payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1).payload_json)
-        self.assertEqual(payload["intent"]["document_type"], "44")
-        self.assertEqual(payload["intent"]["lines"][0]["additional_tax_codes"], ["001"])
-        self.assertEqual(payload["intent"]["caller_declared_eligibility"]["authority_reference"], "Ley 8-90")
+        self.assertEqual(payload["document"]["kind"], "type44")
+        self.assertEqual(payload["document"]["snapshot"]["lines"][0]["additional_tax_codes"], ["001"])
+        self.assertEqual(payload["document"]["snapshot"]["caller_declared_eligibility"]["authority_reference"], "Ley 8-90")
 
     def test_post_maps_e46_foreign_customer_and_export_eligibility(self):
         self.company.write({
@@ -239,9 +247,9 @@ class OdooIntegrationTests(TransactionCase):
         )
         move.action_post()
         payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1).payload_json)
-        self.assertEqual(payload["intent"]["document_type"], "46")
-        self.assertEqual(payload["intent"]["export_customer"]["identity_kind"], "foreign")
-        self.assertEqual(payload["intent"]["export_eligibility"]["exporter_kind"], "national_exporter")
+        self.assertEqual(payload["document"]["kind"], "type46")
+        self.assertEqual(payload["document"]["snapshot"]["export_customer"]["identity_kind"], "foreign")
+        self.assertEqual(payload["document"]["snapshot"]["export_eligibility"]["exporter_kind"], "national_exporter")
 
     def test_legal_tip_tax_is_separate_and_reconciles_posted_totals(self):
         legal_tip_tax = self.env["account.tax"].create({
@@ -263,12 +271,10 @@ class OdooIntegrationTests(TransactionCase):
         })])
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
-        sale = __import__("json").loads(row.payload_json)["document"]["sale"]
+        sale = __import__("json").loads(row.payload_json)["document"]["snapshot"]
         self.assertEqual(sale["lines"][0]["unit_price"], "106.2000")
-        self.assertEqual(sale["lines"][0]["additional_taxes"], ["legal_tip"])
-        self.assertEqual(sale["declared_totals"], {
-            "net": "90.00", "non_billable": "0.00", "tax": "25.20", "total": "115.20",
-        })
+        self.assertEqual(sale["lines"][0]["additional_tax_codes"], ["001"])
+        self.assertNotIn("declared_totals", sale)
 
     def test_legal_tip_foreign_currency_is_rejected(self):
         legal_tip_tax = self.env["account.tax"].create({
@@ -322,12 +328,10 @@ class OdooIntegrationTests(TransactionCase):
         payload = __import__("json").loads(self.env["l10n_do_timbro.outbox"].search(
             [("move_id", "=", move.id)], limit=1
         ).payload_json)
-        sale = payload["document"]["sale"]
+        sale = payload["document"]["snapshot"]
         self.assertEqual(sale["lines"][0]["unit_price"], "90.0000")
-        self.assertEqual(sale["lines"][0]["tax_treatment"], "exempt")
-        self.assertEqual(sale["declared_totals"], {
-            "net": "90.00", "non_billable": "0.00", "tax": "9.00", "total": "99.00",
-        })
+        self.assertEqual(sale["lines"][0]["billing_indicator"], "4")
+        self.assertNotIn("declared_totals", sale)
         self.assertAlmostEqual(move.amount_tax, 9.0, places=2)
         self.assertAlmostEqual(move.amount_total, 99.0, places=2)
 
@@ -393,18 +397,15 @@ class OdooIntegrationTests(TransactionCase):
         })])
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
-        sale = __import__("json").loads(row.payload_json)["document"]["sale"]
-        self.assertEqual(sale["declared_totals"], {
-            "net": "0.00", "non_billable": "45.00", "tax": "0.00", "total": "0.00",
-        })
-        self.assertEqual(sale["lines"][0]["tax_treatment"], "non_billable")
+        sale = __import__("json").loads(row.payload_json)["document"]["snapshot"]
+        self.assertEqual(sale["lines"][0]["billing_indicator"], "0")
 
     def test_supported_document_families_and_adjustment_reference(self):
         partner = self.env["res.partner"].create({"name": "Taxpayer E31", "vat": "101010101"})
         e31 = self._invoice(document_type="31", partner=partner)
         e31.action_post()
         e31_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", e31.id)], limit=1)
-        self.assertEqual(__import__("json").loads(e31_row.payload_json)["document"]["kind"], "domestic_taxpayer")
+        self.assertEqual(__import__("json").loads(e31_row.payload_json)["document"]["kind"], "type31")
 
         e45 = self._invoice(
             document_type="45", partner=partner,
@@ -412,7 +413,7 @@ class OdooIntegrationTests(TransactionCase):
         )
         e45.action_post()
         e45_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", e45.id)], limit=1)
-        self.assertEqual(__import__("json").loads(e45_row.payload_json)["document"]["kind"], "government")
+        self.assertEqual(__import__("json").loads(e45_row.payload_json)["document"]["kind"], "type45")
 
         e31.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
             "timbro_operation_id": "11111111-1111-1111-1111-111111111111",
@@ -430,7 +431,7 @@ class OdooIntegrationTests(TransactionCase):
         credit_request = __import__("json").loads(credit_row.payload_json)
         self.assertEqual(credit_request["action"]["kind"], "credit_note")
         self.assertEqual(credit_request["action"]["affected_fiscal_operation_id"], e31.timbro_operation_id)
-        self.assertEqual(credit_request["document"]["kind"], "domestic_taxpayer")
+        self.assertEqual(credit_request["document"]["kind"], "type34")
 
         debit = self._invoice(
             document_type="33", partner=partner,
@@ -450,8 +451,14 @@ class OdooIntegrationTests(TransactionCase):
             timbro_adjustment_reason="Correct description",
             timbro_adjustment_correction="correct_text",
         )
-        with self.assertRaises(UserError):
-            nonzero_text_credit.action_post()
+        nonzero_text_credit.action_post()
+        text_credit_row = self.env["l10n_do_timbro.outbox"].search(
+            [("move_id", "=", nonzero_text_credit.id)], limit=1
+        )
+        self.assertEqual(
+            __import__("json").loads(text_credit_row.payload_json)["action"]["correction"],
+            "correct_text",
+        )
 
         for document_type in ("44", "46"):
             unsupported = self._invoice(document_type=document_type, partner=partner)
@@ -485,8 +492,8 @@ class OdooIntegrationTests(TransactionCase):
             "move_type": "entry", "company_id": company_two.id, "journal_id": journal_two.id,
         })
         request = {
-            "source_record_id": f"odoo.account.move:{company_two.id}:{move_two.id}",
-            "source_revision": 1, "document": {"private": "company-two"},
+            "id": f"odoo:{company_two.id}:sandbox:account.move:{move_two.id}",
+            "version": "v1", "document": {"private": "company-two"},
         }
         self.env["l10n_do_timbro.outbox"].sudo()._create_from_move(move_two, request)
         visible = self.env["l10n_do_timbro.outbox"].with_user(self.account_user).with_context(
@@ -546,7 +553,7 @@ class OdooIntegrationTests(TransactionCase):
         row.sudo().with_context(timbro_internal_outbox=True).write({"state": "processing", "lease_token": projection["id"]})
 
         class FakeClient:
-            def issue(self, payload, key):
+            def issue(self, payload):
                 return projection
 
             def get(self, operation_id):
@@ -676,7 +683,7 @@ class OdooIntegrationTests(TransactionCase):
         })
 
         class FakeClient:
-            def issue(self, payload, key):
+            def issue(self, payload):
                 return projection
 
             def get(self, operation_id):
@@ -766,7 +773,7 @@ class OdooIntegrationTests(TransactionCase):
         )
 
         class FakeClient:
-            def issue(self, payload, key):
+            def issue(self, payload):
                 return self.projection
 
             def get(self, operation_id):

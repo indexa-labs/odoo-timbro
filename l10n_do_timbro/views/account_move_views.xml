@@ -7,6 +7,8 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='quantity']" position="after">
                 <field name="timbro_measurement_unit" optional="hide"/>
+                <field name="timbro_itbis_withheld" optional="hide"/>
+                <field name="timbro_income_tax_withheld" optional="hide"/>
             </xpath>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button name="action_timbro_artifacts" type="object" class="oe_stat_button" icon="fa-file-text-o" invisible="timbro_artifact_attachment_count == 0">
@@ -14,7 +16,7 @@
                 </button>
             </xpath>
             <xpath expr="//sheet" position="inside">
-                <group string="Timbro fiscal operation" invisible="move_type not in ['out_invoice', 'out_refund']">
+                <group string="Timbro fiscal operation" invisible="move_type not in ['out_invoice', 'out_refund', 'in_invoice', 'in_refund']">
                     <field name="timbro_operation_status"/>
                     <field name="timbro_operation_id"/>
                     <field name="timbro_fiscal_number"/>
@@ -29,9 +31,10 @@
                     <field name="timbro_special_regime_authority_reference" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
                     <field name="timbro_exporter_kind" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
                     <field name="timbro_export_authority_reference" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
-                    <field name="timbro_payment_type" invisible="l10n_latam_document_type_id_code not in ['44', '46']" readonly="state != 'draft'"/>
-                    <field name="timbro_source_record_id"/>
-                    <field name="timbro_source_revision"/>
+                    <field name="timbro_payment_type" invisible="l10n_latam_document_type_id_code not in ['41', '43', '44', '45', '46', '47']" readonly="state != 'draft'"/>
+                    <field name="timbro_withholding_authority_reference" invisible="l10n_latam_document_type_id_code != '47'" readonly="state != 'draft'"/>
+                    <field name="timbro_source_id"/>
+                    <field name="timbro_source_version"/>
                     <field name="timbro_signed_document_status"/>
                     <field name="timbro_signed_document_artifact_id"/>
                     <field name="timbro_printed_representation_status"/>

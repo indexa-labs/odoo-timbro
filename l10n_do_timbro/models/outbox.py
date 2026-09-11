@@ -14,7 +14,7 @@ from psycopg2 import IntegrityError
 
 from .client import TimbroClient, TimbroHttpError
 from .projection import normalize_projection
-from .retry import idempotency_key, retry_delay
+from .retry import retry_delay
 
 _logger = logging.getLogger(__name__)
 
@@ -30,10 +30,9 @@ class TimbroOutbox(models.Model):
 
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
     move_id = fields.Many2one("account.move", required=True, index=True, ondelete="cascade", check_company=True)
-    source_record_id = fields.Char(required=True, index=True, readonly=True)
-    source_revision = fields.Integer(required=True, readonly=True)
+    source_id = fields.Char(required=True, index=True, readonly=True)
+    source_version = fields.Char(required=True, index=True, readonly=True)
     payload_json = fields.Text(required=True, readonly=True)
-    idempotency_key = fields.Char(required=True, readonly=True, index=True)
     operation_id = fields.Char(readonly=True, index=True)
     state = fields.Selection(
         [("pending", "Pending"), ("processing", "Processing"), ("retry", "Retry"),
@@ -49,33 +48,50 @@ class TimbroOutbox(models.Model):
     submitted_at = fields.Datetime(readonly=True)
     completed_at = fields.Datetime(readonly=True)
 
-    _source_revision_company_unique = models.Constraint(
-        "unique(company_id, source_record_id, source_revision)",
-        "A source revision can only be queued once per company.",
-    )
-    _idempotency_company_unique = models.Constraint(
-        "unique(company_id, idempotency_key)",
-        "An idempotency key can only be used once per company.",
+    _source_version_company_unique = models.Constraint(
+        "unique(company_id, source_id, source_version)",
+        "A Source version can only be queued once per company.",
     )
 
     @api.model
     def _create_from_move(self, move, request):
-        source_record_id = request["source_record_id"]
-        revision = request["source_revision"]
+        source_id = request["id"]
+        version = str(request["version"])
         existing = self.search([
             ("company_id", "=", move.company_id.id),
-            ("source_record_id", "=", source_record_id),
-            ("source_revision", "=", revision),
+            ("source_id", "=", source_id),
+            ("source_version", "=", version),
         ], limit=1)
+        if existing:
+            expected = json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            if existing.payload_json != expected:
+                # A changed commercial snapshot must receive a new Source
+                # coordinate; it can never overwrite an admitted command.
+                prior = self.search([
+                    ("company_id", "=", move.company_id.id),
+                    ("source_id", "=", source_id),
+                ], order="id desc", limit=1)
+                try:
+                    next_version = f"v{int(str(prior.source_version).lstrip('v')) + 1}"
+                except (TypeError, ValueError):
+                    next_version = f"v{prior.id + 1}"
+                request = dict(request, version=next_version)
+                version = next_version
+                existing = self.search([
+                    ("company_id", "=", move.company_id.id),
+                    ("source_id", "=", source_id),
+                    ("source_version", "=", version),
+                ], limit=1)
+            else:
+                return existing
         if existing:
             return existing
         return self.sudo().with_context(timbro_internal_outbox=True).create({
             "company_id": move.company_id.id,
             "move_id": move.id,
-            "source_record_id": source_record_id,
-            "source_revision": revision,
+            "source_id": source_id,
+            "source_version": version,
             "payload_json": json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
-            "idempotency_key": idempotency_key(move.company_id.id, move.id, revision),
         })
 
     @api.model_create_multi
@@ -372,7 +388,7 @@ class TimbroOutbox(models.Model):
                     if self.operation_id:
                         projection = client.get(self.operation_id)
                     else:
-                        projection = client.issue(json.loads(self.payload_json), self.idempotency_key)
+                        projection = client.issue(json.loads(self.payload_json))
                     operation_id = projection.get("operation_id") or projection.get("id")
                     # Hold the row lock through projection and settlement so a
                     # stale worker cannot mutate the move after lease expiry.

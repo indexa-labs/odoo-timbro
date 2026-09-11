@@ -176,22 +176,21 @@ class TimbroClient:
             )
         return response.body
 
-    def issue(self, request: dict, idempotency_key: str) -> dict:
-        # E44 and E46 carry their tagged, complete Fiscal intents through the
-        # advanced admission operation. Common sales documents retain the
-        # Source operation route and its smaller commercial vocabulary.
-        path = "/v1/fiscal-intent-admissions" if "intent" in request else "/v1/fiscal-operations"
-        return self._request(
-            "POST", path, request, {"Idempotency-Key": idempotency_key}
-        )
+    def issue(self, request: dict) -> dict:
+        """Submit one immutable all-ten Source command.
+
+        Source identity is part of the JSON body. The fiscal route has no
+        caller idempotency header; retries recover by the same ``id``/``version``.
+        """
+        return self._request("POST", "/v1/fiscal-operations", request)
 
     def get(self, operation_id: str) -> dict:
         return self._request("GET", f"/v1/fiscal-operations/{quote(operation_id, safe='')}")
 
-    def find_by_source(self, source_record_id: str, revision: int) -> dict:
+    def find_by_source(self, source_id: str, version: str) -> dict:
         return self._request(
             "GET",
-            f"/v1/fiscal-operations/by-source/{quote(source_record_id, safe='')}/revisions/{revision}",
+            f"/v1/fiscal-operations/by-source/{quote(source_id, safe='')}/versions/{quote(str(version), safe='')}",
         )
 
     def numbering_readiness(self) -> dict:
