@@ -69,12 +69,12 @@ UPDATE l10n_do_timbro_connection_attempt
        last_error_message = 'This connection attempt belongs to the source database and cannot be resumed.'
  WHERE state IN ('queued_create', 'pending_approval', 'approved', 'credential_received', 'cancel_requested');
 
--- Future stored credential fields must be added to the explicit company
+-- Future authority fields must be added to the explicit company
 -- UPDATE above by their migration. This keeps required fields and enum
 -- readiness states valid instead of guessing their shape here.
 
--- A future credential stored in ir.config_parameter is a usable authority
--- reference even when its value is encrypted or write-only in the UI.
+-- These config-parameter patterns cover obsolete pre-release/legacy keys;
+-- current Source credentials are environment-backed and never stored here.
 DELETE FROM ir_config_parameter
  WHERE key = 'l10n_do_timbro.installation_id'
     OR key LIKE 'l10n_do_timbro.connection.%'
