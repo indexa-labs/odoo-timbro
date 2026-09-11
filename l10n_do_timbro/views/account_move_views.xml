@@ -20,6 +20,7 @@
                     <field name="timbro_operation_status"/>
                     <field name="timbro_operation_id"/>
                     <field name="timbro_fiscal_number"/>
+                    <field name="timbro_accepted_at"/>
                     <field name="timbro_external_numbering" invisible="1"/>
                     <field name="timbro_external_fiscal_number" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>
                     <field name="timbro_external_sequence_expires_on" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>

@@ -36,3 +36,14 @@ UPDATE pos_timbro_fiscal_reference_outbox
        last_error_message = 'Checkout fiscal-reference delivery was blocked while neutralizing a copied database.',
        completed_at = NULL
  WHERE state IN ('pending', 'retry', 'processing');
+
+-- Refund rows keep payment and fiscal evidence, while every nonterminal row is
+-- fenced from provider or fiscal callbacks in the copied installation.
+UPDATE pos_timbro_checkout_refund
+   SET state = 'blocked',
+       lease_until = NULL,
+       last_error_code = 'database_neutralized',
+       last_error_message = 'Checkout refund work was blocked while neutralizing a copied database.',
+       action = 'Reconnect Checkout and create new refund work for this installation if required.',
+       completed_at = NULL
+ WHERE state NOT IN ('completed', 'payment_declined', 'blocked');

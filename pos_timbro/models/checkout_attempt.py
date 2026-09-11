@@ -41,9 +41,13 @@ class CheckoutAttempt(models.Model):
     _name = "pos_timbro.checkout_attempt"
     _description = "Timbro Checkout POS Attempt"
     _order = "id desc"
+    _check_company_auto = True
 
     name = fields.Char(default=lambda self: f"Checkout {uuid.uuid4().hex[:12]}", readonly=True, copy=False, index=True)
-    order_id = fields.Many2one("pos.order", required=True, ondelete="restrict", index=True, copy=False)
+    order_id = fields.Many2one(
+        "pos.order", required=True, ondelete="restrict", index=True, copy=False,
+        check_company=True,
+    )
     company_id = fields.Many2one(related="order_id.company_id", store=True, index=True, readonly=True)
     config_id = fields.Many2one(related="order_id.config_id", store=True, index=True, readonly=True)
     environment = fields.Selection([("test", "Pruebas"), ("live", "Producción")], required=True, readonly=True, copy=False)
@@ -330,15 +334,21 @@ class CheckoutAllocation(models.Model):
     _name = "pos_timbro.checkout_allocation"
     _description = "Captured Timbro Checkout Allocation"
     _order = "id"
+    _check_company_auto = True
 
-    attempt_id = fields.Many2one("pos_timbro.checkout_attempt", required=True, ondelete="restrict", index=True)
+    attempt_id = fields.Many2one(
+        "pos_timbro.checkout_attempt", required=True, ondelete="restrict", index=True,
+        check_company=True,
+    )
     order_id = fields.Many2one(related="attempt_id.order_id", store=True, index=True, readonly=True)
     company_id = fields.Many2one(related="attempt_id.company_id", store=True, index=True, readonly=True)
     allocation_id = fields.Char(required=True, readonly=True, copy=False, index=True)
     amount = fields.Monetary(currency_field="currency_id", required=True, readonly=True, copy=False)
     currency_id = fields.Many2one(related="attempt_id.currency_id", store=True, readonly=True)
     payment_method_summary = fields.Json(readonly=True, copy=False)
-    pos_payment_id = fields.Many2one("pos.payment", readonly=True, copy=False, ondelete="restrict")
+    pos_payment_id = fields.Many2one(
+        "pos.payment", readonly=True, copy=False, ondelete="restrict", check_company=True,
+    )
 
     _unique_allocation = models.Constraint(
         "unique(attempt_id, allocation_id)", "A captured Checkout allocation cannot be applied twice.",

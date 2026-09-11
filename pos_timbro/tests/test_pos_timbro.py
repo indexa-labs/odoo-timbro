@@ -204,6 +204,15 @@ class PosTimbroTests(CommonPosTest):
         with self.assertRaises(ValidationError):
             self.anonymous.vat = "101010101"
 
+    def test_checkout_durable_records_have_company_rules(self):
+        for xmlid in (
+            "pos_timbro.rule_checkout_attempt_company",
+            "pos_timbro.rule_checkout_allocation_company",
+            "pos_timbro.rule_fiscal_reference_outbox_company",
+            "pos_timbro.rule_checkout_refund_company",
+        ):
+            self.assertIn("company_ids", self.env.ref(xmlid).domain_force)
+
     def test_paid_pos_sync_twice_creates_one_invoice_payment_stock_and_outbox(self):
         session = self._open_session()
         self.pos_session = session
@@ -305,6 +314,17 @@ class PosTimbroTests(CommonPosTest):
         })
         with self.assertRaisesRegex(UserError, "ya tiene pagos"):
             self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+
+    def test_checkout_tender_cannot_be_submitted_as_an_ordinary_sale_payment(self):
+        method = self._enable_checkout()
+        session = self._open_session()
+        self.pos_session = session
+        self.currency = session.currency_id
+        self.pricelist = self.config.pricelist_id
+        order_data = self._ui_order_data("checkout-tender-forgery-001")
+        order_data["payment_ids"][0][2]["payment_method_id"] = method.id
+        with self.assertRaisesRegex(ValidationError, "conciliación del servidor"):
+            self.env["pos.order"].sync_from_ui([order_data])
 
     def test_checkout_process_requires_a_durable_reservation(self):
         order, _line = self._draft_checkout_order()
@@ -451,6 +471,7 @@ class PosTimbroTests(CommonPosTest):
 
         projection = {
             "id": "operation-checkout-e2e",
+            "accepted_at": "2026-09-11T15:30:00Z",
             "outcome": {
                 "outcome": "accepted",
                 "terminality": "terminal",
@@ -492,7 +513,8 @@ class PosTimbroTests(CommonPosTest):
         ])
         self.assertEqual(len(callback), 1)
         self.assertEqual(callback.fiscal_document_revision, 4)
-        self.assertEqual(callback.accepted_at, projection["latest_event"]["occurred_at"])
+        self.assertEqual(callback.accepted_at, projection["accepted_at"])
+        self.assertEqual(move.timbro_accepted_at, projection["accepted_at"])
 
         # A repeated accepted projection is harmless and cannot create a
         # second durable callback for the same immutable operation.
@@ -519,6 +541,7 @@ class PosTimbroTests(CommonPosTest):
                 "checkout_allow_tips": False,
             })
         self._enable_checkout()
+        self.config.write({"tip_product_id": False})
         with (
             self.assertRaisesRegex(ValidationError, "producto contable de propina"),
             self.env.cr.savepoint(),

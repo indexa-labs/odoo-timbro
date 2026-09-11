@@ -159,6 +159,33 @@ class TimbroOutbox(models.Model):
         status = normalized["status"]
         fiscal_number = normalized["fiscal_number"]
         operation_id = projection.get("id") or projection.get("operation_id")
+        if status in {"accepted", "accepted_with_findings"}:
+            missing = [
+                name for value, name in (
+                    (operation_id, "operation identifier"),
+                    (fiscal_number, "fiscal number"),
+                    (normalized["accepted_at"], "acceptance time"),
+                ) if not value
+            ]
+            if missing:
+                raise TimbroHttpError(
+                    "fiscal_identity_missing",
+                    f"Timbro accepted a fiscal operation without its {', '.join(missing)}",
+                    retryable=False,
+                    action="Keep the Odoo document pending and reconcile the fiscal operation in Timbro.",
+                )
+        for stored, returned, name in (
+            (move.timbro_operation_id, operation_id, "operation identifier"),
+            (move.timbro_fiscal_number, fiscal_number, "fiscal number"),
+            (move.timbro_accepted_at, normalized["accepted_at"], "acceptance time"),
+        ):
+            if stored and returned and str(stored) != str(returned):
+                raise TimbroHttpError(
+                    "fiscal_identity_conflict",
+                    f"Timbro returned a different immutable {name}",
+                    retryable=False,
+                    action="Keep the Odoo document unchanged and reconcile the fiscal operation in Timbro.",
+                )
         values = {
             "timbro_operation_status": status,
             "timbro_last_attempt_at": fields.Datetime.now(),
@@ -169,6 +196,8 @@ class TimbroOutbox(models.Model):
             values["timbro_operation_id"] = operation_id
         if fiscal_number:
             values["timbro_fiscal_number"] = fiscal_number
+        if normalized["accepted_at"]:
+            values["timbro_accepted_at"] = normalized["accepted_at"]
         diagnostics = projection.get("diagnostics") or []
         if diagnostics:
             first = diagnostics[0] if isinstance(diagnostics[0], dict) else {}
@@ -416,12 +445,6 @@ class TimbroOutbox(models.Model):
                         or normalized["printed_status"] == "unavailable"
                     )
                     blocked = status in {"authority_rejected", "intervention_required", "blocked"}
-                    if status in {"accepted", "accepted_with_findings"} and not operation_id:
-                        blocked = True
-                        artifact_failures = [(
-                            "operation_identity_missing",
-                            "Timbro accepted a fiscal operation without returning its immutable operation identity.",
-                        )]
                     if any(code == "artifact_identity_conflict" for code, _message in artifact_failures):
                         blocked = True
                     terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures

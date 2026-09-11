@@ -547,6 +547,7 @@ class OdooIntegrationTests(TransactionCase):
         return {
             "id": operation_id,
             "outcome": {"outcome": outcome, "fiscal_identity": {"fiscal_number": fiscal_number}},
+            "accepted_at": "2026-09-11T15:30:00Z" if outcome in {"accepted", "accepted_with_findings"} else None,
             "signed_document": {"status": signed_status, "sha256": "a" * 64},
             "printed_representation": {
                 "status": printed_status,
@@ -605,6 +606,22 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(unavailable_move.timbro_printed_representation_result_code, "renderer_failed")
         self.assertEqual(unavailable_move.timbro_artifact_archive_status, "action_required")
         self.assertEqual(unavailable_move.timbro_artifact_attachment_count, 1)
+
+    def test_accepted_projection_requires_stable_acceptance_identity(self):
+        incomplete = self._projection("op-missing-time", "accepted", "ready", "ready")
+        incomplete.pop("accepted_at")
+        move, row = self._process_projection(incomplete)
+        self.assertEqual(row.state, "blocked")
+        self.assertEqual(row.last_error_code, "fiscal_identity_missing")
+        self.assertEqual(move.timbro_operation_status, "queued")
+
+        move, row = self._process_projection(
+            self._projection("op-stable-time", "accepted", "ready", "ready")
+        )
+        changed = self._projection("op-stable-time", "accepted", "ready", "ready")
+        changed["accepted_at"] = "2026-09-11T15:31:00Z"
+        with self.assertRaisesRegex(TimbroHttpError, "immutable acceptance time"):
+            row._apply_projection(changed)
 
     def test_artifact_attachment_creation_is_idempotent_and_company_scoped(self):
         move = self._invoice()

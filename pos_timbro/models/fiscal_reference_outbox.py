@@ -98,8 +98,7 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         if outcome_name not in {"accepted", "accepted_with_findings"} or terminality != "terminal":
             return self.browse()
         fiscal_number = normalized.get("fiscal_number")
-        latest_event = projection.get("latest_event") or {}
-        accepted_at = latest_event.get("occurred_at") if isinstance(latest_event, dict) else None
+        accepted_at = projection.get("accepted_at")
         if not operation_id or not fiscal_number or not accepted_at:
             return self.browse()
 

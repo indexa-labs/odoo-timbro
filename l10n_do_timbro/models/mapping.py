@@ -108,10 +108,15 @@ def _tax_id(value, field: str) -> str:
 def _buyer(snapshot: dict, *, required: bool = False) -> dict:
     buyer = snapshot.get("buyer") or {}
     kind = buyer.get("identity_kind") or snapshot.get("buyer_identity_kind")
-    if kind == "anonymous" or (
-        kind is None and not required
-        and not (buyer.get("tax_id") or snapshot.get("buyer_tax_id"))
-    ):
+    if kind == "anonymous":
+        if required:
+            raise MappingError(
+                "buyer_required",
+                "This document requires an identified buyer",
+                "Select a domestic or foreign buyer and retry.",
+            )
+        return {"identity_kind": "anonymous"}
+    if kind is None and not required and not (buyer.get("tax_id") or snapshot.get("buyer_tax_id")):
         return {"identity_kind": "anonymous"}
     if kind == "foreign":
         return {
@@ -260,7 +265,9 @@ def _sales_snapshot(snapshot: dict, document_type: str) -> dict:
     currency, _foreign = _currency(snapshot)
     result = {"currency": currency, **_shared(snapshot, adjustment=adjustment)}
     if adjustment:
-        buyer = _buyer(snapshot, required=True)
+        # A note inherits the counterparty requirement of the affected family.
+        # E32 can remain anonymous below the threshold; E31/E45 cannot.
+        buyer = _buyer(snapshot, required=snapshot.get("affected_document_type") != "32")
         if buyer.get("identity_kind") == "domestic":
             buyer = {"identity_kind": "domestic", **buyer["buyer"]}
     else:

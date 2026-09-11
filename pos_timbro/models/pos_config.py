@@ -72,18 +72,16 @@ class PosConfig(models.Model):
     )
     checkout_allow_splits = fields.Boolean(string="Permitir pagos divididos", default=True, copy=False)
     checkout_allow_tips = fields.Boolean(string="Permitir propina voluntaria", default=False, copy=False)
-    checkout_tip_product_id = fields.Many2one(
-        "product.product",
-        string="Producto de propina voluntaria",
-        domain="[('sale_ok', '=', True), ('company_id', 'in', [False, company_id])]",
-        help="Producto contable para la propina voluntaria; queda fuera del contenido fiscal declarado.",
-        copy=False,
-    )
     checkout_readiness = fields.Selection(
         [("not_configured", "No configurado"), ("ready", "Listo"), ("blocked", "Requiere acción")],
         compute="_compute_checkout_readiness",
         string="Preparación Checkout",
     )
+
+    def _checkout_tip_product(self):
+        """Read the native POS tip product independently of the caller's product rules."""
+        self.ensure_one()
+        return self.sudo().with_context(active_test=False).tip_product_id
 
     @api.constrains("timbro_enabled", "timbro_anonymous_partner_id", "company_id")
     def _check_timbro_anonymous_partner(self):
@@ -102,10 +100,11 @@ class PosConfig(models.Model):
         "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
         "checkout_api_credential_env", "checkout_payment_method_id",
         "checkout_payment_method_id.type", "checkout_payment_method_id.timbro_checkout_dedicated",
-        "payment_method_ids", "checkout_allow_tips", "checkout_tip_product_id",
+        "payment_method_ids", "checkout_allow_tips", "tip_product_id",
     )
     def _compute_checkout_readiness(self):
         for config in self:
+            tip_product = config._checkout_tip_product()
             configured = all((
                 config.checkout_api_origin,
                 config.checkout_merchant_account_id,
@@ -114,7 +113,7 @@ class PosConfig(models.Model):
                 config.checkout_payment_method_id in config.payment_method_ids,
                 config.checkout_payment_method_id.type == "bank",
                 config.checkout_payment_method_id.timbro_checkout_dedicated,
-                not config.checkout_allow_tips or config.checkout_tip_product_id,
+                not config.checkout_allow_tips or (tip_product and tip_product.active),
             ))
             config.checkout_readiness = "ready" if config.checkout_enabled and configured else (
                 "blocked" if config.checkout_enabled else "not_configured"
@@ -123,7 +122,7 @@ class PosConfig(models.Model):
     @api.constrains(
         "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
         "checkout_api_credential_env", "checkout_payment_method_id", "payment_method_ids",
-        "checkout_allow_tips", "checkout_tip_product_id", "company_id",
+        "checkout_allow_tips", "tip_product_id", "company_id",
     )
     def _check_checkout_configuration(self):
         for config in self.filtered("checkout_enabled"):
@@ -142,10 +141,12 @@ class PosConfig(models.Model):
                 raise ValidationError(_("El método Checkout debe ser bancario y pertenecer a la empresa del POS."))
             if not method.timbro_checkout_dedicated:
                 raise ValidationError(_("Marque el método bancario como dedicado a Checkout antes de activarlo."))
-            if config.checkout_allow_tips and not config.checkout_tip_product_id:
-                raise ValidationError(_("Configure el producto contable de propina antes de permitir propina voluntaria."))
-            if config.checkout_tip_product_id and config.checkout_tip_product_id.company_id not in (False, config.company_id):
-                raise ValidationError(_("El producto de propina debe pertenecer a la empresa del POS."))
+            if config.checkout_allow_tips:
+                tip_product = config._checkout_tip_product()
+                if not tip_product or not tip_product.active:
+                    raise ValidationError(_("Configure el producto contable de propina antes de permitir propina voluntaria."))
+                if tip_product.company_id not in (False, config.company_id):
+                    raise ValidationError(_("El producto de propina debe pertenecer a la empresa del POS."))
 
     def _checkout_client(self):
         self.ensure_one()

@@ -21,6 +21,7 @@ def normalize_projection(projection: dict) -> dict:
         "status": status,
         "outcome_name": outcome_name or "processing",
         "fiscal_number": identity.get("fiscal_number") if isinstance(identity, dict) else None,
+        "accepted_at": projection.get("accepted_at"),
         "signed_status": signed.get("status", "pending"),
         "signed_sha256": signed.get("sha256"),
         "printed_status": printed.get("status", "pending"),

@@ -1,8 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="rule_checkout_attempt_company" model="ir.rule">
+        <field name="name">Checkout attempt company isolation</field>
+        <field name="model_id" ref="model_pos_timbro_checkout_attempt"/>
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_checkout_allocation_company" model="ir.rule">
+        <field name="name">Checkout allocation company isolation</field>
+        <field name="model_id" ref="model_pos_timbro_checkout_allocation"/>
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
     <record id="rule_fiscal_reference_outbox_company" model="ir.rule">
         <field name="name">Checkout fiscal reference company isolation</field>
         <field name="model_id" ref="model_pos_timbro_fiscal_reference_outbox"/>
+        <field name="domain_force">[("company_id", "in", company_ids)]</field>
+    </record>
+    <record id="rule_checkout_refund_company" model="ir.rule">
+        <field name="name">Checkout refund company isolation</field>
+        <field name="model_id" ref="model_pos_timbro_checkout_refund"/>
         <field name="domain_force">[("company_id", "in", company_ids)]</field>
     </record>
 </odoo>

@@ -11,7 +11,7 @@
                         invisible="not is_refund or state not in ('paid', 'done')"/>
                 <button name="action_timbro_checkout_refund_process" type="object"
                         string="Process Checkout refund"
-                        invisible="not is_refund or not checkout_refund_state or checkout_refund_state in ('completed', 'payment_declined')"/>
+                        invisible="not is_refund or not checkout_refund_state or checkout_refund_state in ('completed', 'payment_declined', 'blocked')"/>
                 <button name="action_timbro_checkout_refund_attach_fiscal" type="object"
                         string="Retry fiscal coordination"
                         invisible="not is_refund or checkout_refund_state != 'fiscal_pending'"/>

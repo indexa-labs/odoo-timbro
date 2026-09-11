@@ -27,6 +27,7 @@ class AccountMove(models.Model):
         "timbro_operation_id",
         "timbro_operation_status",
         "timbro_fiscal_number",
+        "timbro_accepted_at",
         "timbro_signed_document_status",
         "timbro_signed_document_sha256",
         "timbro_signed_document_artifact_id",
@@ -80,6 +81,12 @@ class AccountMove(models.Model):
         tracking=True,
     )
     timbro_fiscal_number = fields.Char(string="eNCF", readonly=True, copy=False, index=True)
+    timbro_accepted_at = fields.Char(
+        string="Aceptado por Timbro en",
+        readonly=True,
+        copy=False,
+        help="Instante RFC 3339 autoritativo en que Timbro aceptó el documento fiscal.",
+    )
     timbro_external_fiscal_number = fields.Char(
         string="e-NCF externo",
         copy=False,
@@ -305,6 +312,9 @@ class AccountMove(models.Model):
         return self.move_type in ("in_invoice", "in_refund") and self._timbro_document_code() in {"41", "43", "47"}
 
     def _timbro_buyer_snapshot(self, partner):
+        identity_kind = partner.timbro_fiscal_identity_kind or "automatic"
+        if not partner.vat and identity_kind != "foreign":
+            return {"identity_kind": "anonymous"}
         buyer = {
             "legal_name": partner.name,
             "tax_id": partner.vat,
@@ -313,7 +323,6 @@ class AccountMove(models.Model):
             buyer["email"] = partner.email
         if partner.contact_address or partner.street:
             buyer["address"] = partner.contact_address or partner.street
-        identity_kind = partner.timbro_fiscal_identity_kind or "automatic"
         is_foreign = identity_kind == "foreign" or (
             identity_kind == "automatic" and partner.country_id and partner.country_id.code != "DO"
         )
@@ -395,6 +404,15 @@ class AccountMove(models.Model):
             move = move.debit_origin_id or move.reversed_entry_id
         return move
 
+    def _timbro_invoice_lines(self):
+        """Return the commercial lines that belong to the fiscal snapshot.
+
+        Optional integration modules can narrow this recordset for amounts that
+        Odoo accounts for on the move but that are outside the e-CF content.
+        """
+        self.ensure_one()
+        return self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product")
+
     def _timbro_snapshot(self):
         self.ensure_one()
         document_type = self._timbro_document_code()
@@ -409,7 +427,7 @@ class AccountMove(models.Model):
         non_billable_net = 0
         non_billable_total = 0
         sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
-        for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
+        for line in self._timbro_invoice_lines():
             additional_taxes = line.tax_ids.filtered(
                 lambda tax: tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code
             )
