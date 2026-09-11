@@ -6,6 +6,7 @@ from odoo.tests.common import TransactionCase, tagged
 from psycopg2 import IntegrityError
 from unittest.mock import patch
 
+from ..models.client import TimbroArtifact
 from ..models.outbox import LeaseLost
 
 
@@ -390,6 +391,16 @@ class OdooIntegrationTests(TransactionCase):
             def get(self, operation_id):
                 return projection
 
+            def artifact(self, operation_id, kind):
+                is_pdf = kind == "printed_representation"
+                return TimbroArtifact(
+                    artifact_id=f"artifact-{kind}",
+                    content=b"%PDF-1.7" if is_pdf else b"<signed/>",
+                    media_type="application/pdf" if is_pdf else "application/xml",
+                    sha256="b" * 64 if is_pdf else "a" * 64,
+                    byte_length=8,
+                )
+
         with patch.object(type(row), "_client", return_value=FakeClient()):
             row._process_claimed()
         row.invalidate_recordset()
@@ -404,11 +415,68 @@ class OdooIntegrationTests(TransactionCase):
         ready_move, ready_row = self._process_projection(self._projection("op-ready", "accepted", "ready", "ready"))
         self.assertEqual(ready_row.state, "succeeded")
         self.assertEqual(ready_move.timbro_printed_representation_profile_version, "a4.v1")
+        self.assertEqual(ready_move.timbro_artifact_archive_status, "ready")
+        self.assertEqual(ready_move.timbro_artifact_attachment_count, 2)
 
         unavailable_move, unavailable_row = self._process_projection(self._projection("op-unavailable", "accepted", "ready", "unavailable"))
-        self.assertEqual(unavailable_row.state, "blocked")
+        self.assertEqual(unavailable_row.state, "retry")
         self.assertEqual(unavailable_row.last_error_code, "artifact_unavailable")
         self.assertEqual(unavailable_move.timbro_printed_representation_result_code, "renderer_failed")
+        self.assertEqual(unavailable_move.timbro_artifact_archive_status, "action_required")
+        self.assertEqual(unavailable_move.timbro_artifact_attachment_count, 1)
+
+    def test_artifact_attachment_creation_is_idempotent_and_company_scoped(self):
+        move = self._invoice()
+        move.action_post()
+        row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
+        artifact = TimbroArtifact(
+            artifact_id="artifact-idempotent",
+            content=b"<signed/>",
+            media_type="application/xml",
+            sha256="a" * 64,
+            byte_length=8,
+        )
+        first = row._create_artifact_attachment(artifact, "op-idempotent", "signed_complete_document")
+        second = row._create_artifact_attachment(artifact, "op-idempotent", "signed_complete_document")
+        self.assertEqual(first, second)
+        self.assertEqual(self.env["ir.attachment"].search_count([
+            ("company_id", "=", self.company.id),
+            ("res_model", "=", "account.move"),
+            ("res_id", "=", move.id),
+            ("timbro_artifact_id", "=", "artifact-idempotent"),
+        ]), 1)
+
+    def test_partial_artifact_retry_reuses_archived_sibling(self):
+        move, row = self._process_projection(self._projection("op-partial", "accepted", "ready", "pending"))
+        self.assertEqual(row.state, "retry")
+        self.assertEqual(move.timbro_artifact_attachment_count, 1)
+        complete = self._projection("op-partial", "accepted", "ready", "ready")
+        row.sudo().with_context(timbro_internal_outbox=True).write({
+            "state": "processing", "lease_token": "partial-retry-token",
+        })
+        calls = []
+
+        class FakeClient:
+            def get(self, operation_id):
+                return complete
+
+            def artifact(self, operation_id, kind):
+                calls.append(kind)
+                return TimbroArtifact(
+                    artifact_id="artifact-printed_representation",
+                    content=b"%PDF-1.7",
+                    media_type="application/pdf",
+                    sha256="b" * 64,
+                    byte_length=8,
+                )
+
+        with patch.object(type(row), "_client", return_value=FakeClient()):
+            row._process_claimed()
+        move.invalidate_recordset()
+        row.invalidate_recordset()
+        self.assertEqual(calls, ["printed_representation"])
+        self.assertEqual(row.state, "succeeded")
+        self.assertEqual(move.timbro_artifact_attachment_count, 2)
 
     def test_stale_projection_cannot_overwrite_newer_lease(self):
         move = self._invoice()

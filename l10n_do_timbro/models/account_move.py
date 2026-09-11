@@ -23,13 +23,16 @@ class AccountMove(models.Model):
         "timbro_fiscal_number",
         "timbro_signed_document_status",
         "timbro_signed_document_sha256",
+        "timbro_signed_document_artifact_id",
         "timbro_printed_representation_status",
         "timbro_printed_representation_sha256",
+        "timbro_printed_representation_artifact_id",
         "timbro_printed_representation_profile",
         "timbro_printed_representation_profile_version",
         "timbro_printed_representation_result_code",
         "timbro_printed_representation_size",
         "timbro_printed_representation_page_count",
+        "timbro_artifact_archive_status",
         "timbro_last_error_code",
         "timbro_last_error_message",
         "timbro_last_attempt_at",
@@ -142,6 +145,7 @@ class AccountMove(models.Model):
         copy=False,
     )
     timbro_signed_document_sha256 = fields.Char(readonly=True, copy=False)
+    timbro_signed_document_artifact_id = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
@@ -155,14 +159,33 @@ class AccountMove(models.Model):
         copy=False,
     )
     timbro_printed_representation_sha256 = fields.Char(readonly=True, copy=False)
+    timbro_printed_representation_artifact_id = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_profile = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_profile_version = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_result_code = fields.Char(readonly=True, copy=False)
     timbro_printed_representation_size = fields.Integer(readonly=True, copy=False)
     timbro_printed_representation_page_count = fields.Integer(readonly=True, copy=False)
+    timbro_artifact_archive_status = fields.Selection(
+        [
+            ("not_ready", "Not ready"),
+            ("pending", "Pending archival"),
+            ("partial", "Partially archived"),
+            ("ready", "Archived"),
+            ("action_required", "Action required"),
+        ],
+        string="Timbro artifact archive status",
+        default="not_ready",
+        readonly=True,
+        copy=False,
+    )
     timbro_last_error_code = fields.Char(readonly=True, copy=False)
     timbro_last_error_message = fields.Text(readonly=True, copy=False)
     timbro_last_attempt_at = fields.Datetime(readonly=True, copy=False)
+    timbro_artifact_attachment_count = fields.Integer(
+        string="Timbro fiscal artifacts",
+        compute="_compute_timbro_artifact_attachment_count",
+        compute_sudo=True,
+    )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -193,6 +216,40 @@ class AccountMove(models.Model):
             if changed:
                 raise UserError(_("The external sequence expiry cannot change after an invoice is posted."))
         return super().write(vals)
+
+    @api.depends("timbro_operation_id")
+    def _compute_timbro_artifact_attachment_count(self):
+        counts = {}
+        if self:
+            self.env.cr.execute(
+                """SELECT res_id, count(*)
+                     FROM ir_attachment
+                    WHERE res_model = 'account.move'
+                      AND res_id IN %s
+                      AND company_id IN %s
+                      AND timbro_artifact_id IS NOT NULL
+                    GROUP BY res_id""",
+                [tuple(self.ids) or (0,), tuple(self.mapped("company_id").ids) or (0,)],
+            )
+            counts = dict(self.env.cr.fetchall())
+        for move in self:
+            move.timbro_artifact_attachment_count = counts.get(move.id, 0)
+
+    def action_timbro_artifacts(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Timbro fiscal artifacts"),
+            "res_model": "ir.attachment",
+            "view_mode": "list,form",
+            "domain": [
+                ("res_model", "=", "account.move"),
+                ("res_id", "=", self.id),
+                ("company_id", "=", self.company_id.id),
+                ("timbro_artifact_id", "!=", False),
+            ],
+            "context": {"default_res_model": "account.move", "default_res_id": self.id},
+        }
 
     def _timbro_document_code(self):
         self.ensure_one()

@@ -3,6 +3,7 @@
 
 from . import account_move
 from . import account_tax
+from . import attachment
 from . import client
 from . import company
 from . import outbox

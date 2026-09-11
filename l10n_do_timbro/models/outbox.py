@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import uuid
 from datetime import timedelta
 
 from odoo import api, fields, models
+from psycopg2 import IntegrityError
 
 from .client import TimbroClient, TimbroHttpError
 from .projection import normalize_projection
@@ -186,6 +188,146 @@ class TimbroOutbox(models.Model):
         move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
         return normalized
 
+    def _archive_artifacts(self, client, operation_id, normalized):
+        """Retrieve and archive ready artifacts without changing fiscal authority state."""
+        if normalized["status"] not in {"accepted", "accepted_with_findings"}:
+            return []
+        move = self.move_id
+        specs = (
+            (
+                "signed_status", "signed_sha256", "signed_complete_document", "application/xml",
+                "timbro_signed_document_artifact_id",
+            ),
+            (
+                "printed_status", "printed_sha256", "printed_representation", "application/pdf",
+                "timbro_printed_representation_artifact_id",
+            ),
+        )
+        failures = []
+        archived_count = 0
+        for status_key, digest_key, kind, media_type, move_field in specs:
+            status = normalized[status_key]
+            if status == "not_applicable":
+                continue
+            if status == "pending":
+                failures.append(("artifact_pending", f"The Timbro {kind} artifact is not ready yet."))
+                continue
+            if status == "unavailable":
+                failures.append((
+                    "artifact_unavailable",
+                    f"The accepted fiscal document has no available {kind} artifact yet.",
+                ))
+                continue
+            if status != "ready":
+                failures.append(("artifact_status_invalid", f"The Timbro {kind} artifact has an unsupported status."))
+                continue
+            existing = self._find_artifact_attachment(kind, normalized[digest_key], operation_id)
+            if existing:
+                archived_count += 1
+                if getattr(move, move_field) != existing.timbro_artifact_id:
+                    move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+                        move_field: existing.timbro_artifact_id,
+                    })
+                continue
+            try:
+                artifact = client.artifact(operation_id, kind)
+                if artifact.sha256 != normalized[digest_key]:
+                    raise TimbroHttpError(
+                        "artifact_projection_mismatch",
+                        f"The Timbro {kind} artifact differs from the operation projection",
+                        retryable=True,
+                        action="Retry artifact retrieval and investigate the Timbro service response.",
+                    )
+                if artifact.media_type.split(";", 1)[0].strip().lower() != media_type:
+                    raise TimbroHttpError(
+                        "artifact_media_type_mismatch",
+                        f"The Timbro {kind} artifact has an unexpected media type",
+                        retryable=True,
+                        action="Retry artifact retrieval and investigate the Timbro service response.",
+                    )
+                attachment = self._create_artifact_attachment(artifact, operation_id, kind)
+                archived_count += 1
+                move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+                    move_field: artifact.artifact_id,
+                })
+                # The computed count is cached on account.move during a worker
+                # transaction; invalidate it so native invoice controls reflect
+                # the newly archived artifact immediately.
+                move.invalidate_recordset(["timbro_artifact_attachment_count"])
+                if not attachment:
+                    failures.append(("artifact_archive_failed", f"The Timbro {kind} artifact could not be archived."))
+            except TimbroHttpError as error:
+                # Artifact delivery remains retryable even when the operation
+                # itself is already accepted. The operation ID is retained and
+                # the next drain only polls and retrieves; it never reissues.
+                failures.append((error.code, str(error)))
+        source_statuses = (normalized["signed_status"], normalized["printed_status"])
+        if any(status == "unavailable" for status in source_statuses) or any(
+            code != "artifact_pending" for code, _message in failures
+        ):
+            archive_status = "action_required"
+        elif failures and archived_count:
+            archive_status = "partial"
+        elif failures:
+            archive_status = "pending"
+        else:
+            archive_status = "ready"
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+            "timbro_artifact_archive_status": archive_status,
+        })
+        return failures
+
+    def _create_artifact_attachment(self, artifact, operation_id, kind):
+        Attachment = self.env["ir.attachment"].sudo()
+        domain = self._artifact_attachment_domain(artifact.artifact_id, artifact.sha256, kind)
+        existing = Attachment.search(domain, limit=1)
+        if existing:
+            return existing
+        values = {
+            "name": Attachment._timbro_safe_artifact_name(artifact.artifact_id, kind, artifact.media_type),
+            "type": "binary",
+            "datas": base64.b64encode(artifact.content),
+            "mimetype": artifact.media_type,
+            "res_model": "account.move",
+            "res_id": self.move_id.id,
+            "company_id": self.company_id.id,
+            "timbro_artifact_id": artifact.artifact_id,
+            "timbro_artifact_kind": kind,
+            "timbro_artifact_sha256": artifact.sha256,
+            "timbro_operation_id": operation_id,
+        }
+        try:
+            with self.env.cr.savepoint():
+                return Attachment.with_context(l10n_do_timbro_internal_artifact=True).create(values)
+        except IntegrityError:
+            # A concurrent worker may have won the company-scoped identity
+            # race. Re-read after the savepoint before surfacing an actual
+            # storage error.
+            existing = Attachment.search(domain, limit=1)
+            if existing:
+                return existing
+            raise
+
+    def _artifact_attachment_domain(self, artifact_id, sha256, kind):
+        domain = [
+            ("company_id", "=", self.company_id.id),
+            ("res_model", "=", "account.move"),
+            ("res_id", "=", self.move_id.id),
+            ("timbro_artifact_kind", "=", kind),
+            ("timbro_artifact_sha256", "=", sha256),
+        ]
+        if artifact_id:
+            domain.append(("timbro_artifact_id", "=", artifact_id))
+        else:
+            domain.append(("timbro_artifact_id", "!=", False))
+        return domain
+
+    def _find_artifact_attachment(self, kind, sha256, operation_id):
+        Attachment = self.env["ir.attachment"].sudo()
+        domain = self._artifact_attachment_domain(None, sha256, kind)
+        domain.append(("timbro_operation_id", "=", operation_id))
+        return Attachment.search(domain, limit=1)
+
     def _process_claimed(self):
         self.ensure_one()
         lease_token = self.lease_token
@@ -203,6 +345,10 @@ class TimbroOutbox(models.Model):
                     self._assert_lease(lease_token)
                     normalized = self._apply_projection(projection)
                     status = normalized["status"]
+                    operation_id = operation_id or self.operation_id
+                    artifact_failures = (
+                        self._archive_artifacts(client, operation_id, normalized) if operation_id else []
+                    )
                     fiscal_terminal = status in {
                         "accepted",
                         "accepted_with_findings",
@@ -219,19 +365,28 @@ class TimbroOutbox(models.Model):
                         normalized["signed_status"] == "unavailable"
                         or normalized["printed_status"] == "unavailable"
                     )
-                    terminal = fiscal_terminal and not artifacts_pending
-                    blocked = status in {"authority_rejected", "intervention_required", "blocked"} or artifact_unavailable
+                    blocked = status in {"authority_rejected", "intervention_required", "blocked"}
+                    if status in {"accepted", "accepted_with_findings"} and not operation_id:
+                        blocked = True
+                        artifact_failures = [(
+                            "operation_identity_missing",
+                            "Timbro accepted a fiscal operation without returning its immutable operation identity.",
+                        )]
+                    terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures
                     settlement = {
                         "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
                         "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
                         "completed_at": fields.Datetime.now() if terminal else False,
                         "last_error_code": (
-                            "artifact_unavailable" if artifact_unavailable else None
+                            artifact_failures[0][0]
+                            if artifact_failures
+                            else ("artifact_unavailable" if artifact_unavailable else None)
                         ),
                         "last_error_message": (
-                            "The fiscal document was accepted, but a required artifact is unavailable."
-                            if artifact_unavailable
-                            else None
+                            artifact_failures[0][1] if artifact_failures else (
+                                "The fiscal document was accepted, but a required artifact is unavailable."
+                                if artifact_unavailable else None
+                            )
                         ),
                         "lease_until": False,
                         "lease_token": False,
@@ -245,7 +400,12 @@ class TimbroOutbox(models.Model):
                     raise
                 except Exception as error:
                     _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
-                    internal = TimbroHttpError("worker_failure", "Unexpected Timbro outbox processing failure", retryable=True, action="Inspect server logs and retry the outbox row.")
+                    internal = TimbroHttpError(
+                        "worker_failure",
+                        "Unexpected Timbro outbox processing failure",
+                        retryable=True,
+                        action="Inspect server logs and retry the outbox row.",
+                    )
                     self._write_error(internal, lease_token=lease_token)
         except LeaseLost:
             return
