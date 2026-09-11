@@ -6,7 +6,7 @@ from odoo.tests.common import TransactionCase, tagged
 from psycopg2 import IntegrityError
 from unittest.mock import patch
 
-from ..models.client import TimbroArtifact
+from ..models.client import TimbroArtifact, TimbroHttpError
 from ..models.outbox import LeaseLost
 
 
@@ -496,10 +496,13 @@ class OdooIntegrationTests(TransactionCase):
         second_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", second_move.id)], limit=1)
         projection = self._projection("op-second", "accepted", "ready", "pending")
         second_row.sudo().with_context(timbro_internal_outbox=True).write({
-            "state": "processing", "lease_token": "conflict-token", "operation_id": "op-second",
+            "state": "processing", "lease_token": "conflict-token",
         })
 
         class FakeClient:
+            def issue(self, payload, key):
+                return projection
+
             def get(self, operation_id):
                 return projection
 
@@ -515,6 +518,66 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(second_move.timbro_artifact_archive_status, "action_required")
         self.assertEqual(second_move.timbro_artifact_attachment_count, 0)
         self.assertEqual(second_move.timbro_operation_id, "op-second")
+
+    def test_ordinary_attachment_cannot_gain_timbro_provenance(self):
+        attachment = self.env["ir.attachment"].create({
+            "name": "ordinary.txt",
+            "type": "binary",
+            "datas": "b3JkaW5hcnk=",
+            "mimetype": "text/plain",
+            "company_id": self.company.id,
+        })
+        with self.assertRaises(AccessError):
+            attachment.write({
+                "timbro_artifact_id": "forged-artifact",
+                "timbro_artifact_kind": "signed_complete_document",
+                "timbro_artifact_sha256": "a" * 64,
+                "timbro_operation_id": "forged-operation",
+            })
+        attachment.invalidate_recordset()
+        self.assertFalse(attachment.timbro_artifact_id)
+
+    def test_concurrent_artifact_identity_conflict_is_actionable(self):
+        first_move = self._invoice()
+        first_move.action_post()
+        first_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", first_move.id)], limit=1)
+        artifact = TimbroArtifact(
+            artifact_id="artifact-concurrent",
+            content=b"<signed/>",
+            media_type="application/xml",
+            sha256="c" * 64,
+            byte_length=8,
+        )
+        first_row._create_artifact_attachment(artifact, "op-first", "signed_complete_document")
+
+        second_move = self._invoice()
+        second_move.action_post()
+        second_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", second_move.id)], limit=1)
+        Attachment = self.env["ir.attachment"].sudo()
+        identity_domain = [
+            ("company_id", "=", self.company.id),
+            ("timbro_artifact_id", "=", artifact.artifact_id),
+            ("timbro_artifact_sha256", "=", artifact.sha256),
+        ]
+        real_search = Attachment.search
+        identity_searches = 0
+
+        def search(domain, *args, **kwargs):
+            nonlocal identity_searches
+            if domain == identity_domain:
+                identity_searches += 1
+                if identity_searches == 1:
+                    return Attachment.browse()
+            return real_search(domain, *args, **kwargs)
+
+        with patch.object(type(Attachment), "search", side_effect=search), patch.object(
+            type(Attachment), "create", side_effect=IntegrityError("concurrent identity insert")
+        ):
+            with self.assertRaises(TimbroHttpError) as raised:
+                second_row._create_artifact_attachment(artifact, "op-second", "signed_complete_document")
+        self.assertEqual(raised.exception.code, "artifact_identity_conflict")
+        self.assertGreaterEqual(identity_searches, 2)
+        self.assertEqual(second_move.timbro_artifact_attachment_count, 0)
 
     def test_stale_projection_cannot_overwrite_newer_lease(self):
         move = self._invoice()

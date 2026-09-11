@@ -45,6 +45,12 @@ class IrAttachment(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        timbro_values = {
+            "timbro_artifact_id", "timbro_artifact_kind", "timbro_artifact_sha256", "timbro_operation_id",
+        }
+        if timbro_values.intersection(vals):
+            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
+                raise AccessError(_("Timbro fiscal artifact provenance is writable only by the connector."))
         if any(record.timbro_artifact_id for record in self):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
                 raise AccessError(_("Archived Timbro fiscal artifacts are immutable."))
@@ -62,4 +68,3 @@ class IrAttachment(models.Model):
         safe_id = re.sub(r"[^A-Za-z0-9._-]+", "_", artifact_id).strip("._") or "artifact"
         extension = "pdf" if media_type == "application/pdf" else "xml"
         return f"Timbro {kind} {safe_id}.{extension}"
-

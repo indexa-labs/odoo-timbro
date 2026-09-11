@@ -279,11 +279,12 @@ class TimbroOutbox(models.Model):
 
     def _create_artifact_attachment(self, artifact, operation_id, kind):
         Attachment = self.env["ir.attachment"].sudo()
-        identity_existing = Attachment.search([
+        identity_domain = [
             ("company_id", "=", self.company_id.id),
             ("timbro_artifact_id", "=", artifact.artifact_id),
             ("timbro_artifact_sha256", "=", artifact.sha256),
-        ], limit=1)
+        ]
+        identity_existing = Attachment.search(identity_domain, limit=1)
         if identity_existing and (
             identity_existing.res_model != "account.move"
             or identity_existing.res_id != self.move_id.id
@@ -317,8 +318,22 @@ class TimbroOutbox(models.Model):
                 return Attachment.with_context(l10n_do_timbro_internal_artifact=True).create(values)
         except IntegrityError:
             # A concurrent worker may have won the company-scoped identity
-            # race. Re-read after the savepoint before surfacing an actual
-            # storage error.
+            # race. Re-read after the savepoint and reject a different owner
+            # instead of turning the accepted operation into worker_failure.
+            identity_existing = Attachment.search(identity_domain, limit=1)
+            if identity_existing and (
+                identity_existing.res_model != "account.move"
+                or identity_existing.res_id != self.move_id.id
+                or identity_existing.timbro_operation_id != operation_id
+            ):
+                raise TimbroHttpError(
+                    "artifact_identity_conflict",
+                    "The Timbro artifact identity is already archived for another operation",
+                    retryable=False,
+                    action="Inspect the archived attachment and reconcile the operation before retrying.",
+                )
+            if identity_existing:
+                return identity_existing
             existing = Attachment.search(domain, limit=1)
             if existing:
                 return existing
