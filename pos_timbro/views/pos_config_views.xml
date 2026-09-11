@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_config_view_form_timbro" model="ir.ui.view">
+        <field name="name">pos.config.form.timbro</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page name="timbro_fiscal" string="Fiscal Timbro">
+                    <group>
+                        <field name="timbro_enabled"/>
+                        <field name="timbro_anonymous_partner_id"
+                               invisible="not timbro_enabled"
+                               options="{'no_create': True}"
+                               required="timbro_enabled"/>
+                        <field name="timbro_default_document_code" invisible="not timbro_enabled" required="timbro_enabled"/>
+                    </group>
+                    <div class="alert alert-info" role="alert" invisible="not timbro_enabled">
+                        Cada venta pagada crea una factura de Odoo y queda <strong>Fiscal pendiente</strong> hasta que el conector confirme la emisión. El cobro no equivale a emisión fiscal.
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

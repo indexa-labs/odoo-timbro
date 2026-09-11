@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
+        <xpath expr="//SelectPartnerButton" position="after">
+            <button t-if="pos.config.timbro_enabled and !props.showRemainingButtons"
+                    class="btn btn-secondary btn-lg border-0 text-truncate"
+                    t-on-click="clickTimbroDocument">
+                <i class="fa fa-file-text-o me-1" aria-hidden="true"/>
+                <t t-esc="currentOrder.timbro_document_code ? ('E' + currentOrder.timbro_document_code) : 'Fiscal'"/>
+            </button>
+        </xpath>
+        <xpath expr="//div[contains(@class, 'control-buttons-modal')]" position="inside">
+            <button t-if="this.pos.config.timbro_enabled" t-att-class="buttonClass" t-on-click="clickTimbroDocument">
+                <i class="fa fa-file-text-o me-1" aria-hidden="true"/>
+                <t>Tipo fiscal</t>
+            </button>
+        </xpath>
+    </t>
+    <t t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
+        <xpath expr="//div[contains(@class, 'before-footer')]" position="inside">
+            <div t-if="order.config.timbro_enabled" class="pt-2 text-start">
+                <strong>Estado fiscal: </strong>
+                <t t-if="order.timbro_fiscal_state === 'fiscal_issued'">Emitido</t>
+                <t t-elif="order.timbro_fiscal_state === 'action_required'">Requiere acción</t>
+                <t t-elif="order.timbro_fiscal_state === 'fiscal_pending'">Pendiente</t>
+                <t t-else="">Pago comercial registrado</t>
+                <div class="text-muted">El pago no confirma la emisión fiscal</div>
+            </div>
+        </xpath>
+    </t>
+</templates>
