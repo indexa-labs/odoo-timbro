@@ -504,9 +504,14 @@ class AccountMove(models.Model):
             original_source_id = family_move.timbro_source_id
             original_source_version = family_move.timbro_source_version
             affected_document_type = family_move._timbro_document_code() if family_move else None
-            if affected_document_type not in {"31", "32", "45"}:
-                raise MappingError("affected_document_family_unsupported", "The accepted operation's document family cannot be represented by the common Source correction contract", "Link this note to an accepted E31, E32, or E45 operation and retry.")
+            if affected_document_type not in {"31", "32", "44", "45", "46"}:
+                raise MappingError("affected_document_family_unsupported", "The accepted operation is not an outgoing sales document that can be adjusted", "Link this note to an accepted E31, E32, E44, E45, or E46 operation and retry.")
             buyer = self._timbro_buyer_snapshot(family_move.partner_id)
+            # E44 distinguishes a foreign diplomat on the original document.
+            # E33/E34 use the common foreign-buyer shape while retaining the
+            # accepted original operation as their authoritative reference.
+            if buyer.get("identity_kind") == "foreign_diplomat":
+                buyer["identity_kind"] = "foreign"
             if affected_document_type == "45":
                 affected_government_entity_kind = family_move.timbro_government_entity_kind
                 affected_government_authority_reference = family_move.timbro_government_authority_reference

@@ -260,24 +260,25 @@ def _shared(snapshot: dict, *, adjustment: bool = False, allow_discounts: bool =
     return result
 
 
-def _sales_snapshot(snapshot: dict, document_type: str) -> dict:
+def _sales_snapshot(snapshot: dict, document_type: str, *, project_buyer: bool = True) -> dict:
     adjustment = document_type in {"33", "34"}
     currency, _foreign = _currency(snapshot)
     result = {"currency": currency, **_shared(snapshot, adjustment=adjustment)}
-    if adjustment:
-        # A note inherits the counterparty requirement of the affected family.
-        # E32 can remain anonymous below the threshold; E31/E45 cannot.
-        buyer = _buyer(snapshot, required=snapshot.get("affected_document_type") != "32")
-        if buyer.get("identity_kind") == "domestic":
-            buyer = {"identity_kind": "domestic", **buyer["buyer"]}
-    else:
-        buyer = _simple_buyer(snapshot, required=document_type == "31")
-    if document_type == "32" and buyer.get("identity_kind") not in {"anonymous", "foreign"}:
-        buyer = {"identity_kind": "domestic", **buyer}
+    if project_buyer:
+        if adjustment:
+            # A note inherits the counterparty requirement of the affected family.
+            # E32 can remain anonymous below the threshold; other sales families cannot.
+            buyer = _buyer(snapshot, required=snapshot.get("affected_document_type") != "32")
+            if buyer.get("identity_kind") == "domestic":
+                buyer = {"identity_kind": "domestic", **buyer["buyer"]}
+        else:
+            buyer = _simple_buyer(snapshot, required=document_type == "31")
+        if document_type == "32" and buyer.get("identity_kind") not in {"anonymous", "foreign"}:
+            buyer = {"identity_kind": "domestic", **buyer}
+        result["buyer"] = buyer
     result.update({
         "income_type": str(snapshot.get("income_type") or "01"),
         "payment_type": _payment_type(snapshot),
-        "buyer": buyer,
         "lines": [_line(line, document_type=document_type, adjustment=adjustment) for line in snapshot.get("lines", [])],
     })
     if not result["lines"]:
@@ -339,7 +340,7 @@ def _minor_expense_snapshot(snapshot: dict) -> dict:
 
 
 def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict:
-    result = _sales_snapshot(snapshot, document_type)
+    result = _sales_snapshot(snapshot, document_type, project_buyer=False)
     if document_type == "44":
         buyer = snapshot.get("buyer") or {}
         kind = buyer.get("identity_kind") or "domestic"
@@ -356,7 +357,6 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         if not result["caller_declared_eligibility"]:
             raise MappingError("special_regime_eligibility_missing", "E44 requires a caller-declared legal basis", "Set the E44 legal basis and authority reference before retrying.")
     elif document_type == "45":
-        result.pop("buyer", None)
         result["government_customer"] = _buyer(snapshot, required=True).get("buyer", _buyer(snapshot, required=True))
         entity_kind = snapshot.get("government_entity_kind") or "central_government"
         authority = snapshot.get("government_authority_reference")
@@ -364,7 +364,6 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
             raise MappingError("government_eligibility_invalid", "E45 needs an explicit government classification and authority reference", "Complete the government eligibility fields and retry.")
         result["government_eligibility"] = {"entity_kind": entity_kind, "authority_reference": str(authority)}
     else:
-        result.pop("buyer", None)
         buyer = snapshot.get("buyer") or {}
         result["export_customer"] = {
             "identity_kind": "foreign",

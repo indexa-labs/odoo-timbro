@@ -478,6 +478,82 @@ class OdooIntegrationTests(TransactionCase):
             with self.assertRaises(UserError):
                 unsupported.action_post()
 
+    def test_credit_notes_reference_special_regime_and_export_sales(self):
+        exempt_tax = self.env["account.tax"].create({
+            "name": "Timbro exempt adjustment family",
+            "amount": 0,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "price_include": False,
+            "company_id": self.company.id,
+            "timbro_tax_treatment": "exempt",
+        })
+        original_line = [(0, 0, {
+            "name": "Exempt service",
+            "account_id": self.income.id,
+            "quantity": 1,
+            "price_unit": 100,
+            "tax_ids": [(6, 0, exempt_tax.ids)],
+        })]
+        cases = (
+            (
+                "44",
+                self.env["res.partner"].create({
+                    "name": "Foreign diplomat",
+                    "vat": "PASSPORT-44",
+                    "timbro_fiscal_identity_kind": "foreign",
+                    "timbro_e44_buyer_kind": "foreign_diplomat",
+                }),
+                {
+                    "timbro_special_regime_basis_kind": "special_law",
+                    "timbro_special_regime_authority_reference": "LAW-44",
+                },
+            ),
+            (
+                "46",
+                self.env["res.partner"].create({
+                    "name": "Foreign export customer",
+                    "vat": "PASSPORT-46",
+                    "timbro_fiscal_identity_kind": "foreign",
+                }),
+                {
+                    "timbro_exporter_kind": "national_exporter",
+                    "timbro_export_authority_reference": "EXPORT-46",
+                },
+            ),
+        )
+        for index, (document_type, partner, original_values) in enumerate(cases, start=1):
+            original = self._invoice(
+                document_type=document_type,
+                partner=partner,
+                invoice_line_ids=original_line,
+                **original_values,
+            )
+            original.action_post()
+            operation_id = f"00000000-0000-4000-8000-{index:012d}"
+            original.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+                "timbro_operation_id": operation_id,
+                "timbro_operation_status": "accepted",
+                "timbro_fiscal_number": f"E{document_type}{index:010d}",
+            })
+            note = self._invoice(
+                document_type="34",
+                move_type="out_refund",
+                partner=partner,
+                reversed_entry_id=original.id,
+                invoice_line_ids=original_line,
+                timbro_adjustment_reason="Returned service",
+                timbro_adjustment_correction="correct_amounts",
+            )
+            note.action_post()
+            request = __import__("json").loads(
+                self.env["l10n_do_timbro.outbox"].search(
+                    [("move_id", "=", note.id)], limit=1
+                ).payload_json
+            )
+            self.assertEqual(request["action"]["affected_fiscal_operation_id"], operation_id)
+            self.assertEqual(request["document"]["snapshot"]["buyer"]["identity_kind"], "foreign")
+
     def test_outbox_ordinary_mutation_is_forbidden_and_lease_is_fenced(self):
         move = self._invoice()
         move.action_post()
