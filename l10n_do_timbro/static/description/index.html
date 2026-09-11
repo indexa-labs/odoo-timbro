@@ -29,6 +29,8 @@
     .notice { margin-top: 30px; padding: 20px 22px; border-left: 4px solid #20a36a; border-radius: 8px; background: var(--mint); }
     .notice h2 { margin: 0 0 10px; font-size: 21px; }
     .notice ul { margin: 0; padding-left: 20px; }
+    .screenshot { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 28px rgba(23, 32, 51, .10); }
+    figcaption { margin-top: 8px; color: var(--muted); font-size: 13px; }
     .fine { color: var(--muted); font-size: 13px; }
     code { padding: 2px 5px; border-radius: 4px; background: #edf1f7; font-size: .92em; }
     @media (max-width: 700px) { .hero, .grid, .steps { grid-template-columns: 1fr; } .hero { text-align: center; } .hero img { margin: 0 auto; } }
@@ -51,6 +53,12 @@
       <article class="card"><h3>Cola recuperable</h3><p>Registra una operación por documento y reintenta consultando su estado, sin volver a emitir un resultado ambiguo.</p></article>
       <article class="card"><h3>Datos dominicanos</h3><p>Trabaja con tipos de comprobante y tratamientos fiscales explícitos; las reglas no se inventan a partir del nombre del impuesto.</p></article>
     </section>
+
+    <h2>Configuración integrada en Odoo</h2>
+    <figure>
+      <img class="screenshot" src="screenshot-accounting-settings.png" width="1280" height="577" alt="Ajustes de facturación electrónica con Timbro en Odoo Community 19.0">
+      <figcaption>Vista real de Community 19.0: conexión, entorno y autoridad de numeración se configuran por empresa.</figcaption>
+    </figure>
 
     <h2>Instalación rápida</h2>
     <section class="steps" aria-label="Pasos de instalación">
