@@ -85,7 +85,7 @@ class TimbroReceivedDocument(models.Model):
 
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
     source_connection_id = fields.Char(
-        string="Conexion de origen de Timbro",
+        string="Conexión de origen de Timbro",
         required=True,
         readonly=True,
         copy=False,
@@ -93,7 +93,7 @@ class TimbroReceivedDocument(models.Model):
     )
     fiscal_reception_id = fields.Char(required=True, readonly=True, copy=False, index=True)
     environment = fields.Selection(
-        [("sandbox", "Pruebas"), ("certification", "Certificacion"), ("production", "Produccion")],
+        [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
         required=True,
         readonly=True,
         copy=False,
@@ -127,7 +127,7 @@ class TimbroReceivedDocument(models.Model):
     response_status = fields.Selection(
         [
             ("not_reviewable", "No admite respuesta"),
-            ("pending", "Pendiente de decision"),
+            ("pending", "Pendiente de decisión"),
             ("accepted", "Aceptado"),
             ("rejected", "Rechazado"),
         ],
@@ -141,10 +141,10 @@ class TimbroReceivedDocument(models.Model):
             ("in_flight", "Enviando"),
             ("submitted", "Enviado"),
             ("dgii_rejected", "Rechazado por DGII"),
-            ("submission_refused", "Envio rechazado"),
+            ("submission_refused", "Envío rechazado"),
             ("signing_refused", "Firma rechazada"),
-            ("construction_refused", "Construccion rechazada"),
-            ("authentication_failed", "Autenticacion fallida"),
+            ("construction_refused", "Construcción rechazada"),
+            ("authentication_failed", "Autenticación fallida"),
             ("unavailable", "Servicio no disponible"),
             ("outcome_unknown", "Resultado desconocido"),
         ],
@@ -157,7 +157,7 @@ class TimbroReceivedDocument(models.Model):
         string="Motivo de rechazo",
         size=250,
         copy=False,
-        help="Obligatorio para rechazar; se envia exactamente una vez como decision comercial",
+        help="Obligatorio para rechazar; se envía exactamente una vez como decisión comercial",
     )
 
     hydration_state = fields.Selection(
@@ -167,7 +167,7 @@ class TimbroReceivedDocument(models.Model):
             ("processing", "Procesando"),
             ("retry", "Reintentando"),
             ("ready", "Listo para revisar"),
-            ("action_required", "Requiere atencion"),
+            ("action_required", "Requiere atención"),
         ],
         required=True,
         default="metadata_pending",
@@ -191,7 +191,7 @@ class TimbroReceivedDocument(models.Model):
     xml_sha256 = fields.Char(readonly=True, copy=False)
     xml_attachment_id = fields.Many2one("ir.attachment", readonly=True, copy=False, ondelete="restrict")
     parsed_snapshot_json = fields.Text(readonly=True, copy=False)
-    issued_on = fields.Date(string="Fecha de emision", readonly=True, copy=False)
+    issued_on = fields.Date(string="Fecha de emisión", readonly=True, copy=False)
     signed_at = fields.Datetime(string="Fecha de firma", readonly=True, copy=False)
     currency_id = fields.Many2one("res.currency", readonly=True, copy=False)
     is_foreign_currency = fields.Boolean(compute="_compute_is_foreign_currency")
@@ -218,13 +218,13 @@ class TimbroReceivedDocument(models.Model):
         string="Impuestos adicionales en DOP", readonly=True, copy=False
     )
     dop_generic_additional_tax_amount_text = fields.Char(
-        string="Impuestos adicionales genericos en DOP", readonly=True, copy=False
+        string="Impuestos adicionales genéricos en DOP", readonly=True, copy=False
     )
     dop_legal_tip_amount_text = fields.Char(string="Propina legal en DOP", readonly=True, copy=False)
     line_ids = fields.One2many(
         "l10n_do_timbro.received_document_line",
         "received_document_id",
-        string="Lineas",
+        string="Líneas",
         copy=False,
     )
     vendor_bill_ids = fields.One2many(

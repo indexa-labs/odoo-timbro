@@ -22,7 +22,7 @@ class ResCompany(models.Model):
         string="Timbro source connection ID",
         readonly=True,
         copy=False,
-        help="Identificador no secreto que Timbro entrega al completar la conexion",
+        help="Identificador no secreto que Timbro entrega al completar la conexión",
     )
     timbro_credential_parameter = fields.Char(
         string="Credential environment variable",
@@ -31,7 +31,7 @@ class ResCompany(models.Model):
         help="Variable opcional del entorno con la credencial de esta empresa; si falta, el conector se bloquea",
     )
     timbro_environment = fields.Selection(
-        [("sandbox", "Pruebas"), ("certification", "Certificacion"), ("production", "Produccion")],
+        [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
         string="Entorno fiscal de Timbro",
         default="sandbox",
         required=True,
@@ -40,7 +40,7 @@ class ResCompany(models.Model):
     timbro_connection_state = fields.Selection(
         [
             ("not_configured", "No configurada"),
-            ("pending", "Autorizacion pendiente"),
+            ("pending", "Autorización pendiente"),
             ("connected", "Conectada"),
             ("blocked", "Bloqueada"),
         ],
@@ -71,7 +71,7 @@ class ResCompany(models.Model):
             ("not_ready", "No listo"),
             ("partial", "Listo parcialmente"),
             ("ready", "Listo"),
-            ("action_required", "Requiere atencion"),
+            ("action_required", "Requiere atención"),
         ],
         default="unknown",
         readonly=True,
@@ -82,7 +82,7 @@ class ResCompany(models.Model):
             ("not_configured", "No configurado"),
             ("pending", "Pendiente"),
             ("ready", "Listo"),
-            ("action_required", "Requiere atencion"),
+            ("action_required", "Requiere atención"),
         ],
         default="not_configured",
         readonly=True,
@@ -91,7 +91,7 @@ class ResCompany(models.Model):
     timbro_received_sync_cursor = fields.Char(readonly=True, copy=False)
     timbro_received_sync_source_connection_id = fields.Char(readonly=True, copy=False)
     timbro_received_sync_environment = fields.Selection(
-        [("sandbox", "Pruebas"), ("certification", "Certificacion"), ("production", "Produccion")],
+        [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
         readonly=True,
         copy=False,
     )
@@ -100,7 +100,7 @@ class ResCompany(models.Model):
             ("not_started", "Sin sincronizar"),
             ("ready", "Sincronizado"),
             ("retry", "Reintentando"),
-            ("action_required", "Requiere atencion"),
+            ("action_required", "Requiere atención"),
         ],
         default="not_started",
         readonly=True,
@@ -109,10 +109,10 @@ class ResCompany(models.Model):
     timbro_received_last_sync_at = fields.Datetime(readonly=True, copy=False)
     timbro_received_sync_error = fields.Text(readonly=True, copy=False)
     timbro_numbering_mode = fields.Selection(
-        [("central", "Numeracion administrada por Timbro"), ("external", "Numeracion externa (avanzada)")],
+        [("central", "Numeración administrada por Timbro"), ("external", "Numeración externa (avanzada)")],
         default="central",
         required=True,
-        help="Timbro administra la secuencia por defecto; la numeracion externa exige un rango exclusivo y verificado",
+        help="Timbro administra la secuencia por defecto; la numeración externa exige un rango exclusivo y verificado",
     )
     timbro_numbering_readiness_ids = fields.One2many(
         "l10n_do_timbro.numbering_readiness",
@@ -401,7 +401,7 @@ class ResCompany(models.Model):
             return attempt.action_open_verification()
         return {
             "type": "ir.actions.act_window",
-            "name": _("Conexion con Timbro"),
+            "name": _("Conexión con Timbro"),
             "res_model": "l10n_do_timbro.connection_attempt",
             "res_id": attempt.id,
             "view_mode": "form",

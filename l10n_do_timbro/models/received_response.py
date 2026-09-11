@@ -32,7 +32,7 @@ class TimbroReceivedResponseOutbox(models.Model):
     motive = fields.Char(readonly=True)
     state = fields.Selection(
         [("pending", "Pendiente"), ("processing", "Procesando"), ("retry", "Reintentando"),
-         ("succeeded", "Enviado"), ("blocked", "Requiere atencion")],
+         ("succeeded", "Enviado"), ("blocked", "Requiere atención")],
         required=True,
         default="pending",
         readonly=True,

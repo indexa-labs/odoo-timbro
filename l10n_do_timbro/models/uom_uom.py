@@ -8,11 +8,11 @@ class UomUom(models.Model):
     _inherit = "uom.uom"
 
     timbro_dgii_unit_code = fields.Char(
-        string="Codigo de unidad DGII",
+        string="Código de unidad DGII",
         size=2,
         copy=False,
         index=True,
-        help="Codigo de UnidadMedida usado para emitir y contabilizar e-CF con Timbro",
+        help="Código de UnidadMedida usado para emitir y contabilizar e-CF con Timbro",
     )
 
     _timbro_dgii_unit_code_format = models.Constraint(

@@ -49,7 +49,7 @@
                             invisible="hydration_state != 'ready' or reception_state != 'received' or vendor_bill_id"/>
                     <button name="action_create_vendor_bill" type="object" string="Abrir factura de proveedor"
                             invisible="not vendor_bill_id"/>
-                    <button name="action_retry_hydration" type="object" string="Reintentar importacion"
+                    <button name="action_retry_hydration" type="object" string="Reintentar importación"
                             invisible="hydration_state != 'action_required' or not hydration_resume_state"/>
                     <field name="hydration_state" widget="statusbar"
                            statusbar_visible="metadata_pending,artifact_pending,processing,ready,action_required"/>
@@ -80,7 +80,7 @@
                             <field name="vendor_bill_id" readonly="1"/>
                         </group>
                     </group>
-                    <group string="Decision comercial">
+                    <group string="Decisión comercial">
                         <field name="response_status"/>
                         <field name="response_submission_state"/>
                         <field name="response_delivery_state"/>
@@ -91,7 +91,7 @@
                         <field name="response_outbox_id" groups="base.group_no_one"/>
                     </group>
                     <notebook>
-                        <page string="Lineas">
+                        <page string="Líneas">
                             <field name="line_ids" readonly="vendor_bill_id">
                                 <list editable="bottom" create="0" delete="0"
                                       decoration-danger="mapping_state == 'needs_mapping' and include_in_bill">
@@ -137,7 +137,7 @@
                                 <field name="dop_legal_tip_amount_text" invisible="not is_foreign_currency"/>
                             </group>
                         </page>
-                        <page string="Recuperacion"
+                        <page string="Recuperación"
                               invisible="not last_error_message and not response_delivery_error">
                             <group>
                                 <field name="last_error_code"/>
@@ -146,7 +146,7 @@
                                 <field name="response_delivery_error"/>
                             </group>
                         </page>
-                        <page string="Identidad tecnica" groups="base.group_no_one">
+                        <page string="Identidad técnica" groups="base.group_no_one">
                             <group>
                                 <field name="fiscal_reception_id"/>
                                 <field name="source_connection_id"/>

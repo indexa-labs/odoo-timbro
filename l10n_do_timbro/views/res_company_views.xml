@@ -6,7 +6,7 @@
         <field name="inherit_id" ref="account.view_company_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='country_id']" position="after">
-                <group string="Facturacion electronica con Timbro">
+                <group string="Facturación electrónica con Timbro">
                     <field name="timbro_origin"/>
                     <field name="timbro_environment"/>
                     <field name="timbro_source_connection_id"/>

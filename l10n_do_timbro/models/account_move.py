@@ -644,7 +644,7 @@ class AccountMoveLine(models.Model):
 
     timbro_received_document_line_id = fields.Many2one(
         "l10n_do_timbro.received_document_line",
-        string="Linea de comprobante recibido de Timbro",
+        string="Línea de comprobante recibido de Timbro",
         readonly=True,
         copy=False,
         check_company=True,

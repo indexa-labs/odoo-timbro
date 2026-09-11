@@ -6,24 +6,24 @@
         <field name="inherit_id" ref="account.res_config_settings_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//app[@name='account']" position="inside">
-                <block title="Facturacion electronica con Timbro" name="timbro_connector">
+                <block title="Facturación electrónica con Timbro" name="timbro_connector">
                     <setting string="Servicio de Timbro" help="Origen HTTPS exacto para conectar y emitir comprobantes">
                         <field name="timbro_origin" placeholder="https://api.timbro.dev"/>
                         <field name="timbro_environment" widget="radio"/>
                     </setting>
-                    <setting string="Conexion" help="Autorice esta empresa de Odoo en Timbro; el proceso funciona con acceso saliente a Internet">
+                    <setting string="Conexión" help="Autorice esta empresa de Odoo en Timbro; el proceso funciona con acceso saliente a Internet">
                         <button name="action_timbro_connect" type="object" string="Conectar Timbro"
                                 class="btn-primary" invisible="timbro_connection_state == 'connected'"/>
                         <button name="action_timbro_connection_attempts" type="object" string="Ver solicitudes"
                                 class="btn-link"/>
                         <field name="timbro_connection_state" readonly="1"/>
                         <field name="timbro_source_connection_id" readonly="1"/>
-                        <div class="text-muted">La credencial queda restringida a los parametros del sistema y el conector no la devuelve en sus pantallas</div>
+                        <div class="text-muted">La credencial queda restringida a los parámetros del sistema y el conector no la devuelve en sus pantallas</div>
                     </setting>
                     <setting string="Credencial administrada externamente" help="Nombre opcional de una variable de entorno con la credencial; si falta, Timbro se bloquea">
                         <field name="timbro_credential_parameter" groups="base.group_system"/>
                     </setting>
-                    <setting string="Numeracion fiscal" help="Timbro administra la secuencia por defecto; la asignacion externa exige un rango e-NCF exclusivo y verificado">
+                    <setting string="Numeración fiscal" help="Timbro administra la secuencia por defecto; la asignación externa exige un rango e-NCF exclusivo y verificado">
                         <field name="timbro_numbering_mode" widget="radio"/>
                         <div class="mt8">
                             <button name="action_timbro_manage_numbering" type="object"

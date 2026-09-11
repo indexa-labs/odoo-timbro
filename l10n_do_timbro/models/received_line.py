@@ -45,11 +45,11 @@ class TimbroReceivedDocumentLine(models.Model):
     discount_dop_text = fields.Char(readonly=True)
     surcharge_dop_text = fields.Char(readonly=True)
     amount_dop_text = fields.Char(readonly=True)
-    additional_tax_codes = fields.Char(string="Codigos de impuestos adicionales", readonly=True)
+    additional_tax_codes = fields.Char(string="Códigos de impuestos adicionales", readonly=True)
     vendor_bill_line_ids = fields.One2many(
         "account.move.line",
         "timbro_received_document_line_id",
-        string="Lineas de factura de proveedor",
+        string="Líneas de factura de proveedor",
         readonly=True,
     )
     itbis_withheld_text = fields.Char(readonly=True)

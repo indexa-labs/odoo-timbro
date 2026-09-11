@@ -28,8 +28,8 @@ SECRET_KINDS = ("polling_secret", "code_verifier", "pending_credential")
 USER_CODE_PATTERN = re.compile(r"^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 _logger = logging.getLogger(__name__)
 STATE_SELECTION = [
-    ("queued_create", "Preparando conexion"),
-    ("pending_approval", "Esperando autorizacion"),
+    ("queued_create", "Preparando conexión"),
+    ("pending_approval", "Esperando autorización"),
     ("approved", "Autorizada"),
     ("credential_received", "Confirmando credencial"),
     ("cancel_requested", "Cancelando"),
@@ -37,7 +37,7 @@ STATE_SELECTION = [
     ("expired", "Vencida"),
     ("cancelled", "Cancelada"),
     ("rejected", "Rechazada"),
-    ("action_required", "Requiere atencion"),
+    ("action_required", "Requiere atención"),
 ]
 
 
@@ -89,7 +89,7 @@ class TimbroConnectionAttempt(models.Model):
     company_tax_id = fields.Char(required=True, readonly=True, copy=False)
     software_version = fields.Char(required=True, readonly=True, copy=False)
     environment = fields.Selection(
-        [("sandbox", "Pruebas"), ("certification", "Certificacion"), ("production", "Produccion")],
+        [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
         required=True,
         readonly=True,
         copy=False,
