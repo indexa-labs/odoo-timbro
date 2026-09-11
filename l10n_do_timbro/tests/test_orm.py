@@ -265,11 +265,8 @@ class OdooIntegrationTests(TransactionCase):
             self.company.unlink()
         self.assertTrue(attempt.exists())
 
-    def test_source_credential_reads_only_the_named_environment_variable(self):
+    def test_source_credential_reads_the_named_environment_variable(self):
         self.company.write({"timbro_credential_parameter": "TIMBRO_MISSING_CREDENTIAL"})
-        parameters = self.env["ir.config_parameter"].sudo()
-        key = f"l10n_do_timbro.company.{self.company.id}.source_credential"
-        parameters.set_param(key, "legacy-db-credential")
         self.assertFalse(self.company._timbro_source_credential())
         with patch.dict(os.environ, {"TIMBRO_MISSING_CREDENTIAL": "environment-credential"}):
             self.assertEqual(self.company._timbro_source_credential(), "environment-credential")
@@ -291,7 +288,7 @@ class OdooIntegrationTests(TransactionCase):
             "timbro_origin": "https://api.timbro.dev",
             "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
         })
-        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": "legacy-db-credential"}):
+        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": "database-credential-that-is-not-used"}):
             with self.assertRaisesRegex(ValidationError, "invalid"):
                 self.env["l10n_do_timbro.connection_attempt"]._start_for_company(
                     self.company, process=False

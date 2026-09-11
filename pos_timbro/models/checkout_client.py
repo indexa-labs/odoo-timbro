@@ -24,12 +24,6 @@ except ImportError:  # dependency-free transport tests
     )
 
 
-# The Payments and fiscal services are independently versioned public APIs.
-# Never reuse the fiscal Source version here: a connector can upgrade either
-# contract without silently changing the other wire surface.
-TIMBRO_PAYMENTS_CONTRACT_VERSION = "2026-09-07"
-
-
 class TimbroPaymentsClient:
     """A narrow merchant client; payer and provider secrets never cross this boundary."""
 
@@ -62,7 +56,6 @@ class TimbroPaymentsClient:
             "Accept": "application/json",
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.secret_key}",
-            "Timbro-Version": TIMBRO_PAYMENTS_CONTRACT_VERSION,
         }
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key

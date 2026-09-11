@@ -1,9 +1,7 @@
--- Timbro Checkout copied-database neutralization for Odoo Community 19.
--- Run after l10n_do_timbro/data/neutralize.sql when pos_timbro is installed.
+-- Neutralize Checkout authority and active work in a copied Odoo Community 19
+-- database after l10n_do_timbro/data/neutralize.sql.
 
--- Checkout collection authority is environment-backed. A copied database
--- must not reuse the source API origin, merchant account, or secret variable
--- name even when the destination host exposes the same environment.
+-- Clear Checkout collection authority before exposing the copied database.
 UPDATE pos_config
    SET checkout_enabled = FALSE,
        checkout_api_origin = NULL,
@@ -14,8 +12,7 @@ UPDATE pos_config
     OR checkout_merchant_account_id IS NOT NULL
     OR checkout_api_credential_env IS NOT NULL;
 
--- Keep captured allocations and audit projections, but prevent every
--- incomplete collection from resuming or unlocking without source evidence.
+-- Keep captured allocations and audit projections, but fence incomplete work.
 UPDATE pos_timbro_checkout_attempt
    SET state = 'blocked',
        lease_until = NULL,
@@ -25,8 +22,7 @@ UPDATE pos_timbro_checkout_attempt
        action = 'Reconnect Checkout and reconcile this payment from the source installation.'
  WHERE state IN ('reserved', 'creating', 'collecting', 'reconciling', 'releasing', 'failed');
 
--- Fiscal-reference callbacks retain their accepted identity for audit but a
--- copied database must never send the callback to the source Checkout tenant.
+-- Retain accepted fiscal identity while preventing callbacks to the source.
 UPDATE pos_timbro_fiscal_reference_outbox
    SET state = 'blocked',
        next_attempt_at = NULL,
@@ -37,8 +33,7 @@ UPDATE pos_timbro_fiscal_reference_outbox
        completed_at = NULL
  WHERE state IN ('pending', 'retry', 'processing');
 
--- Refund rows keep payment and fiscal evidence, while every nonterminal row is
--- fenced from provider or fiscal callbacks in the copied installation.
+-- Retain payment and fiscal evidence while fencing nonterminal refund work.
 UPDATE pos_timbro_checkout_refund
    SET state = 'blocked',
        lease_until = NULL,

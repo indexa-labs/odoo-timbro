@@ -16,7 +16,6 @@ except ImportError:  # direct import for the dependency-free transport tests
     from retry import is_retryable_http
 
 
-TIMBRO_CONTRACT_VERSION = "2026-09-08"
 MAX_HTTP_RESPONSE_BYTES = 10 * 1024 * 1024
 MAX_ERROR_RESPONSE_BYTES = 1024 * 1024
 
@@ -159,7 +158,6 @@ class TimbroClient:
             "Accept": "application/json",
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.credential}",
-            "Timbro-Version": TIMBRO_CONTRACT_VERSION,
         }
         headers.update(extra_headers or {})
         response = self.transport.request(method, f"{self.origin}{path}", headers, payload)
@@ -253,7 +251,6 @@ class TimbroClient:
             {
                 "Accept": "application/xml",
                 "Authorization": f"Bearer {self.credential}",
-                "Timbro-Version": TIMBRO_CONTRACT_VERSION,
             },
             None,
         )
@@ -333,7 +330,6 @@ class TimbroClient:
             {
                 "Accept": "application/pdf, application/xml, application/octet-stream",
                 "Authorization": f"Bearer {self.credential}",
-                "Timbro-Version": TIMBRO_CONTRACT_VERSION,
             },
             None,
         )
@@ -429,7 +425,6 @@ class TimbroDirectConnectionClient:
         request_headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "Timbro-Version": TIMBRO_CONTRACT_VERSION,
         }
         request_headers.update(headers or {})
         response = self.transport.request(

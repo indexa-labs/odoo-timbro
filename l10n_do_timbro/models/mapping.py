@@ -108,7 +108,7 @@ def _tax_id(value, field: str) -> str:
 
 def _buyer(snapshot: dict, *, required: bool = False) -> dict:
     buyer = snapshot.get("buyer") or {}
-    kind = buyer.get("identity_kind") or snapshot.get("buyer_identity_kind")
+    kind = buyer.get("identity_kind")
     if kind == "anonymous":
         if required:
             raise MappingError(
@@ -117,19 +117,19 @@ def _buyer(snapshot: dict, *, required: bool = False) -> dict:
                 "Select a domestic or foreign buyer and retry.",
             )
         return {"identity_kind": "anonymous"}
-    if kind is None and not required and not (buyer.get("tax_id") or snapshot.get("buyer_tax_id")):
+    if kind is None and not required and not buyer.get("tax_id"):
         return {"identity_kind": "anonymous"}
     if kind == "foreign":
         return {
             "identity_kind": "foreign",
-            "foreign_identifier": _text(buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier"), "buyer foreign identifier", 20),
-            "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "buyer legal name", 150),
+            "foreign_identifier": _text(buyer.get("foreign_identifier"), "buyer foreign identifier", 20),
+            "legal_name": _text(buyer.get("legal_name"), "buyer legal name", 150),
         }
     if kind not in {None, "domestic"}:
         raise MappingError("buyer_identity_invalid", "The buyer identity kind is unsupported", "Choose anonymous, domestic, or foreign buyer identity.")
-    result = {"identity_kind": "domestic", "buyer": {"tax_id": _tax_id(buyer.get("tax_id") or snapshot.get("buyer_tax_id"), "buyer tax ID"), "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "buyer legal name", 150)}}
+    result = {"identity_kind": "domestic", "buyer": {"tax_id": _tax_id(buyer.get("tax_id"), "buyer tax ID"), "legal_name": _text(buyer.get("legal_name"), "buyer legal name", 150)}}
     for key, maximum in (("contact_name", 80), ("email", 80), ("address", 100), ("municipality_code", 6), ("province_code", 6), ("purchase_order_number", 20), ("internal_code", 20)):
-        value = buyer.get(key) or snapshot.get(f"buyer_{key}")
+        value = buyer.get(key)
         if value not in (None, False) and str(value).strip():
             result["buyer"][key] = _text(value, f"buyer {key}", maximum)
     return result
@@ -141,7 +141,7 @@ def _simple_buyer(snapshot: dict, *, required: bool = False) -> dict:
 
 
 def _currency(snapshot: dict) -> tuple[str, dict | None]:
-    code = str(snapshot.get("currency") or snapshot.get("currency_code") or "DOP").upper()
+    code = str(snapshot.get("currency") or "DOP").upper()
     if code == "DOP":
         return "DOP", None
     if code not in FOREIGN_CURRENCIES:
@@ -158,20 +158,20 @@ def _measurement_unit(value) -> str:
 
 
 def _line(line: dict, *, document_type: str, adjustment: bool = False) -> dict:
-    identifier = _text(line.get("source_line_id") or line.get("id"), "source line ID", 128)
-    description = _text(line.get("description") or line.get("name"), "line description", 80)
+    identifier = _text(line.get("source_line_id"), "source line ID", 128)
+    description = _text(line.get("description"), "line description", 80)
     treatment = str(line.get("tax_treatment") or "")
     if treatment not in TAX_TREATMENTS:
         raise MappingError("tax_treatment_missing", f"No explicit tax treatment is configured for line {identifier}", "Set the Timbro tax treatment on every line and retry.")
-    item_kind = str(line.get("item_kind") or ("service" if line.get("is_service") else "good"))
+    item_kind = str(line.get("item_kind") or "good")
     if item_kind not in {"good", "service"}:
         raise MappingError("item_kind_invalid", f"Line {identifier} has an invalid good/service indicator", "Choose good or service for every line and retry.")
     result = {
         "source_line_id": identifier,
         "name": description,
         "quantity": _positive_decimal(line.get("quantity"), 2, f"quantity for line {identifier}"),
-        "measurement_unit": _measurement_unit(line.get("measurement_unit") or line.get("uom") or "unit"),
-        "unit_price": _decimal(line.get("gross_unit_price", line.get("unit_price")), 4, f"unit price for line {identifier}", absolute=adjustment),
+        "measurement_unit": _measurement_unit(line.get("measurement_unit") or "unit"),
+        "unit_price": _decimal(line.get("gross_unit_price"), 4, f"unit price for line {identifier}", absolute=adjustment),
         "billing_indicator": {"itbis_18": "1", "itbis_16": "2", "zero_rated": "3", "exempt": "4", "non_billable": "0"}[treatment],
         "goods_or_service_indicator": "2" if item_kind == "service" else "1",
     }
@@ -179,7 +179,7 @@ def _line(line: dict, *, document_type: str, adjustment: bool = False) -> dict:
         raise MappingError("item_kind_invalid", f"Line {identifier} has an invalid good/service indicator", "Choose good or service for every line.")
     if document_type == "41" and result["billing_indicator"] == "0":
         raise MappingError("purchase_line_non_billable", "E41 does not admit non-billable lines", "Use a billable or exempt purchase line and retry.")
-    additional = line.get("additional_taxes") or line.get("additional_tax_codes")
+    additional = line.get("additional_tax_codes")
     if line.get("additional_tax"):
         additional = list(additional or []) + [line["additional_tax"]]
     if additional:
@@ -196,17 +196,8 @@ def _line(line: dict, *, document_type: str, adjustment: bool = False) -> dict:
     return result
 
 
-def _totals(snapshot: dict, *, adjustment: bool = False) -> dict:
-    return {
-        "net": _decimal(snapshot.get("amount_untaxed", snapshot.get("net")), 2, "untaxed total", absolute=adjustment),
-        "tax": _decimal(snapshot.get("amount_tax", snapshot.get("tax")), 2, "tax total", absolute=adjustment),
-        "total": _decimal(snapshot.get("amount_total", snapshot.get("total")), 2, "total", absolute=adjustment),
-        "non_billable": _decimal(snapshot.get("amount_non_billable", snapshot.get("non_billable", "0.00")), 2, "non-billable total", absolute=adjustment),
-    }
-
-
 def _allocations(snapshot: dict) -> list[dict]:
-    allocations = snapshot.get("payment_allocations") or snapshot.get("checkout_allocations") or []
+    allocations = snapshot.get("payment_allocations") or []
     if not isinstance(allocations, list):
         raise MappingError(
             "payment_allocations_invalid",
@@ -215,7 +206,7 @@ def _allocations(snapshot: dict) -> list[dict]:
         )
     grouped: dict[str, Decimal] = {}
     for allocation in allocations:
-        method = PAYMENT_METHODS.get(str(allocation.get("method") or allocation.get("payment_method") or "").lower())
+        method = PAYMENT_METHODS.get(str(allocation.get("method") or "").lower())
         if method is None:
             raise MappingError("payment_method_invalid", "The payment method is not a DGII method 1 through 8", "Map the payment method to a DGII payment code and retry.")
         amount = _decimal(allocation.get("amount"), 2, "payment allocation amount")
@@ -234,7 +225,7 @@ def _allocations(snapshot: dict) -> list[dict]:
 def _payment_type(snapshot: dict, *, optional: bool = False) -> str | None:
     value = snapshot.get("payment_type")
     if value is None:
-        value = "2" if snapshot.get("payment_due") else (None if optional else "1")
+        value = None if optional else "1"
     value = str(value)
     if value not in {"1", "2", "3"}:
         raise MappingError("payment_type_invalid", "The payment type must be 1, 2, or 3", "Correct the payment terms and retry.")
@@ -295,14 +286,14 @@ def _purchase_snapshot(snapshot: dict) -> dict:
     result = {"currency": currency, **_shared(snapshot, allow_discounts=False)}
     supplier = snapshot.get("supplier") or {}
     result["supplier"] = {
-        "identity_number": _tax_id(supplier.get("identity_number") or snapshot.get("supplier_tax_id"), "supplier identity number"),
-        "legal_name": _text(supplier.get("legal_name") or snapshot.get("supplier_legal_name"), "supplier legal name", 150),
-        "contact_name": _text(supplier.get("contact_name") or snapshot.get("supplier_contact_name"), "supplier contact name", 80),
-        "email": _text(supplier.get("email") or snapshot.get("supplier_email"), "supplier email", 80),
-        "address": _text(supplier.get("address") or snapshot.get("supplier_address"), "supplier address", 100),
-        "municipality_code": _text(supplier.get("municipality_code") or snapshot.get("supplier_municipality_code"), "supplier municipality code", 6),
-        "province_code": _text(supplier.get("province_code") or snapshot.get("supplier_province_code"), "supplier province code", 6),
-        "internal_code": _text(supplier.get("internal_code") or snapshot.get("supplier_internal_code"), "supplier internal code", 20),
+        "identity_number": _tax_id(supplier.get("identity_number"), "supplier identity number"),
+        "legal_name": _text(supplier.get("legal_name"), "supplier legal name", 150),
+        "contact_name": _text(supplier.get("contact_name"), "supplier contact name", 80),
+        "email": _text(supplier.get("email"), "supplier email", 80),
+        "address": _text(supplier.get("address"), "supplier address", 100),
+        "municipality_code": _text(supplier.get("municipality_code"), "supplier municipality code", 6),
+        "province_code": _text(supplier.get("province_code"), "supplier province code", 6),
+        "internal_code": _text(supplier.get("internal_code"), "supplier internal code", 20),
     }
     result["payment_type"] = _payment_type(snapshot)
     allocations = _allocations(snapshot)
@@ -311,12 +302,9 @@ def _purchase_snapshot(snapshot: dict) -> dict:
     result["lines"] = []
     for line in snapshot.get("lines", []):
         projected = _line(line, document_type="41")
-        withholding = line.get("withholding") or {}
         withholding_result = {}
-        for key, target in (("itbis_amount", "itbis_amount"), ("itbis_withheld", "itbis_amount"), ("income_tax_amount", "income_tax_amount"), ("income_tax_withheld", "income_tax_amount")):
-            value = withholding.get(key) if isinstance(withholding, dict) else None
-            if value is None:
-                value = line.get(key)
+        for key, target in (("itbis_withheld", "itbis_amount"), ("income_tax_withheld", "income_tax_amount")):
+            value = line.get(key)
             if value is not None:
                 withholding_result[target] = _decimal(value, 2, f"{target} withholding")
         projected["withholding"] = withholding_result
@@ -346,15 +334,15 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         buyer = snapshot.get("buyer") or {}
         kind = buyer.get("identity_kind") or "domestic"
         if kind == "domestic":
-            result["buyer"] = {"identity_kind": "domestic", "tax_id": _tax_id(buyer.get("tax_id") or snapshot.get("buyer_tax_id"), "buyer tax ID"), "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "buyer legal name", 150)}
+            result["buyer"] = {"identity_kind": "domestic", "tax_id": _tax_id(buyer.get("tax_id"), "buyer tax ID"), "legal_name": _text(buyer.get("legal_name"), "buyer legal name", 150)}
         elif kind == "foreign_diplomat":
-            result["buyer"] = {"identity_kind": "foreign_diplomat", "foreign_identifier": _text(buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier"), "foreign diplomat identifier", 20), "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "foreign diplomat legal name", 150)}
+            result["buyer"] = {"identity_kind": "foreign_diplomat", "foreign_identifier": _text(buyer.get("foreign_identifier"), "foreign diplomat identifier", 20), "legal_name": _text(buyer.get("legal_name"), "foreign diplomat legal name", 150)}
         else:
             raise MappingError("special_regime_buyer_invalid", "E44 requires a domestic or foreign diplomat buyer", "Classify the E44 buyer and retry.")
         for line in result["lines"]:
             if line["billing_indicator"] != "4":
                 raise MappingError("special_regime_tax_invalid", "E44 lines must be exempt", "Use an exempt tax treatment for every E44 line.")
-        eligibility = snapshot.get("special_regime_basis") or snapshot.get("caller_declared_eligibility")
+        eligibility = snapshot.get("special_regime_basis")
         if (
             not isinstance(eligibility, dict)
             or eligibility.get("basis_kind") not in SPECIAL_REGIME_BASIS_KINDS
@@ -380,15 +368,10 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         buyer = snapshot.get("buyer") or {}
         result["export_customer"] = {
             "identity_kind": "foreign",
-            "foreign_identifier": _text(buyer.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier"), "export customer identifier", 20),
-            "legal_name": _text(buyer.get("legal_name") or snapshot.get("buyer_legal_name"), "export customer legal name", 150),
+            "foreign_identifier": _text(buyer.get("foreign_identifier"), "export customer identifier", 20),
+            "legal_name": _text(buyer.get("legal_name"), "export customer legal name", 150),
         }
         eligibility = snapshot.get("export_eligibility")
-        if eligibility is None:
-            eligibility = {
-                "exporter_kind": snapshot.get("exporter_kind"),
-                "authority_reference": snapshot.get("export_authority_reference"),
-            }
         if (
             not isinstance(eligibility, dict)
             or eligibility.get("exporter_kind") not in {"national_exporter", "free_zone_business"}
@@ -416,16 +399,29 @@ def _foreign_payment_snapshot(snapshot: dict) -> dict:
         result["payment_allocations"] = allocations
     payee = snapshot.get("foreign_payee") or {}
     result["foreign_payee"] = {
-        "foreign_identifier": _text(payee.get("foreign_identifier") or snapshot.get("buyer_foreign_identifier"), "foreign payee identifier", 20),
-        "legal_name": _text(payee.get("legal_name") or snapshot.get("buyer_legal_name"), "foreign payee legal name", 150),
+        "foreign_identifier": _text(payee.get("foreign_identifier"), "foreign payee identifier", 20),
+        "legal_name": _text(payee.get("legal_name"), "foreign payee legal name", 150),
     }
-    result["withholding_basis"] = snapshot.get("withholding_basis") or {"basis_kind": "dominican_source_income", "authority_reference": _text(snapshot.get("withholding_authority_reference"), "withholding authority reference", 200)}
+    withholding_basis = snapshot.get("withholding_basis")
+    if (
+        not isinstance(withholding_basis, dict)
+        or withholding_basis.get("basis_kind") != "dominican_source_income"
+        or not isinstance(withholding_basis.get("authority_reference"), str)
+        or not withholding_basis["authority_reference"].strip()
+    ):
+        raise MappingError(
+            "withholding_basis_invalid",
+            "E47 requires an explicit withholding basis and authority reference",
+            "Set the withholding basis and authority reference before retrying.",
+        )
+    result["withholding_basis"] = dict(withholding_basis)
+    result["withholding_basis"]["authority_reference"] = withholding_basis["authority_reference"].strip()
     result["lines"] = []
     for line in snapshot.get("lines", []):
         projected = _line(line, document_type="47")
         if projected["billing_indicator"] != "4":
             raise MappingError("foreign_payment_tax_invalid", "E47 lines must be exempt", "Use an exempt tax treatment for every E47 line.")
-        projected["income_tax_withheld"] = _decimal(line.get("income_tax_withheld", line.get("income_tax_amount", "0.00")), 2, "income-tax withholding")
+        projected["income_tax_withheld"] = _decimal(line.get("income_tax_withheld", "0.00"), 2, "income-tax withholding")
         result["lines"].append(projected)
     if not result["lines"]:
         raise MappingError("empty_invoice", "An E47 document needs at least one line", "Add a line and retry.")
@@ -438,8 +434,8 @@ def _action(snapshot: dict, document_type: str) -> dict:
     affected = snapshot.get("affected_operation_id")
     if not affected or not UUID_RE.fullmatch(str(affected)):
         raise MappingError("affected_operation_missing", "An adjustment requires the original accepted Timbro operation", "Link this note to the accepted original operation and retry.")
-    original_id = snapshot.get("original_source_id") or snapshot.get("affected_source_id")
-    original_version = snapshot.get("original_source_version") or snapshot.get("affected_source_version")
+    original_id = snapshot.get("original_source_id")
+    original_version = snapshot.get("original_source_version")
     if not original_id or original_version is None:
         raise MappingError("original_source_missing", "An adjustment requires the original Source id and version", "Retain the original Source identity on the adjustment and retry.")
     correction = str(snapshot.get("adjustment_correction") or ("cancel" if document_type == "34" else "correct_amounts"))

@@ -395,7 +395,10 @@ class AccountMove(models.Model):
                 "internal_code": str(self.partner_id.id),
             },
             "foreign_payee": {"foreign_identifier": self.partner_id.vat, "legal_name": self.partner_id.name},
-            "withholding_authority_reference": self.timbro_withholding_authority_reference,
+            "withholding_basis": {
+                "basis_kind": "dominican_source_income",
+                "authority_reference": self.timbro_withholding_authority_reference,
+            },
         }
 
     def _timbro_affected_family_move(self, move):
@@ -553,10 +556,10 @@ class AccountMove(models.Model):
             "signed_at": fields.Datetime.now(),
             "income_type": self.company_id.timbro_default_income_type,
             "payment_type": self.timbro_payment_type or ("2" if self.invoice_payment_term_id else "1"),
-            "special_regime_basis_kind": self.timbro_special_regime_basis_kind,
-            "special_regime_authority_reference": self.timbro_special_regime_authority_reference,
-            "exporter_kind": self.timbro_exporter_kind,
-            "export_authority_reference": self.timbro_export_authority_reference,
+            "withholding_basis": {
+                "basis_kind": "dominican_source_income",
+                "authority_reference": self.timbro_withholding_authority_reference,
+            },
             "issuer": {
                 "tax_id": self.company_id.vat,
                 "legal_name": self.company_id.name,
@@ -569,6 +572,10 @@ class AccountMove(models.Model):
                 "website": self.company_id.website,
                 "seller_code": self.company_id.timbro_seller_code,
                 "sales_zone": self.company_id.timbro_sales_zone,
+            },
+            "export_eligibility": {
+                "exporter_kind": self.timbro_exporter_kind,
+                "authority_reference": self.timbro_export_authority_reference,
             },
             "lines": lines,
         }
