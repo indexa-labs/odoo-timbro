@@ -16,7 +16,7 @@ except ImportError:  # direct import for the dependency-free transport tests
     from retry import is_retryable_http
 
 
-TIMBRO_CONTRACT_VERSION = "2026-09-04"
+TIMBRO_CONTRACT_VERSION = "2026-09-08"
 MAX_HTTP_RESPONSE_BYTES = 10 * 1024 * 1024
 MAX_ERROR_RESPONSE_BYTES = 1024 * 1024
 
