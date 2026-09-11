@@ -1,6 +1,7 @@
 """Community Odoo 19 POS and invoice handoff coverage."""
 
 from copy import deepcopy
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
@@ -309,6 +310,102 @@ class PosTimbroTests(CommonPosTest):
         order, _line = self._draft_checkout_order()
         with self.assertRaisesRegex(UserError, "Reserve esta cuenta"):
             order.action_timbro_checkout_process()
+
+    def _fiscal_reference_row(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        move = self.env["account.move"].create({
+            "move_type": "out_invoice",
+            "company_id": self.company.id,
+            "currency_id": self.dop.id,
+            "journal_id": self.sale_journal.id,
+            "partner_id": self.anonymous.id,
+            "l10n_latam_document_type_id": self.env.ref("l10n_do_timbro.l10n_do_document_type_e32").id,
+        })
+        from ..models.fiscal_reference_contract import build_fiscal_reference_request, canonical_sale_sha256
+
+        accepted_at = "2026-09-11T15:30:00Z"
+        operation_id = f"operation-{move.id}"
+        e_ncf = f"E3200000{move.id:04d}"
+        request = build_fiscal_reference_request(
+            revision=1,
+            operation_id=operation_id,
+            e_ncf=e_ncf,
+            accepted_at=accepted_at,
+        )
+        row = self.env["pos_timbro.fiscal_reference_outbox"].sudo().with_context(
+            pos_timbro_internal_callback=True,
+        ).create({
+            "company_id": self.company.id,
+            "config_id": self.config.id,
+            "move_id": move.id,
+            "attempt_id": attempt.id,
+            "payment_id": "payment_test_1",
+            "source_id": attempt.source_id,
+            "source_version": attempt.source_version,
+            "sale_json": attempt.sale_json,
+            "sale_hash": canonical_sale_sha256(attempt.sale_json),
+            "currency": self.dop.name,
+            "amount_minor_units": int(attempt.amount * 100),
+            "fiscal_document_revision": 1,
+            "timbro_operation_id": operation_id,
+            "e_ncf": e_ncf,
+            "accepted_at": accepted_at,
+            "request_json": request,
+            "idempotency_key": f"callback-{move.id}",
+            "state": "processing",
+            "lease_token": f"lease-{move.id}",
+        })
+        return row, {
+            "object": "payment",
+            "id": "payment_test_1",
+            "status": "succeeded",
+            "source": {"id": attempt.source_id, "version": attempt.source_version},
+            "sale": attempt.sale_json,
+            "amount": {"currency": self.dop.name, "minorUnits": int(attempt.amount * 100)},
+            "fiscalDocument": {
+                "status": "accepted",
+                "externalReference": {
+                    "provider": "timbro",
+                    "fiscalDocumentId": operation_id,
+                    "eNcf": e_ncf,
+                    "acceptedAt": accepted_at,
+                },
+            },
+        }
+
+    def test_fiscal_reference_delivery_is_leased_and_identity_checked(self):
+        row, response = self._fiscal_reference_row()
+
+        class FakeClient:
+            def __init__(self):
+                self.calls = []
+
+            def attach_fiscal_document(self, payment_id, request, idempotency_key):
+                self.calls.append((payment_id, request, idempotency_key))
+                return response
+
+        client = FakeClient()
+        with patch.object(type(row), "_client", autospec=True, return_value=client):
+            row._process_claimed()
+        row.invalidate_recordset()
+        self.assertEqual(row.state, "succeeded")
+        self.assertEqual(len(client.calls), 1)
+        self.assertEqual(client.calls[0][1]["timbroFiscalDocumentId"], row.timbro_operation_id)
+
+    def test_fiscal_reference_identity_mismatch_is_blocked_and_retry_safe(self):
+        row, response = self._fiscal_reference_row()
+        response["amount"]["minorUnits"] += 1
+
+        class FakeClient:
+            def attach_fiscal_document(self, payment_id, request, idempotency_key):
+                return response
+
+        with patch.object(type(row), "_client", autospec=True, return_value=FakeClient()):
+            row._process_claimed()
+        row.invalidate_recordset()
+        self.assertEqual(row.state, "blocked")
+        self.assertEqual(row.last_error_code, "checkout_payment_amount_conflict")
 
     def test_checkout_configuration_requires_enabled_method_and_tip_product(self):
         method = self.bank_payment_method.copy(default={

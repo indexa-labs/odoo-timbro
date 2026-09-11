@@ -24,3 +24,15 @@ UPDATE pos_timbro_checkout_attempt
        last_error_message = 'Checkout work was blocked while neutralizing a copied database.',
        action = 'Reconnect Checkout and reconcile this payment from the source installation.'
  WHERE state IN ('reserved', 'creating', 'collecting', 'reconciling', 'releasing', 'failed');
+
+-- Fiscal-reference callbacks retain their accepted identity for audit but a
+-- copied database must never send the callback to the source Checkout tenant.
+UPDATE pos_timbro_fiscal_reference_outbox
+   SET state = 'blocked',
+       next_attempt_at = NULL,
+       lease_until = NULL,
+       lease_token = NULL,
+       last_error_code = 'database_neutralized',
+       last_error_message = 'Checkout fiscal-reference delivery was blocked while neutralizing a copied database.',
+       completed_at = NULL
+ WHERE state IN ('pending', 'retry', 'processing');

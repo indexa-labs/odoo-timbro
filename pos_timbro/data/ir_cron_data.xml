@@ -9,4 +9,13 @@
         <field name="interval_type">minutes</field>
         <field name="active">True</field>
     </record>
+    <record id="ir_cron_timbro_checkout_fiscal_reference" model="ir.cron">
+        <field name="name">Timbro Checkout: entregar referencia fiscal</field>
+        <field name="model_id" ref="model_pos_timbro_fiscal_reference_outbox"/>
+        <field name="state">code</field>
+        <field name="code">model.cron_drain(20)</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
 </odoo>
