@@ -10,7 +10,6 @@ from urllib.parse import quote, urlencode
 
 try:
     from odoo.addons.l10n_do_timbro.models.client import (
-        TIMBRO_CONTRACT_VERSION,
         TimbroHttpError,
         UrllibTransport,
         _problem_error,
@@ -18,12 +17,17 @@ try:
     )
 except ImportError:  # dependency-free transport tests
     from client import (  # type: ignore[no-redef]
-        TIMBRO_CONTRACT_VERSION,
         TimbroHttpError,
         UrllibTransport,
         _problem_error,
         _validated_origin,
     )
+
+
+# The Payments and fiscal services are independently versioned public APIs.
+# Never reuse the fiscal Source version here: a connector can upgrade either
+# contract without silently changing the other wire surface.
+TIMBRO_PAYMENTS_CONTRACT_VERSION = "2026-09-07"
 
 
 class TimbroPaymentsClient:
@@ -58,7 +62,7 @@ class TimbroPaymentsClient:
             "Accept": "application/json",
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.secret_key}",
-            "Timbro-Version": TIMBRO_CONTRACT_VERSION,
+            "Timbro-Version": TIMBRO_PAYMENTS_CONTRACT_VERSION,
         }
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key

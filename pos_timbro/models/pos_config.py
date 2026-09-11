@@ -39,38 +39,45 @@ class PosConfig(models.Model):
     checkout_enabled = fields.Boolean(
         string="Usar Checkout Timbro",
         help="Reserva y reconcilia el cobro de esta orden POS en el Checkout de Timbro.",
+        copy=False,
     )
-    checkout_origin = fields.Char(
-        string="Origen Checkout",
-        help="Origen HTTPS del Checkout de Timbro. No incluya rutas ni credenciales.",
+    checkout_api_origin = fields.Char(
+        string="Origen de la API de pagos",
+        help="Origen HTTPS de la API de Timbro, por ejemplo https://api.timbro.dev. No incluya rutas ni credenciales.",
+        copy=False,
     )
     checkout_merchant_account_id = fields.Char(
         string="Cuenta mercantil Checkout",
         help="Identificador público de la cuenta mercantil en Checkout.",
+        copy=False,
     )
-    checkout_credential_env = fields.Char(
-        string="Variable de credencial Checkout",
+    checkout_api_credential_env = fields.Char(
+        string="Variable de credencial de pagos",
         help="Nombre de la variable de entorno del servidor que contiene la credencial mercantil.",
+        copy=False,
     )
     checkout_environment = fields.Selection(
         [("test", "Pruebas"), ("live", "Producción")],
         string="Entorno Checkout",
         default="test",
         required=True,
+        copy=False,
     )
     checkout_payment_method_id = fields.Many2one(
         "pos.payment.method",
         string="Método de pago Checkout",
         domain="[('company_id', '=', company_id)]",
         help="Método bancario único usado para las asignaciones capturadas por Checkout.",
+        copy=False,
     )
-    checkout_allow_splits = fields.Boolean(string="Permitir pagos divididos", default=True)
-    checkout_allow_tips = fields.Boolean(string="Permitir propina voluntaria", default=True)
+    checkout_allow_splits = fields.Boolean(string="Permitir pagos divididos", default=True, copy=False)
+    checkout_allow_tips = fields.Boolean(string="Permitir propina voluntaria", default=False, copy=False)
     checkout_tip_product_id = fields.Many2one(
         "product.product",
         string="Producto de propina voluntaria",
         domain="[('sale_ok', '=', True), ('company_id', 'in', [False, company_id])]",
         help="Producto contable para la propina voluntaria; queda fuera del contenido fiscal declarado.",
+        copy=False,
     )
     checkout_readiness = fields.Selection(
         [("not_configured", "No configurado"), ("ready", "Listo"), ("blocked", "Requiere acción")],
@@ -92,40 +99,51 @@ class PosConfig(models.Model):
                 raise ValidationError(_("El consumidor final anónimo no puede tener RNC ni otro identificador fiscal."))
 
     @api.depends(
-        "checkout_enabled", "checkout_origin", "checkout_merchant_account_id",
-        "checkout_credential_env", "checkout_payment_method_id", "checkout_tip_product_id",
+        "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
+        "checkout_api_credential_env", "checkout_payment_method_id",
+        "checkout_payment_method_id.type", "checkout_payment_method_id.timbro_checkout_dedicated",
+        "payment_method_ids", "checkout_allow_tips", "checkout_tip_product_id",
     )
     def _compute_checkout_readiness(self):
         for config in self:
             configured = all((
-                config.checkout_origin,
+                config.checkout_api_origin,
                 config.checkout_merchant_account_id,
-                config.checkout_credential_env,
+                config.checkout_api_credential_env,
                 config.checkout_payment_method_id,
+                config.checkout_payment_method_id in config.payment_method_ids,
+                config.checkout_payment_method_id.type == "bank",
+                config.checkout_payment_method_id.timbro_checkout_dedicated,
+                not config.checkout_allow_tips or config.checkout_tip_product_id,
             ))
             config.checkout_readiness = "ready" if config.checkout_enabled and configured else (
                 "blocked" if config.checkout_enabled else "not_configured"
             )
 
     @api.constrains(
-        "checkout_enabled", "checkout_origin", "checkout_merchant_account_id",
-        "checkout_credential_env", "checkout_payment_method_id", "checkout_tip_product_id", "company_id",
+        "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
+        "checkout_api_credential_env", "checkout_payment_method_id", "payment_method_ids",
+        "checkout_allow_tips", "checkout_tip_product_id", "company_id",
     )
     def _check_checkout_configuration(self):
         for config in self.filtered("checkout_enabled"):
             if config.company_id.country_id.code != "DO":
                 raise ValidationError(_("Checkout Timbro solo puede activarse para una empresa de República Dominicana."))
-            if not config.checkout_origin or not config.checkout_origin.startswith("https://"):
-                raise ValidationError(_("Configure un origen HTTPS de Checkout antes de activarlo."))
-            if not config.checkout_merchant_account_id or not config.checkout_credential_env:
+            if not config.checkout_api_origin or not config.checkout_api_origin.startswith("https://"):
+                raise ValidationError(_("Configure el origen HTTPS de la API de pagos antes de activar Checkout."))
+            if not config.checkout_merchant_account_id or not config.checkout_api_credential_env:
                 raise ValidationError(_("Configure la cuenta mercantil y la variable de credencial de Checkout."))
             if not config.checkout_payment_method_id:
                 raise ValidationError(_("Configure un método bancario dedicado para Checkout."))
             method = config.checkout_payment_method_id
+            if method not in config.payment_method_ids:
+                raise ValidationError(_("El método Checkout debe estar habilitado en esta configuración POS."))
             if method.company_id != config.company_id or method.type != "bank":
                 raise ValidationError(_("El método Checkout debe ser bancario y pertenecer a la empresa del POS."))
             if not method.timbro_checkout_dedicated:
                 raise ValidationError(_("Marque el método bancario como dedicado a Checkout antes de activarlo."))
+            if config.checkout_allow_tips and not config.checkout_tip_product_id:
+                raise ValidationError(_("Configure el producto contable de propina antes de permitir propina voluntaria."))
             if config.checkout_tip_product_id and config.checkout_tip_product_id.company_id not in (False, config.company_id):
                 raise ValidationError(_("El producto de propina debe pertenecer a la empresa del POS."))
 
@@ -133,8 +151,8 @@ class PosConfig(models.Model):
         self.ensure_one()
         if not self.checkout_enabled:
             raise ValidationError(_("Checkout Timbro no está activado para este POS."))
-        credential = os.environ.get(self.checkout_credential_env or "")
-        return TimbroPaymentsClient(self.checkout_origin, credential)
+        credential = os.environ.get(self.checkout_api_credential_env or "")
+        return TimbroPaymentsClient(self.checkout_api_origin, credential)
 
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)
@@ -154,7 +172,7 @@ class PosConfig(models.Model):
                 "timbro_enabled": config.timbro_enabled,
                 "timbro_anonymous_partner_id": config.timbro_anonymous_partner_id.id or False,
                 "timbro_default_document_code": config.timbro_default_document_code,
-                # No Checkout origin, account, or credential fields are loaded into the browser.
+                # No API origin, account, or credential fields are loaded into the browser.
                 "checkout_enabled": config.checkout_enabled,
                 "checkout_allow_splits": config.checkout_allow_splits,
                 "checkout_allow_tips": config.checkout_allow_tips,

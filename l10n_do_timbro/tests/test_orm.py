@@ -67,6 +67,19 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(self.env.ref("l10n_do_timbro.l10n_do_document_type_e32").code, "32")
         self.assertIn("company_ids", self.env.ref("l10n_do_timbro.rule_timbro_outbox_company").domain_force)
 
+    def test_explicit_foreign_identity_does_not_require_a_guessed_country(self):
+        partner = self.env["res.partner"].create({
+            "name": "Visitor Example",
+            "vat": "PASSPORT-42",
+            "timbro_fiscal_identity_kind": "foreign",
+        })
+        move = self._invoice(partner=partner)
+        self.assertEqual(move._timbro_buyer_snapshot(partner), {
+            "identity_kind": "foreign",
+            "foreign_identifier": "PASSPORT-42",
+            "legal_name": "Visitor Example",
+        })
+
     def test_outbound_connection_binds_company_and_confirms_in_durable_steps(self):
         self.company.write({
             "vat": "1-01-23456-7",

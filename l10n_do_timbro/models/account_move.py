@@ -313,7 +313,7 @@ class AccountMove(models.Model):
             buyer["email"] = partner.email
         if partner.contact_address or partner.street:
             buyer["address"] = partner.contact_address or partner.street
-        identity_kind = getattr(partner, "timbro_fiscal_identity_kind", "automatic")
+        identity_kind = partner.timbro_fiscal_identity_kind or "automatic"
         is_foreign = identity_kind == "foreign" or (
             identity_kind == "automatic" and partner.country_id and partner.country_id.code != "DO"
         )
@@ -660,13 +660,20 @@ class ResPartner(models.Model):
     _inherit = "res.partner"
 
     timbro_fiscal_identity_kind = fields.Selection(
-        [("automatic", "Automática"), ("domestic", "Doméstica"), ("foreign", "Extranjera")],
+        [
+            ("automatic", "Según el país"),
+            ("domestic", "Identidad dominicana"),
+            ("foreign", "Identidad extranjera"),
+        ],
         string="Identidad fiscal Timbro",
         default="automatic",
+        required=True,
         copy=False,
-        help="Controla la identidad fiscal del comprador. Automática usa el país; Extranjera conserva compradores de Checkout aunque no tengan país.",
+        help=(
+            "Permite conservar una identidad extranjera aunque Checkout no proporcione un país. "
+            "Según el país mantiene el comportamiento habitual de Odoo."
+        ),
     )
-
     timbro_e44_buyer_kind = fields.Selection(
         [("domestic", "Domestic taxpayer"), ("foreign_diplomat", "Foreign diplomat")],
         string="E44 buyer identity",

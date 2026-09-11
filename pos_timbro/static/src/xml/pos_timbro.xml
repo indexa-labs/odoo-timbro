@@ -2,7 +2,7 @@
 <templates id="template" xml:space="preserve">
     <t t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
         <xpath expr="//SelectPartnerButton" position="after">
-            <button t-if="pos.config.timbro_checkout_enabled and !props.showRemainingButtons"
+            <button t-if="pos.config.checkout_enabled and !props.showRemainingButtons"
                     class="btn btn-primary btn-lg border-0 text-truncate"
                     t-on-click="clickTimbroCheckout">
                 <i class="fa fa-qrcode me-1" aria-hidden="true"/>
@@ -17,7 +17,7 @@
             </button>
         </xpath>
         <xpath expr="//div[contains(@class, 'control-buttons-modal')]" position="inside">
-            <button t-if="this.pos.config.timbro_checkout_enabled"
+            <button t-if="this.pos.config.checkout_enabled"
                     t-att-class="buttonClass"
                     t-on-click="clickTimbroCheckout">
                 <i class="fa fa-qrcode me-1" aria-hidden="true"/>

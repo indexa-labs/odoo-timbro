@@ -99,6 +99,64 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(session.state, "opened")
         return session
 
+    def _enable_checkout(self):
+        checkout_method = self.bank_payment_method.copy(default={
+            "name": "Timbro Checkout",
+            "timbro_checkout_dedicated": True,
+        })
+        self.config.write({
+            "payment_method_ids": [(4, checkout_method.id)],
+            "checkout_enabled": True,
+            "checkout_api_origin": "https://api.timbro.example",
+            "checkout_merchant_account_id": "merchant_account_test",
+            "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
+            "checkout_environment": "test",
+            "checkout_payment_method_id": checkout_method.id,
+            "checkout_allow_tips": False,
+        })
+        return checkout_method
+
+    def _draft_checkout_order(self, *, taxes=None, discount=0, price_unit=100):
+        self._enable_checkout()
+        session = self._open_session()
+        taxes = taxes or self.tax
+        discounted_unit = price_unit * (1 - discount / 100)
+        computed = taxes.compute_all(
+            discounted_unit,
+            self.dop,
+            1,
+            product=self.product,
+            partner=self.anonymous,
+        )
+        order = self.env["pos.order"].create({
+            "name": "Checkout draft",
+            "session_id": session.id,
+            "company_id": self.company.id,
+            "pricelist_id": self.pricelist.id,
+            "partner_id": self.anonymous.id,
+            "fiscal_position_id": self.config.default_fiscal_position_id.id,
+            "uuid": "checkout-draft-001",
+            "timbro_document_code": "32",
+            "amount_paid": 0,
+            "amount_return": 0,
+            "amount_tax": 0,
+            "amount_total": 0,
+        })
+        line = self.env["pos.order.line"].create({
+            "name": "Checkout line",
+            "full_product_name": self.product.display_name,
+            "product_id": self.product.id,
+            "qty": 1,
+            "price_unit": price_unit,
+            "discount": discount,
+            "price_subtotal": computed["total_excluded"],
+            "price_subtotal_incl": computed["total_included"],
+            "order_id": order.id,
+            "tax_ids": [(6, 0, taxes.ids)],
+        })
+        order._compute_prices()
+        return order, line
+
     def _ui_order_data(self, uuid):
         price_unit = self.pricelist._get_product_price(self.product, 1)
         tax_values = self.tax.compute_all(price_unit, self.currency, 1)
@@ -188,3 +246,217 @@ class PosTimbroTests(CommonPosTest):
     def test_non_timbro_invoice_context_keeps_core_pdf_default(self):
         order = self.env["pos.order"].new({"config_id": self.pos_config_usd.id})
         self.assertNotEqual(order._get_invoice_post_context().get("generate_pdf"), False)
+
+    def test_checkout_snapshot_preserves_discount_product_and_opaque_source_version(self):
+        self.product.product_tmpl_id.write({
+            "public_description": "<p>Café dominicano de origen</p>",
+            "timbro_checkout_image_url": "https://cdn.example.test/products/cafe.png",
+        })
+        self.product.default_code = "CAFE-001"
+        order, line = self._draft_checkout_order(discount=10)
+
+        snapshot = order._timbro_checkout_snapshot("checkout-opaque-version")
+
+        self.assertEqual(snapshot["source"]["version"], "checkout-opaque-version")
+        self.assertIn("company:%s" % self.company.id, snapshot["source"]["id"])
+        self.assertIn(order.uuid, snapshot["source"]["id"])
+        self.assertNotIn(fields.Datetime.to_string(order.write_date), snapshot["source"]["version"])
+        self.assertEqual(snapshot["items"][0]["id"], "odoo-pos-line:%s" % line.uuid)
+        self.assertEqual(snapshot["items"][0]["unit_price"], "90.000000")
+        self.assertEqual(snapshot["items"][0]["product"]["sku"], "CAFE-001")
+        self.assertEqual(snapshot["items"][0]["product"]["description"], "Café dominicano de origen")
+        self.assertEqual(
+            snapshot["items"][0]["product"]["image_url"],
+            "https://cdn.example.test/products/cafe.png",
+        )
+        self.assertEqual(snapshot["totals"], {
+            "net": "90.00",
+            "tax": "16.20",
+            "legal_tip": "0.00",
+            "non_billable": "0.00",
+            "total": "106.20",
+        })
+
+    def test_checkout_reservation_rejects_an_existing_odoo_tender(self):
+        order, _line = self._draft_checkout_order()
+        self.env["pos.payment"].create({
+            "pos_order_id": order.id,
+            "amount": 10,
+            "payment_method_id": self.e2e_cash_payment_method.id,
+        })
+        with self.assertRaisesRegex(UserError, "ya tiene pagos"):
+            self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+
+    def test_checkout_process_requires_a_durable_reservation(self):
+        order, _line = self._draft_checkout_order()
+        with self.assertRaisesRegex(UserError, "Reserve esta cuenta"):
+            order.action_timbro_checkout_process()
+
+    def test_checkout_configuration_requires_enabled_method_and_tip_product(self):
+        method = self.bank_payment_method.copy(default={
+            "name": "Checkout fuera del POS",
+            "timbro_checkout_dedicated": True,
+        })
+        with (
+            self.assertRaisesRegex(ValidationError, "habilitado en esta configuración"),
+            self.env.cr.savepoint(),
+        ):
+            self.config.write({
+                "checkout_enabled": True,
+                "checkout_api_origin": "https://api.timbro.example",
+                "checkout_merchant_account_id": "merchant_account_test",
+                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
+                "checkout_payment_method_id": method.id,
+                "checkout_allow_tips": False,
+            })
+        self._enable_checkout()
+        with (
+            self.assertRaisesRegex(ValidationError, "producto contable de propina"),
+            self.env.cr.savepoint(),
+        ):
+            self.config.checkout_allow_tips = True
+
+    def test_duplicating_a_pos_config_does_not_copy_checkout_authority(self):
+        self._enable_checkout()
+        duplicate = self.config.copy({"name": "Timbro POS copia"})
+        self.assertFalse(duplicate.checkout_enabled)
+        self.assertFalse(duplicate.checkout_api_origin)
+        self.assertFalse(duplicate.checkout_merchant_account_id)
+        self.assertFalse(duplicate.checkout_api_credential_env)
+        self.assertFalse(duplicate.checkout_payment_method_id)
+
+    def test_checkout_rejects_legal_tip_rounding_it_cannot_represent(self):
+        legal_tip = self.env["account.tax"].create({
+            "name": "POS Timbro propina legal centavos",
+            "amount": 10,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "company_id": self.company.id,
+            "tax_group_id": self.tax_group.id,
+            "timbro_additional_tax": "legal_tip",
+        })
+        taxes = self.tax | legal_tip
+        order, _line = self._draft_checkout_order(taxes=taxes, price_unit=0.05)
+        computed = taxes.compute_all(
+            0.05, self.dop, 1, product=self.product, partner=self.anonymous
+        )
+        self.env["pos.order.line"].create({
+            "name": "Segunda línea de centavos",
+            "full_product_name": self.product.display_name,
+            "product_id": self.product.id,
+            "qty": 1,
+            "price_unit": 0.05,
+            "price_subtotal": computed["total_excluded"],
+            "price_subtotal_incl": computed["total_included"],
+            "order_id": order.id,
+            "tax_ids": [(6, 0, taxes.ids)],
+        })
+        order._compute_prices()
+        with self.assertRaisesRegex(UserError, "redondeo de la propina legal"):
+            order._timbro_checkout_snapshot("checkout-rounding-version")
+
+    def test_checkout_snapshot_separates_legal_tip_and_non_billable_payable_money(self):
+        legal_tip = self.env["account.tax"].create({
+            "name": "POS Timbro propina legal",
+            "amount": 10,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "company_id": self.company.id,
+            "tax_group_id": self.tax_group.id,
+            "timbro_additional_tax": "legal_tip",
+        })
+        order, _line = self._draft_checkout_order(taxes=self.tax | legal_tip, discount=10)
+        non_billable = self.env["account.tax"].create({
+            "name": "POS Timbro no facturable",
+            "amount": 0,
+            "amount_type": "percent",
+            "type_tax_use": "sale",
+            "company_id": self.company.id,
+            "tax_group_id": self.tax_group.id,
+            "timbro_tax_treatment": "non_billable",
+        })
+        computed = non_billable.compute_all(5, self.dop, 1, product=self.product, partner=self.anonymous)
+        self.env["pos.order.line"].create({
+            "name": "Bolsa no facturable",
+            "full_product_name": "Bolsa no facturable",
+            "product_id": self.product.id,
+            "qty": 1,
+            "price_unit": 5,
+            "price_subtotal": computed["total_excluded"],
+            "price_subtotal_incl": computed["total_included"],
+            "order_id": order.id,
+            "tax_ids": [(6, 0, non_billable.ids)],
+        })
+        order._compute_prices()
+
+        snapshot = order._timbro_checkout_snapshot("checkout-totals-version")
+
+        self.assertEqual(snapshot["totals"], {
+            "net": "90.00",
+            "tax": "16.20",
+            "legal_tip": "9.00",
+            "non_billable": "5.00",
+            "total": "120.20",
+        })
+        self.assertEqual(snapshot["items"][1]["tax_kind"], "non_billable")
+
+    def test_checkout_creates_company_scoped_foreign_partner_without_guessing_country(self):
+        order, _line = self._draft_checkout_order()
+        partner = order._timbro_checkout_partner_for_recipient({
+            "type": "consumer",
+            "buyer": {
+                "identityKind": "foreign",
+                "foreignId": "PASSPORT-42",
+                "legalName": "Visitor Example",
+                "email": "visitor@example.com",
+                "address": "42 Example Street",
+            },
+        })
+        self.assertEqual(partner.company_id, self.company)
+        self.assertFalse(partner.country_id)
+        self.assertEqual(partner.vat, "PASSPORT-42")
+        self.assertEqual(partner.timbro_fiscal_identity_kind, "foreign")
+        order.partner_id = partner
+        snapshot = order._timbro_checkout_snapshot("checkout-foreign-version")
+        self.assertEqual(snapshot["buyer"]["identity_kind"], "foreign")
+
+    def test_checkout_retained_recipient_is_the_fiscal_snapshot_authority(self):
+        move = self.env["account.move"].create({
+            "move_type": "out_invoice",
+            "company_id": self.company.id,
+            "currency_id": self.dop.id,
+            "journal_id": self.sale_journal.id,
+            "partner_id": self.anonymous.id,
+            "l10n_latam_document_type_id": self.env.ref(
+                "l10n_do_timbro.l10n_do_document_type_e32"
+            ).id,
+            "timbro_checkout_fiscal_recipient": {
+                "revision": 1,
+                "type": "consumer",
+                "buyer": {
+                    "identityKind": "foreign",
+                    "taxId": None,
+                    "foreignId": "PASSPORT-42",
+                    "legalName": "Visitor Example",
+                },
+            },
+            "invoice_line_ids": [(0, 0, {
+                "name": "Coffee",
+                "account_id": self.company_data["default_account_revenue"].id,
+                "quantity": 1,
+                "price_unit": 100,
+                "tax_ids": [(6, 0, self.tax.ids)],
+            })],
+        })
+        snapshot = move._timbro_snapshot()
+        self.assertEqual(snapshot["buyer"], {
+            "identity_kind": "foreign",
+            "foreign_identifier": "PASSPORT-42",
+            "legal_name": "Visitor Example",
+        })
+
+    def test_checkout_product_image_rejects_local_or_credentialed_urls(self):
+        with self.assertRaises(ValidationError):
+            self.product.product_tmpl_id.timbro_checkout_image_url = "https://127.0.0.1/private.png"
+        with self.assertRaises(ValidationError):
+            self.product.product_tmpl_id.timbro_checkout_image_url = "https://user:secret@cdn.example/image.png"

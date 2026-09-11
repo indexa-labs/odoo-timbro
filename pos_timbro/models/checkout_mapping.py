@@ -9,6 +9,8 @@ import hashlib
 import json
 import re
 from decimal import Decimal, InvalidOperation
+from ipaddress import ip_address
+from urllib.parse import urlparse
 
 
 class CheckoutMappingError(ValueError):
@@ -39,6 +41,7 @@ PAYMENT_STATUSES = {
     "expired",
 }
 MONEY_PATTERN = re.compile(r"^(0|[1-9][0-9]{0,15})(?:\.([0-9]{1,6}))?$")
+FOREIGN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,19}$")
 
 
 def _error(code: str, message: str, action: str) -> CheckoutMappingError:
@@ -54,6 +57,35 @@ def _bounded_text(value, name: str, maximum: int) -> str:
             f"Correct {name} before preparing the payment link.",
         )
     return text
+
+
+def is_explicit_public_https_url(value) -> bool:
+    try:
+        parsed = urlparse(value or "")
+        host = parsed.hostname
+    except ValueError:
+        return False
+    if (
+        parsed.scheme != "https"
+        or not parsed.netloc
+        or not host
+        or parsed.username is not None
+        or parsed.password is not None
+        or host.lower() == "localhost"
+        or host.lower().endswith(".local")
+    ):
+        return False
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return True
+    return not (
+        address.is_private
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_reserved
+        or address.is_unspecified
+    )
 
 
 def _decimal(value, name: str, places: int = 2, *, positive: bool = False) -> str:
@@ -128,9 +160,16 @@ def _buyer(snapshot: dict) -> dict:
             )
         return {"identityKind": "domestic", "taxId": tax_id}
     if buyer.get("identity_kind") == "foreign":
+        foreign_id = _bounded_text(buyer.get("foreign_id"), "buyer foreign ID", 20)
+        if not FOREIGN_ID_PATTERN.fullmatch(foreign_id):
+            raise _error(
+                "checkout_buyer_invalid",
+                "The foreign buyer ID contains unsupported characters",
+                "Use letters, numbers, dots, underscores, slashes, or hyphens.",
+            )
         result = {
             "identityKind": "foreign",
-            "foreignId": _bounded_text(buyer.get("foreign_id"), "buyer foreign ID", 20),
+            "foreignId": foreign_id,
             "legalName": _bounded_text(buyer.get("legal_name"), "buyer legal name", 256),
         }
         for source_key, target_key, maximum in (
@@ -165,7 +204,7 @@ def _product(value: dict | None) -> dict | None:
                 value[source_key], f"product {source_key.replace('_', ' ')}", maximum
             )
     image_url = result.get("imageUrl")
-    if image_url and not image_url.startswith("https://"):
+    if image_url and not is_explicit_public_https_url(image_url):
         raise _error(
             "checkout_product_image_invalid",
             "A Checkout product image must use an explicit public HTTPS URL",
@@ -249,12 +288,19 @@ def build_checkout_payment_request(
             "Add a product to the check before preparing the payment link.",
         )
     totals = snapshot.get("totals") or {}
+    net = _decimal(totals.get("net"), "sale net total")
+    tax = _decimal(totals.get("tax"), "sale tax total")
+    legal_tip = _decimal(totals.get("legal_tip", "0"), "sale legal-tip total")
     non_billable = _decimal(totals.get("non_billable", "0"), "non-billable total")
-    if Decimal(non_billable) != 0:
+    total = _decimal(totals.get("total"), "sale total", positive=True)
+    if Decimal(total) != sum(
+        (Decimal(net), Decimal(tax), Decimal(legal_tip), Decimal(non_billable)),
+        Decimal("0"),
+    ):
         raise _error(
-            "checkout_non_billable_unsupported",
-            "Checkout cannot yet collect a non-zero non-billable POS amount without changing fiscal totals",
-            "Classify the item correctly or collect it after the Checkout payable-total contract is enabled.",
+            "checkout_sale_total_conflict",
+            "The Checkout payable total does not equal its fiscal and non-billable parts",
+            "Recalculate the Odoo order before preparing the payment link.",
         )
     sale = {
         "kind": "itemized",
@@ -262,10 +308,10 @@ def build_checkout_payment_request(
         "currency": currency,
         "items": items,
         "totals": {
-            "net": _decimal(totals.get("net"), "sale net total"),
-            "tax": _decimal(totals.get("tax"), "sale tax total"),
-            "legalTip": _decimal(totals.get("legal_tip", "0"), "sale legal-tip total"),
-            "total": _decimal(totals.get("total"), "sale total", positive=True),
+            "net": net,
+            "tax": tax,
+            "legalTip": legal_tip,
+            "total": total,
         },
     }
     code = str(snapshot.get("document_type") or "32")
@@ -323,6 +369,72 @@ def _money(value, name: str, currency: str, *, required: bool = True) -> dict | 
             "Keep the check locked and reconcile the Payment in Timbro.",
         )
     return {"currency": currency, "minorUnits": minor_units}
+
+
+def _fiscal_recipient_buyer(value, document_type: str) -> dict | None:
+    if value is None:
+        if document_type == "consumer":
+            return None
+        raise _error(
+            "checkout_fiscal_recipient_invalid",
+            "The selected fiscal document requires an identified buyer",
+            "Keep the check locked and retrieve the payer's fiscal selection again.",
+        )
+    if not isinstance(value, dict):
+        raise _error(
+            "checkout_fiscal_recipient_invalid",
+            "Checkout returned an invalid fiscal buyer",
+            "Keep the check locked and retrieve the payer's fiscal selection again.",
+        )
+    identity_kind = value.get("identityKind")
+    legal_name = _bounded_text(value.get("legalName"), "fiscal buyer legal name", 256)
+    if identity_kind == "domestic":
+        tax_id = re.sub(r"[- ]", "", str(value.get("taxId") or ""))
+        if not re.fullmatch(r"[0-9]{9}|[0-9]{11}", tax_id):
+            raise _error(
+                "checkout_fiscal_recipient_invalid",
+                "Checkout returned an invalid domestic fiscal buyer",
+                "Keep the check locked and retrieve the payer's fiscal selection again.",
+            )
+        if document_type == "government" and len(tax_id) != 9:
+            raise _error(
+                "checkout_fiscal_recipient_invalid",
+                "A government fiscal buyer must have a nine-digit RNC",
+                "Keep the check locked and reconcile the government buyer.",
+            )
+        return {
+            "identityKind": "domestic",
+            "taxId": tax_id,
+            "foreignId": None,
+            "legalName": legal_name,
+        }
+    if identity_kind == "foreign" and document_type == "consumer":
+        foreign_id = _bounded_text(value.get("foreignId"), "foreign fiscal buyer ID", 20)
+        if not FOREIGN_ID_PATTERN.fullmatch(foreign_id):
+            raise _error(
+                "checkout_fiscal_recipient_invalid",
+                "Checkout returned an invalid foreign fiscal buyer ID",
+                "Keep the check locked and reconcile the payer's fiscal selection.",
+            )
+        result = {
+            "identityKind": "foreign",
+            "taxId": None,
+            "foreignId": foreign_id,
+            "legalName": legal_name,
+        }
+        for key, name, maximum in (
+            ("address", "fiscal buyer address", 100),
+            ("contactName", "fiscal buyer contact name", 80),
+            ("email", "fiscal buyer email", 80),
+        ):
+            if value.get(key):
+                result[key] = _bounded_text(value[key], name, maximum)
+        return result
+    raise _error(
+        "checkout_fiscal_recipient_invalid",
+        "Checkout returned a fiscal buyer that is not valid for the selected document type",
+        "Keep the check locked and reconcile the payer's fiscal selection.",
+    )
 
 
 def normalize_checkout_payment(
@@ -451,7 +563,7 @@ def normalize_checkout_payment(
         fiscal_recipient = {
             "revision": fiscal_document.get("revision"),
             "type": kind,
-            "buyer": fiscal_document.get("buyer"),
+            "buyer": _fiscal_recipient_buyer(fiscal_document.get("buyer"), kind),
             "governmentEligibility": fiscal_document.get("governmentEligibility"),
             "delivery": fiscal_document.get("delivery"),
             "status": fiscal_document.get("status"),

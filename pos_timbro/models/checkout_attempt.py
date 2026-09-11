@@ -10,6 +10,7 @@ import json
 import logging
 import uuid
 from datetime import timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
@@ -27,7 +28,7 @@ ACTIVE_STATES = ("reserved", "creating", "collecting", "releasing", "reconciling
 # A failed coordination step is recoverable: the durable row may have been
 # committed before a process or network failure. Reconcile it after restart
 # instead of treating the local error as a remote terminal outcome.
-TERMINAL_STATES = ("succeeded", "canceled", "expired", "declined")
+TERMINAL_STATES = ("succeeded", "canceled", "expired", "declined", "blocked")
 LEASE_MINUTES = 5
 
 
@@ -51,6 +52,7 @@ class CheckoutAttempt(models.Model):
         ("reconciling", "Conciliando"), ("releasing", "Liberando autorización"),
         ("succeeded", "Pagado"), ("canceled", "Cancelado"), ("expired", "Expirado"),
         ("declined", "Rechazado"), ("failed", "Requiere acción"),
+        ("blocked", "Bloqueado"),
     ], default="reserved", required=True, index=True, copy=False)
     payment_status = fields.Char(readonly=True, copy=False)
     payment_id = fields.Char(readonly=True, copy=False, index=True)
@@ -120,6 +122,7 @@ class CheckoutAttempt(models.Model):
             "expired": _("El intento expiró; confirme el estado antes de iniciar otro cobro."),
             "declined": _("El pago fue rechazado; puede iniciar un nuevo intento."),
             "failed": _("El cobro requiere atención del operador."),
+            "blocked": _("El intento pertenece a una instalación neutralizada y permanece bloqueado."),
         }.get(self.state, _("Estado de Checkout desconocido."))
 
     def _state_action(self):
@@ -162,10 +165,15 @@ class CheckoutAttempt(models.Model):
             return active
         if order.state != "draft":
             raise UserError(_("Solo se puede reservar un pedido POS en borrador."))
+        if order.payment_ids:
+            raise UserError(_(
+                "Esta cuenta ya tiene pagos de Odoo. Elimine esos pagos antes de reservarla para Checkout."
+            ))
         config = order.config_id
         if not config.checkout_enabled:
             raise UserError(_("Checkout Timbro no está activado para esta configuración POS."))
-        snapshot = order._timbro_checkout_snapshot()
+        source_version = f"checkout-{uuid.uuid4().hex}"
+        snapshot = order._timbro_checkout_snapshot(source_version)
         request = build_checkout_payment_request(
             snapshot,
             merchant_account_id=config.checkout_merchant_account_id,
@@ -182,7 +190,7 @@ class CheckoutAttempt(models.Model):
             "source_hash": source_hash,
             "request_json": request,
             "sale_json": request["sale"],
-            "amount": order.amount_total,
+            "amount": Decimal(request["sale"]["totals"]["total"]),
             "idempotency_key": key,
             "state": "reserved",
             "locked": True,
@@ -197,13 +205,19 @@ class CheckoutAttempt(models.Model):
             expected_source={"id": self.source_id, "version": self.source_version},
             expected_sale_sha256=canonical_sale_sha256(self.sale_json),
             expected_currency=self.currency_id.name,
-            expected_amount_minor_units=int(round(self.amount * (10 ** self.currency_id.decimal_places))),
+            expected_amount_minor_units=int(
+                (Decimal(str(self.amount)) * (Decimal(10) ** self.currency_id.decimal_places)).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+            ),
         )
         values = {
             "payment_status": normalized["status"],
             "checkout_url": normalized.get("checkoutUrl"),
             "payment_projection": normalized,
             "last_attempt_at": fields.Datetime.now(),
+            "tip_amount": Decimal(normalized["voluntaryTip"]["minorUnits"]) /
+            (Decimal(10) ** self.currency_id.decimal_places),
         }
         if normalized["status"] in ("canceled", "expired"):
             values.update({"state": normalized["status"], "locked": False, "completed_at": fields.Datetime.now()})
@@ -217,7 +231,11 @@ class CheckoutAttempt(models.Model):
             return normalized
         if normalized["status"] == "succeeded":
             self.write({**values, "state": "reconciling", "locked": True})
-            self._apply_succeeded(normalized)
+            # Applying the buyer, tip, captured allocations, accounting and
+            # invoice is one local transaction. A caught error must not leave a
+            # partially paid POS order behind for the recovery worker.
+            with self.env.cr.savepoint():
+                self._apply_succeeded(normalized)
             self.write({"state": "succeeded", "locked": False, "completed_at": fields.Datetime.now(), "last_error_message": False, "action": False})
             return normalized
         self.write({**values, "state": "collecting", "locked": True})
@@ -238,7 +256,7 @@ class CheckoutAttempt(models.Model):
                 source = resource.get("source") or {}
                 if source.get("id") == self.source_id and source.get("version") == self.source_version:
                     return resource
-            next_cursor = page.get("nextCursor") or page.get("next_cursor")
+            next_cursor = page.get("nextCursor")
             if not next_cursor or next_cursor == cursor:
                 break
             cursor = next_cursor

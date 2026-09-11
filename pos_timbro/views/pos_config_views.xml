@@ -21,9 +21,9 @@
                     <group string="Checkout Timbro">
                         <field name="checkout_enabled"/>
                         <field name="checkout_readiness" widget="badge" invisible="not checkout_enabled"/>
-                        <field name="checkout_origin" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_api_origin" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_merchant_account_id" invisible="not checkout_enabled" required="checkout_enabled"/>
-                        <field name="checkout_credential_env" password="True" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_api_credential_env" password="True" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_environment" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_payment_method_id" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_allow_splits" invisible="not checkout_enabled"/>
