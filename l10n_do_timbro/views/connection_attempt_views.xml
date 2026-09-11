@@ -27,9 +27,9 @@
                     <button name="action_retry" type="object" string="Reintentar"
                             invisible="state != 'action_required' or not resume_state"/>
                     <button name="action_cancel" type="object" string="Cancelar solicitud"
-                            invisible="state not in ('queued_create', 'pending_approval', 'approved', 'credential_received', 'action_required')"/>
+                            invisible="state not in ('queued_create', 'pending_approval', 'approved', 'action_required')"/>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="queued_create,pending_approval,approved,credential_received,connected"/>
+                           statusbar_visible="queued_create,pending_approval,approved,connected"/>
                 </header>
                 <sheet>
                     <div class="oe_title">

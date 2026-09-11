@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import logging
 import re
 import secrets
@@ -18,20 +16,20 @@ from odoo.modules.module import get_manifest
 from psycopg2 import IntegrityError
 
 from .client import TimbroDirectConnectionClient, TimbroHttpError
+from .credential import SourceCredentialError, credential_matches, credential_proof
 from .outbox import LeaseLost
 from .retry import retry_delay
 
 
-ACTIVE_STATES = ("queued_create", "pending_approval", "approved", "credential_received", "cancel_requested")
-REMOTE_STATES = {"pending", "approved", "exchanged", "confirmed", "expired", "cancelled", "rejected"}
-SECRET_KINDS = ("polling_secret", "code_verifier", "pending_credential")
+ACTIVE_STATES = ("queued_create", "pending_approval", "approved", "cancel_requested")
+REMOTE_STATES = {"pending", "approved", "confirmed", "expired", "cancelled", "rejected"}
+SECRET_KINDS = ("polling_secret",)
 USER_CODE_PATTERN = re.compile(r"^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$")
 _logger = logging.getLogger(__name__)
 STATE_SELECTION = [
     ("queued_create", "Preparando conexión"),
     ("pending_approval", "Esperando autorización"),
     ("approved", "Autorizada"),
-    ("credential_received", "Confirmando credencial"),
     ("cancel_requested", "Cancelando"),
     ("connected", "Conectada"),
     ("expired", "Vencida"),
@@ -39,10 +37,6 @@ STATE_SELECTION = [
     ("rejected", "Rechazada"),
     ("action_required", "Requiere atención"),
 ]
-
-
-def _base64url(value: bytes) -> str:
-    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
 
 
 def _utc_naive(value: str) -> datetime:
@@ -94,7 +88,8 @@ class TimbroConnectionAttempt(models.Model):
         readonly=True,
         copy=False,
     )
-    code_challenge = fields.Char(required=True, readonly=True, copy=False)
+    credential_key_id = fields.Char(readonly=True, copy=False)
+    credential_secret_sha256 = fields.Char(readonly=True, copy=False)
     request_id = fields.Char(readonly=True, copy=False, index=True)
     user_code = fields.Char(readonly=True, copy=False)
     verification_uri = fields.Char(readonly=True, copy=False)
@@ -189,10 +184,20 @@ class TimbroConnectionAttempt(models.Model):
         company.ensure_one()
         if not self.env.user.has_group("base.group_system"):
             raise AccessError(_("Only an Odoo administrator can connect Timbro"))
-        if not (company.timbro_credential_parameter or "").strip():
+        credential_parameter = (company.timbro_credential_parameter or "").strip()
+        if not credential_parameter:
             raise ValidationError(_(
                 "Configure the name of the deployment credential environment variable before starting hosted Timbro authorization"
             ))
+        try:
+            credential_key_id, credential_secret_sha256 = credential_proof(
+                company._timbro_source_credential(), company.timbro_environment
+            )
+        except SourceCredentialError as error:
+            raise ValidationError(_(
+                "The configured deployment credential is invalid: %(message)s",
+                message=str(error),
+            )) from error
         active = self.sudo().search(
             [("company_id", "=", company.id), ("state", "in", ACTIVE_STATES)],
             order="create_date desc, id desc",
@@ -215,9 +220,7 @@ class TimbroConnectionAttempt(models.Model):
         except TimbroHttpError as error:
             raise ValidationError(_("%(message)s; %(action)s", message=str(error), action=error.action)) from error
         database_id, installation_id = self._persistent_identity()
-        verifier = secrets.token_urlsafe(64)
         polling_secret = secrets.token_urlsafe(32)
-        challenge = _base64url(hashlib.sha256(verifier.encode("ascii")).digest())
         namespace = str(uuid.uuid4())
         addon_version = get_manifest("l10n_do_timbro").get("version", "unknown")
         version = f"Odoo {release.version}; l10n_do_timbro {addon_version}"
@@ -235,7 +238,8 @@ class TimbroConnectionAttempt(models.Model):
                     "company_tax_id": tax_id,
                     "software_version": version[:64],
                     "environment": company.timbro_environment,
-                    "code_challenge": challenge,
+                    "credential_key_id": credential_key_id,
+                    "credential_secret_sha256": credential_secret_sha256,
                 })
         except IntegrityError:
             # A concurrent administrator may have created the active attempt
@@ -249,7 +253,6 @@ class TimbroConnectionAttempt(models.Model):
             if concurrent:
                 return concurrent
             raise
-        attempt._set_secret("code_verifier", verifier)
         attempt._set_secret("polling_secret", polling_secret)
         company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
             "timbro_connection_state": "pending",
@@ -288,7 +291,10 @@ class TimbroConnectionAttempt(models.Model):
             "company_tax_id": self.company_tax_id,
             "software_version": self.software_version,
             "environment": self.environment,
-            "code_challenge": self.code_challenge,
+            "credential_proof": {
+                "key_id": self.credential_key_id,
+                "secret_sha256": self.credential_secret_sha256,
+            },
             "polling_secret": polling_secret,
         }
 
@@ -416,43 +422,36 @@ class TimbroConnectionAttempt(models.Model):
                 expires_at=expires_at,
                 next_attempt_at=fields.Datetime.now() + timedelta(seconds=15),
             )
-        elif remote_state in {"approved", "exchanged"}:
+        elif remote_state == "approved":
             source_connection_id = self._validated_source_connection_id(payload)
-            self._finish_step(
-                token,
-                "approved",
-                expires_at=expires_at,
-                source_connection_id=source_connection_id,
-                next_attempt_at=fields.Datetime.now(),
-            )
-        elif remote_state == "confirmed":
-            credential_parameter = (self.company_id.timbro_credential_parameter or "").strip()
-            credential_action = _(
-                "Copy the one-time Source credential from Timbro into deployment secret %(parameter)s, restart Odoo, then refresh fiscal readiness",
-                parameter=credential_parameter or _("the configured credential environment variable"),
-            )
-            self._finish_step(
-                token,
-                "action_required",
-                last_error_code="credential_recovery_required",
-                last_error_message=_(
-                    "Timbro confirmed the connection, but Odoo has no retained credential; contact Timbro support"
-                ),
-                lease_until=False,
-                lease_token=False,
-            )
-            self.company_id.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
-                "timbro_connection_state": "connected",
-                "timbro_fiscal_readiness_state": "action_required",
-                "timbro_readiness_message": _(
-                    "The connection is confirmed but its credential is unavailable. %(action)s",
-                    action=credential_action,
-                ),
+            self._fenced_write(token, {
+                "state": "approved",
+                "source_connection_id": source_connection_id,
+                "expires_at": expires_at,
+                "next_attempt_at": fields.Datetime.now(),
+                "resume_state": False,
+                "last_error_code": False,
+                "last_error_message": False,
             })
+            self._process_confirm(client, token)
+        elif remote_state == "confirmed":
+            source_connection_id = self._validated_source_connection_id(payload)
+            self._fenced_write(token, {
+                "state": "approved",
+                "source_connection_id": source_connection_id,
+                "expires_at": expires_at,
+                "next_attempt_at": fields.Datetime.now(),
+                "resume_state": False,
+                "last_error_code": False,
+                "last_error_message": False,
+            })
+            self._process_confirm(client, token)
         else:
             self._finish_step(
                 token,
                 remote_state,
+                credential_key_id=False,
+                credential_secret_sha256=False,
                 active_company_key=False,
                 completed_at=fields.Datetime.now(),
                 next_attempt_at=False,
@@ -468,52 +467,33 @@ class TimbroConnectionAttempt(models.Model):
                 }[remote_state],
             })
 
-    def _process_exchange(self, client, token: str) -> None:
-        verifier = self._secret("code_verifier")
-        polling_secret = self._secret("polling_secret")
-        if not verifier or not polling_secret:
-            raise TimbroHttpError(
-                "connection_secret_missing",
-                "The connection exchange secret is unavailable",
-                retryable=False,
-                action="Cancel this request and start a new Timbro connection",
-            )
-        payload = client.exchange(self.request_id, polling_secret, verifier)
-        self._validate_request_identity(payload)
-        remote_state = _remote_state(payload)
-        source_connection_id = self._validated_source_connection_id(payload)
-        if self.source_connection_id and source_connection_id != self.source_connection_id:
-            raise TimbroHttpError(
-                "connection_identity_mismatch",
-                "Timbro returned a different source connection during exchange",
-                retryable=False,
-                action="Contact Timbro support before retrying this connection",
-            )
-        credential = payload.get("credential")
-        if remote_state != "exchanged" or not isinstance(credential, str) or not credential:
-            raise TimbroHttpError(
-                "invalid_connection_response",
-                "Timbro did not return the approved pending credential",
-                retryable=True,
-                action="Retry the connection exchange",
-            )
-        self._assert_lease(token)
-        self._set_secret("pending_credential", credential)
-        self._finish_step(
-            token,
-            "credential_received",
-            source_connection_id=source_connection_id,
-            next_attempt_at=fields.Datetime.now(),
-        )
-
     def _process_confirm(self, client, token: str) -> None:
-        credential = self._secret("pending_credential")
+        credential = self.company_id._timbro_source_credential()
         if not credential:
             raise TimbroHttpError(
                 "connection_credential_missing",
-                "The pending connection credential is unavailable",
+                "The deployment credential is unavailable",
                 retryable=False,
-                action="Cancel this request and start a new Timbro connection",
+                action="Restore the configured environment variable and retry this connection",
+            )
+        if not credential_matches(
+            credential,
+            self.environment,
+            self.credential_key_id,
+            self.credential_secret_sha256,
+        ):
+            raise TimbroHttpError(
+                "connection_credential_changed",
+                "The deployment credential changed after this request was created",
+                retryable=False,
+                action="Restore the original environment credential or start a new connection",
+            )
+        if not self.source_connection_id:
+            raise TimbroHttpError(
+                "connection_identity_missing",
+                "The approved Source connection identity is unavailable",
+                retryable=False,
+                action="Start a new Timbro connection",
             )
         payload = client.confirm(self.source_connection_id, credential)
         if payload.get("source_connection_id") != self.source_connection_id or payload.get("confirmed") is not True:
@@ -524,18 +504,13 @@ class TimbroConnectionAttempt(models.Model):
                 action="Contact Timbro support before retrying this connection",
             )
         self._assert_lease(token)
-        credential_parameter = (self.company_id.timbro_credential_parameter or "").strip()
-        credential_available = bool(credential_parameter and self.company_id._timbro_source_credential())
         company_values = {
             "timbro_source_connection_id": self.source_connection_id,
             "timbro_connection_state": "connected",
-            "timbro_fiscal_readiness_state": "not_ready" if credential_available else "action_required",
+            "timbro_fiscal_readiness_state": "not_ready",
             "timbro_payment_readiness_state": "not_configured",
             "timbro_readiness_message": _(
                 "Connection confirmed; configure and verify fiscal numbering before issuing documents"
-            ) if credential_available else _(
-                "Connection confirmed, but no usable credential was found. Copy the one-time Source credential from Timbro into deployment secret %(parameter)s, restart Odoo, then refresh fiscal readiness",
-                parameter=credential_parameter or _("the configured credential environment variable"),
             ),
             "timbro_last_checked_at": fields.Datetime.now(),
         }
@@ -544,6 +519,8 @@ class TimbroConnectionAttempt(models.Model):
         self._finish_step(
             token,
             "connected",
+            credential_key_id=False,
+            credential_secret_sha256=False,
             active_company_key=False,
             completed_at=fields.Datetime.now(),
             next_attempt_at=False,
@@ -558,6 +535,8 @@ class TimbroConnectionAttempt(models.Model):
         self._finish_step(
             token,
             "cancelled",
+            credential_key_id=False,
+            credential_secret_sha256=False,
             active_company_key=False,
             completed_at=fields.Datetime.now(),
             next_attempt_at=False,
@@ -598,8 +577,6 @@ class TimbroConnectionAttempt(models.Model):
                 elif stage == "pending_approval":
                     self._process_poll(client, token)
                 elif stage == "approved":
-                    self._process_exchange(client, token)
-                elif stage == "credential_received":
                     self._process_confirm(client, token)
                 elif stage == "cancel_requested":
                     self._process_cancel(client, token)
@@ -713,6 +690,8 @@ class TimbroConnectionAttempt(models.Model):
                 attempt._purge_attempt_secrets()
                 attempt.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
                     "state": "cancelled",
+                    "credential_key_id": False,
+                    "credential_secret_sha256": False,
                     "active_company_key": False,
                     "completed_at": fields.Datetime.now(),
                     "next_attempt_at": False,

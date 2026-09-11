@@ -22,7 +22,7 @@
                     </setting>
                     <setting string="Credencial administrada externamente" help="Indique el nombre de la variable de entorno que contiene la credencial; Odoo nunca guarda su valor">
                         <field name="timbro_credential_parameter" groups="base.group_system"/>
-                        <div class="text-muted">Configure esta variable en el entorno del servidor. Si Timbro ya autorizó la conexión, copie allí la credencial de un solo uso, reinicie Odoo y actualice la disponibilidad fiscal para habilitar emisión y recepción</div>
+                        <div class="text-muted">Configure esta variable como secreto de despliegue antes de conectar la empresa. Después de cambiarla, reinicie Odoo y actualice la disponibilidad fiscal para habilitar emisión y recepción</div>
                     </setting>
                     <setting string="Numeración fiscal" help="Timbro administra la secuencia por defecto; la asignación externa exige un rango e-NCF exclusivo y verificado">
                         <field name="timbro_numbering_mode" widget="radio"/>

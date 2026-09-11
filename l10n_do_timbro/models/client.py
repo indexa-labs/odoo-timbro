@@ -467,15 +467,6 @@ class TimbroDirectConnectionClient:
             headers={"X-Timbro-Polling-Secret": polling_secret},
         )
 
-    def exchange(self, request_id: str, polling_secret: str, code_verifier: str) -> dict:
-        path = f"/v1/direct-connection-requests/{quote(request_id, safe='')}/exchange"
-        return self._request(
-            "POST",
-            path,
-            body={"code_verifier": code_verifier},
-            headers={"X-Timbro-Polling-Secret": polling_secret},
-        )
-
     def confirm(self, source_connection_id: str, credential: str) -> dict:
         path = f"/v1/source-connections/{quote(source_connection_id, safe='')}/confirm"
         return self._request(

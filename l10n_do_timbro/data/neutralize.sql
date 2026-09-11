@@ -57,7 +57,8 @@ UPDATE l10n_do_timbro_received_response_outbox
  WHERE state IN ('pending', 'retry', 'processing');
 
 -- Retain the connection audit trail without allowing a copied worker to
--- resume an authorization created by the source database.
+-- resume an authorization created by the source database. The legacy
+-- credential_received state is included for databases not yet upgraded.
 UPDATE l10n_do_timbro_connection_attempt
    SET state = 'action_required',
        active_company_key = NULL,
@@ -67,7 +68,10 @@ UPDATE l10n_do_timbro_connection_attempt
        lease_token = NULL,
        last_error_code = 'database_neutralized',
        last_error_message = 'This connection attempt belongs to the source database and cannot be resumed.'
- WHERE state IN ('queued_create', 'pending_approval', 'approved', 'credential_received', 'cancel_requested');
+ WHERE state IN ('queued_create', 'pending_approval', 'approved', 'credential_received', 'cancel_requested')
+    OR (state = 'action_required' AND resume_state IN (
+        'queued_create', 'pending_approval', 'approved', 'credential_received', 'cancel_requested'
+    ));
 
 -- Future authority fields must be added to the explicit company
 -- UPDATE above by their migration. This keeps required fields and enum

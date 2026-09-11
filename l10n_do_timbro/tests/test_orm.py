@@ -90,7 +90,9 @@ class OdooIntegrationTests(TransactionCase):
             "timbro_origin": "https://api.timbro.dev",
         })
         Attempt = self.env["l10n_do_timbro.connection_attempt"]
-        attempt = Attempt._start_for_company(self.company, process=False)
+        credential = "tmb_sandbox_" + ("A" * 22) + "." + ("B" * 43)
+        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": credential}):
+            attempt = Attempt._start_for_company(self.company, process=False)
         request_id = "10000000-0000-4000-8000-000000000001"
         source_id = "20000000-0000-4000-8000-000000000002"
 
@@ -117,18 +119,8 @@ class OdooIntegrationTests(TransactionCase):
                     "expires_at": "2030-01-01T00:00:00Z",
                 }
 
-            def exchange(self, received_request_id, polling_secret, verifier):
-                self.assert_secret(polling_secret)
-                assert verifier
-                return {
-                    "request_id": received_request_id,
-                    "state": "exchanged",
-                    "source_connection_id": source_id,
-                    "credential": "source.pending-secret",
-                }
-
             def confirm(self, received_source_id, credential):
-                assert credential == "source.pending-secret"
+                assert credential == "tmb_sandbox_" + ("A" * 22) + "." + ("B" * 43)
                 return {"source_connection_id": received_source_id, "confirmed": True}
 
             @staticmethod
@@ -152,24 +144,28 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(attempt.company_tax_id, "101234567")
         self.assertEqual(client.requests[0]["company_tax_id"], "101234567")
         self.assertEqual(client.requests[0]["client_request_id"], attempt.client_request_id)
+        self.assertEqual(
+            set(client.requests[0]["credential_proof"]),
+            {"key_id", "secret_sha256"},
+        )
+        self.assertNotIn("code_challenge", client.requests[0])
         self.assertTrue(attempt.verification_uri.startswith("https://app.timbro.dev/"))
 
-        process("pending_approval")
-        self.assertEqual(attempt.state, "approved")
-        process("approved")
-        self.assertEqual(attempt.state, "credential_received")
-        self.assertEqual(attempt._secret("pending_credential"), "source.pending-secret")
-        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": "source.pending-secret"}):
-            process("credential_received")
-        self.assertEqual(attempt.state, "connected")
+        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": credential}):
+            process("pending_approval")
+            self.assertEqual(attempt.state, "connected")
+            self.assertEqual(self.company.timbro_connection_state, "connected")
+            self.assertEqual(self.company.timbro_source_connection_id, source_id)
+            self.assertEqual(self.company._timbro_source_credential(), credential)
         self.assertEqual(self.company.timbro_connection_state, "connected")
         self.assertEqual(self.company.timbro_source_connection_id, source_id)
-        self.assertEqual(self.company._timbro_source_credential(), "source.pending-secret")
         self.assertFalse(self.env["ir.config_parameter"].sudo().get_param(
             f"l10n_do_timbro.company.{self.company.id}.source_credential"
         ))
         self.assertFalse(attempt.active_company_key)
-        for kind in ("polling_secret", "code_verifier", "pending_credential"):
+        self.assertFalse(attempt.credential_key_id)
+        self.assertFalse(attempt.credential_secret_sha256)
+        for kind in ("polling_secret",):
             self.assertFalse(attempt._secret(kind))
 
     def test_posting_requires_current_fiscal_readiness_for_connected_company(self):
@@ -193,10 +189,16 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(move.state, "posted")
 
     def test_connection_requires_system_administrator_and_reuses_active_attempt(self):
-        self.company.write({"vat": "101234567", "timbro_origin": "https://api.timbro.dev"})
+        self.company.write({
+            "vat": "101234567",
+            "timbro_origin": "https://api.timbro.dev",
+            "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
+        })
         Attempt = self.env["l10n_do_timbro.connection_attempt"]
-        first = Attempt._start_for_company(self.company, process=False)
-        self.assertEqual(Attempt._start_for_company(self.company, process=False), first)
+        credential = "tmb_sandbox_" + ("A" * 22) + "." + ("B" * 43)
+        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": credential}):
+            first = Attempt._start_for_company(self.company, process=False)
+            self.assertEqual(Attempt._start_for_company(self.company, process=False), first)
         with self.assertRaises(AccessError):
             Attempt.with_user(self.account_user)._start_for_company(self.company, process=False)
         with self.assertRaises(UserError):
@@ -206,7 +208,9 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(first.state, "cancelled")
         self.assertEqual(self.company.timbro_connection_state, "not_configured")
         self.assertFalse(first.active_company_key)
-        for kind in ("polling_secret", "code_verifier", "pending_credential"):
+        self.assertFalse(first.credential_key_id)
+        self.assertFalse(first.credential_secret_sha256)
+        for kind in ("polling_secret",):
             self.assertFalse(first._secret(kind))
         self.company.write({"vat": "101234568"})
 
@@ -229,6 +233,18 @@ class OdooIntegrationTests(TransactionCase):
             self.env["l10n_do_timbro.connection_attempt"]._start_for_company(
                 self.company, process=False
             )
+
+    def test_connection_rejects_a_malformed_deployment_credential(self):
+        self.company.write({
+            "vat": "101234567",
+            "timbro_origin": "https://api.timbro.dev",
+            "timbro_credential_parameter": "TIMBRO_TEST_SOURCE_CREDENTIAL",
+        })
+        with patch.dict(os.environ, {"TIMBRO_TEST_SOURCE_CREDENTIAL": "legacy-db-credential"}):
+            with self.assertRaisesRegex(ValidationError, "invalid"):
+                self.env["l10n_do_timbro.connection_attempt"]._start_for_company(
+                    self.company, process=False
+                )
 
     def test_post_maps_discounted_tax_inclusive_line_and_recovers_same_source_coordinate(self):
         move = self._invoice()
