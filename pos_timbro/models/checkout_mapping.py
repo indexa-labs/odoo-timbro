@@ -472,5 +472,5 @@ def normalize_checkout_payment(
         "totalAmount": total_amount,
         "allocations": allocations,
         "fiscalRecipient": fiscal_recipient,
-        "releaseConfirmed": status == "canceled",
+        "releaseConfirmed": status in {"canceled", "expired"},
     }

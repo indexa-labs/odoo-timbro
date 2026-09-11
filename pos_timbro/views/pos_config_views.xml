@@ -18,6 +18,21 @@
                     <div class="alert alert-info" role="alert" invisible="not timbro_enabled">
                         Cada venta pagada crea una factura de Odoo y queda <strong>Fiscal pendiente</strong> hasta que el conector confirme la emisión. El cobro no equivale a emisión fiscal.
                     </div>
+                    <group string="Checkout Timbro">
+                        <field name="checkout_enabled"/>
+                        <field name="checkout_readiness" widget="badge" invisible="not checkout_enabled"/>
+                        <field name="checkout_origin" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_merchant_account_id" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_credential_env" password="True" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_environment" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_payment_method_id" invisible="not checkout_enabled" required="checkout_enabled"/>
+                        <field name="checkout_allow_splits" invisible="not checkout_enabled"/>
+                        <field name="checkout_allow_tips" invisible="not checkout_enabled"/>
+                        <field name="checkout_tip_product_id" invisible="not checkout_enabled or not checkout_allow_tips"/>
+                    </group>
+                    <div class="alert alert-warning" role="alert" invisible="not checkout_enabled">
+                        La credencial solo se lee desde la variable de entorno del servidor. Nunca se carga en el navegador ni se muestra en Odoo.
+                    </div>
                 </page>
             </xpath>
         </field>

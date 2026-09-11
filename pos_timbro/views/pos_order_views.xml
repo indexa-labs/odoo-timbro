@@ -8,6 +8,9 @@
             <field name="fiscal_position_id" position="after">
                 <field name="timbro_document_code" invisible="not config_id.timbro_enabled"/>
                 <field name="timbro_fiscal_state" widget="badge" invisible="not config_id.timbro_enabled"/>
+                <field name="checkout_attempt_state" widget="badge" invisible="not config_id.checkout_enabled"/>
+                <field name="checkout_payment_status" invisible="not config_id.checkout_enabled"/>
+                <field name="checkout_locked" invisible="not config_id.checkout_enabled"/>
             </field>
         </field>
     </record>

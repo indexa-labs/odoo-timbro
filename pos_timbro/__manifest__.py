@@ -9,7 +9,9 @@
     "depends": ["l10n_do_timbro", "point_of_sale"],
     "data": [
         "security/ir.model.access.csv",
+        "data/ir_cron_data.xml",
         "views/pos_config_views.xml",
+        "views/pos_payment_method_views.xml",
         "views/pos_order_views.xml",
     ],
     "assets": {
