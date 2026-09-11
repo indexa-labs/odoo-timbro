@@ -279,6 +279,22 @@ class TimbroOutbox(models.Model):
 
     def _create_artifact_attachment(self, artifact, operation_id, kind):
         Attachment = self.env["ir.attachment"].sudo()
+        identity_existing = Attachment.search([
+            ("company_id", "=", self.company_id.id),
+            ("timbro_artifact_id", "=", artifact.artifact_id),
+            ("timbro_artifact_sha256", "=", artifact.sha256),
+        ], limit=1)
+        if identity_existing and (
+            identity_existing.res_model != "account.move"
+            or identity_existing.res_id != self.move_id.id
+            or identity_existing.timbro_operation_id != operation_id
+        ):
+            raise TimbroHttpError(
+                "artifact_identity_conflict",
+                "The Timbro artifact identity is already archived for another operation",
+                retryable=False,
+                action="Inspect the archived attachment and reconcile the operation before retrying.",
+            )
         domain = self._artifact_attachment_domain(artifact.artifact_id, artifact.sha256, kind)
         existing = Attachment.search(domain, limit=1)
         if existing:
@@ -372,6 +388,8 @@ class TimbroOutbox(models.Model):
                             "operation_identity_missing",
                             "Timbro accepted a fiscal operation without returning its immutable operation identity.",
                         )]
+                    if any(code == "artifact_identity_conflict" for code, _message in artifact_failures):
+                        blocked = True
                     terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures
                     settlement = {
                         "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),

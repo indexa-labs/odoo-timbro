@@ -394,7 +394,7 @@ class OdooIntegrationTests(TransactionCase):
             def artifact(self, operation_id, kind):
                 is_pdf = kind == "printed_representation"
                 return TimbroArtifact(
-                    artifact_id=f"artifact-{kind}",
+                    artifact_id=f"artifact-{operation_id}-{kind}",
                     content=b"%PDF-1.7" if is_pdf else b"<signed/>",
                     media_type="application/pdf" if is_pdf else "application/xml",
                     sha256="b" * 64 if is_pdf else "a" * 64,
@@ -463,7 +463,7 @@ class OdooIntegrationTests(TransactionCase):
             def artifact(self, operation_id, kind):
                 calls.append(kind)
                 return TimbroArtifact(
-                    artifact_id="artifact-printed_representation",
+                    artifact_id="artifact-op-partial-printed_representation",
                     content=b"%PDF-1.7",
                     media_type="application/pdf",
                     sha256="b" * 64,
@@ -477,6 +477,44 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(calls, ["printed_representation"])
         self.assertEqual(row.state, "succeeded")
         self.assertEqual(move.timbro_artifact_attachment_count, 2)
+
+    def test_remote_artifact_identity_conflict_is_actionable_and_does_not_attach(self):
+        first_move = self._invoice()
+        first_move.action_post()
+        first_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", first_move.id)], limit=1)
+        shared = TimbroArtifact(
+            artifact_id="artifact-shared",
+            content=b"<signed/>",
+            media_type="application/xml",
+            sha256="a" * 64,
+            byte_length=8,
+        )
+        first_row._create_artifact_attachment(shared, "op-first", "signed_complete_document")
+
+        second_move = self._invoice()
+        second_move.action_post()
+        second_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", second_move.id)], limit=1)
+        projection = self._projection("op-second", "accepted", "ready", "pending")
+        second_row.sudo().with_context(timbro_internal_outbox=True).write({
+            "state": "processing", "lease_token": "conflict-token", "operation_id": "op-second",
+        })
+
+        class FakeClient:
+            def get(self, operation_id):
+                return projection
+
+            def artifact(self, operation_id, kind):
+                return shared
+
+        with patch.object(type(second_row), "_client", return_value=FakeClient()):
+            second_row._process_claimed()
+        second_row.invalidate_recordset()
+        second_move.invalidate_recordset()
+        self.assertEqual(second_row.state, "blocked")
+        self.assertEqual(second_row.last_error_code, "artifact_identity_conflict")
+        self.assertEqual(second_move.timbro_artifact_archive_status, "action_required")
+        self.assertEqual(second_move.timbro_artifact_attachment_count, 0)
+        self.assertEqual(second_move.timbro_operation_id, "op-second")
 
     def test_stale_projection_cannot_overwrite_newer_lease(self):
         move = self._invoice()
