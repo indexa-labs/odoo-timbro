@@ -27,19 +27,24 @@ def _invalid(message: str) -> TimbroHttpError:
     return TimbroHttpError(
         "invalid_operation_projection",
         message,
-        retryable=True,
-        action="Retry the operation and inspect the Timbro response if it remains invalid.",
+        retryable=False,
+        action="Operator action: inspect the Timbro integration and correct its response contract before retrying.",
     )
 
 
 def _validate_profile_identity(printed: dict) -> None:
-    profile_identity = printed.get("profile_identity")
-    if profile_identity is None:
-        if printed.get("status") == "ready":
+    status = printed["status"]
+    if "profile_identity" not in printed:
+        if status == "ready":
             raise _invalid("Timbro returned a ready printed representation without profile identity")
         return
+    if status != "ready":
+        raise _invalid("Timbro returned profile identity for a non-ready printed representation")
+    profile_identity = printed["profile_identity"]
     if not isinstance(profile_identity, dict):
         raise _invalid("Timbro returned a scalar printed representation profile identity")
+    if set(profile_identity) != {"profile", "profile_version"}:
+        raise _invalid("Timbro returned an invalid printed representation profile identity")
 
     profile = profile_identity.get("profile")
     profile_version = profile_identity.get("profile_version")
@@ -70,26 +75,40 @@ def normalize_projection(projection: dict) -> dict:
         "outcome_unknown": "outcome_unknown",
         "intervention_required": "intervention_required",
     }[outcome_name]
-    identity = outcome.get("fiscal_identity") if isinstance(outcome, dict) else None
-    signed = projection.get("signed_document") or {}
-    printed = projection.get("printed_representation") or {}
-    if not isinstance(signed, dict):
-        raise _invalid("Timbro returned a non-object signed document readiness resource")
-    if not isinstance(printed, dict):
-        raise _invalid("Timbro returned a non-object printed representation resource")
+    identity = outcome.get("fiscal_identity")
+    for resource_name in ("signed_document", "printed_representation"):
+        if resource_name not in projection:
+            raise _invalid(f"Timbro returned an operation projection without {resource_name}")
+        if not isinstance(projection[resource_name], dict):
+            raise _invalid(f"Timbro returned a non-object {resource_name} resource")
+    signed = projection["signed_document"]
+    printed = projection["printed_representation"]
+    signed_status = signed.get("status")
+    if not isinstance(signed_status, str) or signed_status not in {
+        "not_applicable", "pending", "ready",
+    }:
+        raise _invalid("Timbro returned an unknown signed document status")
+    printed_status = printed.get("status")
+    if not isinstance(printed_status, str) or printed_status not in {
+        "not_applicable", "pending", "ready", "unavailable",
+    }:
+        raise _invalid("Timbro returned an unknown printed representation status")
     _validate_profile_identity(printed)
+    profile_identity = printed.get("profile_identity")
     return {
         "status": status,
         "outcome_name": outcome_name,
         "fiscal_number": identity.get("fiscal_number") if isinstance(identity, dict) else None,
         "accepted_at": projection.get("accepted_at"),
-        "signed_status": signed.get("status", "pending"),
+        "signed_status": signed_status,
         "signed_sha256": signed.get("sha256"),
-        "printed_status": printed.get("status", "pending"),
+        "printed_status": printed_status,
         "printed_result_code": printed.get("result_code"),
         "printed_sha256": printed.get("pdf_sha256"),
-        "printed_profile": (printed.get("profile_identity") or {}).get("profile") if isinstance(printed.get("profile_identity"), dict) else printed.get("profile_identity"),
-        "printed_profile_version": (printed.get("profile_identity") or {}).get("profile_version") if isinstance(printed.get("profile_identity"), dict) else None,
+        "printed_profile": profile_identity.get("profile") if isinstance(profile_identity, dict) else profile_identity,
+        "printed_profile_version": (
+            profile_identity.get("profile_version") if isinstance(profile_identity, dict) else None
+        ),
         "printed_byte_length": printed.get("byte_length"),
         "printed_page_count": printed.get("page_count"),
     }
