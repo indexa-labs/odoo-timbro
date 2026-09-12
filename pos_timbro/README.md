@@ -21,6 +21,10 @@ on the server. The Payment carries product SKU, name, public description, and
 an optional public HTTPS image URL. Checkout and ordinary Odoo tenders cannot
 collect the same check.
 
+Checkout accepts quantities with up to two decimal places and unit prices with
+up to four. The connector rejects a line when mapping it would change either
+value; harmless binary-float representation noise is normalized at that edge.
+
 Checkout refunds are server-owned and durable:
 staff use Odoo's native POS Return Products flow to create a paid `is_refund`
 order with linked refund lines. Its negative `out_refund` move supplies the

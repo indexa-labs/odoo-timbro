@@ -3,6 +3,7 @@
 
 import re
 from decimal import Decimal, ROUND_HALF_UP
+from math import isfinite, ulp
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
@@ -17,7 +18,8 @@ from .pos_config import ORDINARY_DOCUMENT_CODES
 
 
 E32_ANONYMOUS_MAX_TOTAL = 250000
-CHECKOUT_UNIT_PRICE_QUANTUM = Decimal("0.000001")
+CHECKOUT_QUANTITY_QUANTUM = Decimal("0.01")
+CHECKOUT_UNIT_PRICE_QUANTUM = Decimal("0.0001")
 CHECKOUT_MONEY_QUANTUM = Decimal("0.01")
 CHECKOUT_TAX_RATES = {
     "itbis_18": Decimal("18"),
@@ -36,6 +38,21 @@ GOVERNMENT_ENTITY_KINDS = frozenset({
 
 def _decimal_text(value, quantum=CHECKOUT_MONEY_QUANTUM):
     return format(Decimal(str(value)).quantize(quantum, rounding=ROUND_HALF_UP), "f")
+
+
+def _checkout_decimal_text(value, quantum, precision_error):
+    number = Decimal(str(value))
+    rounded = number.quantize(quantum, rounding=ROUND_HALF_UP)
+    if number != rounded:
+        floating_value = float(number)
+        floating_noise = (
+            Decimal(str(ulp(floating_value))) * 4
+            if isfinite(floating_value)
+            else Decimal("0")
+        )
+        if abs(number - rounded) > floating_noise:
+            raise UserError(precision_error)
+    return format(rounded, "f")
 
 
 def _compact_text(value):
@@ -316,9 +333,23 @@ class PosOrder(models.Model):
         item = {
             "id": f"odoo-pos-line:{line.uuid or line.id}",
             "description": line.full_product_name or line.product_id.display_name,
-            "quantity": _decimal_text(line.qty, CHECKOUT_UNIT_PRICE_QUANTUM).rstrip("0").rstrip("."),
+            "quantity": _checkout_decimal_text(
+                line.qty,
+                CHECKOUT_QUANTITY_QUANTUM,
+                _(
+                    "La cantidad de la línea tiene más de 2 decimales y Checkout "
+                    "no puede representarla sin cambiar la venta."
+                ),
+            ).rstrip("0").rstrip("."),
             "unit": "unit",
-            "unit_price": _decimal_text(discounted_unit, CHECKOUT_UNIT_PRICE_QUANTUM),
+            "unit_price": _checkout_decimal_text(
+                discounted_unit,
+                CHECKOUT_UNIT_PRICE_QUANTUM,
+                _(
+                    "El precio unitario de la línea tiene más de 4 decimales y Checkout "
+                    "no puede representarlo sin cambiar la venta."
+                ),
+            ),
             "item_kind": "service" if line.product_id.type == "service" else "good",
             "tax_kind": treatment,
             "tax_included": bool(base_tax.price_include),

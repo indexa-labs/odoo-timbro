@@ -10,7 +10,6 @@ from odoo.tests.common import tagged
 
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 
-
 SOURCE_TEST_CREDENTIAL = (
     "tmb_sandbox_MDEyMzQ1Njc4OWFiY2RlZg."
     "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
@@ -140,7 +139,7 @@ class PosTimbroTests(CommonPosTest):
         })
         return checkout_method
 
-    def _draft_checkout_order(self, *, taxes=None, discount=0, price_unit=100):
+    def _draft_checkout_order(self, *, taxes=None, discount=0, price_unit=100, qty=1):
         self._enable_checkout()
         session = self._open_session()
         taxes = taxes or self.tax
@@ -148,7 +147,7 @@ class PosTimbroTests(CommonPosTest):
         computed = taxes.compute_all(
             discounted_unit,
             self.dop,
-            1,
+            qty,
             product=self.product,
             partner=self.anonymous,
         )
@@ -170,7 +169,7 @@ class PosTimbroTests(CommonPosTest):
             "name": "Checkout line",
             "full_product_name": self.product.display_name,
             "product_id": self.product.id,
-            "qty": 1,
+            "qty": qty,
             "price_unit": price_unit,
             "discount": discount,
             "price_subtotal": computed["total_excluded"],
@@ -300,7 +299,7 @@ class PosTimbroTests(CommonPosTest):
         self.assertIn(order.uuid, snapshot["source"]["id"])
         self.assertNotIn(fields.Datetime.to_string(order.write_date), snapshot["source"]["version"])
         self.assertEqual(snapshot["items"][0]["id"], "odoo-pos-line:%s" % line.uuid)
-        self.assertEqual(snapshot["items"][0]["unit_price"], "90.000000")
+        self.assertEqual(snapshot["items"][0]["unit_price"], "90.0000")
         self.assertEqual(snapshot["items"][0]["product"]["sku"], "CAFE-001")
         self.assertEqual(snapshot["items"][0]["product"]["description"], "Café dominicano de origen")
         self.assertEqual(
@@ -314,6 +313,26 @@ class PosTimbroTests(CommonPosTest):
             "non_billable": "0.00",
             "total": "106.20",
         })
+
+    def test_checkout_snapshot_rejects_lossy_quantity_precision(self):
+        self.env.ref("uom.decimal_product_uom").digits = 3
+        order, _line = self._draft_checkout_order(qty=1.001)
+
+        with self.assertRaisesRegex(UserError, "más de 2 decimales"):
+            order._timbro_checkout_snapshot("checkout-lossy-quantity")
+
+    def test_checkout_snapshot_rejects_lossy_unit_price_precision(self):
+        order, _line = self._draft_checkout_order(price_unit=100.00001)
+
+        with self.assertRaisesRegex(UserError, "más de 4 decimales"):
+            order._timbro_checkout_snapshot("checkout-lossy-unit-price")
+
+    def test_checkout_snapshot_accepts_binary_float_noise(self):
+        order, _line = self._draft_checkout_order(price_unit=0.1 + 0.2)
+
+        snapshot = order._timbro_checkout_snapshot("checkout-float-noise")
+
+        self.assertEqual(snapshot["items"][0]["unit_price"], "0.3000")
 
     def test_checkout_snapshot_requires_connector_installation_identity(self):
         order, _line = self._draft_checkout_order()

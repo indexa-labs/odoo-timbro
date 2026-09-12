@@ -101,7 +101,7 @@ def _decimal(value, name: str, places: int = 2, *, positive: bool = False) -> st
     if not match:
         raise _error(
             "checkout_decimal_invalid",
-            f"{name} is not an unsigned decimal with at most six decimal places",
+            f"{name} is not an unsigned decimal with at most {places} decimal places",
             f"Recalculate {name} in Odoo and try again.",
         )
     try:
@@ -131,10 +131,10 @@ def _decimal(value, name: str, places: int = 2, *, positive: bool = False) -> st
 def _quantity(value, name: str) -> str:
     raw = _bounded_text(value, name, 32)
     match = MONEY_PATTERN.fullmatch(raw)
-    if not match or Decimal(raw) <= 0:
+    if not match or len(match.group(2) or "") > 2 or Decimal(raw) <= 0:
         raise _error(
             "checkout_quantity_invalid",
-            f"{name} must be a positive decimal with at most six decimal places",
+            f"{name} must be a positive decimal with at most two decimal places",
             f"Correct {name} before preparing the payment link.",
         )
     return raw
@@ -282,7 +282,7 @@ def _item(value: dict) -> dict:
         "description": _bounded_text(value.get("description"), "sale item description", 80),
         "quantity": _quantity(value.get("quantity"), "sale item quantity"),
         "unit": unit,
-        "unitPrice": _decimal(value.get("unit_price"), "sale item unit price", places=6),
+        "unitPrice": _decimal(value.get("unit_price"), "sale item unit price", places=4),
         "kind": value.get("item_kind") or "good",
         "tax": {"kind": tax_kind, "included": bool(value.get("tax_included", True))},
     }
