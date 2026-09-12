@@ -731,19 +731,48 @@ class OdooIntegrationTests(TransactionCase):
             "op-stale": 8000000004,
         }
         fiscal_number = f"E32{fixture_numbers.get(operation_id, 8000000099):010d}"
+        signed_document = {"status": signed_status}
+        if signed_status == "ready":
+            signed_document.update({
+                "artifact_id": "00000000-0000-4000-8000-000000000001",
+                "artifact_kind": "signed_complete_document",
+                "byte_length": 8,
+                "created_at": "2026-09-11T15:30:00Z",
+                "media_type": "application/xml",
+                "sha256": "a" * 64,
+            })
+        printed_representation = {"status": printed_status}
+        if printed_status == "pending":
+            printed_representation["stage"] = "rendering"
+        elif printed_status == "ready":
+            printed_representation.update({
+                "artifact_id": "00000000-0000-4000-8000-000000000002",
+                "byte_length": 120,
+                "created_at": "2026-09-11T15:30:00Z",
+                "fiscal_identity": {"document_type": "32", "fiscal_number": fiscal_number},
+                "fiscal_operation_id": "00000000-0000-4000-8000-000000000003",
+                "media_type": "application/pdf",
+                "page_count": 1,
+                "pagination_plan_sha256": "c" * 64,
+                "pdf_sha256": "b" * 64,
+                "profile_identity": {"profile": "a4", "profile_version": "a4.v1"},
+                "renderer_identity": "odoo-test-renderer",
+                "signed_source_sha256": "a" * 64,
+            })
+        elif printed_status == "unavailable":
+            printed_representation.update({
+                "profile": "a4",
+                "result_code": "renderer_failed",
+            })
         return {
             "id": operation_id,
-            "outcome": {"outcome": outcome, "fiscal_identity": {"fiscal_number": fiscal_number}},
-            "accepted_at": "2026-09-11T15:30:00Z" if outcome in {"accepted", "accepted_with_findings"} else None,
-            "signed_document": {"status": signed_status, "sha256": "a" * 64},
-            "printed_representation": {
-                "status": printed_status,
-                "result_code": "renderer_failed" if printed_status == "unavailable" else None,
-                "pdf_sha256": "b" * 64,
-                "byte_length": 120,
-                "page_count": 1,
-                "profile_identity": {"profile": "a4", "profile_version": "a4.v1"},
+            "outcome": {
+                "outcome": outcome,
+                "fiscal_identity": {"document_type": "32", "fiscal_number": fiscal_number},
             },
+            "accepted_at": "2026-09-11T15:30:00Z" if outcome in {"accepted", "accepted_with_findings"} else None,
+            "signed_document": signed_document,
+            "printed_representation": printed_representation,
             "diagnostics": [],
         }
 
