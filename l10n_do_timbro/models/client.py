@@ -92,21 +92,6 @@ class UrllibTransport:
         request = Request(url, data=body, headers=headers, method=method)
         try:
             with urlopen(request, timeout=30) as response:  # noqa: S310 - HTTPS is enforced by client
-                declared_length = response.headers.get("Content-Length")
-                try:
-                    declared_too_large = (
-                        declared_length is not None
-                        and int(declared_length) > MAX_HTTP_RESPONSE_BYTES
-                    )
-                except ValueError:
-                    declared_too_large = False
-                if declared_too_large:
-                    raise TimbroHttpError(
-                        "response_too_large",
-                        "Timbro returned a response larger than the connector limit",
-                        retryable=False,
-                        action="Inspect the resource in Timbro before retrying",
-                    )
                 raw = response.read(MAX_HTTP_RESPONSE_BYTES + 1)
                 if len(raw) > MAX_HTTP_RESPONSE_BYTES:
                     raise TimbroHttpError(
@@ -284,25 +269,14 @@ class TimbroClient:
                 action="Retry the received document download",
             )
         expected_digest = headers.get("timbro-artifact-sha256", "")
-        expected_length = headers.get("content-length", "")
-        if not expected_digest or not expected_length:
+        if not expected_digest:
             raise TimbroHttpError(
                 "received_document_integrity_missing",
-                "The received document is missing its media type, digest, or byte length",
+                "The received document is missing its media type or digest",
                 path=path,
                 retryable=True,
                 action="Retry the received document download",
             )
-        try:
-            byte_length = int(expected_length)
-        except (TypeError, ValueError) as exc:
-            raise TimbroHttpError(
-                "received_document_length_invalid",
-                "The received document byte length is invalid",
-                path=path,
-                retryable=True,
-                action="Retry the received document download",
-            ) from exc
         content = response.body
         if len(content) > 10 * 1024 * 1024:
             raise TimbroHttpError(
@@ -313,7 +287,7 @@ class TimbroClient:
                 action="Inspect the received document in Timbro",
             )
         digest = hashlib.sha256(content).hexdigest()
-        if byte_length != len(content) or digest != expected_digest:
+        if digest != expected_digest:
             raise TimbroHttpError(
                 "received_document_integrity_mismatch",
                 "The received document bytes do not match their integrity headers",
@@ -321,7 +295,7 @@ class TimbroClient:
                 retryable=True,
                 action="Retry the received document download and inspect Timbro if it persists",
             )
-        return TimbroReceivedDocumentArtifact(content, media_type, digest, byte_length)
+        return TimbroReceivedDocumentArtifact(content, media_type, digest, len(content))
 
     def artifact(self, operation_id: str, artifact_kind: str) -> TimbroArtifact:
         path = f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}"
@@ -354,34 +328,15 @@ class TimbroClient:
             )
         content = response.body
         headers = {key.lower(): value for key, value in (response.headers or {}).items()}
-        expected_length = headers.get("content-length")
         expected_digest = headers.get("timbro-artifact-sha256")
         artifact_id = headers.get("timbro-artifact-id")
-        if not expected_length or not expected_digest or not artifact_id:
+        if not expected_digest or not artifact_id:
             raise TimbroHttpError(
                 "artifact_integrity_missing",
-                "The artifact response is missing required identity or integrity headers",
+                "The artifact response is missing required identity or digest headers",
                 path=path,
                 retryable=True,
                 action="Retry artifact retrieval and inspect the Timbro service response if it persists.",
-            )
-        try:
-            length_matches = int(expected_length) == len(content)
-        except (TypeError, ValueError) as exc:
-            raise TimbroHttpError(
-                "artifact_length_invalid",
-                "The artifact length integrity header is invalid",
-                path=path,
-                retryable=True,
-                action="Retry artifact retrieval.",
-            ) from exc
-        if not length_matches:
-            raise TimbroHttpError(
-                "artifact_length_mismatch",
-                "The artifact length does not match its integrity header",
-                path=path,
-                retryable=True,
-                action="Retry artifact retrieval.",
             )
         digest = hashlib.sha256(content).hexdigest()
         if expected_digest != digest:
