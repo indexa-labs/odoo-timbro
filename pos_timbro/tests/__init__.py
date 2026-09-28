@@ -3,3 +3,4 @@
 
 from . import test_pos_timbro
 from . import test_refund
+from . import test_pos_timbro_tours

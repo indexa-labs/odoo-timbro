@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from ipaddress import ip_address
 from urllib.parse import urlparse
@@ -549,13 +550,62 @@ def normalize_checkout_payment(
         )
     next_action = payment.get("nextAction")
     checkout_url = None
-    if isinstance(next_action, dict) and next_action.get("type") == "redirect":
-        checkout_url = next_action.get("url")
-        if checkout_url is not None and not str(checkout_url).startswith("https://"):
+    checkout_url_expires_at = None
+    if next_action is None:
+        if status == "requires_customer_action":
+            raise _error(
+                "checkout_next_action_missing",
+                "Checkout requires customer action but returned no next action",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+    else:
+        if not isinstance(next_action, dict) or next_action.get("kind") != "redirect_to_url":
+            raise _error(
+                "checkout_next_action_unknown",
+                "Checkout returned an unsupported customer action",
+                "Update the connector before using this Checkout action.",
+            )
+        if set(next_action) != {"kind", "url", "expiresAt"}:
+            raise _error(
+                "checkout_next_action_invalid",
+                "Checkout returned an incomplete or unexpected redirect action",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+        checkout_url = _bounded_text(next_action.get("url"), "Checkout payer URL", 2048)
+        if not is_explicit_public_https_url(checkout_url):
             raise _error(
                 "checkout_url_invalid",
-                "Checkout returned a non-HTTPS payer URL",
+                "Checkout returned a non-public HTTPS payer URL",
                 "Keep the check locked and inspect the configured Checkout origin.",
+            )
+        checkout_url_expires_at = _bounded_text(
+            next_action.get("expiresAt"), "Checkout payer URL expiry", 64
+        )
+        if not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})",
+            checkout_url_expires_at,
+        ):
+            raise _error(
+                "checkout_url_expiry_invalid",
+                "Checkout returned an invalid payer URL expiry",
+                "Keep the check locked and retrieve the Payment again.",
+            )
+        parsed_expiry = checkout_url_expires_at
+        if parsed_expiry.endswith(("Z", "z")):
+            parsed_expiry = parsed_expiry[:-1] + "+00:00"
+        try:
+            expiry = datetime.fromisoformat(parsed_expiry)
+        except ValueError as exc:
+            raise _error(
+                "checkout_url_expiry_invalid",
+                "Checkout returned an invalid payer URL expiry",
+                "Keep the check locked and retrieve the Payment again.",
+            ) from exc
+        if expiry.tzinfo is None or expiry.utcoffset() is None:
+            raise _error(
+                "checkout_url_expiry_invalid",
+                "Checkout returned a payer URL expiry without a timezone",
+                "Keep the check locked and retrieve the Payment again.",
             )
 
     allocations = []
@@ -640,6 +690,7 @@ def normalize_checkout_payment(
         "id": payment_id,
         "status": status,
         "checkoutUrl": checkout_url,
+        "checkoutUrlExpiresAt": checkout_url_expires_at,
         "amount": amount,
         "voluntaryTip": voluntary_tip,
         "totalAmount": total_amount,

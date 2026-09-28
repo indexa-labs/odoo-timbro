@@ -19,62 +19,63 @@ _INTERNAL = "l10n_do_timbro_received_internal"
 
 class TimbroReceivedResponseOutbox(models.Model):
     _name = "l10n_do_timbro.received_response_outbox"
-    _description = "Bandeja de salida de respuestas comerciales de documentos recibidos de Timbro"
+    _description = "Respuesta comercial por enviar"
     _order = "next_attempt_at, id"
     _check_company_auto = True
 
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
     source_connection_id = fields.Char(required=True, readonly=True, copy=False, index=True)
     received_document_id = fields.Many2one(
-        "l10n_do_timbro.received_document", required=True, index=True, ondelete="restrict", check_company=True
+        "l10n_do_timbro.received_document", string="Comprobante recibido", required=True, index=True, ondelete="restrict", check_company=True
     )
-    decision = fields.Selection([("accepted", "Aceptado"), ("rejected", "Rechazado")], required=True, readonly=True)
-    motive = fields.Char(readonly=True)
+    decision = fields.Selection([("accepted", "Aceptado"), ("rejected", "Rechazado")], string="Decisión", required=True, readonly=True)
+    motive = fields.Char(string="Motivo", readonly=True)
     state = fields.Selection(
-        [("pending", "Pendiente"), ("processing", "Procesando"), ("retry", "Reintentando"),
+        [("pending", "Pendiente"), ("processing", "Procesando"), ("retry", "Esperando otro intento"),
          ("succeeded", "Enviado"), ("blocked", "Requiere atención")],
+        string="Estado",
         required=True,
         default="pending",
         readonly=True,
         index=True,
     )
-    attempt_count = fields.Integer(default=0, readonly=True)
-    next_attempt_at = fields.Datetime(default=fields.Datetime.now, readonly=True, index=True)
+    attempt_count = fields.Integer(string="Intentos", default=0, readonly=True)
+    next_attempt_at = fields.Datetime(string="Próximo intento", default=fields.Datetime.now, readonly=True, index=True)
     lease_until = fields.Datetime(readonly=True)
     lease_token = fields.Char(readonly=True)
-    last_error_code = fields.Char(readonly=True)
-    last_error_message = fields.Text(readonly=True)
-    completed_at = fields.Datetime(readonly=True)
+    last_error_code = fields.Char(string="Código del último problema", readonly=True)
+    last_error_message = fields.Text(string="Último problema", readonly=True)
+    completed_at = fields.Datetime(string="Enviada", readonly=True)
 
     _document_unique = models.Constraint(
         "unique(company_id, received_document_id)",
-        "A received document can have only one commercial response",
+        "Un comprobante recibido tiene una sola respuesta comercial.",
     )
 
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Commercial response outbox rows are created only by the connector"))
+            raise AccessError(_("Las respuestas por enviar las crea solo la conexión con Timbro."))
         return super().create(vals_list)
 
     def write(self, values):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Commercial response outbox rows are managed by the connector"))
+            raise AccessError(_("Las respuestas por enviar las actualiza solo la conexión con Timbro."))
         return super().write(values)
 
     def unlink(self):
-        raise AccessError(_("Commercial response outbox rows are retained for audit"))
+        raise AccessError(_("Las respuestas comerciales se conservan para auditoría y no se pueden borrar."))
 
     def _retry_blocked(self):
         self.ensure_one()
         if self.state != "blocked":
-            raise UserError(_("Only a blocked commercial response can be retried manually"))
+            raise UserError(_("Solo puedes intentar otra vez una respuesta que requiere atención."))
         if self.last_error_code and (
             self.last_error_code.endswith("_conflict")
             or self.last_error_code == "received_document_source_connection_changed"
         ):
             raise UserError(_(
-                "This commercial response conflicts with retained fiscal identity and cannot be resubmitted"
+                "Esta respuesta pertenece a otra conexión o a otro comprobante y no se puede enviar otra vez."
             ))
         try:
             self.received_document_id._lock_current_source_connection()
@@ -94,7 +95,7 @@ class TimbroReceivedResponseOutbox(models.Model):
         existing = self.sudo().search([("received_document_id", "=", document.id)], limit=1)
         if existing:
             if existing.decision != decision or (existing.motive or False) != (motive or False):
-                raise UserError(_("A different commercial response is already queued"))
+                raise UserError(_("Ya hay otra respuesta por enviar para este comprobante."))
             return existing
         return self.sudo().with_context(**{_INTERNAL: True}).create({
             "company_id": document.company_id.id,
@@ -165,9 +166,9 @@ class TimbroReceivedResponseOutbox(models.Model):
                 if values["response_status"] != self.decision:
                     raise TimbroHttpError(
                         "commercial_response_projection_mismatch",
-                        "Timbro did not return the queued commercial decision",
+                        "Timbro no confirmó la decisión enviada",
                         retryable=True,
-                        action="Retry the commercial response",
+                        action="Lo intentaremos otra vez automáticamente.",
                     )
                 self.env.cr.execute(
                     f"""SELECT id FROM {self._table}
@@ -217,7 +218,7 @@ class TimbroReceivedResponseOutbox(models.Model):
                     "lease_token": False,
                     "lease_until": False,
                     "last_error_code": "commercial_response_worker_failure",
-                    "last_error_message": _("Review the Odoo server log; submission will retry"),
+                    "last_error_message": _("Algo falló al enviar la respuesta; lo intentaremos otra vez automáticamente."),
                 })
             except LeaseLost:
                 return

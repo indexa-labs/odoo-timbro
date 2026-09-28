@@ -1,0 +1,17 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+
+from odoo import api, models
+
+
+class AccountTax(models.Model):
+    _inherit = "account.tax"
+
+    @api.model
+    def _load_pos_data_fields(self, config):
+        return [
+            *super()._load_pos_data_fields(config),
+            "timbro_tax_treatment",
+            "timbro_additional_tax",
+            "timbro_special_regime_additional_code",
+        ]

@@ -12,6 +12,7 @@ from odoo.tests.common import TransactionCase, tagged
 from ..models import received_response as received_response_model
 from ..models.client import TimbroReceivedDocumentArtifact
 from ..models.outbox import LeaseLost
+from .common import connect_timbro
 
 
 def signed_xml(fiscal_number="E310000000123"):
@@ -46,11 +47,8 @@ class ReceivedDocumentTests(TransactionCase):
             "vat": "131793916",
             "country_id": cls.env.ref("base.do").id,
             "currency_id": cls.env.ref("base.DOP").id,
-            "timbro_origin": "https://timbro.example",
-            "timbro_environment": "sandbox",
-            "timbro_connection_state": "connected",
-            "timbro_source_connection_id": "50000000-0000-4000-8000-000000000005",
         })
+        connect_timbro(cls.company, timbro_source_connection_id="50000000-0000-4000-8000-000000000005")
         cls.partner = cls.env["res.partner"].create({
             "name": "Proveedor Uno",
             "vat": "101010101",
@@ -77,7 +75,7 @@ class ReceivedDocumentTests(TransactionCase):
             "company_ids": [Command.set(cls.company.ids)],
             "group_ids": [Command.set([
                 cls.env.ref("account.group_account_user").id,
-                cls.env.ref("l10n_do_timbro.group_timbro_manager").id,
+                cls.env.ref("account.group_account_manager").id,
             ])],
         })
 
@@ -144,7 +142,7 @@ class ReceivedDocumentTests(TransactionCase):
         model._sync_company_page(self.company, client=client)
         self.assertEqual(model.search_count([("company_id", "=", self.company.id)]), 1)
         self.assertEqual(len(document.line_ids), 1)
-        self.assertTrue(document.xml_attachment_id)
+        self.assertEqual(document.xml_attachment_id.raw.content, signed_xml())
 
         document.line_ids.with_user(self.manager).write({
             "account_id": self.expense.id,
@@ -201,7 +199,7 @@ class ReceivedDocumentTests(TransactionCase):
             "name": "Otra empresa",
             "country_id": self.env.ref("base.do").id,
             "currency_id": self.env.ref("base.DOP").id,
-            "vat": "123123123",
+            "vat": "101850043",
         })
         model = self.env["l10n_do_timbro.received_document"]
         hidden = model.sudo().with_context(l10n_do_timbro_received_internal=True).create({
@@ -214,7 +212,7 @@ class ReceivedDocumentTests(TransactionCase):
             "reception_state": "received",
             "received_at": fields.Datetime.now(),
             "issuer_tax_id": "101010101",
-            "buyer_tax_id": "123123123",
+            "buyer_tax_id": "101850043",
             "response_status": "pending",
         })
         self.assertFalse(model.with_user(self.manager).search([("id", "=", hidden.id)]))

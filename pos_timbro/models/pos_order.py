@@ -7,17 +7,22 @@ from math import isfinite, ulp
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import float_compare, html2plaintext
+from odoo.tools import html2plaintext
+
+from odoo.addons.l10n_do_timbro.models.mapping import (
+    MappingError,
+    check_fiscal_totals,
+    reconcile_source_net_unit_price,
+)
 
 from .checkout_mapping import dgii_payment_method_for_summary
 from .payment_projection import (
     PaymentProjectionError,
     reconciled_fiscal_payment_allocations,
 )
-from .pos_config import ORDINARY_DOCUMENT_CODES
+from .pos_config import CONSUMER_IDENTITY_THRESHOLD_DOP, ORDINARY_DOCUMENT_CODES
 
 
-E32_ANONYMOUS_MAX_TOTAL = 250000
 CHECKOUT_QUANTITY_QUANTUM = Decimal("0.01")
 CHECKOUT_UNIT_PRICE_QUANTUM = Decimal("0.0001")
 CHECKOUT_MONEY_QUANTUM = Decimal("0.01")
@@ -34,6 +39,16 @@ GOVERNMENT_ENTITY_KINDS = frozenset({
     "social_security",
     "other_noncommercial_government",
 })
+SPECIAL_REGIME_BASIS_KINDS = frozenset({"special_law", "ratified_contract", "ratified_agreement"})
+EXPORTER_KINDS = frozenset({"national_exporter", "free_zone_business"})
+ELIGIBILITY_FIELDS = {
+    "44": ("timbro_special_regime_basis_kind", "timbro_special_regime_authority_reference"),
+    "45": ("timbro_government_entity_kind", "timbro_government_authority_reference"),
+    "46": ("timbro_exporter_kind", "timbro_export_authority_reference"),
+}
+REQUIRED_LINE_TREATMENTS = {"44": "exempt", "46": "zero_rated"}
+DOMESTIC_TAX_ID_RE = re.compile(r"[0-9]{9}(?:[0-9]{2})?")
+FOREIGN_IDENTIFIER_MAX_LENGTH = 20
 
 
 def _decimal_text(value, quantum=CHECKOUT_MONEY_QUANTUM):
@@ -53,6 +68,65 @@ def _checkout_decimal_text(value, quantum, precision_error):
         if abs(number - rounded) > floating_noise:
             raise UserError(precision_error)
     return format(rounded, "f")
+
+
+def _document_code_for_partner(partner):
+    return "31" if partner._timbro_has_domestic_tax_id() else "32"
+
+
+def _is_explicit_reference(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _has_foreign_identifier(partner):
+    return (
+        partner._timbro_is_foreign_buyer()
+        and bool(partner.vat)
+        and len(partner.vat) <= FOREIGN_IDENTIFIER_MAX_LENGTH
+    )
+
+
+def _special_regime_issue(partner, basis_kind, authority_reference):
+    buyer_kind = partner.commercial_partner_id.timbro_e44_buyer_kind
+    if not buyer_kind:
+        return _("El tipo E44 requiere un cliente marcado como comprador de regímenes especiales.")
+    if buyer_kind == "domestic" and not (
+        partner._timbro_has_domestic_tax_id()
+        and DOMESTIC_TAX_ID_RE.fullmatch(_normalized_domestic_tax_id(partner.vat))
+    ):
+        return _("El tipo E44 para un contribuyente dominicano requiere su RNC o cédula.")
+    if buyer_kind == "foreign_diplomat" and not _has_foreign_identifier(partner):
+        return _("El tipo E44 para un diplomático requiere un cliente con identidad extranjera y su identificación.")
+    if basis_kind not in SPECIAL_REGIME_BASIS_KINDS or not _is_explicit_reference(authority_reference):
+        return _("El tipo E44 requiere una base legal y referencia de autoridad explícitas.")
+    return False
+
+
+def _export_issue(partner, exporter_kind, authority_reference):
+    if not _has_foreign_identifier(partner):
+        return _("El tipo E46 requiere un cliente del exterior con su identificación.")
+    if exporter_kind not in EXPORTER_KINDS or not _is_explicit_reference(authority_reference):
+        return _("El tipo E46 requiere la clasificación de exportador y la referencia de autoridad.")
+    return False
+
+
+def _line_taxes_fit(taxes, code):
+    base_taxes = taxes.filtered("timbro_tax_treatment")
+    additional_taxes = taxes - base_taxes
+    if base_taxes.mapped("timbro_tax_treatment") != [REQUIRED_LINE_TREATMENTS[code]]:
+        return False
+    if code == "44":
+        return all(
+            tax.timbro_special_regime_additional_code and tax.timbro_additional_tax == "none"
+            for tax in additional_taxes
+        )
+    return not additional_taxes
+
+
+def _line_tax_issue(code):
+    if code == "44":
+        return _("El tipo E44 requiere un impuesto exento en todas las líneas.")
+    return _("El tipo E46 requiere ITBIS tasa cero en todas las líneas, sin impuestos adicionales.")
 
 
 def _compact_text(value):
@@ -79,7 +153,7 @@ class PosOrder(models.Model):
     @api.model
     def _load_pos_data_read(self, records, config):
         # `pos.order` intentionally leaves `_load_pos_data_fields` empty in
-        # Community 19, which makes the generic loader retain the complete
+        # Community, which makes the generic loader retain the complete
         # native order shape. Turning that empty list into a connector-only
         # field list drops fields such as `state` and breaks consumers including
         # pos_self_order. Preserve the upstream projection and add only our
@@ -101,9 +175,11 @@ class PosOrder(models.Model):
 
     timbro_document_code = fields.Selection(
         selection=[
-            ("31", "E31 · Crédito fiscal"),
-            ("32", "E32 · Consumo"),
-            ("45", "E45 · Gubernamental"),
+            ("31", "Factura de Crédito Fiscal (E31)"),
+            ("32", "Factura de Consumo (E32)"),
+            ("44", "Comprobante para Regímenes Especiales (E44)"),
+            ("45", "Factura Gubernamental (E45)"),
+            ("46", "Factura de Exportación (E46)"),
         ],
         string="Tipo de comprobante Timbro",
         copy=False,
@@ -125,12 +201,42 @@ class PosOrder(models.Model):
         copy=False,
         readonly=True,
     )
+    timbro_special_regime_basis_kind = fields.Selection(
+        selection=[
+            ("special_law", "Ley especial"),
+            ("ratified_contract", "Contrato ratificado"),
+            ("ratified_agreement", "Acuerdo ratificado"),
+        ],
+        string="Base legal E44 Timbro",
+        copy=False,
+        readonly=True,
+    )
+    timbro_special_regime_authority_reference = fields.Char(
+        string="Referencia de autoridad E44 Timbro",
+        copy=False,
+        readonly=True,
+    )
+    timbro_exporter_kind = fields.Selection(
+        selection=[
+            ("national_exporter", "Exportador nacional"),
+            ("free_zone_business", "Empresa de zona franca"),
+        ],
+        string="Clasificación de exportador E46 Timbro",
+        copy=False,
+        readonly=True,
+    )
+    timbro_export_authority_reference = fields.Char(
+        string="Referencia de autoridad E46 Timbro",
+        copy=False,
+        readonly=True,
+    )
     timbro_fiscal_state = fields.Selection(
         selection=[
             ("commercial_paid", "Pagado comercialmente"),
-            ("fiscal_pending", "Fiscal pendiente"),
-            ("fiscal_issued", "Fiscal emitido"),
-            ("action_required", "Requiere acción fiscal"),
+            ("fiscal_pending", "Factura en proceso"),
+            ("fiscal_issued", "Factura emitida"),
+            ("fiscal_unknown", "Factura sin confirmar"),
+            ("action_required", "Factura con problema"),
         ],
         string="Estado fiscal Timbro",
         compute="_compute_timbro_fiscal_state",
@@ -186,7 +292,7 @@ class PosOrder(models.Model):
 
     @api.depends(
         "state", "config_id.timbro_enabled", "account_move",
-        "account_move.timbro_operation_status", "account_move.timbro_fiscal_number",
+        "account_move.timbro_operation_status",
     )
     def _compute_timbro_fiscal_state(self):
         for order in self:
@@ -196,10 +302,10 @@ class PosOrder(models.Model):
                 order.timbro_fiscal_state = "commercial_paid"
             elif not order.account_move:
                 order.timbro_fiscal_state = "fiscal_pending"
-            elif order.account_move.timbro_fiscal_number or order.account_move.timbro_operation_status in {
-                "accepted", "accepted_with_findings"
-            }:
+            elif order.account_move.timbro_operation_status in {"accepted", "accepted_with_findings"}:
                 order.timbro_fiscal_state = "fiscal_issued"
+            elif order.account_move.timbro_operation_status == "outcome_unknown":
+                order.timbro_fiscal_state = "fiscal_unknown"
             elif order.account_move.timbro_operation_status in {
                 "rejected", "authority_rejected", "intervention_required", "blocked"
             }:
@@ -356,7 +462,31 @@ class PosOrder(models.Model):
             "legal_tip": legal_tip,
             "product": product,
         }
-        return item, {
+        gross_unit_price = None
+        if treatment in ("itbis_18", "itbis_16") and base_tax.price_include:
+            base_computed = base_taxes.compute_all(
+                float(discounted_unit),
+                currency=self.currency_id,
+                quantity=line.qty,
+                product=line.product_id,
+                partner=self.partner_id,
+            )
+            try:
+                gross_unit_price = reconcile_source_net_unit_price(
+                    base_computed["total_included"], line.qty, self.currency_id.rounding
+                )
+            except MappingError:
+                pass
+        fiscal_line = {
+            "source_line_id": line.id,
+            "description": item["description"][:80],
+            "quantity": line.qty,
+            "unit_price": reconcile_source_net_unit_price(total_excluded, line.qty, self.currency_id.rounding),
+            "gross_unit_price": gross_unit_price,
+            "tax_treatment": treatment,
+            "additional_tax": "legal_tip" if legal_tip else None,
+        }
+        return item, fiscal_line, {
             "net": Decimal("0") if treatment == "non_billable" else total_excluded,
             "tax": Decimal("0") if treatment == "non_billable" else base_tax_amount,
             "legal_tip": Decimal("0") if treatment == "non_billable" else legal_tip_amount,
@@ -373,6 +503,7 @@ class PosOrder(models.Model):
         if not self.lines:
             raise UserError(_("Agregue al menos un producto antes de abrir Checkout."))
         items = []
+        fiscal_lines = []
         totals = {
             "net": Decimal("0"),
             "tax": Decimal("0"),
@@ -382,8 +513,9 @@ class PosOrder(models.Model):
             "payable": Decimal("0"),
         }
         for line in self.lines.filtered(lambda candidate: not getattr(candidate, "timbro_checkout_tip", False)):
-            item, amounts = self._timbro_checkout_line_snapshot(line)
+            item, fiscal_line, amounts = self._timbro_checkout_line_snapshot(line)
             items.append(item)
+            fiscal_lines.append(fiscal_line)
             for key in totals:
                 totals[key] += amounts[key]
         if not items:
@@ -402,6 +534,16 @@ class PosOrder(models.Model):
             raise UserError(_(
                 "El detalle fiscal de Checkout no coincide con el total calculado por Odoo. Revise impuestos y redondeo."
             ))
+        document_type = self.timbro_document_code or _document_code_for_partner(self.partner_id)
+        try:
+            check_fiscal_totals({
+                "document_type": document_type,
+                "amount_tax": self.amount_tax,
+                "amount_total": totals["payable"] - totals["non_billable"],
+                "lines": fiscal_lines,
+            })
+        except MappingError as error:
+            raise UserError(_("%(problem)s. %(action)s", problem=error, action=error.action)) from error
         installation_id = self.company_id._timbro_installation_identity()
         source = {
             "id": f"odoo:{installation_id}:company:{self.company_id.id}:pos.order:{self.uuid or self.id}",
@@ -435,7 +577,7 @@ class PosOrder(models.Model):
                 "non_billable": _decimal_text(totals["non_billable"]),
                 "total": _decimal_text(totals["payable"]),
             },
-            "document_type": self.timbro_document_code or self.config_id.timbro_default_document_code,
+            "document_type": document_type,
             "buyer": buyer,
             "government_entity_kind": self.timbro_government_entity_kind,
             "government_authority_reference": self.timbro_government_authority_reference,
@@ -482,7 +624,6 @@ class PosOrder(models.Model):
             "company_id": self.company_id.id,
             "email": buyer.get("email"),
             "street": buyer.get("address"),
-            "company_type": "company" if identity_kind == "foreign" or len(identifier) == 9 else "person",
             "timbro_fiscal_identity_kind": identity_kind,
         }
         if identity_kind == "domestic":
@@ -637,16 +778,6 @@ class PosOrder(models.Model):
                     raise ValidationError(_(
                         "El método dedicado de Checkout solo puede aplicarse desde la conciliación del servidor."
                     ))
-                continue
-            if payment_method.type == "cash":
-                continue
-            if payment_method.type == "bank" and payment_method.payment_method_type == "terminal":
-                continue
-            raise UserError(_(
-                "Timbro POS solo admite efectivo y terminales de pago. "
-                "No se puede completar esta orden con %(method)s.",
-                method=payment_method.display_name,
-            ))
 
     @api.model
     def _timbro_authoritative_session(self, order):
@@ -687,12 +818,14 @@ class PosOrder(models.Model):
         if refund_candidate:
             if order.get("timbro_document_code"):
                 raise ValidationError(_("Una devolución POS nativa no permite elegir un código fiscal ordinario."))
+            self._timbro_clear_other_eligibility(order, None)
             order["to_invoice"] = True
             return order
-        code = order.get("timbro_document_code") or config.timbro_default_document_code
+        code = order.get("timbro_document_code") or _document_code_for_partner(partner)
         if code not in ORDINARY_DOCUMENT_CODES:
             raise ValidationError(_("El tipo de comprobante POS no está habilitado para este flujo."))
-        if code in {"31", "45"} and not partner.vat:
+        self._timbro_clear_other_eligibility(order, code)
+        if code in {"31", "45"} and not partner._timbro_has_domestic_tax_id():
             raise ValidationError(_("El tipo E%(code)s requiere seleccionar un cliente con RNC o cédula.", code=code))
         if code == "45" and (
             order.get("timbro_government_entity_kind") not in GOVERNMENT_ENTITY_KINDS
@@ -702,9 +835,44 @@ class PosOrder(models.Model):
             raise ValidationError(_(
                 "El tipo E45 requiere una clasificación gubernamental y referencia de autoridad explícitas antes de cobrar."
             ))
+        issue = self._timbro_eligibility_issue(code, partner, order)
+        if issue:
+            raise ValidationError(issue)
         order["timbro_document_code"] = code
         order["to_invoice"] = True
         return order
+
+    @api.model
+    def _timbro_clear_other_eligibility(self, order, code):
+        for field_code, field_names in ELIGIBILITY_FIELDS.items():
+            if field_code != code:
+                for field_name in field_names:
+                    order[field_name] = False
+
+    @api.model
+    def _timbro_eligibility_issue(self, code, partner, values):
+        if code == "44":
+            return _special_regime_issue(
+                partner,
+                values.get("timbro_special_regime_basis_kind"),
+                values.get("timbro_special_regime_authority_reference"),
+            )
+        if code == "46":
+            return _export_issue(
+                partner,
+                values.get("timbro_exporter_kind"),
+                values.get("timbro_export_authority_reference"),
+            )
+        return False
+
+    def _timbro_line_tax_issue(self):
+        self.ensure_one()
+        code = self.timbro_document_code
+        if code not in REQUIRED_LINE_TREATMENTS:
+            return False
+        if all(_line_taxes_fit(line.tax_ids_after_fiscal_position, code) for line in self.lines):
+            return False
+        return _line_tax_issue(code)
 
     def _timbro_validate_persisted_payment_methods(self):
         for order in self:
@@ -721,13 +889,6 @@ class PosOrder(models.Model):
                         raise ValidationError(_(
                             "El método dedicado de Checkout solo puede registrar asignaciones capturadas por el servidor."
                         ))
-                    continue
-                if method.type != "cash" and not (
-                    method.type == "bank" and method.payment_method_type == "terminal"
-                ):
-                    raise UserError(_(
-                        "Timbro POS solo admite efectivo y terminales de pago."
-                    ))
 
     def _timbro_validate_persisted_order(self):
         for order in self.filtered(lambda record: record.config_id.timbro_enabled):
@@ -778,19 +939,14 @@ class PosOrder(models.Model):
                 continue
             if order.timbro_document_code not in ORDINARY_DOCUMENT_CODES:
                 raise ValidationError(_("La orden POS no tiene un tipo de comprobante ordinario válido."))
-            if order.timbro_document_code in {"31", "45"} and not partner.vat:
+            if order.timbro_document_code in {"31", "45"} and not partner._timbro_has_domestic_tax_id():
                 raise ValidationError(_(
                     "El tipo E%(code)s requiere un comprador identificado.",
                     code=order.timbro_document_code,
                 ))
-            if (
-                order.timbro_document_code == "32"
-                and not partner.vat
-                and order.currency_id.compare_amounts(order.amount_total, E32_ANONYMOUS_MAX_TOTAL) > 0
-            ):
+            if order.timbro_document_code == "32" and not partner.vat and order._timbro_requires_consumer_identity():
                 raise ValidationError(_(
-                    "Una factura E32 superior a %(amount)s requiere RNC o cédula del comprador.",
-                    amount=E32_ANONYMOUS_MAX_TOTAL,
+                    "Para ventas de RD$250,000 o más, agrega el RNC o la cédula del cliente."
                 ))
             if order.timbro_document_code == "45" and (
                 order.timbro_government_entity_kind not in GOVERNMENT_ENTITY_KINDS
@@ -800,7 +956,26 @@ class PosOrder(models.Model):
                 raise ValidationError(_(
                     "El tipo E45 requiere una clasificación gubernamental y referencia de autoridad explícitas."
                 ))
+            issue = order._timbro_eligibility_issue(
+                order.timbro_document_code,
+                partner,
+                {
+                    field_name: order[field_name]
+                    for field_names in ELIGIBILITY_FIELDS.values()
+                    for field_name in field_names
+                },
+            ) or order._timbro_line_tax_issue()
+            if issue:
+                raise ValidationError(issue)
             order._timbro_validate_persisted_payment_methods()
+
+    def _timbro_requires_consumer_identity(self):
+        self.ensure_one()
+        dop = self.env.ref("base.DOP")
+        total_dop = self.currency_id._convert(
+            self.amount_total, dop, self.company_id, fields.Date.to_date(self.date_order) or fields.Date.today(),
+        )
+        return dop.compare_amounts(total_dop, CONSUMER_IDENTITY_THRESHOLD_DOP) >= 0
 
     def write(self, vals):
         if not self.env.context.get("timbro_checkout_internal"):
@@ -808,6 +983,8 @@ class PosOrder(models.Model):
             fenced = {
                 "lines", "payment_ids", "partner_id", "fiscal_position_id", "to_invoice",
                 "timbro_document_code", "timbro_government_entity_kind", "timbro_government_authority_reference",
+                "timbro_special_regime_basis_kind", "timbro_special_regime_authority_reference",
+                "timbro_exporter_kind", "timbro_export_authority_reference",
                 "session_id", "config_id", "table_id", "preset_id", "uuid", "state",
             }
             if active and fenced.intersection(vals):
@@ -815,11 +992,15 @@ class PosOrder(models.Model):
         fiscal_identity_fields = {
             "partner_id", "fiscal_position_id", "to_invoice", "timbro_document_code",
             "timbro_government_entity_kind", "timbro_government_authority_reference",
+            "timbro_special_regime_basis_kind", "timbro_special_regime_authority_reference",
+            "timbro_exporter_kind", "timbro_export_authority_reference",
         }
-        if fiscal_identity_fields.intersection(vals):
-            locked = self.filtered(lambda record: record.state != "draft")
-            if locked:
-                raise UserError(_("Los datos fiscales de una orden POS pagada no se pueden modificar."))
+        requested = fiscal_identity_fields.intersection(vals)
+        if requested:
+            for order in self.filtered(lambda record: record.state != "draft"):
+                current = order._convert_to_write({field: order[field] for field in requested})
+                if any(current[field] != (vals[field] or False) for field in requested):
+                    raise UserError(_("Los datos fiscales de una orden POS pagada no se pueden modificar."))
         return super().write(vals)
 
     def unlink(self):
@@ -832,6 +1013,16 @@ class PosOrder(models.Model):
     def _process_order(self, order, existing_order):
         order = self._timbro_prepare_order(order)
         return super()._process_order(order, existing_order)
+
+    def process_saved_payments(self, order, existing_order):
+        if existing_order.config_id.timbro_enabled and existing_order.account_move:
+            currency = existing_order.currency_id
+            if currency.compare_amounts(order.get("amount_total", 0.0), existing_order.amount_total) or (
+                currency.compare_amounts(order.get("amount_paid", 0.0), existing_order.amount_paid)
+            ):
+                raise UserError(_("La factura de esta venta ya se emitió. Registra la propina en una venta nueva."))
+            return
+        super().process_saved_payments(order, existing_order)
 
     def action_pos_order_paid(self):
         self._timbro_validate_persisted_order()
@@ -870,10 +1061,7 @@ class PosOrder(models.Model):
             return "correct_amounts"
         original_lines = original.lines.filtered(lambda line: not line.timbro_checkout_tip)
         for line in original_lines:
-            rounding = line.product_uom_id.rounding or line.product_id.uom_id.rounding
-            if float_compare(
-                line.refunded_qty, abs(line.qty), precision_rounding=rounding,
-            ) != 0:
+            if line.product_uom_id.compare(line.refunded_qty, abs(line.qty)) != 0:
                 return "correct_amounts"
         return "cancel"
 
@@ -889,8 +1077,26 @@ class PosOrder(models.Model):
             if attempt:
                 Refund._create_for_attempt(attempt, order)
 
+    def _timbro_checkout_source_attempt(self):
+        self.ensure_one()
+        attempt = self.checkout_attempt_id
+        if (
+            attempt
+            and attempt.state in ("reconciling", "succeeded")
+            and attempt.payment_status == "succeeded"
+            and attempt.payment_id
+            and attempt.source_id
+            and attempt.source_version
+        ):
+            return attempt
+        return self.env["pos_timbro.checkout_attempt"]
+
     def _generate_pos_order_invoice(self):
-        invoice = super()._generate_pos_order_invoice()
+        carries_source = any(order._timbro_checkout_source_attempt() for order in self)
+        invoice = super(PosOrder, self.with_context(
+            l10n_do_timbro_internal_projection=carries_source,
+            l10n_do_timbro_hold_unreconciled_totals=True,
+        ))._generate_pos_order_invoice()
         self._timbro_queue_checkout_refund()
         return invoice
 
@@ -908,12 +1114,7 @@ class PosOrder(models.Model):
                     ))
                 fiscal_lines = self._timbro_refund_fiscal_lines()
                 if fiscal_lines:
-                    document_type = self.env["l10n_latam.document.type"].search([
-                        ("country_id.code", "=", "DO"), ("code", "=", "34"),
-                        ("internal_type", "=", "credit_note"),
-                    ], limit=1)
-                    if not document_type:
-                        raise ValidationError(_("No existe el tipo de documento dominicano E34 para la devolución."))
+                    document_type = self.env["l10n_latam.document.type"]._timbro_for_code("34")
                     vals.update({
                         "l10n_latam_document_type_id": document_type.id,
                         "reversed_entry_id": original.account_move.id,
@@ -926,21 +1127,28 @@ class PosOrder(models.Model):
                         "reversed_entry_id": original.account_move.id,
                     })
                 return vals
-            document_type = self.env["l10n_latam.document.type"].search([
-                ("country_id.code", "=", "DO"),
-                ("code", "=", self.timbro_document_code),
-                ("internal_type", "=", "invoice"),
-            ], limit=1)
-            if not document_type:
-                raise ValidationError(_(
-                    "No existe el tipo de documento dominicano E%(code)s para esta empresa.",
-                    code=self.timbro_document_code,
-                ))
+            document_type = self.env["l10n_latam.document.type"]._timbro_for_code(self.timbro_document_code)
             vals["l10n_latam_document_type_id"] = document_type.id
             if self.timbro_document_code == "45":
                 vals.update({
                     "timbro_government_entity_kind": self.timbro_government_entity_kind,
                     "timbro_government_authority_reference": self.timbro_government_authority_reference,
+                })
+            elif self.timbro_document_code == "44":
+                vals.update({
+                    "timbro_special_regime_basis_kind": self.timbro_special_regime_basis_kind,
+                    "timbro_special_regime_authority_reference": self.timbro_special_regime_authority_reference,
+                })
+            elif self.timbro_document_code == "46":
+                vals.update({
+                    "timbro_exporter_kind": self.timbro_exporter_kind,
+                    "timbro_export_authority_reference": self.timbro_export_authority_reference,
+                })
+            source_attempt = self._timbro_checkout_source_attempt()
+            if source_attempt:
+                vals.update({
+                    "timbro_source_id": source_attempt.source_id,
+                    "timbro_source_version": source_attempt.source_version,
                 })
             attempt = self.checkout_attempt_id
             fiscal_recipient = (
@@ -952,47 +1160,13 @@ class PosOrder(models.Model):
                 vals["timbro_checkout_fiscal_recipient"] = fiscal_recipient
         return vals
 
-    def _create_invoice(self, move_vals):
-        """Carry the retained Checkout source coordinate into the invoice.
-
-        ``account.move`` protects fiscal source identity fields because they
-        are authoritative projection data.  POS is the one internal caller
-        that has the retained succeeded Checkout attempt at invoice creation,
-        so pass that identity through the narrowly scoped projection context.
-        """
-        self.ensure_one()
-        attempt = self.checkout_attempt_id
-        if (
-            attempt
-            and attempt.state in ("reconciling", "succeeded")
-            and attempt.payment_status == "succeeded"
-            and attempt.payment_id
-            and attempt.source_id
-            and attempt.source_version
-        ):
-            move_vals = dict(move_vals)
-            move_vals.update({
-                "timbro_source_id": attempt.source_id,
-                "timbro_source_version": attempt.source_version,
-            })
-            return super(PosOrder, self.with_context(
-                l10n_do_timbro_internal_projection=True,
-            ))._create_invoice(move_vals)
-        return super()._create_invoice(move_vals)
-
-    def _get_invoice_lines_values(self, line_values, pos_line, move_type):
-        values = super()._get_invoice_lines_values(line_values, pos_line, move_type)
-        if pos_line.timbro_checkout_tip:
-            values["timbro_checkout_tip"] = True
+    def _prepare_account_move_line_data(self, aggregate=True):
+        values = super()._prepare_account_move_line_data(aggregate=aggregate)
+        for entry in values:
+            pos_line = (entry.get("metadata") or {}).get("line")
+            if pos_line and pos_line.timbro_checkout_tip:
+                entry["account.move.line"]["timbro_checkout_tip"] = True
         return values
-
-    def _get_invoice_post_context(self):
-        context = super()._get_invoice_post_context()
-        # Timbro owns the durable fiscal artifacts. POS must leave PDF delivery
-        # to the connector/outbox and never download it from the payment callback.
-        if self and all(self.mapped("config_id.timbro_enabled")):
-            context["generate_pdf"] = False
-        return context
 
 
 class PosOrderLine(models.Model):
@@ -1004,8 +1178,8 @@ class PosOrderLine(models.Model):
         ondelete="restrict", check_company=True,
     )
 
-    def _prepare_refund_data(self, refund_order, PosPackOperationLot):
-        values = super()._prepare_refund_data(refund_order, PosPackOperationLot)
+    def _prepare_refund_data(self, refund_order):
+        values = super()._prepare_refund_data(refund_order)
         if self.timbro_checkout_tip:
             values.update({
                 "timbro_checkout_tip": True,
@@ -1072,6 +1246,9 @@ class AccountMove(models.Model):
         help="Selección fiscal validada antes del pago; se conserva separada del contacto comercial de Odoo.",
     )
 
+    def _timbro_requires_posting_readiness(self):
+        return not self.sudo().pos_order_ids and super()._timbro_requires_posting_readiness()
+
     def _timbro_invoice_lines(self):
         """Exclude Checkout voluntary tips before the fiscal mapper sees them."""
         return super()._timbro_invoice_lines().filtered(lambda line: not line.timbro_checkout_tip)
@@ -1085,9 +1262,11 @@ class AccountMove(models.Model):
             if tip_lines:
                 for line in tip_lines:
                     computed = move._timbro_tax_totals(line)
-                    snapshot["amount_untaxed"] -= computed["total_excluded"]
-                    snapshot["amount_tax"] -= computed["total_included"] - computed["total_excluded"]
-                    snapshot["amount_total"] -= computed["total_included"]
+                    snapshot["amount_untaxed"] = move.currency_id.round(snapshot["amount_untaxed"] - computed["total_excluded"])
+                    snapshot["amount_tax"] = move.currency_id.round(
+                        snapshot["amount_tax"] - computed["total_included"] + computed["total_excluded"]
+                    )
+                    snapshot["amount_total"] = move.currency_id.round(snapshot["amount_total"] - computed["total_included"])
             checkout_allocations = move.pos_order_ids.mapped(
                 "checkout_attempt_id.allocation_ids"
             )
@@ -1102,14 +1281,21 @@ class AccountMove(models.Model):
                     for allocation in checkout_allocations
                 ]
             else:
+                payments = move.pos_order_ids.mapped("payment_ids").filtered("amount")
                 payment_entries = [
                     {
-                        "method": payment.payment_method_id._timbro_dgii_payment_method(),
+                        "method": payment.payment_method_id.timbro_dgii_payment_form,
                         "amount": payment.amount,
                     }
-                    for payment in move.pos_order_ids.mapped("payment_ids")
-                    if payment.amount > 0
+                    for payment in payments
                 ]
+                rounding = move._timbro_cash_rounding()
+                cash_rounding = move.currency_id.round(rounding["untaxed"] + rounding["tax"])
+                cash_methods = set(payments.filtered(lambda payment: payment.payment_method_id.type == "cash").mapped(
+                    "payment_method_id.timbro_dgii_payment_form"
+                ))
+                if cash_rounding and len(cash_methods) == 1:
+                    payment_entries.append({"method": cash_methods.pop(), "amount": -cash_rounding})
             try:
                 fiscal_allocations = reconciled_fiscal_payment_allocations(
                     payment_entries,

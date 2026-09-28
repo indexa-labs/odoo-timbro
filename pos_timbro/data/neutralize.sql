@@ -1,4 +1,4 @@
--- Neutralize Checkout authority and active work in a copied Odoo Community 19
+-- Neutralize Checkout authority and active work in a copied Odoo Community 20
 -- database after l10n_do_timbro/data/neutralize.sql.
 
 -- Clear Checkout collection authority before exposing the copied database.

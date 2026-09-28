@@ -2,3 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from . import models
+
+
+def _post_init_hook(env):
+    env["res.company"].search([])._timbro_apply_presets()

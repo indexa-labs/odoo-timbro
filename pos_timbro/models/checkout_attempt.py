@@ -111,31 +111,25 @@ class CheckoutAttempt(models.Model):
             "canRetry": self.state in ("failed", "declined", "expired", "canceled"),
             "isLocked": bool(self.locked),
             "message": self.last_error_message or self._state_message(),
-            "action": self.action or self._state_action(),
+            "action": self.action or False,
         }
 
     def _state_message(self):
+        waiting = _("Esperando el pago")
+        unknown = _("No sabemos si el pago se completó. No cobres otra vez. Presiona «Revisar ahora».")
         return {
-            "reserved": _("El cobro está reservado y listo para abrir Checkout."),
-            "creating": _("Estamos creando el cobro seguro."),
-            "collecting": _("El cliente debe completar el pago en Checkout."),
-            "reconciling": _("Estamos confirmando el resultado del pago."),
-            "releasing": _("La autorización se está liberando; la cuenta sigue bloqueada."),
-            "succeeded": _("Pago confirmado; el pedido se está contabilizando."),
-            "canceled": _("El intento fue cancelado y la cuenta puede iniciar un nuevo cobro."),
-            "expired": _("El intento expiró; confirme el estado antes de iniciar otro cobro."),
-            "declined": _("El pago fue rechazado; puede iniciar un nuevo intento."),
-            "failed": _("El cobro requiere atención del operador."),
-            "blocked": _("El intento pertenece a una instalación neutralizada y permanece bloqueado."),
-        }.get(self.state, _("Estado de Checkout desconocido."))
-
-    def _state_action(self):
-        return {
-            "reserved": _("Abra Checkout para continuar."),
-            "collecting": _("Espere la confirmación o consulte el estado."),
-            "releasing": _("Consulte el estado nuevamente antes de liberar la cuenta."),
-            "failed": _("Revise el error y use Reintentar después de reconciliar el pago."),
-        }.get(self.state, "")
+            "reserved": waiting,
+            "creating": waiting,
+            "collecting": waiting,
+            "reconciling": unknown,
+            "releasing": unknown,
+            "failed": unknown,
+            "succeeded": _("Pago aprobado. La factura se emite aparte."),
+            "declined": _("El pago fue rechazado. Pide otra forma de pago."),
+            "canceled": _("Cobro cancelado. Puedes cobrar otra vez."),
+            "expired": _("El enlace de pago venció. Puedes cobrar otra vez."),
+            "blocked": _("Este cobro quedó bloqueado. Avisa a quien administra Odoo."),
+        }[self.state]
 
     def _lock_row(self):
         self.ensure_one()
@@ -220,6 +214,9 @@ class CheckoutAttempt(models.Model):
             "checkout_url": normalized.get("checkoutUrl"),
             "payment_projection": normalized,
             "last_attempt_at": fields.Datetime.now(),
+            "last_error_code": False,
+            "last_error_message": False,
+            "action": False,
             "tip_amount": Decimal(normalized["voluntaryTip"]["minorUnits"]) /
             (Decimal(10) ** self.currency_id.decimal_places),
         }
@@ -284,7 +281,7 @@ class CheckoutAttempt(models.Model):
                 payment_id = resource.get("id") if isinstance(resource, dict) else None
                 if not payment_id:
                     raise ValidationError(_("Checkout no devolvió un identificador de Payment."))
-                self.write({"payment_id": payment_id, "payment_status": resource.get("status"), "checkout_url": (resource.get("nextAction") or {}).get("url")})
+                self.write({"payment_id": payment_id})
             self.write({"state": "reconciling"})
             self._reconcile()
         except (CheckoutMappingError, Exception) as error:

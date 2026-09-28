@@ -1,0 +1,365 @@
+import json
+from decimal import Decimal
+from unittest.mock import patch
+
+from odoo import fields
+from odoo.exceptions import UserError
+from odoo.tests.common import TransactionCase, tagged
+
+from ..models.client import TimbroArtifact, TimbroHttpError
+from .common import BILLING_KEY, SOURCE_ID, custody_readiness, numbering_readiness
+
+
+def fiscal_number(sequence):
+    return f"E32{sequence:010d}"
+
+
+def accepted_projection(sequence):
+    return {
+        "id": f"op-{sequence}",
+        "outcome": {
+            "outcome": "accepted",
+            "fiscal_identity": {"document_type": "32", "fiscal_number": fiscal_number(sequence)},
+        },
+        "accepted_at": "2026-09-25T15:30:00Z",
+        "signed_document": {
+            "status": "ready",
+            "artifact_id": "00000000-0000-4000-8000-000000000001",
+            "artifact_kind": "signed_complete_document",
+            "byte_length": 9,
+            "created_at": "2026-09-25T15:30:00Z",
+            "media_type": "application/xml",
+            "sha256": "a" * 64,
+        },
+        "printed_representation": {"status": "not_applicable"},
+        "diagnostics": [],
+    }
+
+
+class FakeTimbro:
+    def __init__(self):
+        self.rejects_key = False
+        self.issued = []
+        self.source_connection_id = SOURCE_ID
+
+    def client(self, key):
+        return self
+
+    def numbering_readiness(self):
+        projection = numbering_readiness(ready=("31", "32", "41"))
+        projection["source_connection_id"] = self.source_connection_id
+        return projection
+
+    def certificate_custody_readiness(self):
+        return custody_readiness()
+
+    def issue(self, payload):
+        if self.rejects_key:
+            raise TimbroHttpError("unauthorized", "Unauthorized", status=401, action="-")
+        self.issued.append(payload["id"])
+        return accepted_projection(len(self.issued))
+
+    def get(self, operation_id):
+        return accepted_projection(int(operation_id.removeprefix("op-")))
+
+    def artifact(self, operation_id, kind):
+        return TimbroArtifact(
+            artifact_id=f"artifact-{operation_id}-{kind}",
+            content=b"<signed/>",
+            media_type="application/xml",
+            sha256="a" * 64,
+            byte_length=9,
+        )
+
+
+@tagged("post_install", "-at_install")
+class TimbroDominicanInvoicingTests(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env.ref("base.DOP").active = True
+        cls.company = cls.env["res.company"].create({
+            "name": "Colmado Timbro",
+            "country_id": cls.env.ref("base.do").id,
+            "currency_id": cls.env.ref("base.DOP").id,
+            "vat": "131793916",
+        })
+        cls.env.user.company_ids |= cls.company
+        cls.env["account.chart.template"].try_loading("do", cls.company, install_demo=False)
+        cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=cls.company.ids))
+        cls.company = cls.company.with_env(cls.env)
+        cls.journal = cls.env["account.journal"].search([
+            ("company_id", "=", cls.company.id), ("type", "=", "sale"),
+        ], limit=1)
+        cls.chart = cls.env["account.chart.template"].with_company(cls.company)
+        cls.tax = cls.chart.ref("tax_18_sale")
+
+    def setUp(self):
+        super().setUp()
+        self.timbro = FakeTimbro()
+        patcher = patch.object(type(self.company), "_timbro_new_client", side_effect=self.timbro.client)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        commit = patch.object(self.env.cr, "commit", lambda: None)
+        commit.start()
+        self.addCleanup(commit.stop)
+        self.company._timbro_connect(BILLING_KEY)
+
+    def _draft_invoice(self):
+        return self.env["account.move"].create({
+            "move_type": "out_invoice",
+            "journal_id": self.journal.id,
+            "partner_id": self.company.timbro_final_consumer_partner_id.id,
+            "invoice_line_ids": [(0, 0, {"name": "Café", "quantity": 1, "price_unit": 100, "tax_ids": [(6, 0, self.tax.ids)]})],
+        })
+
+    def _posted_invoice(self):
+        move = self._draft_invoice()
+        move.action_post()
+        return move
+
+    def _row(self, move):
+        return self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
+
+    def _drain(self):
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+    def test_rejected_key_holds_invoices_until_the_business_reconnects(self):
+        move = self._posted_invoice()
+        self.timbro.rejects_key = True
+        self._drain()
+        row = self._row(move)
+        self.assertEqual(self.company.timbro_setup_state, "key_rejected")
+        self.assertEqual(row.state, "retry")
+        self.assertEqual(row.last_error_code, "connection_not_ready")
+        attempts = row.attempt_count
+
+        self._drain()
+        self.assertEqual(row.attempt_count, attempts)
+
+        self.timbro.rejects_key = False
+        self.company._timbro_connect(BILLING_KEY)
+        self.assertEqual(row.state, "pending")
+        self._drain()
+        self.assertEqual(row.state, "succeeded")
+        self.assertEqual(self.timbro.issued, [move.timbro_source_id])
+        self.assertEqual(move.timbro_fiscal_number, fiscal_number(1))
+
+    def test_prepared_draft_waits_through_disconnect_and_reuses_its_source_identity(self):
+        move = self._draft_invoice()
+        prepared_identity = move.timbro_prepared_source_identity
+        prepared_database_uuid = move.timbro_prepared_database_uuid
+        self.assertTrue(prepared_identity)
+        self.assertEqual(prepared_database_uuid, self.company.timbro_database_uuid)
+
+        self.company._timbro_disconnect()
+        move.action_post()
+        rows = self._row(move)
+        self.assertEqual(len(rows), 1)
+        row = rows
+        self.assertEqual(row.source_id, prepared_identity)
+        self.assertNotIn(":unbound:", row.source_id)
+        self.assertEqual(row.attempt_count, 0)
+
+        self._drain()
+        row.invalidate_recordset()
+        self.assertEqual(row.state, "pending")
+        self.assertEqual(self.timbro.issued, [])
+
+        self.timbro.source_connection_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        self.company._timbro_connect(BILLING_KEY)
+        self.assertNotEqual(self.company.timbro_source_connection_id, SOURCE_ID)
+        self._drain()
+        self.assertEqual(self.timbro.issued, [prepared_identity])
+        move.invalidate_recordset()
+        self.assertEqual(move.timbro_source_id, prepared_identity)
+        self.assertEqual(move.timbro_operation_status, "accepted")
+        self._drain()
+        self.assertEqual(self.timbro.issued, [prepared_identity])
+
+    def test_prepared_identity_is_not_reused_and_does_not_bypass_key_rejection(self):
+        move = self._draft_invoice()
+        duplicate = move.copy()
+        self.assertTrue(move.timbro_prepared_source_identity)
+        self.assertTrue(duplicate.timbro_prepared_source_identity)
+        self.assertNotEqual(duplicate.timbro_prepared_source_identity, move.timbro_prepared_source_identity)
+
+        self.company._timbro_mark_key_rejected()
+        with self.assertRaisesRegex(UserError, "no acepta tu clave de facturación"):
+            move.action_post()
+        self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 0)
+
+    def test_prepared_identity_cannot_post_from_a_copied_database(self):
+        move = self._draft_invoice()
+        prepared_identity = move.timbro_prepared_source_identity
+        database_uuid = self.env["ir.config_parameter"].sudo().search([("key", "=", "database.uuid")], limit=1)
+        database_uuid.write({"value": "copied-database-uuid"})
+        self.company._timbro_disconnect()
+
+        with self.assertRaisesRegex(UserError, "Conecta Odoo con Timbro"):
+            move.action_post()
+        self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 0)
+        self.assertEqual(move.state, "draft")
+        self.assertEqual(move.timbro_prepared_source_identity, prepared_identity)
+        self.assertNotEqual(move.timbro_prepared_database_uuid, "copied-database-uuid")
+
+    def test_invoice_name_is_internal_and_the_ncf_is_the_accepted_e_ncf(self):
+        first = self._posted_invoice()
+        second = self._posted_invoice()
+        self.assertEqual(first.l10n_latam_document_type_id.code, "32")
+        for move in (first, second):
+            self.assertNotRegex(move.name, r"^E\d{2}")
+        self.assertNotEqual(first.name, second.name)
+        self.assertEqual(first._l10n_do_get_ncf(), "")
+
+        self._drain()
+        accepted = first.timbro_fiscal_number
+        self.assertRegex(accepted, r"^E32\d{10}$")
+        self.assertEqual(first._l10n_do_get_ncf(), accepted)
+        self.assertNotIn(accepted, first.name)
+        html = self.env["ir.actions.report"]._render_qweb_html("account.account_invoices", first.ids)[0]
+        self.assertIn(accepted, html.decode())
+
+    def test_another_einvoice_module_stops_posting_and_sending(self):
+        move = self._posted_invoice()
+        self.env["ir.module.module"].create({
+            "name": "l10n_do_edi", "shortdesc": "Facturación electrónica DO", "state": "installed",
+        })
+        self.company.invalidate_recordset(["timbro_conflict_message"])
+        self.assertIn("otro módulo de facturación electrónica", self.company._timbro_sending_blocker())
+        with self.assertRaisesRegex(UserError, "otro módulo de facturación electrónica"):
+            self._posted_invoice()
+        self._drain()
+        self.assertEqual(self._row(move).state, "pending")
+        self.assertEqual(self.timbro.issued, [])
+
+    def _wire(self, move):
+        return json.loads(self._row(move).payload_json)["document"]["snapshot"]
+
+    def _sale(self, lines):
+        return self.env["account.move"].create({
+            "move_type": "out_invoice",
+            "journal_id": self.journal.id,
+            "partner_id": self.company.timbro_final_consumer_partner_id.id,
+            "invoice_line_ids": [
+                (0, 0, {"name": name, "quantity": 1, "price_unit": price, "tax_ids": [(6, 0, taxes.ids)]})
+                for name, price, taxes in lines
+            ],
+        })
+
+    def _service_bill(self, taxes, prices=(1000,)):
+        supplier = self.env["res.partner"].create({
+            "name": "Juan Plomero",
+            "vat": "00114272360",
+            "email": "juan@example.com",
+            "street": "Calle 1",
+            "timbro_municipality_code": "010100",
+            "timbro_province_code": "010000",
+        })
+        service = self.env["product.product"].create({"name": "Plomería", "type": "service"})
+        return self.env["account.move"].create({
+            "move_type": "in_invoice",
+            "journal_id": self.env["account.journal"].search([
+                ("company_id", "=", self.company.id), ("type", "=", "purchase"),
+            ], limit=1).id,
+            "invoice_date": fields.Date.today(),
+            "partner_id": supplier.id,
+            "timbro_payment_type": "1",
+            "l10n_latam_document_number": "PROV-001",
+            "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("41").id,
+            "invoice_line_ids": [(0, 0, {
+                "product_id": service.id,
+                "name": "Plomería",
+                "quantity": 1,
+                "price_unit": price,
+                "tax_ids": [(6, 0, taxes.ids)],
+            }) for price in prices],
+        })
+
+    def test_taxable_sale_sends_net_prices_whose_itbis_matches_odoo(self):
+        move = self._sale([("Queso", 45.99, self.tax), ("Pan", 8.75, self.tax)])
+        move.action_post()
+        wire = self._wire(move)
+        self.assertNotIn("tax_inclusive_amounts", wire)
+        self.assertEqual([line["unit_price"] for line in wire["lines"]], ["45.9900", "8.7500"])
+        self.assertAlmostEqual(move.amount_tax, 9.85, places=2)
+        self.assertAlmostEqual(move.amount_total, 64.59, places=2)
+
+    def test_price_included_sale_is_sent_tax_inclusive_at_odoos_totals(self):
+        included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})
+        for prices, tax, total in (((25, 25), 7.63, 50), ((10, 10, 10), 4.58, 30), ((118,), 18, 118)):
+            with self.subTest(prices=prices):
+                move = self._sale([("Almuerzo", price, included) for price in prices])
+                move.action_post()
+                self.assertAlmostEqual(move.amount_tax, tax, places=2)
+                self.assertAlmostEqual(move.amount_total, total, places=2)
+                wire = self._wire(move)
+                self.assertEqual(wire["tax_inclusive_amounts"], "1")
+                self.assertEqual([line["unit_price"] for line in wire["lines"]], ["%.4f" % price for price in prices])
+
+    def test_price_included_sale_that_timbro_cannot_reconcile_is_refused_at_posting(self):
+        included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})
+        move = self._sale([("Almuerzo", 100, included)])
+        with self.assertRaisesRegex(UserError, "impuestos de 15.26 y un total de 100.01"):
+            with self.cr.savepoint():
+                move.action_post()
+        move.invalidate_recordset(["state"])
+        self.assertEqual(move.state, "draft")
+        self.assertFalse(self._row(move))
+
+    def test_mixed_price_included_and_excluded_itbis_sends_net_prices(self):
+        included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})
+        move = self._sale([("Almuerzo", 118, included), ("Café", 50, self.tax)])
+        move.action_post()
+        wire = self._wire(move)
+        self.assertNotIn("tax_inclusive_amounts", wire)
+        self.assertEqual([line["unit_price"] for line in wire["lines"]], ["100.0000", "50.0000"])
+
+    def test_e41_posts_with_the_chart_withholding_taxes(self):
+        individual = self.chart.ref("tax_18_purch") | self.chart.ref("ret_100_tax_person") | self.chart.ref("ret_10_income_person")
+        for taxes in (individual, self.chart.ref("tax_group_person_services")):
+            with self.subTest(taxes=taxes.mapped("name")):
+                move = self._service_bill(taxes)
+                self.assertAlmostEqual(move.amount_total, 900, places=2)
+                move.action_post()
+                wire = self._wire(move)
+                self.assertEqual(wire["lines"][0]["unit_price"], "1000.0000")
+                self.assertEqual(wire["lines"][0]["billing_indicator"], "1")
+                self.assertEqual(
+                    wire["lines"][0]["withholding"],
+                    {"itbis_amount": "180.00", "income_tax_amount": "100.00"},
+                )
+
+    def test_e41_without_the_itbis_withholding_is_refused(self):
+        move = self._service_bill(self.chart.ref("tax_18_purch"))
+        with self.assertRaisesRegex(UserError, "100 % del ITBIS facturado"):
+            with self.cr.savepoint():
+                move.action_post()
+        move.invalidate_recordset(["state"])
+        self.assertEqual(move.state, "draft")
+
+    def test_e41_with_cent_prices_posts_with_withholding_allocated_across_lines(self):
+        group = self.chart.ref("tax_group_person_services")
+        for prices in ((1000.09,), (1000.32,), (10.03, 10.03), (10.03, 20.07, 33.33, 7.77, 1.01)):
+            with self.subTest(prices=prices):
+                move = self._service_bill(group, prices)
+                move.action_post()
+                withheld = move._timbro_withheld_totals()
+                wire = self._wire(move)
+                self.assertEqual(
+                    sum(Decimal(line["withholding"]["itbis_amount"]) for line in wire["lines"]),
+                    Decimal(str(withheld["itbis"])).quantize(Decimal("0.01")),
+                )
+                self.assertEqual(
+                    sum(Decimal(line["withholding"]["income_tax_amount"]) for line in wire["lines"]),
+                    Decimal(str(withheld["income_tax"])).quantize(Decimal("0.01")),
+                )
+                if prices == (10.03, 10.03):
+                    self.assertEqual(
+                        [line["withholding"] for line in wire["lines"]],
+                        [
+                            {"itbis_amount": "1.81", "income_tax_amount": "1.01"},
+                            {"itbis_amount": "1.80", "income_tax_amount": "1.00"},
+                        ],
+                    )

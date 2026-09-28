@@ -12,39 +12,40 @@ _INTERNAL = "l10n_do_timbro_received_internal"
 
 class TimbroReceivedDocumentLine(models.Model):
     _name = "l10n_do_timbro.received_document_line"
-    _description = "Línea de documento fiscal electrónico recibido de Timbro"
+    _description = "Línea de comprobante recibido"
     _order = "line_number, id"
     _check_company_auto = True
 
     received_document_id = fields.Many2one(
-        "l10n_do_timbro.received_document", required=True, ondelete="cascade", index=True
+        "l10n_do_timbro.received_document", string="Comprobante recibido", required=True, ondelete="cascade", index=True
     )
     company_id = fields.Many2one(related="received_document_id.company_id", store=True, index=True)
-    currency_id = fields.Many2one("res.currency", required=True, readonly=True)
-    line_number = fields.Integer(required=True, readonly=True)
-    item_code = fields.Char(readonly=True)
-    item_name = fields.Char(required=True, readonly=True)
-    description = fields.Text(readonly=True)
-    quantity_text = fields.Char(readonly=True)
-    quantity = fields.Float(digits=(16, 4), readonly=True)
-    measurement_unit_code = fields.Char(readonly=True)
-    unit_price_text = fields.Char(readonly=True)
-    unit_price = fields.Monetary(currency_field="currency_id", readonly=True)
-    discount_text = fields.Char(readonly=True)
-    surcharge_text = fields.Char(readonly=True)
+    currency_id = fields.Many2one("res.currency", string="Moneda", required=True, readonly=True)
+    line_number = fields.Integer(string="Línea", required=True, readonly=True)
+    item_code = fields.Char(string="Código", readonly=True)
+    item_name = fields.Char(string="Artículo", required=True, readonly=True)
+    description = fields.Text(string="Descripción", readonly=True)
+    quantity_text = fields.Char(string="Cantidad firmada", readonly=True)
+    quantity = fields.Float(string="Cantidad", digits=(16, 4), readonly=True)
+    measurement_unit_code = fields.Char(string="Código de unidad", readonly=True)
+    unit_price_text = fields.Char(string="Precio unitario firmado", readonly=True)
+    unit_price = fields.Monetary(string="Precio unitario", currency_field="currency_id", readonly=True)
+    discount_text = fields.Char(string="Descuento", readonly=True)
+    surcharge_text = fields.Char(string="Recargo", readonly=True)
     billing_indicator = fields.Selection(
         [("1", "ITBIS 18%"), ("2", "ITBIS 16%"), ("3", "ITBIS 0%"),
          ("4", "Exento"), ("5", "No facturable")],
+        string="Tipo de facturación",
         required=True,
         readonly=True,
     )
-    good_or_service = fields.Selection([("1", "Bien"), ("2", "Servicio")], readonly=True)
-    amount_text = fields.Char(readonly=True)
-    amount = fields.Monetary(currency_field="currency_id", readonly=True)
-    unit_price_dop_text = fields.Char(readonly=True)
-    discount_dop_text = fields.Char(readonly=True)
-    surcharge_dop_text = fields.Char(readonly=True)
-    amount_dop_text = fields.Char(readonly=True)
+    good_or_service = fields.Selection([("1", "Bien"), ("2", "Servicio")], string="Bien o servicio", readonly=True)
+    amount_text = fields.Char(string="Monto firmado", readonly=True)
+    amount = fields.Monetary(string="Monto", currency_field="currency_id", readonly=True)
+    unit_price_dop_text = fields.Char(string="Precio unitario en DOP", readonly=True)
+    discount_dop_text = fields.Char(string="Descuento en DOP", readonly=True)
+    surcharge_dop_text = fields.Char(string="Recargo en DOP", readonly=True)
+    amount_dop_text = fields.Char(string="Monto en DOP", readonly=True)
     additional_tax_codes = fields.Char(string="Códigos de impuestos adicionales", readonly=True)
     vendor_bill_line_ids = fields.One2many(
         "account.move.line",
@@ -52,16 +53,16 @@ class TimbroReceivedDocumentLine(models.Model):
         string="Líneas de factura de proveedor",
         readonly=True,
     )
-    itbis_withheld_text = fields.Char(readonly=True)
-    isr_withheld_text = fields.Char(readonly=True)
-    include_in_bill = fields.Boolean(default=True)
+    itbis_withheld_text = fields.Char(string="ITBIS retenido", readonly=True)
+    isr_withheld_text = fields.Char(string="ISR retenido", readonly=True)
+    include_in_bill = fields.Boolean(string="Incluir en la factura", default=True)
     product_id = fields.Many2one(
-        "product.product",
+        "product.product", string="Producto",
         domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
         check_company=True,
     )
     account_id = fields.Many2one(
-        "account.account",
+        "account.account", string="Cuenta de gasto",
         check_company=True,
         domain="[('account_type', 'in', ('expense', 'expense_depreciation', 'expense_direct_cost')), "
         "('company_ids', 'in', company_id)]",
@@ -77,7 +78,8 @@ class TimbroReceivedDocumentLine(models.Model):
         string="Unidad de medida",
     )
     mapping_state = fields.Selection(
-        [("needs_mapping", "Requiere mapeo"), ("ready", "Listo")],
+        [("needs_mapping", "Falta cuenta o impuestos"), ("ready", "Listo")],
+        string="Lista para la factura",
         compute="_compute_mapping_state",
     )
 
@@ -111,7 +113,7 @@ class TimbroReceivedDocumentLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Received Timbro document lines are created only by synchronization"))
+            raise AccessError(_("Las líneas de los comprobantes recibidos llegan solo desde Timbro."))
         return super().create(vals_list)
 
     @api.depends(
@@ -159,26 +161,26 @@ class TimbroReceivedDocumentLine(models.Model):
         for line in self:
             company = line.company_id
             if line.product_id.company_id and line.product_id.company_id != company:
-                raise ValidationError(_("The mapped product belongs to another company"))
+                raise ValidationError(_("El producto elegido es de otro negocio."))
             if line.account_id and company not in line.account_id.company_ids:
-                raise ValidationError(_("The mapped expense account is not available to this company"))
+                raise ValidationError(_("La cuenta de gasto elegida no está disponible en este negocio."))
             if any(tax.company_id != company for tax in line.tax_ids):
-                raise ValidationError(_("Every mapped purchase tax must belong to the received document company"))
+                raise ValidationError(_("Los impuestos de compra elegidos deben ser de este negocio."))
             if (
                 line.product_id
                 and line.product_uom_id
                 and not line.product_uom_id._has_common_reference(line.product_id.uom_id)
             ):
-                raise ValidationError(_("The mapped unit must be compatible with the product unit"))
+                raise ValidationError(_("La unidad elegida debe ser compatible con la del producto."))
 
     def write(self, values):
         if self._source_fields.intersection(values) and (
             not self.env.su or not self.env.context.get(_INTERNAL)
         ):
-            raise AccessError(_("Received Timbro line facts are managed by the connector"))
+            raise AccessError(_("Los datos de la línea recibida los actualiza solo la conexión con Timbro."))
         if {"product_id", "account_id", "tax_ids", "product_uom_id", "include_in_bill"}.intersection(values):
             if any(line.received_document_id.vendor_bill_id for line in self):
-                raise UserError(_("Received document lines cannot change after creating the vendor bill"))
+                raise UserError(_("Las líneas no se pueden cambiar después de crear la factura de proveedor."))
         return super().write(values)
 
     def _auto_match(self):

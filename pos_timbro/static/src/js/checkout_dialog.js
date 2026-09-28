@@ -1,22 +1,23 @@
-/** @odoo-module **/
-
-import { Component, useState } from "@odoo/owl";
+import { Component, proxy, t, useProps } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
+import { _t } from "@web/core/l10n/translation";
 import { generateQRCodeDataUrl } from "@point_of_sale/utils";
+
+const TERMINAL_STATES = new Set(["succeeded", "canceled", "expired", "declined", "blocked"]);
 
 export class TimbroCheckoutDialog extends Component {
     static template = "pos_timbro.CheckoutDialog";
     static components = { Dialog };
-    static props = {
-        close: Function,
-        initialProjection: Object,
-        onCancel: Function,
-        onPrint: Function,
-        onRefresh: Function,
-    };
+    props = useProps({
+        close: t.function(),
+        initialProjection: t.object(),
+        onCancel: t.function(),
+        onPrint: t.function(),
+        onRefresh: t.function(),
+    });
 
     setup() {
-        this.state = useState({
+        this.state = proxy({
             busy: false,
             error: "",
             projection: { ...this.props.initialProjection },
@@ -37,9 +38,7 @@ export class TimbroCheckoutDialog extends Component {
     }
 
     get canRefresh() {
-        return !this.state.busy && !["applied", "canceled", "expired"].includes(
-            this.state.projection.state
-        );
+        return !this.state.busy && !TERMINAL_STATES.has(this.state.projection.state);
     }
 
     async refresh() {
@@ -64,7 +63,7 @@ export class TimbroCheckoutDialog extends Component {
             }
         } catch (error) {
             this.state.error =
-                error?.data?.message || error?.message || "No se pudo actualizar el pago";
+                error?.data?.message || error?.message || _t("No se pudo actualizar el pago");
         } finally {
             this.state.busy = false;
         }

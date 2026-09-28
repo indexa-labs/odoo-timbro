@@ -13,18 +13,18 @@ class IrAttachment(models.Model):
     _inherit = "ir.attachment"
 
     timbro_artifact_id = fields.Char(
-        string="ID del artefacto Timbro", index=True, copy=False, readonly=True,
+        string="Identificador del archivo fiscal", index=True, copy=False, readonly=True,
     )
     timbro_artifact_kind = fields.Selection(
         [
-            ("signed_complete_document", "Documento completo firmado"),
+            ("signed_complete_document", "XML firmado"),
             ("printed_representation", "Representación impresa"),
-            ("received_signed_document", "Documento firmado recibido"),
+            ("received_signed_document", "XML recibido"),
         ],
-        string="Tipo de artefacto Timbro", index=True, copy=False, readonly=True,
+        string="Tipo de archivo fiscal", index=True, copy=False, readonly=True,
     )
     timbro_artifact_sha256 = fields.Char(
-        string="SHA-256 del artefacto Timbro", index=True, copy=False, readonly=True,
+        string="Huella SHA-256 del archivo fiscal", index=True, copy=False, readonly=True,
     )
     timbro_operation_id = fields.Char(
         string="Operación Timbro", index=True, copy=False, readonly=True,
@@ -32,7 +32,7 @@ class IrAttachment(models.Model):
 
     _timbro_artifact_identity_company_unique = models.Constraint(
         "unique(company_id, timbro_artifact_id)",
-        "A Timbro artifact identity can only be archived once per company.",
+        "Este archivo fiscal ya está guardado en este negocio.",
     )
 
     @api.model_create_multi
@@ -40,9 +40,11 @@ class IrAttachment(models.Model):
         timbro_values = {
             "timbro_artifact_id", "timbro_artifact_kind", "timbro_artifact_sha256", "timbro_operation_id",
         }
-        if any(timbro_values.intersection(vals) for vals in vals_list):
+        if any(self.env.context.get(f"default_{name}") for name in timbro_values) or any(
+            timbro_values.intersection(vals) for vals in vals_list
+        ):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Timbro fiscal artifacts are created only by the connector."))
+                raise AccessError(_("Los archivos fiscales los guarda solo la conexión con Timbro."))
         return super().create(vals_list)
 
     def write(self, vals):
@@ -51,16 +53,17 @@ class IrAttachment(models.Model):
         }
         if timbro_values.intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Timbro fiscal artifact provenance is writable only by the connector."))
-        if any(record.timbro_artifact_id for record in self):
+                raise AccessError(_("Los datos del archivo fiscal los actualiza solo la conexión con Timbro."))
+        # The mail preview stores a first-page thumbnail on PDF attachments; it never touches the artifact bytes.
+        if any(record.timbro_artifact_id for record in self) and not vals.keys() <= {"thumbnail"}:
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Archived Timbro fiscal artifacts are immutable."))
+                raise AccessError(_("Un archivo fiscal guardado no se puede cambiar."))
         return super().write(vals)
 
     def unlink(self):
         if any(record.timbro_artifact_id for record in self):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Archived Timbro fiscal artifacts cannot be deleted."))
+                raise AccessError(_("Un archivo fiscal guardado no se puede borrar."))
         return super().unlink()
 
     @api.model

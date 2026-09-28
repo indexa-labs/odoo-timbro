@@ -12,7 +12,7 @@
                   'retry') or response_submission_state in ('pending', 'in_flight', 'unavailable',
                   'outcome_unknown')">
                 <header>
-                    <button name="action_sync_now" type="object" string="Sincronizar ahora" class="btn-primary"/>
+                    <button name="action_sync_now" type="object" string="Revisar ahora" class="btn-primary"/>
                 </header>
                 <field name="received_at"/>
                 <field name="fiscal_number"/>
@@ -42,14 +42,14 @@
                             class="btn-primary" invisible="response_status != 'pending' or hydration_state != 'ready'"/>
                     <button name="action_reject" type="object" string="Rechazar comercialmente"
                             invisible="response_status != 'pending' or hydration_state != 'ready'"/>
-                    <button name="action_retry_response" type="object" string="Reintentar respuesta"
+                    <button name="action_retry_response" type="object" string="Intentar de nuevo"
                             invisible="response_delivery_state != 'blocked'"/>
                     <button name="action_create_vendor_bill" type="object" string="Crear factura de proveedor"
                             class="btn-primary"
                             invisible="hydration_state != 'ready' or reception_state != 'received' or vendor_bill_id"/>
                     <button name="action_create_vendor_bill" type="object" string="Abrir factura de proveedor"
                             invisible="not vendor_bill_id"/>
-                    <button name="action_retry_hydration" type="object" string="Reintentar importación"
+                    <button name="action_retry_hydration" type="object" string="Intentar de nuevo"
                             invisible="hydration_state != 'action_required' or not hydration_resume_state"/>
                     <field name="hydration_state" widget="statusbar"
                            statusbar_visible="metadata_pending,artifact_pending,processing,ready,action_required"/>
@@ -86,7 +86,7 @@
                         <field name="response_delivery_state"/>
                         <field name="response_recorded_at"/>
                         <field name="response_motive" invisible="response_status != 'rejected'"/>
-                        <field name="response_motive_draft" placeholder="Explique por que se rechaza"
+                        <field name="response_motive_draft" placeholder="Explica por qué lo rechazas"
                                invisible="response_status != 'pending'"/>
                         <field name="response_outbox_id" groups="base.group_no_one"/>
                     </group>
@@ -137,7 +137,7 @@
                                 <field name="dop_legal_tip_amount_text" invisible="not is_foreign_currency"/>
                             </group>
                         </page>
-                        <page string="Recuperación"
+                        <page string="Problemas"
                               invisible="not last_error_message and not response_delivery_error">
                             <group>
                                 <field name="last_error_code"/>
@@ -163,15 +163,15 @@
     </record>
 
     <record id="action_timbro_received_documents" model="ir.actions.act_window">
-        <field name="name">Comprobantes recibidos de Timbro</field>
+        <field name="name">Comprobantes recibidos</field>
         <field name="res_model">l10n_do_timbro.received_document</field>
         <field name="view_mode">list,form</field>
         <field name="context">{'create': False}</field>
     </record>
 
     <menuitem id="menu_timbro_root" name="Timbro" parent="account.menu_finance" sequence="95"
-              groups="l10n_do_timbro.group_timbro_manager"/>
+              groups="account.group_account_manager"/>
     <menuitem id="menu_timbro_received_documents" name="Comprobantes recibidos"
               parent="menu_timbro_root" action="action_timbro_received_documents" sequence="20"
-              groups="l10n_do_timbro.group_timbro_manager"/>
+              groups="account.group_account_manager"/>
 </odoo>

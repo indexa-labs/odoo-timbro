@@ -54,5 +54,5 @@
     </record>
     <menuitem id="menu_fiscal_reference_outbox" name="Referencias fiscales Checkout"
               parent="account.menu_finance_configuration" action="fiscal_reference_outbox_action"
-              groups="l10n_do_timbro.group_timbro_manager"/>
+              groups="account.group_account_manager"/>
 </odoo>

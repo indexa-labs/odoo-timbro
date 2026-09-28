@@ -54,9 +54,10 @@ class TimbroPaymentsClient:
         )
         headers = {
             "Accept": "application/json",
-            "Content-Type": "application/json",
             "Authorization": f"Bearer {self.secret_key}",
         }
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
         response = self.transport.request(method, f"{self.origin}{path}", headers, payload)

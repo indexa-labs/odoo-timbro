@@ -1,5 +1,7 @@
 """Community Odoo tests for native POS refunds and durable Checkout recovery."""
 
+import json
+
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
 
@@ -354,11 +356,49 @@ class PosTimbroRefundTests(PosTimbroTests):
         with self.assertRaisesRegex(ValidationError, "no puede mezclar Checkout"):
             refund_order.action_pos_order_paid()
 
+    def test_partial_refund_whose_itbis_timbro_cannot_reconcile_is_held_after_payout(self):
+        included = self.tax.copy({"name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included"})
+        self._enable_checkout()
+        self.pos_session = self._open_session()
+        self.currency = self.pos_session.currency_id
+        self.pricelist = self.config.pricelist_id
+        order_data = self._ui_order_data("timbro-included-refund-0001")
+        order_data["lines"][0][2].update({
+            "qty": 2,
+            "price_unit": 100,
+            "price_subtotal": 169.49,
+            "price_subtotal_incl": 200,
+            "tax_ids": [(6, 0, included.ids)],
+        })
+        order_data.update({"amount_paid": 200, "amount_tax": 30.51, "amount_total": 200})
+        order_data["payment_ids"][0][2]["amount"] = 200
+        result = self.env["pos.order"].sync_from_ui([order_data])
+        sale = self.env["pos.order"].browse(result["pos.order"][0]["id"])
+        sale_row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", sale.account_move.id)])
+        self.assertEqual(sale_row.state, "pending")
+        self.assertEqual(json.loads(sale_row.payload_json)["document"]["snapshot"]["tax_inclusive_amounts"], "1")
+        sale.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
+            "timbro_operation_id": "323e4567-e89b-12d3-a456-426614174000",
+            "timbro_operation_status": "accepted",
+            "timbro_fiscal_number": "E320000000778",
+            "timbro_accepted_at": "2026-09-11T07:02:00Z",
+        })
+
+        refund_order = self._native_refund(sale, partial=True, tender="cash")
+        move = refund_order.account_move
+        self.assertEqual(move.state, "posted")
+        self.assertEqual(move.l10n_latam_document_type_id.code, "34")
+        self.assertEqual(move.timbro_operation_status, "blocked")
+        row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)])
+        self.assertEqual(row.state, "blocked")
+        self.assertEqual(row.last_error_code, "fiscal_totals_mismatch")
+        self.assertEqual(refund_order.timbro_fiscal_state, "action_required")
+
     def _pay_and_invoice_refund(self, refund_order, *, tender):
         payment_method = (
             self.config.checkout_payment_method_id
             if tender == "checkout"
-            else self.config.payment_method_ids.filtered("is_cash_count")[:1]
+            else self.config.payment_method_ids.filtered(lambda method: method.type == "cash")[:1]
         )
         self.env["pos.payment"].with_context(timbro_checkout_internal=True).create({
             "name": "Native refund",

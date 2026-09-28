@@ -8,18 +8,18 @@ class UomUom(models.Model):
     _inherit = "uom.uom"
 
     timbro_dgii_unit_code = fields.Char(
-        string="Código de unidad DGII",
+        string="Código de unidad para la DGII",
         size=2,
         copy=False,
         index=True,
-        help="Código de UnidadMedida usado para emitir y contabilizar e-CF con Timbro",
+        help="Código de UnidadMedida de la DGII para esta unidad",
     )
 
     _timbro_dgii_unit_code_format = models.Constraint(
         "CHECK(timbro_dgii_unit_code IS NULL OR timbro_dgii_unit_code ~ '^[0-9]{2}$')",
-        "The DGII unit code must contain exactly two digits.",
+        "El código de unidad de la DGII tiene dos dígitos.",
     )
     _timbro_dgii_unit_code_unique = models.Constraint(
         "unique(timbro_dgii_unit_code)",
-        "A DGII unit code can belong to only one Odoo unit of measure.",
+        "Ese código de unidad de la DGII ya está en otra unidad de medida.",
     )

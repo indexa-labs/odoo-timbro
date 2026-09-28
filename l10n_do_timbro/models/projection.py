@@ -28,7 +28,7 @@ def _invalid(message: str) -> TimbroHttpError:
         "invalid_operation_projection",
         message,
         retryable=False,
-        action="Operator action: inspect the Timbro integration and correct its response contract before retrying.",
+        action="Escríbenos para revisarla; Odoo no volverá a enviar esta factura.",
     )
 
 
@@ -36,37 +36,37 @@ def _validate_profile_identity(printed: dict) -> None:
     status = printed["status"]
     if "profile_identity" not in printed:
         if status == "ready":
-            raise _invalid("Timbro returned a ready printed representation without profile identity")
+            raise _invalid("Timbro envió un PDF listo sin su formato (profile identity)")
         return
     if status != "ready":
-        raise _invalid("Timbro returned profile identity for a non-ready printed representation")
+        raise _invalid("Timbro envió el formato de un PDF que no está listo (profile identity)")
     profile_identity = printed["profile_identity"]
     if not isinstance(profile_identity, dict):
-        raise _invalid("Timbro returned a scalar printed representation profile identity")
+        raise _invalid("Timbro envió un formato de PDF que Odoo no reconoce (profile identity)")
     if set(profile_identity) != {"profile", "profile_version"}:
-        raise _invalid("Timbro returned an invalid printed representation profile identity")
+        raise _invalid("Timbro envió un formato de PDF que Odoo no reconoce (profile identity)")
 
     profile = profile_identity.get("profile")
     profile_version = profile_identity.get("profile_version")
     if not isinstance(profile, str) or not isinstance(profile_version, str):
-        raise _invalid("Timbro returned an incomplete printed representation profile identity")
+        raise _invalid("Timbro envió un formato de PDF incompleto (profile identity)")
     if PRINTED_PROFILE_VERSIONS.get(profile) != profile_version:
-        raise _invalid("Timbro returned an unknown printed representation profile identity")
+        raise _invalid("Timbro envió un formato de PDF desconocido (profile identity)")
 
 
 def normalize_projection(projection: dict) -> dict:
     """Normalize the tagged operation projection without guessing authority state."""
     if not isinstance(projection, dict):
-        raise _invalid("Timbro returned a non-object operation projection")
+        raise _invalid("Timbro envió un estado de factura que Odoo no reconoce")
     if "outcome" not in projection:
-        raise _invalid("Timbro returned an operation projection without an outcome")
+        raise _invalid("Timbro envió el estado de la factura sin su resultado (outcome)")
 
     outcome = projection["outcome"]
     if not isinstance(outcome, dict):
-        raise _invalid("Timbro returned a scalar operation outcome")
+        raise _invalid("Timbro envió un resultado de factura que Odoo no reconoce (outcome)")
     outcome_name = outcome.get("outcome")
     if not isinstance(outcome_name, str) or outcome_name not in CURRENT_OUTCOMES:
-        raise _invalid("Timbro returned an unknown operation outcome")
+        raise _invalid("Timbro envió un resultado de factura desconocido (outcome)")
 
     status = {
         "processing": "processing", "accepted": "accepted",
@@ -78,21 +78,21 @@ def normalize_projection(projection: dict) -> dict:
     identity = outcome.get("fiscal_identity")
     for resource_name in ("signed_document", "printed_representation"):
         if resource_name not in projection:
-            raise _invalid(f"Timbro returned an operation projection without {resource_name}")
+            raise _invalid(f"Timbro envió el estado de la factura sin {resource_name}")
         if not isinstance(projection[resource_name], dict):
-            raise _invalid(f"Timbro returned a non-object {resource_name} resource")
+            raise _invalid(f"Timbro envió {resource_name} en un formato que Odoo no reconoce")
     signed = projection["signed_document"]
     printed = projection["printed_representation"]
     signed_status = signed.get("status")
     if not isinstance(signed_status, str) or signed_status not in {
         "not_applicable", "pending", "ready",
     }:
-        raise _invalid("Timbro returned an unknown signed document status")
+        raise _invalid("Timbro envió un estado desconocido para el XML firmado")
     printed_status = printed.get("status")
     if not isinstance(printed_status, str) or printed_status not in {
         "not_applicable", "pending", "ready", "unavailable",
     }:
-        raise _invalid("Timbro returned an unknown printed representation status")
+        raise _invalid("Timbro envió un estado desconocido para el PDF")
     _validate_profile_identity(printed)
     profile_identity = printed.get("profile_identity")
     return {

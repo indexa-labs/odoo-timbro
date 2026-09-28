@@ -63,9 +63,9 @@ def _validated_origin(origin: str, transport=None) -> str:
     except ValueError as exc:
         raise TimbroHttpError(
             "invalid_origin",
-            "Timbro origin is malformed",
+            "La dirección del servicio de Timbro no es válida",
             retryable=False,
-            action="Configure the exact HTTPS Timbro origin.",
+            action="Corrige l10n_do_timbro_origin en el archivo de configuración de Odoo.",
         ) from exc
     allow_http = bool(transport and getattr(transport, "allow_http_for_tests", False))
     if (
@@ -78,9 +78,9 @@ def _validated_origin(origin: str, transport=None) -> str:
     ):
         raise TimbroHttpError(
             "invalid_origin",
-            "Timbro origin must be an HTTPS origin",
+            "La dirección del servicio de Timbro debe empezar con https://",
             retryable=False,
-            action="Configure the exact HTTPS Timbro origin in Accounting settings.",
+            action="Corrige l10n_do_timbro_origin en el archivo de configuración de Odoo.",
         )
     return origin.rstrip("/")
 
@@ -96,9 +96,9 @@ class UrllibTransport:
                 if len(raw) > MAX_HTTP_RESPONSE_BYTES:
                     raise TimbroHttpError(
                         "response_too_large",
-                        "Timbro returned a response larger than the connector limit",
+                        "Timbro envió una respuesta demasiado grande",
                         retryable=False,
-                        action="Inspect the resource in Timbro before retrying",
+                        action="Revísalo en Timbro antes de intentarlo otra vez.",
                     )
                 content_type = response.headers.get("Content-Type", "")
                 decoded = json.loads(raw.decode("utf-8")) if raw and "json" in content_type else raw
@@ -116,9 +116,9 @@ class UrllibTransport:
         except (URLError, TimeoutError, OSError) as exc:
             raise TimbroHttpError(
                 "transport_error",
-                "Timbro could not be reached",
+                "No pudimos comunicarnos con Timbro",
                 retryable=True,
-                action="Check the HTTPS origin and network policy; the outbox will retry.",
+                action="Revisa la conexión a Internet de Odoo; lo intentaremos otra vez automáticamente.",
             ) from exc
 
 
@@ -126,13 +126,6 @@ class TimbroClient:
     """Small reviewed boundary around the source fiscal-operations API."""
 
     def __init__(self, origin: str, credential: str, transport=None):
-        if not credential:
-            raise TimbroHttpError(
-                "credential_missing",
-                "The Timbro source connection credential is not configured",
-                retryable=False,
-                action="Configure the sensitive credential through the deployment secret boundary.",
-            )
         self.origin = _validated_origin(origin, transport)
         self.credential = credential
         self.transport = transport or UrllibTransport()
@@ -151,11 +144,11 @@ class TimbroClient:
         if not isinstance(response.body, dict):
             raise TimbroHttpError(
                 "invalid_json_response",
-                "Timbro returned a successful response without a JSON resource",
+                "Timbro envió una respuesta que Odoo no reconoce",
                 status=response.status,
                 path=path,
                 retryable=True,
-                action="Retry the operation and inspect the Timbro service response if it persists.",
+                action="Inténtalo otra vez; si se repite, escríbenos.",
             )
         return response.body
 
@@ -244,56 +237,56 @@ class TimbroClient:
                 raise _problem_error(response.body, response.status)
             raise TimbroHttpError(
                 "received_document_http_error",
-                f"Timbro returned HTTP {response.status}",
+                f"Timbro respondió con el error HTTP {response.status}",
                 status=response.status,
                 path=path,
                 retryable=is_retryable_http(response.status),
-                action="Retry the received document download",
+                action="Inténtalo otra vez.",
             )
         if not isinstance(response.body, bytes):
             raise TimbroHttpError(
                 "received_document_not_binary",
-                "Timbro returned a non-binary received document",
+                "Timbro envió el comprobante recibido en un formato inesperado",
                 path=path,
                 retryable=True,
-                action="Retry the received document download",
+                action="Inténtalo otra vez.",
             )
         headers = {key.lower(): value for key, value in (response.headers or {}).items()}
         media_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if media_type != "application/xml":
             raise TimbroHttpError(
                 "received_document_media_type_invalid",
-                "Timbro returned a received document with the wrong media type",
+                "Timbro envió el comprobante recibido en un formato inesperado",
                 path=path,
                 retryable=True,
-                action="Retry the received document download",
+                action="Inténtalo otra vez.",
             )
         expected_digest = headers.get("timbro-artifact-sha256", "")
         if not expected_digest:
             raise TimbroHttpError(
                 "received_document_integrity_missing",
-                "The received document is missing its media type or digest",
+                "Al comprobante recibido le falta su huella de integridad",
                 path=path,
                 retryable=True,
-                action="Retry the received document download",
+                action="Inténtalo otra vez.",
             )
         content = response.body
         if len(content) > 10 * 1024 * 1024:
             raise TimbroHttpError(
                 "received_document_size_invalid",
-                "The received document exceeds the 10 MB import limit",
+                "El comprobante recibido pesa más de 10 MB",
                 path=path,
                 retryable=False,
-                action="Inspect the received document in Timbro",
+                action="Revísalo en Timbro.",
             )
         digest = hashlib.sha256(content).hexdigest()
         if digest != expected_digest:
             raise TimbroHttpError(
                 "received_document_integrity_mismatch",
-                "The received document bytes do not match their integrity headers",
+                "El comprobante recibido no coincide con su huella de integridad",
                 path=path,
                 retryable=True,
-                action="Retry the received document download and inspect Timbro if it persists",
+                action="Inténtalo otra vez; si se repite, escríbenos.",
             )
         return TimbroReceivedDocumentArtifact(content, media_type, digest, len(content))
 
@@ -312,19 +305,19 @@ class TimbroClient:
                 raise _problem_error(response.body, response.status)
             raise TimbroHttpError(
                 "artifact_http_error",
-                f"Timbro returned HTTP {response.status}",
+                f"Timbro respondió con el error HTTP {response.status}",
                 status=response.status,
                 path=path,
                 retryable=is_retryable_http(response.status),
-                action="Retry artifact retrieval after inspecting the operation.",
+                action="Inténtalo otra vez.",
             )
         if not isinstance(response.body, bytes):
             raise TimbroHttpError(
                 "artifact_not_binary",
-                "Timbro returned a non-binary artifact body",
+                "Timbro envió el archivo fiscal en un formato inesperado",
                 path=path,
                 retryable=True,
-                action="Retry after the fiscal artifact is ready.",
+                action="Inténtalo otra vez cuando el archivo esté listo.",
             )
         content = response.body
         headers = {key.lower(): value for key, value in (response.headers or {}).items()}
@@ -333,19 +326,19 @@ class TimbroClient:
         if not expected_digest or not artifact_id:
             raise TimbroHttpError(
                 "artifact_integrity_missing",
-                "The artifact response is missing required identity or digest headers",
+                "Al archivo fiscal le falta su identificador o su huella de integridad",
                 path=path,
                 retryable=True,
-                action="Retry artifact retrieval and inspect the Timbro service response if it persists.",
+                action="Inténtalo otra vez; si se repite, escríbenos.",
             )
         digest = hashlib.sha256(content).hexdigest()
         if expected_digest != digest:
             raise TimbroHttpError(
                 "artifact_digest_mismatch",
-                "The artifact digest does not match its integrity header",
+                "El archivo fiscal no coincide con su huella de integridad",
                 path=path,
                 retryable=True,
-                action="Retry artifact retrieval and investigate the Timbro service response.",
+                action="Inténtalo otra vez; si se repite, escríbenos.",
             )
         return TimbroArtifact(
             artifact_id,
@@ -353,85 +346,6 @@ class TimbroClient:
             headers.get("content-type", "application/octet-stream"),
             digest,
             len(content),
-        )
-
-
-class TimbroDirectConnectionClient:
-    """Unauthenticated, secret-bound device flow used by outbound-only Odoo installs."""
-
-    def __init__(self, origin: str, transport=None):
-        self.origin = _validated_origin(origin, transport)
-        self.transport = transport or UrllibTransport()
-
-    def _request(
-        self,
-        method: str,
-        path: str,
-        *,
-        body: dict | None = None,
-        headers: dict[str, str] | None = None,
-        empty_ok: bool = False,
-    ) -> dict | None:
-        payload = (
-            json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            if body is not None
-            else None
-        )
-        request_headers = {
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-        }
-        request_headers.update(headers or {})
-        response = self.transport.request(
-            method,
-            f"{self.origin}{path}",
-            request_headers,
-            payload,
-        )
-        if response.status < 200 or response.status >= 300:
-            raise _problem_error(
-                response.body if isinstance(response.body, dict) else {},
-                response.status,
-            )
-        if empty_ok and response.status == 204:
-            return None
-        if not isinstance(response.body, dict):
-            raise TimbroHttpError(
-                "invalid_json_response",
-                "Timbro returned a successful response without a JSON resource",
-                status=response.status,
-                path=path,
-                retryable=True,
-                action="Retry the connection operation and inspect Timbro if it persists.",
-            )
-        return response.body
-
-    def create(self, request: dict) -> dict:
-        return self._request("POST", "/v1/direct-connection-requests", body=request)
-
-    def poll(self, request_id: str, polling_secret: str) -> dict:
-        path = f"/v1/direct-connection-requests/{quote(request_id, safe='')}/poll"
-        return self._request(
-            "GET",
-            path,
-            headers={"X-Timbro-Polling-Secret": polling_secret},
-        )
-
-    def confirm(self, source_connection_id: str, credential: str) -> dict:
-        path = f"/v1/source-connections/{quote(source_connection_id, safe='')}/confirm"
-        return self._request(
-            "POST",
-            path,
-            headers={"Authorization": f"Bearer {credential}"},
-        )
-
-    def cancel(self, request_id: str, polling_secret: str) -> None:
-        path = f"/v1/direct-connection-requests/{quote(request_id, safe='')}/cancel"
-        self._request(
-            "POST",
-            path,
-            headers={"X-Timbro-Polling-Secret": polling_secret},
-            empty_ok=True,
         )
 
 
@@ -445,11 +359,11 @@ def _problem_error(problem: dict, status: int) -> TimbroHttpError:
     first = problems[0] if problems else {}
     blockers = problem.get("issuance_blockers") if isinstance(problem.get("issuance_blockers"), list) else []
     blocker_codes = [str(item.get("code")) for item in blockers if isinstance(item, dict) and item.get("code")]
-    details = first.get("message") or problem.get("title") or f"Timbro returned HTTP {status}"
+    details = first.get("message") or problem.get("title") or f"Timbro respondió con el error HTTP {status}"
     if blocker_codes:
-        details = f"{details}; blockers: {', '.join(blocker_codes)}"
+        details = f"{details}; bloqueos: {', '.join(blocker_codes)}"
     return TimbroHttpError(
         str(problem.get("code") or problem.get("type") or "http_error"), details,
         status=status, path=first.get("path"), request_id=problem.get("request_id"), problems=problems,
-        retryable=is_retryable_http(status), action="Resolve the structured provider problem and retry if it is transient.",
+        retryable=is_retryable_http(status), action="Corrige lo que indica Timbro e inténtalo otra vez.",
     )

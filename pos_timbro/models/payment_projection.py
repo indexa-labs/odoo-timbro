@@ -13,10 +13,11 @@ class PaymentProjectionError(ValueError):
 
 
 def reconciled_fiscal_payment_allocations(entries: list[dict], fiscal_total) -> list[dict]:
-    """Group exact payment facts, omitting the table when commercial money differs.
+    """Group exact payment facts, netting change, and omit the table when commercial money differs.
 
-    Checkout may collect non-billable money and voluntary tips that are outside
-    the fiscal document total. Without an allocation-level attribution for those
+    Negative entries are change returned in that DGII method. Checkout may
+    collect non-billable money and voluntary tips that are outside the fiscal
+    document total. Without an allocation-level attribution for those
     amounts, reducing any payer or method would invent a fact. The DGII table is
     optional, so retain the evidence in Odoo and omit the table in that case.
     """
@@ -38,9 +39,13 @@ def reconciled_fiscal_payment_allocations(entries: list[dict], fiscal_total) -> 
             amount = Decimal(str(entry.get("amount")))
         except (InvalidOperation, ValueError) as exc:
             raise PaymentProjectionError("A payment amount is not an exact decimal") from exc
-        if amount <= 0 or amount.as_tuple().exponent < -2:
-            raise PaymentProjectionError("Payment amounts must be positive with at most two decimals")
+        if not amount.is_finite() or amount.as_tuple().exponent < -2:
+            raise PaymentProjectionError("Payment amounts must have at most two decimals")
         grouped[method] = grouped.get(method, Decimal("0")) + amount
+
+    if any(amount < 0 for amount in grouped.values()):
+        return []
+    grouped = {method: amount for method, amount in grouped.items() if amount}
 
     if len(grouped) > 7:
         raise PaymentProjectionError("The fiscal payment table has more than seven DGII methods")

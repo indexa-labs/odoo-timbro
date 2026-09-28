@@ -13,10 +13,9 @@
                                invisible="not timbro_enabled"
                                options="{'no_create': True}"
                                required="timbro_enabled"/>
-                        <field name="timbro_default_document_code" invisible="not timbro_enabled" required="timbro_enabled"/>
                     </group>
                     <div class="alert alert-info" role="alert" invisible="not timbro_enabled">
-                        Cada venta pagada crea una factura de Odoo y queda <strong>Fiscal pendiente</strong> hasta que el conector confirme la emisión. El cobro no equivale a emisión fiscal.
+                        Cada venta pagada crea una factura de Odoo y queda <strong>Factura en proceso</strong> hasta que el conector confirme la emisión. El cobro no equivale a emisión fiscal.
                     </div>
                     <group string="Checkout Timbro">
                         <field name="checkout_enabled"/>

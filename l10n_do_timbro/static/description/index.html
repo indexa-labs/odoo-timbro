@@ -41,41 +41,41 @@
     <section class="hero">
       <img src="icon.png" alt="Icono de Timbro">
       <div>
-        <span class="badge">Odoo Community 19.0 · LGPL-3</span>
+        <span class="badge">Odoo Community 20.0 · LGPL-3</span>
         <h1>Fiscalidad dominicana con Timbro</h1>
-        <p class="lead">Conecta Contabilidad de Odoo con el flujo fiscal de Timbro, un producto de INDEXA SRL, para preparar, enviar y seguir comprobantes electrónicos dominicanos desde una cola durable.</p>
+        <p class="lead">Emite y recibe comprobantes electrónicos dominicanos desde Facturación de Odoo con Timbro, un producto de INDEXA SRL. Pegas una clave y listo.</p>
       </div>
     </section>
 
     <h2>Qué incluye</h2>
     <section class="grid" aria-label="Funciones principales">
-      <article class="card"><h3>Emisión y recepción</h3><p>Proyecta operaciones contables y conserva XML firmado, respuestas y representaciones disponibles para revisión.</p></article>
-      <article class="card"><h3>Cola recuperable</h3><p>Registra una operación por documento y reintenta consultando su estado, sin volver a emitir un resultado ambiguo.</p></article>
-      <article class="card"><h3>Datos dominicanos</h3><p>Trabaja con tipos de comprobante y tratamientos fiscales explícitos; las reglas no se inventan a partir del nombre del impuesto.</p></article>
+      <article class="card"><h3>Emite y recibe</h3><p>Los diez tipos de e-CF. Odoo adjunta a cada factura el XML firmado y el PDF, y te muestra los comprobantes que te envían tus proveedores.</p></article>
+      <article class="card"><h3>Sin facturas repetidas</h3><p>Si la red falla, Odoo pregunta por el resultado en lugar de enviar la factura otra vez.</p></article>
+      <article class="card"><h3>Listo al instalar</h3><p>Diarios con comprobantes fiscales, ITBIS del plan contable, «Consumidor final» y la Factura de Consumo (E32) por defecto.</p></article>
     </section>
 
     <h2>Configuración integrada en Odoo</h2>
     <figure>
-      <img class="screenshot" src="screenshot-accounting-settings.png" width="1440" height="1000" alt="Ajustes de facturación electrónica con Timbro en Odoo Community 19.0">
-      <figcaption>Vista real de Community 19.0: conexión, entorno y autoridad de numeración se configuran por empresa.</figcaption>
+      <img class="screenshot" src="screenshot-accounting-settings.png" width="1440" height="1000" alt="Ajustes de facturación electrónica en Odoo Community">
+      <figcaption>Facturación › Configuración › Ajustes › Facturación electrónica.</figcaption>
     </figure>
 
     <h2>Instalación rápida</h2>
     <section class="steps" aria-label="Pasos de instalación">
-      <article class="step"><h3>Instala dependencias</h3><p>Usa Odoo Community 19.0 con <code>account</code>, <code>l10n_do</code> y <code>l10n_latam_invoice_document</code>.</p></article>
+      <article class="step"><h3>Instala dependencias</h3><p>Usa Odoo Community 20.0 con <code>account</code>, <code>l10n_do</code> y <code>l10n_latam_invoice_document</code>.</p></article>
       <article class="step"><h3>Instala el módulo</h3><p>Copia <code>l10n_do_timbro</code> a tu ruta de addons, actualiza la lista de aplicaciones e instálalo.</p></article>
-      <article class="step"><h3>Conecta la empresa</h3><p>Genera y provisiona la credencial completa como secreto de despliegue; configura su variable de entorno obligatoria antes de conectar. El onboarding hospedado autoriza la empresa, pero no sustituye ni devuelve este secreto.</p></article>
+      <article class="step"><h3>Pega tu clave</h3><p>En Timbro, confirma tu negocio y sube tu certificado de firma. Cuando la DGII acepte tu factura de prueba, el propietario del negocio crea la clave en Configuración del negocio › Clave de facturación. Pégala en Facturación › Configuración › Ajustes y pulsa «Conectar». Odoo solo acepta una clave del negocio con el mismo RNC que tu compañía.</p></article>
     </section>
 
     <section class="notice">
       <h2>Alcance y evidencia</h2>
       <ul>
-        <li>El paquete está orientado a Odoo Community 19.0. La próxima versión mayor es trabajo de desarrollo y no se anuncia como soporte publicado.</li>
-        <li>La instalación y las pruebas locales no constituyen homologación DGII/TesteCF, calificación del proveedor, onboarding de una cuenta ni preparación para producción.</li>
-        <li>Timbro conserva la autoridad sobre validación fiscal, firma, comunicación con DGII y artefactos. Revisa la configuración y la evidencia de tu entorno antes de emitir.</li>
+        <li>El paquete está orientado a Odoo Community 20.0.</li>
+        <li>Por ahora Timbro factura en el ambiente de pruebas de la DGII (TesteCF): las facturas no tienen valor fiscal.</li>
+        <li>Timbro valida, firma y envía cada factura a la DGII. El certificado de firma se sube solo en Timbro, nunca en Odoo.</li>
       </ul>
     </section>
-    <p class="fine" style="margin-top: 24px">Documentación de instalación y configuración: <code>docs/marketplace-community-19.md</code></p>
+    <p class="fine" style="margin-top: 24px">Documentación de instalación y configuración: <code>docs/marketplace-community-20.md</code></p>
   </main>
 </body>
 </html>

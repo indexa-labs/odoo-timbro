@@ -14,7 +14,6 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools import float_compare
 
 
 _logger = logging.getLogger(__name__)
@@ -257,7 +256,7 @@ class CheckoutRefund(models.Model):
         }
 
     def _validate_native_refund_order(self, refund_order):
-        """Validate the Community 19 refund order that supplies the E34 source."""
+        """Validate the Community refund order that supplies the E34 source."""
         refund_order.ensure_one()
         original = refund_order.refunded_order_id
         if not refund_order.is_refund or not original:
@@ -285,9 +284,8 @@ class CheckoutRefund(models.Model):
         fiscal_lines = linked_lines - tip_lines
         for line in linked_lines:
             original_line = line.refunded_orderline_id
-            rounding = original_line.product_uom_id.rounding or original_line.product_id.uom_id.rounding
-            if line.qty >= 0 or float_compare(
-                original_line.refunded_qty, abs(original_line.qty), precision_rounding=rounding,
+            if line.qty >= 0 or original_line.product_uom_id.compare(
+                original_line.refunded_qty, abs(original_line.qty),
             ) > 0:
                 raise ValidationError(_(
                     "La devolución supera la cantidad disponible de una línea de la venta original."

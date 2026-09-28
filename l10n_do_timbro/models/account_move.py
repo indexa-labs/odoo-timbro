@@ -2,11 +2,19 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 import re
+from decimal import Decimal
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .mapping import MappingError, build_issue_request
+from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
+from .mapping import (
+    FISCAL_TOTALS_ERROR_CODES,
+    MappingError,
+    allocate_cumulatively,
+    build_issue_request,
+    reconcile_source_net_unit_price,
+)
 
 
 class AccountMove(models.Model):
@@ -23,6 +31,8 @@ class AccountMove(models.Model):
     _timbro_projected_fields = frozenset({
         "timbro_received_document_id",
         "timbro_source_id",
+        "timbro_prepared_source_identity",
+        "timbro_prepared_database_uuid",
         "timbro_source_version",
         "timbro_operation_id",
         "timbro_operation_status",
@@ -56,25 +66,28 @@ class AccountMove(models.Model):
     )
     _timbro_received_document_unique = models.Constraint(
         "unique(timbro_received_document_id)",
-        "A received Timbro document can create only one vendor bill.",
+        "Un comprobante recibido solo puede crear una factura de proveedor.",
     )
 
-    timbro_source_id = fields.Char(string="ID de origen Timbro", readonly=True, copy=False, index=True)
-    timbro_source_version = fields.Char(string="Versión de origen Timbro", readonly=True, copy=False, default="v1")
+    timbro_source_id = fields.Char(string="Referencia enviada a Timbro", readonly=True, copy=False, index=True)
+    timbro_prepared_source_identity = fields.Char(readonly=True, copy=False)
+    timbro_prepared_database_uuid = fields.Char(readonly=True, copy=False)
+    timbro_source_version = fields.Char(string="Versión enviada a Timbro", readonly=True, copy=False, default="v1")
     timbro_operation_id = fields.Char(string="Operación Timbro", readonly=True, copy=False, index=True)
     timbro_operation_status = fields.Selection(
         [
-            ("not_queued", "No enviado a cola"),
-            ("queued", "En cola"),
-            ("processing", "Procesando"),
+            ("not_queued", "Sin enviar"),
+            ("queued", "Por enviar"),
+            ("processing", "Enviando"),
             ("accepted", "Aceptado"),
             ("accepted_with_findings", "Aceptado con observaciones"),
             ("rejected", "Rechazado"),
-            ("authority_rejected", "Rechazado por DGII"),
-            ("outcome_unknown", "Resultado desconocido"),
-            ("intervention_required", "Requiere intervención"),
+            ("authority_rejected", "Rechazado por la DGII"),
+            ("outcome_unknown", "Sin confirmar"),
+            ("intervention_required", "Requiere atención"),
             ("blocked", "Bloqueado"),
         ],
+        string="Estado en Timbro",
         default="not_queued",
         readonly=True,
         copy=False,
@@ -85,25 +98,25 @@ class AccountMove(models.Model):
         string="Fecha de aceptación en Timbro",
         readonly=True,
         copy=False,
-        help="Instante RFC 3339 autoritativo en que Timbro aceptó el documento fiscal.",
+        help="Fecha y hora en que Timbro aceptó la factura.",
     )
     timbro_external_fiscal_number = fields.Char(
         string="e-NCF externo",
         copy=False,
-        help="Número aprobado explícito que se usa solo cuando la empresa selecciona numeración externa.",
+        help="e-NCF de tu propio rango. Solo se usa si elegiste tu propia numeración.",
     )
     timbro_external_sequence_expires_on = fields.Date(
-        string="Vencimiento de secuencia externa",
+        string="Vencimiento del rango",
         copy=False,
-        help="Fecha de vencimiento de la secuencia externa cuando la familia de comprobante la exige.",
+        help="Fecha de vencimiento de tu rango de la DGII, cuando el tipo de comprobante la exige.",
     )
     timbro_external_numbering = fields.Boolean(compute="_compute_timbro_external_numbering")
     timbro_adjustment_correction = fields.Selection(
         [("cancel", "Anular"), ("correct_text", "Corregir texto"), ("correct_amounts", "Corregir importes")],
-        string="Corrección de ajuste Timbro",
+        string="Tipo de corrección",
         copy=False,
     )
-    timbro_adjustment_reason = fields.Char(string="Motivo del ajuste Timbro", copy=False)
+    timbro_adjustment_reason = fields.Char(string="Motivo de la corrección", copy=False)
     timbro_government_entity_kind = fields.Selection(
         [("central_government", "Gobierno central"), ("decentralized_or_autonomous", "Descentralizada o autónoma"),
          ("social_security", "Seguridad social"), ("other_noncommercial_government", "Otra entidad gubernamental no comercial")],
@@ -133,19 +146,19 @@ class AccountMove(models.Model):
 
     _timbro_external_fiscal_number_format = models.Constraint(
         "CHECK(timbro_external_fiscal_number IS NULL OR timbro_external_fiscal_number ~ '^E(31|32|33|34|41|43|44|45|46|47)[0-9]{10}$')",
-        "The external e-NCF must match its document type followed by ten digits.",
+        "El e-NCF debe tener el tipo de comprobante seguido de diez dígitos.",
     )
     _timbro_external_fiscal_number_company_unique = models.Constraint(
         "UNIQUE(company_id, timbro_external_fiscal_number)",
-        "An external e-NCF can only be assigned once per company.",
+        "Ese e-NCF ya está en otra factura de este negocio.",
     )
     _timbro_fiscal_number_company_unique = models.Constraint(
         "UNIQUE(company_id, timbro_fiscal_number)",
-        "A Timbro fiscal number can only belong to one invoice per company.",
+        "Ese e-NCF ya está en otra factura de este negocio.",
     )
     _timbro_operation_company_unique = models.Constraint(
         "UNIQUE(company_id, timbro_operation_id)",
-        "A Timbro fiscal operation can only belong to one invoice per company.",
+        "Esa emisión de Timbro ya pertenece a otra factura de este negocio.",
     )
 
     @api.constrains("timbro_external_fiscal_number", "timbro_external_sequence_expires_on", "l10n_latam_document_type_id")
@@ -160,19 +173,19 @@ class AccountMove(models.Model):
             number = move.timbro_external_fiscal_number
             document_type = move._timbro_document_code()
             if number and document_type and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
-                raise ValidationError(_("The external e-NCF prefix must match the selected document type."))
+                raise ValidationError(_("El e-NCF debe empezar con el tipo de comprobante de la factura."))
             expiry = move.timbro_external_sequence_expires_on
             if expiry and not number:
-                raise ValidationError(_("An external sequence expiry requires an external e-NCF."))
+                raise ValidationError(_("Escribe el e-NCF antes de la fecha de vencimiento del rango."))
             if expiry and document_type in {"32", "34", "43"}:
-                raise ValidationError(_("E32, E34, and E43 external numbering do not accept a sequence expiry."))
+                raise ValidationError(_("La Factura de Consumo (E32), la Nota de Crédito (E34) y el Comprobante para Gastos Menores (E43) no llevan fecha de vencimiento del rango."))
             if (
                 number
                 and move.company_id.timbro_numbering_mode == "external"
                 and document_type in {"31", "33", "41", "44", "45", "46", "47"}
                 and not expiry
             ):
-                raise ValidationError(_("External E31, E33, E41, E44, E45, E46, and E47 numbering requires a sequence expiry."))
+                raise ValidationError(_("Escribe la fecha de vencimiento de tu rango de la DGII para este tipo de comprobante."))
 
     @api.depends("company_id.timbro_numbering_mode")
     def _compute_timbro_external_numbering(self):
@@ -186,13 +199,13 @@ class AccountMove(models.Model):
             ("ready", "Listo"),
             ("unavailable", "No disponible"),
         ],
-        string="Estado del documento firmado Timbro",
+        string="XML firmado",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_signed_document_sha256 = fields.Char(string="SHA-256 del documento firmado Timbro", readonly=True, copy=False)
-    timbro_signed_document_artifact_id = fields.Char(string="ID de artefacto del documento firmado Timbro", readonly=True, copy=False)
+    timbro_signed_document_sha256 = fields.Char(string="Huella SHA-256 del XML firmado", readonly=True, copy=False)
+    timbro_signed_document_artifact_id = fields.Char(string="Identificador del XML firmado", readonly=True, copy=False)
     timbro_printed_representation_status = fields.Selection(
         [
             ("not_ready", "No listo"),
@@ -201,73 +214,84 @@ class AccountMove(models.Model):
             ("ready", "Listo"),
             ("unavailable", "No disponible"),
         ],
-        string="Estado de la representación impresa Timbro",
+        string="PDF de la factura",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_printed_representation_sha256 = fields.Char(string="SHA-256 de la representación impresa Timbro", readonly=True, copy=False)
-    timbro_printed_representation_artifact_id = fields.Char(string="ID de artefacto de la representación impresa Timbro", readonly=True, copy=False)
-    timbro_printed_representation_profile = fields.Char(string="Perfil de representación impresa Timbro", readonly=True, copy=False)
-    timbro_printed_representation_profile_version = fields.Char(string="Versión del perfil de representación impresa Timbro", readonly=True, copy=False)
-    timbro_printed_representation_result_code = fields.Char(string="Código de resultado de representación impresa Timbro", readonly=True, copy=False)
-    timbro_printed_representation_size = fields.Integer(string="Tamaño de representación impresa Timbro", readonly=True, copy=False)
-    timbro_printed_representation_page_count = fields.Integer(string="Páginas de representación impresa Timbro", readonly=True, copy=False)
+    timbro_printed_representation_sha256 = fields.Char(string="Huella SHA-256 del PDF", readonly=True, copy=False)
+    timbro_printed_representation_artifact_id = fields.Char(string="Identificador del PDF", readonly=True, copy=False)
+    timbro_printed_representation_profile = fields.Char(string="Formato del PDF", readonly=True, copy=False)
+    timbro_printed_representation_profile_version = fields.Char(string="Versión del formato del PDF", readonly=True, copy=False)
+    timbro_printed_representation_result_code = fields.Char(string="Resultado del PDF", readonly=True, copy=False)
+    timbro_printed_representation_size = fields.Integer(string="Tamaño del PDF", readonly=True, copy=False)
+    timbro_printed_representation_page_count = fields.Integer(string="Páginas del PDF", readonly=True, copy=False)
     timbro_artifact_archive_status = fields.Selection(
         [
             ("not_ready", "No listo"),
-            ("pending", "Pendiente de archivo"),
-            ("partial", "Archivado parcialmente"),
-            ("ready", "Archivado"),
-            ("action_required", "Requiere acción"),
+            ("pending", "Por guardar"),
+            ("partial", "Guardado en parte"),
+            ("ready", "Guardado"),
+            ("action_required", "Requiere atención"),
         ],
-        string="Estado de archivo de artefactos Timbro",
+        string="Estado de los archivos fiscales",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_last_error_code = fields.Char(string="Código del último error Timbro", readonly=True, copy=False)
-    timbro_last_error_message = fields.Text(string="Mensaje del último error Timbro", readonly=True, copy=False)
-    timbro_last_attempt_at = fields.Datetime(string="Último intento Timbro", readonly=True, copy=False)
+    timbro_last_error_code = fields.Char(string="Código del último problema", readonly=True, copy=False)
+    timbro_last_error_message = fields.Text(string="Último problema", readonly=True, copy=False)
+    timbro_last_attempt_at = fields.Datetime(string="Último intento", readonly=True, copy=False)
     timbro_artifact_attachment_count = fields.Integer(
-        string="Artefactos fiscales Timbro",
+        string="Archivos fiscales",
         compute="_compute_timbro_artifact_attachment_count",
         compute_sudo=True,
     )
 
     @api.model_create_multi
     def create(self, vals_list):
-        if any(self._timbro_projected_fields.intersection(vals) for vals in vals_list):
-            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(_("Timbro fiscal projection fields are maintained by the connector."))
-        return super().create(vals_list)
+        if not (self.env.su and self.env.context.get("l10n_do_timbro_internal_projection")):
+            defaults = self.default_get(list(self._timbro_projected_fields))
+            if any(self.env.context.get(f"default_{name}") for name in self._timbro_projected_fields) or any(
+                (vals[name] or False) != (defaults.get(name) or False)
+                for vals in vals_list
+                for name in self._timbro_projected_fields.intersection(vals)
+            ):
+                raise AccessError(_("Estos datos fiscales los actualiza solo la conexión con Timbro."))
+        moves = super().create(vals_list)
+        if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
+            moves._timbro_capture_prepared_source_identity()
+        return moves
 
     def write(self, vals):
         if self._timbro_projected_fields.intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(_("Timbro fiscal projection fields are maintained by the connector."))
+                raise AccessError(_("Estos datos fiscales los actualiza solo la conexión con Timbro."))
         if "timbro_external_fiscal_number" in vals:
             number = vals["timbro_external_fiscal_number"]
             if number and not re.fullmatch(r"E(?:31|32|33|34|44|45|46)[0-9]{10}", number):
-                raise ValidationError(_("The external e-NCF must match its document type followed by ten digits."))
+                raise ValidationError(_("El e-NCF debe tener el tipo de comprobante seguido de diez dígitos."))
             changed = self.filtered(
                 lambda move: move.state == "posted"
                 and move.timbro_external_fiscal_number != vals["timbro_external_fiscal_number"]
             )
             if changed:
-                raise UserError(_("The external e-NCF cannot change after an invoice is posted."))
+                raise UserError(_("El e-NCF no se puede cambiar después de confirmar la factura."))
         if "timbro_external_sequence_expires_on" in vals:
             changed = self.filtered(
                 lambda move: move.state == "posted"
                 and str(move.timbro_external_sequence_expires_on) != str(vals["timbro_external_sequence_expires_on"])
             )
             if changed:
-                raise UserError(_("The external sequence expiry cannot change after an invoice is posted."))
+                raise UserError(_("La fecha de vencimiento del rango no se puede cambiar después de confirmar la factura."))
         if self._timbro_snapshot_fields.intersection(vals):
             accepted = self.filtered(lambda move: move.timbro_operation_status in {"accepted", "accepted_with_findings"})
             if accepted:
-                raise UserError(_("Accepted Timbro fiscal documents cannot change their fiscal source facts."))
-        return super().write(vals)
+                raise UserError(_("Una factura aceptada por Timbro no se puede cambiar."))
+        result = super().write(vals)
+        if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
+            self._timbro_capture_prepared_source_identity()
+        return result
 
     @api.depends("timbro_operation_id")
     def _compute_timbro_artifact_attachment_count(self):
@@ -291,7 +315,7 @@ class AccountMove(models.Model):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": _("Timbro fiscal artifacts"),
+            "name": _("Archivos fiscales"),
             "res_model": "ir.attachment",
             "view_mode": "list,form",
             "domain": [
@@ -303,9 +327,60 @@ class AccountMove(models.Model):
             "context": {"default_res_model": "account.move", "default_res_id": self.id},
         }
 
+    def _get_l10n_latam_documents_domain(self):
+        domain = super()._get_l10n_latam_documents_domain()
+        if (
+            self.country_code != "DO"
+            or not self.l10n_latam_use_documents
+            or self.move_type != "out_invoice"
+            or self.debit_origin_id
+        ):
+            return domain
+        extra = self._timbro_conditional_sale_document_types()
+        if not extra:
+            return domain
+        return [
+            (leaf[0], leaf[1], list(leaf[2]) + extra.ids)
+            if isinstance(leaf, (list, tuple)) and len(leaf) == 3 and tuple(leaf[:2]) == ("id", "in")
+            else leaf
+            for leaf in domain
+        ]
+
+    def _timbro_conditional_sale_document_types(self):
+        partner = self.partner_id.commercial_partner_id
+        DocumentType = self.env["l10n_latam.document.type"]
+        codes = []
+        if partner.timbro_e44_buyer_kind:
+            codes.append("44")
+        if partner._l10n_do_has_rnc():
+            codes.append("45")
+        if partner._timbro_is_foreign_buyer():
+            codes.append("46")
+        return DocumentType.union(DocumentType._timbro_for_code(code) for code in codes)
+
     def _timbro_document_code(self):
         self.ensure_one()
         return self.l10n_latam_document_type_id.code if self.l10n_latam_document_type_id else None
+
+    def _timbro_numbers_fiscal_document(self):
+        self.ensure_one()
+        return (
+            self.country_code == "DO"
+            and self.l10n_latam_use_documents
+            and self.move_type in ("out_invoice", "out_refund")
+            and self._timbro_is_supported_document()
+        )
+
+    def _get_starting_sequence(self):
+        if self._timbro_numbers_fiscal_document():
+            prefix = "R" if self.journal_id.refund_sequence and self.is_refund() else ""
+            return f"{prefix}{self.journal_id.code}/00000"
+        return super()._get_starting_sequence()
+
+    def _l10n_do_get_ncf(self):
+        if self and self._timbro_is_supported_document():
+            return self.timbro_fiscal_number or ""
+        return super()._l10n_do_get_ncf()
 
     def _timbro_is_supported_document(self):
         self.ensure_one()
@@ -314,26 +389,23 @@ class AccountMove(models.Model):
         return self.move_type in ("in_invoice", "in_refund") and self._timbro_document_code() in {"41", "43", "47"}
 
     def _timbro_buyer_snapshot(self, partner):
-        identity_kind = partner.timbro_fiscal_identity_kind or "automatic"
-        if not partner.vat and identity_kind != "foreign":
+        buyer_entity = partner.commercial_partner_id
+        if not buyer_entity.vat and buyer_entity.timbro_fiscal_identity_kind != "foreign":
             return {"identity_kind": "anonymous"}
+        if buyer_entity._timbro_is_foreign_buyer() and buyer_entity.vat:
+            return {
+                "identity_kind": buyer_entity.timbro_e44_buyer_kind or "foreign",
+                "foreign_identifier": buyer_entity.vat,
+                "legal_name": buyer_entity.name,
+            }
         buyer = {
-            "legal_name": partner.name,
-            "tax_id": partner.vat,
+            "legal_name": buyer_entity.name,
+            "tax_id": buyer_entity.vat,
         }
         if partner.email:
             buyer["email"] = partner.email
         if partner.contact_address or partner.street:
             buyer["address"] = partner.contact_address or partner.street
-        is_foreign = identity_kind == "foreign" or (
-            identity_kind == "automatic" and partner.country_id and partner.country_id.code != "DO"
-        )
-        if is_foreign and partner.vat:
-            buyer = {
-                "identity_kind": getattr(partner, "timbro_e44_buyer_kind", False) or "foreign",
-                "foreign_identifier": partner.vat,
-                "legal_name": partner.name,
-            }
         return buyer
 
     def _timbro_source_identity(self):
@@ -341,35 +413,136 @@ class AccountMove(models.Model):
         self.ensure_one()
         if self.timbro_source_id:
             return self.timbro_source_id
+        if self.timbro_prepared_source_identity:
+            return self.timbro_prepared_source_identity
         company = self.company_id
         connection = company.timbro_source_connection_id or "unbound"
         return f"odoo:{company.id}:{company.timbro_environment}:{connection}:account.move:{self.id}"
+
+    def _timbro_capture_prepared_source_identity(self):
+        for move in self:
+            if move.state != "draft" or move.timbro_prepared_source_identity:
+                continue
+            if not move._timbro_is_supported_document():
+                continue
+            company = move.company_id
+            database_uuid = company._timbro_current_database_uuid()
+            if (
+                company.timbro_setup_state != "ready"
+                or company.timbro_connection_state != "connected"
+                or not company.timbro_source_connection_id
+                or not company.timbro_environment
+                or not company.timbro_database_uuid
+                or company.timbro_database_uuid != database_uuid
+                or not company._timbro_can_issue(move._timbro_document_code())
+                or company._timbro_sending_blocker()
+            ):
+                continue
+            move.sudo().with_context(
+                l10n_do_timbro_internal_projection=True,
+                l10n_do_timbro_capture_prepared_identity=True,
+            ).write({
+                "timbro_prepared_source_identity": move._timbro_source_identity(),
+                "timbro_prepared_database_uuid": database_uuid,
+            })
+
+    def _timbro_can_post_while_disconnected(self):
+        self.ensure_one()
+        company = self.company_id
+        return bool(
+            self.state == "draft"
+            and self.timbro_prepared_source_identity
+            and self.timbro_prepared_database_uuid
+            and self.timbro_prepared_source_identity.startswith(f"odoo:{company.id}:")
+            and self.timbro_prepared_database_uuid == company._timbro_current_database_uuid()
+            and company.timbro_connection_state == "not_connected"
+            and not company.timbro_conflict_message
+        )
 
     def _timbro_purchase_snapshot(self):
         """Map Community account.move seams for E41, E43, and E47 workflows."""
         document_type = self._timbro_document_code()
         lines = []
+        weights = {"itbis": [], "income_tax": []}
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
-            taxes = line.tax_ids.filtered(lambda tax: tax.timbro_additional_tax == "none")
-            treatments = taxes.mapped("timbro_tax_treatment")
-            treatment = treatments[0] if len(treatments) == 1 else "exempt"
-            computed = self._timbro_tax_totals(line, taxes)
+            taxes = line.tax_ids.flatten_taxes_hierarchy()
+            withholding_taxes = taxes.filtered("timbro_withholding")
+            base_taxes = taxes - withholding_taxes
+            if len(base_taxes) > 1 or (base_taxes and not base_taxes.timbro_tax_treatment):
+                raise MappingError(
+                    "tax_treatment_missing",
+                    f"La línea «{line.name}» necesita un solo impuesto con tratamiento para la DGII, además de sus retenciones",
+                    "Ábrelo en Facturación › Configuración › Impuestos, elige su tratamiento o su retención e inténtalo otra vez.",
+                )
+            treatment = base_taxes.timbro_tax_treatment or "exempt"
+            computed = self._timbro_tax_totals(line)
+            itbis_withheld = -self._timbro_tax_amount(
+                computed, withholding_taxes.filtered(lambda tax: tax.timbro_withholding == "itbis")
+            )
+            income_tax_withheld = -self._timbro_tax_amount(
+                computed, withholding_taxes.filtered(lambda tax: tax.timbro_withholding == "income_tax")
+            )
+            if (
+                document_type == "41"
+                and treatment not in {"itbis_18", "itbis_16"}
+                and not line.currency_id.is_zero(itbis_withheld)
+            ):
+                # Norma General 05-19, art. 7, párrafo II: exempt and zero-rated lines retain 0.00.
+                raise MappingError(
+                    "purchase_itbis_withholding_mismatch",
+                    f"La línea «{line.name}» no lleva ITBIS y no puede tener retención de ITBIS",
+                    "Quita la retención de ITBIS de esa línea e inténtalo otra vez.",
+                )
+            if document_type != "41" and not line.currency_id.is_zero(itbis_withheld):
+                raise MappingError(
+                    "itbis_withholding_not_applicable",
+                    f"El tipo E{document_type} no admite retención de ITBIS",
+                    "Quita la retención de ITBIS de la línea e inténtalo otra vez.",
+                )
+            if document_type == "43" and not line.currency_id.is_zero(income_tax_withheld):
+                raise MappingError(
+                    "income_tax_withholding_not_applicable",
+                    "El Comprobante para Gastos Menores (E43) no admite retención de ISR",
+                    "Quita la retención de ISR de la línea e inténtalo otra vez.",
+                )
+            weights["itbis"].append(itbis_withheld)
+            weights["income_tax"].append(income_tax_withheld)
             lines.append({
                 "source_line_id": str(line.id),
                 "description": line.name or line.product_id.display_name,
                 "item_kind": "service" if line.product_id.type == "service" else "good",
                 "measurement_unit": getattr(line, "timbro_measurement_unit", False) or "31",
                 "quantity": line.quantity,
-                "gross_unit_price": computed["total_included"] / line.quantity,
+                "unit_price": reconcile_source_net_unit_price(
+                    computed["total_excluded"], line.quantity, line.currency_id.rounding
+                ),
                 "tax_treatment": treatment,
-                "itbis_withheld": getattr(line, "timbro_itbis_withheld", 0.0),
-                "income_tax_withheld": getattr(line, "timbro_income_tax_withheld", 0.0),
             })
+        withheld = self._timbro_withheld_totals()
+        rounding = self._timbro_cash_rounding()
+        if document_type == "41" and not self.currency_id.is_zero(withheld["itbis"] - self._timbro_invoiced_itbis()):
+            # Norma General 05-19, art. 7, párrafo II: E41 retains all invoiced ITBIS.
+            raise MappingError(
+                "purchase_itbis_withholding_mismatch",
+                "El Comprobante de Compras (E41) debe retener el 100 % del ITBIS facturado",
+                "Agrega a cada línea con ITBIS la retención del 100 %, por ejemplo «-100% ITBIS (R293-11)», o el grupo «10% Serv.».",
+            )
+        for kind, key in (("itbis", "itbis_withheld"), ("income_tax", "income_tax_withheld")):
+            total = Decimal(str(withheld[kind])).quantize(Decimal("0.01"))
+            shares = allocate_cumulatively(total, weights[kind])
+            if sum(shares, Decimal("0")) != total:
+                raise MappingError(
+                    "withholding_lines_mismatch",
+                    "Las retenciones de la factura no corresponden a ninguna de sus líneas",
+                    "Pon cada retención en la línea que la origina e inténtalo otra vez.",
+                )
+            for line, share in zip(lines, shares):
+                line[key] = share
         currency = self.currency_id.name
         exchange_rate = None
         if currency != "DOP":
             if self.company_currency_id.name != "DOP":
-                raise MappingError("company_currency_unsupported", "Timbro Source requires a DOP company currency", "Configure the company currency as DOP before retrying.")
+                raise MappingError("company_currency_unsupported", "Timbro necesita que la moneda de tu negocio sea el peso dominicano (DOP)", "Cambia la moneda del negocio a DOP e inténtalo otra vez.")
             exchange_rate = self.currency_id._get_conversion_rate(self.currency_id, self.company_currency_id, self.company_id, self.invoice_date or fields.Date.context_today(self))
         return {
             "source_id": self._timbro_source_identity(),
@@ -379,9 +552,13 @@ class AccountMove(models.Model):
             "exchange_rate": exchange_rate,
             "internal_invoice_number": self.name,
             "internal_order_number": self.id,
-            "amount_untaxed": self.amount_untaxed,
-            "amount_tax": self.amount_tax,
-            "amount_total": self.amount_total,
+            "amount_untaxed": self.currency_id.round(self.amount_untaxed - rounding["untaxed"]),
+            "amount_tax": self.currency_id.round(
+                self.amount_tax - rounding["tax"] + withheld["itbis"] + withheld["income_tax"]
+            ),
+            "amount_total": self.currency_id.round(
+                self.amount_total - rounding["untaxed"] - rounding["tax"] + withheld["itbis"] + withheld["income_tax"]
+            ),
             "lines": lines,
             "payment_type": self.timbro_payment_type,
             "supplier": {
@@ -390,8 +567,8 @@ class AccountMove(models.Model):
                 "contact_name": self.partner_id.name,
                 "email": self.partner_id.email,
                 "address": self.partner_id.contact_address or self.partner_id.street,
-                "municipality_code": getattr(self.partner_id, "timbro_municipality_code", False) or "010000",
-                "province_code": getattr(self.partner_id, "timbro_province_code", False) or "010000",
+                "municipality_code": self.partner_id.timbro_municipality_code,
+                "province_code": self.partner_id.timbro_province_code,
                 "internal_code": str(self.partner_id.id),
             },
             "foreign_payee": {"foreign_identifier": self.partner_id.vat, "legal_name": self.partner_id.name},
@@ -422,38 +599,39 @@ class AccountMove(models.Model):
         self.ensure_one()
         document_type = self._timbro_document_code()
         if document_type not in self._timbro_supported_document_codes:
-            raise MappingError("document_type_missing", "The move has no supported Dominican document type", "Select one of E31, E32, E33, E34, E41, E43, E44, E45, E46, or E47 and retry.")
+            raise MappingError("document_type_missing", "La factura no tiene un tipo de comprobante electrónico", "Elige el tipo de comprobante (E31 a E47) e inténtalo otra vez.")
         if document_type in {"41", "43", "47"}:
             return self._timbro_purchase_snapshot()
         buyer = self._timbro_buyer_snapshot(self.partner_id)
         if document_type == "44" and "identity_kind" not in buyer:
             buyer["identity_kind"] = "domestic"
+        invoice_lines = self._timbro_invoice_lines()
         lines = []
         non_billable_net = 0
         non_billable_total = 0
         sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
-        for line in self._timbro_invoice_lines():
+        for line in invoice_lines:
             additional_taxes = line.tax_ids.filtered(
                 lambda tax: tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code
             )
             if any(tax.timbro_additional_tax == "legal_tip" for tax in additional_taxes) and document_type == "44":
-                raise MappingError("special_regime_additional_tax_ambiguous", "A generic legal-tip tax is ambiguous on E44", "Classify the line with an explicit E44 additional-tax code and retry.")
+                raise MappingError("special_regime_additional_tax_ambiguous", "En un Comprobante para Regímenes Especiales (E44) la propina legal debe llevar su código de impuesto adicional", "Elige el código de impuesto adicional de la línea e inténtalo otra vez.")
             if document_type != "44" and any(tax.timbro_special_regime_additional_code for tax in additional_taxes):
-                raise MappingError("additional_tax_unsupported", "E44 additional-tax codes cannot be used on this document type", "Remove the E44 additional-tax classification and retry.")
+                raise MappingError("additional_tax_unsupported", "Los códigos de impuesto adicional de regímenes especiales solo se usan en el Comprobante para Regímenes Especiales (E44)", "Quítale ese código a la línea e inténtalo otra vez.")
             legal_taxes = additional_taxes.filtered(lambda tax: tax.timbro_additional_tax == "legal_tip")
             if len(legal_taxes) > 1 or any(
                 tax.timbro_additional_tax != "legal_tip" for tax in additional_taxes if not tax.timbro_special_regime_additional_code
             ):
-                raise MappingError("additional_tax_unsupported", "The invoice line has an unsupported Timbro additional tax configuration", "Keep at most one legal-tip tax on a line and retry.")
+                raise MappingError("additional_tax_unsupported", "Una línea tiene más de una propina legal", "Deja una sola propina legal por línea e inténtalo otra vez.")
             base_taxes = line.tax_ids - additional_taxes
             treatments = base_taxes.mapped("timbro_tax_treatment")
             treatment = treatments[0] if len(treatments) == 1 else None
             legal_tip = legal_taxes[:1]
             if legal_tip:
                 if self.currency_id.name != "DOP":
-                    raise MappingError("legal_tip_foreign_currency", "Legal tip is not supported for foreign-currency Odoo invoices", "Use DOP for legal-tip documents or remove the legal-tip tax and retry.")
+                    raise MappingError("legal_tip_foreign_currency", "La propina legal solo se admite en facturas en pesos dominicanos", "Usa DOP o quita la propina legal e inténtalo otra vez.")
                 if len(base_taxes) != 1 or treatments[0] not in {"itbis_18", "itbis_16", "zero_rated", "exempt"}:
-                    raise MappingError("legal_tip_base_unsupported", "The legal-tip tax requires exactly one supported billable base treatment", "Configure exactly one ITBIS 18%, ITBIS 16%, zero-rated, or exempt base tax and a separate 10% legal-tip tax, then retry.")
+                    raise MappingError("legal_tip_base_unsupported", "La propina legal necesita una línea con un solo impuesto base", "Usa en la línea un solo impuesto ITBIS 18 %, ITBIS 16 %, tasa cero o exento, más la propina legal del 10 %, e inténtalo otra vez.")
                 legal_tax = legal_tip[0]
                 if (
                     legal_tax.amount_type != "percent"
@@ -462,24 +640,16 @@ class AccountMove(models.Model):
                     or legal_tax.include_base_amount
                     or legal_tax.type_tax_use != "sale"
                 ):
-                    raise MappingError("legal_tip_configuration_invalid", "The legal-tip tax must be a price-excluded 10% sales tax that does not alter the base", "Configure the legal-tip account tax as 10% price-excluded with no base inclusion; the separate base tax may be price-included or price-excluded; then retry.")
-                # Keep the posted Odoo legal-tip amount authoritative and prove
-                # that the classified tax is actually included in its line total.
-                all_taxes = self._timbro_tax_totals(line)
-                legal_result = next((tax for tax in all_taxes["taxes"] if tax["id"] == legal_tax.id), None)
-                if legal_result is None or not line.currency_id.is_zero(
-                    legal_result["amount"] - line.currency_id.round(legal_result["base"] * legal_tax.amount / 100)
-                ):
-                    raise MappingError("legal_tip_amount_mismatch", "The posted Odoo legal-tip tax amount cannot be reconciled to its configured 10% base", "Use a standard 10% legal-tip sales tax without base inclusion and retry.")
+                    raise MappingError("legal_tip_configuration_invalid", "La propina legal debe ser un impuesto de venta del 10 % que no esté incluido en el precio ni cambie la base", "Configura la propina legal como impuesto del 10 % sin incluir en el precio ni afectar la base, e inténtalo otra vez.")
             if treatment == "non_billable":
                 computed = self._timbro_tax_totals(line, base_taxes)
                 if not line.currency_id.is_zero(computed["total_included"] - computed["total_excluded"]):
-                    raise MappingError("non_billable_tax_mismatch", "A non-billable line cannot carry a tax amount", "Use a zero-rated tax configuration for the non-billable line and retry.")
+                    raise MappingError("non_billable_tax_mismatch", "Una línea no facturable no puede llevar impuestos", "Usa un impuesto de tasa cero en esa línea e inténtalo otra vez.")
                 non_billable_net += sign * computed["total_excluded"]
                 non_billable_total += sign * computed["total_included"]
             additional_codes = additional_taxes.filtered(lambda tax: tax.timbro_special_regime_additional_code).mapped("timbro_special_regime_additional_code")
             if len(additional_codes) > 2:
-                raise MappingError("special_regime_additional_tax_invalid", "An E44 line can carry at most two additional-tax codes", "Keep one or two explicit E44 additional-tax codes on the line and retry.")
+                raise MappingError("special_regime_additional_tax_invalid", "Una línea del Comprobante para Regímenes Especiales (E44) admite hasta dos códigos de impuesto adicional", "Deja uno o dos códigos en la línea e inténtalo otra vez.")
             measurement_unit = getattr(line, "timbro_measurement_unit", False) or "43"
             lines.append(
                 {
@@ -487,7 +657,12 @@ class AccountMove(models.Model):
                     "description": line.name or line.product_id.display_name,
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "quantity": line.quantity,
-                    "gross_unit_price": self._timbro_gross_unit_price(line, base_taxes),
+                    "unit_price": self._timbro_net_unit_price(line, base_taxes),
+                    "gross_unit_price": (
+                        self._timbro_gross_unit_price(line, base_taxes)
+                        if treatment in {"itbis_18", "itbis_16"} and base_taxes.price_include
+                        else None
+                    ),
                     "tax_treatment": treatment,
                     "additional_tax": "legal_tip" if legal_tip else None,
                     "additional_tax_codes": additional_codes,
@@ -503,14 +678,14 @@ class AccountMove(models.Model):
         affected_government_authority_reference = None
         if document_type in self._timbro_adjustment_document_codes:
             if not affected_move or affected_move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
-                raise MappingError("affected_operation_not_accepted", "The adjustment is not linked to an accepted Timbro operation", "Post and accept the original invoice before retrying this adjustment.")
+                raise MappingError("affected_operation_not_accepted", "La nota no está ligada a una factura aceptada por Timbro", "Confirma la factura original, espera a que la acepten e inténtalo otra vez.")
             affected_operation_id = affected_move.timbro_operation_id
             family_move = self._timbro_affected_family_move(affected_move)
             original_source_id = family_move.timbro_source_id
             original_source_version = family_move.timbro_source_version
             affected_document_type = family_move._timbro_document_code() if family_move else None
             if affected_document_type not in {"31", "32", "44", "45", "46"}:
-                raise MappingError("affected_document_family_unsupported", "The accepted operation is not an outgoing sales document that can be adjusted", "Link this note to an accepted E31, E32, E44, E45, or E46 operation and retry.")
+                raise MappingError("affected_document_family_unsupported", "La factura original no es una factura de venta que se pueda corregir", "Relaciona la nota con una factura aceptada (E31, E32, E44, E45 o E46) e inténtalo otra vez.")
             buyer = self._timbro_buyer_snapshot(family_move.partner_id)
             # E44 distinguishes a foreign diplomat on the original document.
             # E33/E34 use the common foreign-buyer shape while retaining the
@@ -524,10 +699,11 @@ class AccountMove(models.Model):
         exchange_rate = None
         if currency != "DOP":
             if self.company_currency_id.name != "DOP":
-                raise MappingError("company_currency_unsupported", "Timbro Source requires a DOP company currency", "Configure the company currency as DOP before retrying.")
+                raise MappingError("company_currency_unsupported", "Timbro necesita que la moneda de tu negocio sea el peso dominicano (DOP)", "Cambia la moneda del negocio a DOP e inténtalo otra vez.")
             exchange_rate = self.currency_id._get_conversion_rate(
                 self.currency_id, self.company_currency_id, self.company_id, self.invoice_date or fields.Date.context_today(self)
             )
+        rounding = self._timbro_cash_rounding()
         snapshot = {
             "source_id": self._timbro_source_identity(),
             "source_version": self.timbro_source_version or "v1",
@@ -538,9 +714,11 @@ class AccountMove(models.Model):
             "internal_invoice_number": self.name,
             "internal_order_number": self.id,
             "payment_due": self.invoice_date_due if self.invoice_payment_term_id else None,
-            "amount_untaxed": self.amount_untaxed - non_billable_net,
-            "amount_tax": self.amount_tax,
-            "amount_total": self.amount_total - non_billable_total,
+            "amount_untaxed": self.currency_id.round(self.amount_untaxed - non_billable_net - rounding["untaxed"]),
+            "amount_tax": self.currency_id.round(self.amount_tax - rounding["tax"]),
+            "amount_total": self.currency_id.round(
+                self.amount_total - non_billable_total - rounding["untaxed"] - rounding["tax"]
+            ),
             "amount_non_billable": non_billable_total,
             "government_entity_kind": self.timbro_government_entity_kind,
             "government_authority_reference": self.timbro_government_authority_reference,
@@ -560,19 +738,6 @@ class AccountMove(models.Model):
                 "basis_kind": "dominican_source_income",
                 "authority_reference": self.timbro_withholding_authority_reference,
             },
-            "issuer": {
-                "tax_id": self.company_id.vat,
-                "legal_name": self.company_id.name,
-                "commercial_name": self.company_id.timbro_commercial_name or self.company_id.name,
-                "address": self.company_id.partner_id.contact_address or self.company_id.partner_id.street,
-                "municipality_code": self.company_id.timbro_municipality_code,
-                "province_code": self.company_id.timbro_province_code,
-                "phone": self.company_id.phone or self.company_id.partner_id.phone,
-                "email": self.company_id.email or self.company_id.partner_id.email,
-                "website": self.company_id.website,
-                "seller_code": self.company_id.timbro_seller_code,
-                "sales_zone": self.company_id.timbro_sales_zone,
-            },
             "export_eligibility": {
                 "exporter_kind": self.timbro_exporter_kind,
                 "authority_reference": self.timbro_export_authority_reference,
@@ -591,15 +756,57 @@ class AccountMove(models.Model):
             })
         return snapshot
 
-    def _timbro_gross_unit_price(self, line, taxes=None):
-        """Use Odoo's tax engine so Source receives discounted gross pricing."""
+    def _timbro_net_unit_price(self, line, taxes=None):
+        """Use Odoo's tax engine so Source receives discounted net pricing."""
         computed = self._timbro_tax_totals(line, taxes)
-        return computed["total_included"] / line.quantity
+        return reconcile_source_net_unit_price(
+            computed["total_excluded"],
+            line.quantity,
+            line.currency_id.rounding,
+        )
+
+    def _timbro_gross_unit_price(self, line, taxes):
+        """Return the ITBIS-included unit price, or None when four decimals cannot carry its line total."""
+        computed = self._timbro_tax_totals(line, taxes)
+        try:
+            return reconcile_source_net_unit_price(
+                computed["total_included"], line.quantity, line.currency_id.rounding
+            )
+        except MappingError:
+            return None
+
+    def _timbro_cash_rounding(self):
+        """Return the cash-rounding amounts Odoo adds to the untaxed amount and to the tax."""
+        rounding = {"untaxed": 0.0, "tax": 0.0}
+        for line in self.line_ids.filtered(lambda candidate: candidate.display_type == "rounding"):
+            rounding["tax" if line.tax_repartition_line_id else "untaxed"] += self.direction_sign * line.amount_currency
+        return {kind: self.currency_id.round(amount) for kind, amount in rounding.items()}
+
+    def _timbro_tax_amount(self, computed, taxes):
+        """Sum Odoo's unrounded per-line amounts for the given (flattened) taxes."""
+        return sum(tax["amount"] for tax in computed["taxes"] if tax["id"] in taxes.ids)
+
+    def _timbro_invoiced_itbis(self):
+        """Return the ITBIS booked on the move's tax lines."""
+        return self.currency_id.round(sum(
+            self.direction_sign * tax_line.amount_currency
+            for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax")
+            if tax_line.tax_line_id.timbro_tax_treatment in {"itbis_18", "itbis_16"}
+        ))
+
+    def _timbro_withheld_totals(self):
+        """Return the ITBIS and ISR withheld as booked on the move's tax lines."""
+        totals = {"itbis": 0.0, "income_tax": 0.0}
+        for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax"):
+            kind = tax_line.tax_line_id.timbro_withholding
+            if kind:
+                totals[kind] -= self.direction_sign * tax_line.amount_currency
+        return {kind: self.currency_id.round(amount) for kind, amount in totals.items()}
 
     def _timbro_tax_totals(self, line, taxes=None):
         """Return Odoo's discounted tax calculation for one invoice line."""
         if line.quantity <= 0:
-            raise MappingError("invalid_quantity", "Invoice line quantity must be positive", "Correct the line quantity and retry.")
+            raise MappingError("invalid_quantity", "La cantidad de la línea debe ser mayor que cero", "Corrige la cantidad e inténtalo otra vez.")
         discounted_unit = line.price_unit * (1 - line.discount / 100)
         return (taxes if taxes is not None else line.tax_ids).compute_all(
             discounted_unit,
@@ -610,17 +817,28 @@ class AccountMove(models.Model):
             is_refund=self.move_type in ("out_refund", "in_refund"),
         )
 
-    def _timbro_issue_request(self):
+    def _timbro_issue_request(self, *, reconcile_totals=True):
         self.ensure_one()
-        return build_issue_request(self._timbro_snapshot(), numbering_mode=self.company_id.timbro_numbering_mode)
+        return build_issue_request(
+            self._timbro_snapshot(),
+            numbering_mode=self.company_id.timbro_numbering_mode,
+            reconcile_totals=reconcile_totals,
+        )
 
     def _timbro_enqueue_issue(self):
+        """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
         for move in self.filtered(lambda record: record._timbro_is_supported_document() and record.state == "posted"):
+            held = None
             try:
                 request = move._timbro_issue_request()
             except MappingError as error:
-                raise UserError(_("Timbro mapping %(code)s: %(message)s. %(action)s", code=error.code, message=str(error), action=error.action)) from error
+                if error.code not in FISCAL_TOTALS_ERROR_CODES or not self.env.context.get(
+                    "l10n_do_timbro_hold_unreconciled_totals"
+                ):
+                    raise UserError(_("%(message)s. %(action)s", message=str(error), action=error.action)) from error
+                held = error
+                request = move._timbro_issue_request(reconcile_totals=False)
             outbox = Outbox.sudo()._create_from_move(move, request)
             move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
                 {
@@ -630,24 +848,40 @@ class AccountMove(models.Model):
                 }
             )
             if outbox.move_id != move:
-                raise UserError(_("Timbro outbox company isolation check failed."))
+                raise UserError(_("La factura por enviar no pertenece a este negocio."))
+            if held:
+                outbox._hold_for_review(held)
+
+    def _timbro_requires_posting_readiness(self):
+        self.ensure_one()
+        return not self._timbro_can_post_while_disconnected()
 
     def _timbro_assert_posting_readiness(self):
-        for move in self.filtered(lambda record: record._timbro_is_supported_document()):
+        refreshed = self.env["res.company"]
+        for move in self.filtered(
+            lambda record: record._timbro_is_supported_document() and record._timbro_requires_posting_readiness()
+        ):
             company = move.company_id
-            if company.timbro_connection_state != "connected":
-                raise UserError(_(
-                    "Connect this Odoo company to Timbro before posting fiscal documents."
-                ))
-            if not company._timbro_source_credential():
-                raise UserError(_(
-                    "Configure the Timbro credential environment variable before posting fiscal documents."
-                ))
+            blocker = company._timbro_connection_blocker()
+            if blocker:
+                raise UserError(blocker)
+            code = move._timbro_document_code()
+            if (company._timbro_issuer_mismatch() or not company._timbro_can_issue(code)) and company not in refreshed:
+                refreshed |= company
+                company._timbro_refresh_readiness()
+            blocker = company._timbro_sending_blocker()
+            if blocker:
+                raise UserError(blocker)
             if company.timbro_fiscal_readiness_state != "ready":
+                raise UserError(
+                    company.timbro_readiness_message
+                    or _("Completa la configuración de Timbro antes de confirmar facturas electrónicas.")
+                )
+            if not company._timbro_can_issue(code):
                 raise UserError(_(
-                    "Timbro fiscal readiness is %(state)s; refresh readiness and complete the applicable %(mode)s requirements before posting.",
-                    state=company.timbro_fiscal_readiness_state or "unknown",
-                    mode=("external-numbering" if company.timbro_numbering_mode == "external" else "central-numbering"),
+                    "Todavía no puedes emitir %(name)s (E%(code)s): falta el rango de numeración de la DGII.",
+                    name=DOCUMENT_TYPE_NAMES[code],
+                    code=code,
                 ))
 
     def _post(self, soft=True):
@@ -660,9 +894,9 @@ class AccountMove(models.Model):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""
         for move in self:
             if move.timbro_fiscal_number or move.timbro_operation_status in {"accepted", "accepted_with_findings"}:
-                raise UserError(_("Accepted Timbro fiscal documents cannot be reissued."))
+                raise UserError(_("Una factura aceptada no se puede emitir otra vez."))
             if move.timbro_operation_status == "outcome_unknown":
-                raise UserError(_("This Timbro operation has an ambiguous outcome; reconcile it before retrying."))
+                raise UserError(_("Esta factura está sin confirmar; revisa su estado en Timbro antes de intentarlo otra vez."))
         self._timbro_enqueue_issue()
         return True
 
@@ -681,34 +915,47 @@ class AccountMoveLine(models.Model):
     )
     _timbro_received_document_line_unique = models.Constraint(
         "unique(timbro_received_document_line_id)",
-        "A received Timbro line can belong to only one vendor bill line.",
+        "Una línea recibida solo puede estar en una línea de factura de proveedor.",
     )
 
     timbro_measurement_unit = fields.Char(
-        string="Unidad de medida Timbro",
+        string="Unidad de medida para la DGII",
         default="43",
         copy=False,
-        help="Código explícito de unidad DGII usado por las operaciones E44 y E46.",
+        help="Código de unidad de la DGII para el Comprobante para Regímenes Especiales (E44) y la Factura de Exportación (E46).",
     )
-    timbro_itbis_withheld = fields.Monetary(string="ITBIS retenido Timbro", currency_field="currency_id", copy=False)
-    timbro_income_tax_withheld = fields.Monetary(string="Impuesto sobre la renta retenido Timbro", currency_field="currency_id", copy=False)
 
     @api.model_create_multi
     def create(self, vals_list):
-        if any("timbro_received_document_line_id" in values for values in vals_list):
+        if self.env.context.get("default_timbro_received_document_line_id") or any(
+            "timbro_received_document_line_id" in values for values in vals_list
+        ):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(_("Timbro received-line links are maintained by the connector."))
+                raise AccessError(_("Este vínculo lo actualiza solo la conexión con Timbro."))
         return super().create(vals_list)
 
     def write(self, values):
         if "timbro_received_document_line_id" in values:
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(_("Timbro received-line links are maintained by the connector."))
+                raise AccessError(_("Este vínculo lo actualiza solo la conexión con Timbro."))
         return super().write(values)
 
 
 class ResPartner(models.Model):
     _inherit = "res.partner"
+
+    timbro_municipality_code = fields.Char(
+        string="Municipio (código DGII)",
+        size=6,
+        copy=False,
+        help="Código de seis dígitos de la Tabla III de la DGII, requerido para Comprobantes de Compras (E41).",
+    )
+    timbro_province_code = fields.Char(
+        string="Provincia (código DGII)",
+        size=6,
+        copy=False,
+        help="Código de seis dígitos de la Tabla III de la DGII, requerido para Comprobantes de Compras (E41).",
+    )
 
     timbro_fiscal_identity_kind = fields.Selection(
         [
@@ -716,18 +963,29 @@ class ResPartner(models.Model):
             ("domestic", "Identidad dominicana"),
             ("foreign", "Identidad extranjera"),
         ],
-        string="Identidad fiscal Timbro",
+        string="Identidad fiscal",
         default="automatic",
         required=True,
         copy=False,
         help=(
-            "Permite conservar una identidad extranjera aunque Checkout no proporcione un país. "
-            "Según el país mantiene el comportamiento habitual de Odoo."
+            "Marca «Identidad extranjera» para un cliente del exterior aunque no tenga país. "
+            "«Según el país» usa el país del contacto."
         ),
     )
     timbro_e44_buyer_kind = fields.Selection(
         [("domestic", "Contribuyente dominicano"), ("foreign_diplomat", "Diplomático extranjero")],
         string="Identidad del comprador E44",
         copy=False,
-        help="Identidad explícita del comprador del Tipo 44 para clientes extranjeros; las exportaciones ordinarias usan la identidad del cliente extranjero.",
+        help=(
+            "Marca a este cliente como comprador del Comprobante para Regímenes Especiales (E44): "
+            "un contribuyente dominicano con RNC o cédula, o un diplomático extranjero con su identificación."
+        ),
     )
+
+    def _timbro_is_foreign_buyer(self):
+        self.ensure_one()
+        partner = self.commercial_partner_id
+        identity_kind = partner.timbro_fiscal_identity_kind or "automatic"
+        return identity_kind == "foreign" or (
+            identity_kind == "automatic" and bool(partner.country_id) and partner.country_id.code != "DO"
+        )

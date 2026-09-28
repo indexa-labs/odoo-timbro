@@ -4,12 +4,46 @@
 import os
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import ValidationError
 
 from .checkout_client import TimbroPaymentsClient
 
 
-ORDINARY_DOCUMENT_CODES = ("31", "32", "45")
+ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
+CONSUMER_IDENTITY_THRESHOLD_DOP = 250000
+REGISTER_DOCUMENT_NAMES = {
+    "32": "Facturas de Consumo (E32)",
+    "31": "Facturas de Crédito Fiscal (E31)",
+    "45": "Facturas Gubernamentales (E45)",
+    "34": "Notas de Crédito (E34)",
+}
+READY_SALE_PHRASES = {
+    "32": "a Consumidor final",
+    "31": "con Crédito fiscal",
+    "45": "a entidades gubernamentales",
+}
+BROWSER_CONFIG_FIELDS = frozenset({
+    "timbro_enabled",
+    "timbro_anonymous_partner_id",
+    "checkout_enabled",
+    "checkout_payment_method_id",
+})
+DGII_PAYMENT_FORMS = [
+    ("1", "Efectivo"),
+    ("2", "Cheque, transferencia o depósito"),
+    ("3", "Tarjeta de crédito o débito"),
+    ("4", "Venta a crédito"),
+    ("5", "Bonos o certificados de regalo"),
+    ("6", "Permuta"),
+    ("8", "Otras formas de pago"),
+]
+DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
+
+
+def _spanish_list(items, conjunction):
+    if len(items) < 2:
+        return "".join(items)
+    return f"{', '.join(items[:-1])} {conjunction} {items[-1]}"
 
 
 class PosConfig(models.Model):
@@ -25,17 +59,6 @@ class PosConfig(models.Model):
         domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
         help="Cliente anónimo de esta empresa. Debe quedar sin RNC ni otro identificador fiscal.",
     )
-    timbro_default_document_code = fields.Selection(
-        selection=[
-            ("31", "E31 · Crédito fiscal"),
-            ("32", "E32 · Consumo"),
-            ("45", "E45 · Gubernamental"),
-        ],
-        string="Tipo fiscal inicial",
-        default="32",
-        required=True,
-        help="El cajero puede cambiar este tipo en cada orden antes de cobrar.",
-    )
     checkout_enabled = fields.Boolean(
         string="Usar Checkout Timbro",
         help="Reserva y reconcilia el cobro de esta orden POS en el Checkout de Timbro.",
@@ -43,7 +66,7 @@ class PosConfig(models.Model):
     )
     checkout_api_origin = fields.Char(
         string="Origen de la API de pagos",
-        help="Origen HTTPS de la API de Timbro, por ejemplo https://api.timbro.dev. No incluya rutas ni credenciales.",
+        help="Origen HTTPS de la API de Timbro, por ejemplo https://api.timbro.do. No incluya rutas ni credenciales.",
         copy=False,
     )
     checkout_merchant_account_id = fields.Char(
@@ -83,6 +106,14 @@ class PosConfig(models.Model):
         self.ensure_one()
         return self.sudo().with_context(active_test=False).tip_product_id
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if "timbro_anonymous_partner_id" not in vals:
+                company = self.env["res.company"].browse(vals.get("company_id")) or self.env.company
+                vals["timbro_anonymous_partner_id"] = company.timbro_final_consumer_partner_id.id
+        return super().create(vals_list)
+
     @api.constrains("timbro_enabled", "timbro_anonymous_partner_id", "company_id")
     def _check_timbro_anonymous_partner(self):
         for config in self.filtered("timbro_enabled"):
@@ -95,6 +126,11 @@ class PosConfig(models.Model):
                 raise ValidationError(_("El consumidor final debe pertenecer a la misma empresa del POS."))
             if partner.vat:
                 raise ValidationError(_("El consumidor final anónimo no puede tener RNC ni otro identificador fiscal."))
+
+    @api.constrains("timbro_enabled", "set_tip_after_payment")
+    def _check_timbro_tip_timing(self):
+        if self.filtered(lambda config: config.timbro_enabled and config.set_tip_after_payment):
+            raise ValidationError(_("Con Timbro activo, la propina se registra antes del pago."))
 
     @api.depends(
         "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
@@ -163,21 +199,46 @@ class PosConfig(models.Model):
                 partner_ids.append((partner.id,))
         return partner_ids
 
+    def _timbro_consumer_identity_threshold(self):
+        self.ensure_one()
+        dop = self.env.ref("base.DOP")
+        return dop._convert(
+            CONSUMER_IDENTITY_THRESHOLD_DOP, self.currency_id, self.company_id, fields.Date.context_today(self),
+        )
+
+    def _timbro_readiness_warning(self):
+        self.ensure_one()
+        company = self.company_id.sudo()
+        if not self.timbro_enabled or company.timbro_numbering_mode == "external":
+            return False
+        ready = set(company.timbro_numbering_readiness_ids.filtered(
+            lambda row: row.status == "ready"
+        ).mapped("document_type"))
+        if company.timbro_connection_state != "connected" or company._timbro_issuer_mismatch():
+            ready = set()
+        missing = [name for code, name in REGISTER_DOCUMENT_NAMES.items() if code not in ready]
+        if not missing:
+            return False
+        ready_sales = [phrase for code, phrase in READY_SALE_PHRASES.items() if code in ready]
+        if not ready_sales:
+            return _("Todavía no puedes emitir facturas. Las ventas se registran y sus facturas quedan pendientes.")
+        blocked = _("Todavía no puedes emitir %(types)s.", types=_spanish_list(missing, "ni"))
+        still_working = _("Las ventas %(sales)s sí funcionan.", sales=_spanish_list(ready_sales, "y"))
+        return f"{blocked} {still_working}"
+
     @api.model
     def _load_pos_data_read(self, records, config):
         result = super()._load_pos_data_read(records, config)
         if result:
-            # Keep the browser contract explicit. The related partner is loaded
-            # through get_limited_partners_loading and remains company scoped.
-            result[0].update({
-                "timbro_enabled": config.timbro_enabled,
-                "timbro_anonymous_partner_id": config.timbro_anonymous_partner_id.id or False,
-                "timbro_default_document_code": config.timbro_default_document_code,
-                # No API origin, account, or credential fields are loaded into the browser.
-                "checkout_enabled": config.checkout_enabled,
-                "checkout_allow_splits": config.checkout_allow_splits,
-                "checkout_allow_tips": config.checkout_allow_tips,
-            })
+            values = result[0]
+            for name in [
+                name for name in values
+                if name.startswith(("timbro_", "checkout_")) and name not in BROWSER_CONFIG_FIELDS
+            ]:
+                del values[name]
+            if config.timbro_enabled:
+                values["_timbro_consumer_identity_threshold"] = config._timbro_consumer_identity_threshold()
+                values["_timbro_readiness_warning"] = config._timbro_readiness_warning()
         return result
 
 
@@ -188,14 +249,20 @@ class PosPaymentMethod(models.Model):
         string="Método Checkout dedicado",
         help="Este método bancario solo recibe asignaciones capturadas por Checkout Timbro.",
     )
+    timbro_dgii_payment_form = fields.Selection(
+        DGII_PAYMENT_FORMS,
+        string="Forma de pago para la DGII",
+        compute="_compute_timbro_dgii_payment_form",
+        store=True,
+        precompute=True,
+        readonly=False,
+        required=True,
+        help="Forma de pago que la factura electrónica declara para este método.",
+    )
 
-    def _timbro_dgii_payment_method(self):
-        self.ensure_one()
-        if self.type == "cash":
-            return "1"
-        if self.type == "bank" and self.payment_method_type == "terminal":
-            return "3"
-        raise UserError(_(
-            "El método de pago %(method)s no tiene una forma de pago DGII admitida por Timbro POS.",
-            method=self.display_name,
-        ))
+    @api.depends("type")
+    def _compute_timbro_dgii_payment_form(self):
+        for method in self:
+            method.timbro_dgii_payment_form = (
+                DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.timbro_dgii_payment_form
+            )

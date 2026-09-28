@@ -1,102 +1,110 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-import os
-from urllib.parse import urlparse, urlunparse
+import logging
+import re
+import uuid
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import config
 
+from .billing_key_format import is_billing_key
 from .client import TimbroClient, TimbroHttpError
+from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .readiness_projection import normalize_readiness
+
+
+CONFLICTING_EINVOICE_MODULES = ("l10n_do_edi", "l10n_do_ecf_invoicing", "l10n_do_accounting")
+TIMBRO_ORIGIN = "https://stamp.timbro.do"
+TIMBRO_WORKSPACE_URL = "https://app.timbro.do"
+CONNECTION_HOLD_CODE = "connection_not_ready"
+ENVIRONMENTS = [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "En vivo")]
+SETUP_STATES = [
+    ("unsupported", "No disponible"),
+    ("conflict", "Otro módulo instalado"),
+    ("rnc_missing", "Falta el RNC"),
+    ("not_connected", "Sin conectar"),
+    ("database_copy", "Copia de la base de datos"),
+    ("key_rejected", "Clave rechazada"),
+    ("issuer_mismatch", "Clave de otro negocio"),
+    ("action_required", "Requiere atención"),
+    ("ready", "Listo"),
+]
+CONNECTION_INTERNAL = "l10n_do_timbro_connection_internal"
+_logger = logging.getLogger(__name__)
+
+
+def timbro_origin():
+    return config.get("l10n_do_timbro_origin") or TIMBRO_ORIGIN
 
 
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    timbro_origin = fields.Char(
-        string="Origen HTTPS de Timbro",
-        help="Origen HTTPS exacto para la API fiscal de Timbro",
-    )
     timbro_source_connection_id = fields.Char(
-        string="ID de conexión de origen de Timbro",
+        string="Identificador de la conexión",
         readonly=True,
         copy=False,
-        help="Identificador no secreto que Timbro entrega al completar la conexión",
-    )
-    timbro_credential_parameter = fields.Char(
-        string="Variable de entorno de credencial",
-        copy=False,
-        groups="base.group_system",
-        help="Nombre obligatorio de la variable de entorno que contiene la credencial sensible; Odoo nunca guarda su valor",
     )
     timbro_environment = fields.Selection(
-        [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
-        string="Entorno fiscal de Timbro",
-        default="sandbox",
-        required=True,
+        ENVIRONMENTS,
+        string="Ambiente",
+        readonly=True,
+        copy=False,
+    )
+    timbro_database_uuid = fields.Char(
+        string="Base de datos conectada",
+        readonly=True,
         copy=False,
     )
     timbro_connection_state = fields.Selection(
         [
-            ("not_configured", "No configurada"),
-            ("pending", "Autorización pendiente"),
-            ("connected", "Conectada"),
-            ("blocked", "Bloqueada"),
+            ("not_connected", "Sin conectar"),
+            ("connected", "Conectado"),
+            ("key_rejected", "Clave rechazada"),
         ],
-        string="Estado de conexión Timbro",
-        default="not_configured",
+        string="Conexión con Timbro",
+        default="not_connected",
+        required=True,
         readonly=True,
         copy=False,
-        tracking=True,
     )
-    timbro_readiness_message = fields.Text(string="Mensaje de disponibilidad", readonly=True, copy=False)
-    timbro_last_checked_at = fields.Datetime(string="Última verificación", readonly=True, copy=False)
-    timbro_legal_issuer_id = fields.Char(string="ID del emisor legal Timbro", readonly=True, copy=False)
+    timbro_readiness_message = fields.Text(string="Estado de la facturación", readonly=True, copy=False)
+    timbro_last_checked_at = fields.Datetime(string="Última revisión", readonly=True, copy=False)
+    timbro_legal_issuer_id = fields.Char(string="Emisor en Timbro", readonly=True, copy=False)
+    timbro_issuer_tax_id = fields.Char(string="RNC del emisor en Timbro", readonly=True, copy=False)
     timbro_custody_readiness_state = fields.Selection(
         [
-            ("unknown", "Sin verificar"),
-            ("not_configured", "No configurada"),
-            ("awaiting_certificate_registration", "Esperando certificado"),
-            ("unobserved", "Sin observación reciente"),
-            ("ready", "Lista"),
+            ("unknown", "Sin revisar"),
+            ("not_configured", "Sin certificado"),
+            ("awaiting_certificate_registration", "Esperando el certificado"),
+            ("unobserved", "Sin revisión reciente"),
+            ("ready", "Listo"),
             ("unavailable", "No disponible"),
         ],
-        string="Disponibilidad de custodia Timbro",
+        string="Certificado de firma",
         default="unknown",
         readonly=True,
         copy=False,
     )
     timbro_fiscal_readiness_state = fields.Selection(
         [
-            ("unknown", "Sin verificar"),
+            ("unknown", "Sin revisar"),
             ("not_ready", "No listo"),
-            ("partial", "Listo parcialmente"),
             ("ready", "Listo"),
             ("action_required", "Requiere atención"),
         ],
-        string="Disponibilidad fiscal Timbro",
+        string="Facturación electrónica",
         default="unknown",
         readonly=True,
         copy=False,
     )
-    timbro_payment_readiness_state = fields.Selection(
-        [
-            ("not_configured", "No configurado"),
-            ("pending", "Pendiente"),
-            ("ready", "Listo"),
-            ("action_required", "Requiere atención"),
-        ],
-        string="Disponibilidad de pagos Timbro",
-        default="not_configured",
-        readonly=True,
-        copy=False,
-    )
-    timbro_received_sync_cursor = fields.Char(string="Cursor de sincronización recibida", readonly=True, copy=False)
-    timbro_received_sync_source_connection_id = fields.Char(string="ID de conexión de origen recibida", readonly=True, copy=False)
+    timbro_received_sync_cursor = fields.Char(string="Cursor de comprobantes recibidos", readonly=True, copy=False)
+    timbro_received_sync_source_connection_id = fields.Char(string="Conexión de comprobantes recibidos", readonly=True, copy=False)
     timbro_received_sync_environment = fields.Selection(
-        [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "Producción")],
-        string="Entorno de sincronización recibida",
+        ENVIRONMENTS,
+        string="Ambiente de comprobantes recibidos",
         readonly=True,
         copy=False,
     )
@@ -104,63 +112,288 @@ class ResCompany(models.Model):
         [
             ("not_started", "Sin sincronizar"),
             ("ready", "Sincronizado"),
-            ("retry", "Reintentando"),
+            ("retry", "Esperando otro intento"),
             ("action_required", "Requiere atención"),
         ],
-        string="Estado de sincronización recibida",
+        string="Comprobantes recibidos",
         default="not_started",
         readonly=True,
         copy=False,
     )
-    timbro_received_last_sync_at = fields.Datetime(string="Última sincronización recibida", readonly=True, copy=False)
-    timbro_received_sync_error = fields.Text(string="Error de sincronización recibida", readonly=True, copy=False)
+    timbro_received_last_sync_at = fields.Datetime(string="Última sincronización de recibidos", readonly=True, copy=False)
+    timbro_received_sync_error = fields.Text(string="Problema con los recibidos", readonly=True, copy=False)
     timbro_numbering_mode = fields.Selection(
-        [("central", "Numeración administrada por Timbro"), ("external", "Numeración externa (avanzada)")],
-        string="Modo de numeración Timbro",
+        [("central", "Timbro asigna los números"), ("external", "Uso mi propia numeración (avanzado)")],
+        string="Numeración de comprobantes",
         default="central",
         required=True,
-        help="Timbro administra la secuencia por defecto; la numeración externa exige un rango exclusivo y verificado",
+        help="Timbro asigna cada e-NCF. Usa tu propia numeración solo si tienes un rango de la DGII exclusivo para Odoo.",
     )
     timbro_numbering_readiness_ids = fields.One2many(
         "l10n_do_timbro.numbering_readiness",
         "company_id",
-        string="Disponibilidad de numeración fiscal",
+        string="Rangos de numeración",
         readonly=True,
         copy=False,
     )
-    timbro_commercial_name = fields.Char(string="Nombre comercial del emisor", copy=False)
-    timbro_municipality_code = fields.Char(string="Código de municipio del emisor", copy=False)
-    timbro_province_code = fields.Char(string="Código de provincia del emisor", copy=False)
-    timbro_seller_code = fields.Char(string="Código del vendedor", copy=False)
-    timbro_sales_zone = fields.Char(string="Zona de ventas", copy=False)
     timbro_default_income_type = fields.Selection(
         [(code, code) for code in ("01", "02", "03", "04", "05", "06")],
-        string="Tipo de ingreso fiscal predeterminado", default="01", required=True, copy=False,
+        string="Tipo de ingreso", default="01", required=True, copy=False,
     )
 
-    def _timbro_installation_identity(self):
-        """Return the connector-owned identity used by outbound source records.
+    timbro_conflict_message = fields.Char(compute="_compute_timbro_conflict_message")
+    timbro_setup_state = fields.Selection(SETUP_STATES, string="Estado de la facturación electrónica", compute="_compute_timbro_setup")
+    timbro_setup_heading = fields.Char(compute="_compute_timbro_setup")
+    timbro_setup_help = fields.Text(compute="_compute_timbro_setup")
 
-        Odoo's ``database.uuid`` survives a database copy. Timbro's
-        installation identity is deliberately removed by ``neutralize.sql``
-        and recreated only by the connection journey, so a restored copy
-        cannot silently reuse the original installation's Checkout source
-        coordinates.
-        """
-        self.ensure_one()
-        installation_id = (
-            self.env["ir.config_parameter"]
-            .sudo()
-            .get_param("l10n_do_timbro.installation_id")
+    def _compute_timbro_conflict_message(self):
+        module = self.env["ir.module.module"].sudo().search([
+            ("name", "in", CONFLICTING_EINVOICE_MODULES),
+            ("state", "in", ("installed", "to upgrade")),
+        ], limit=1)
+        message = module and self.env._(
+            "Hay otro módulo de facturación electrónica instalado (%(module)s); desinstálalo antes de "
+            "conectar Timbro para no enviar cada factura dos veces.",
+            module=module.shortdesc or module.name,
         )
-        if not installation_id:
-            raise UserError(
-                _(
-                    "Connect this Odoo installation to Timbro before creating "
-                    "Checkout payments"
-                )
+        for company in self:
+            company.timbro_conflict_message = message or False
+
+    @api.depends(
+        "account_fiscal_country_id", "currency_id", "vat", "timbro_connection_state",
+        "timbro_database_uuid", "timbro_environment", "timbro_fiscal_readiness_state",
+        "timbro_readiness_message", "timbro_issuer_tax_id",
+    )
+    def _compute_timbro_setup(self):
+        for company in self:
+            state = company._timbro_setup_state_value()
+            heading, help_text = company._timbro_setup_copy(state)
+            company.timbro_setup_state = state
+            company.timbro_setup_heading = heading
+            company.timbro_setup_help = help_text
+
+    def _timbro_setup_state_value(self):
+        self.ensure_one()
+        if self.account_fiscal_country_id.code != "DO" or self.currency_id.name != "DOP":
+            return "unsupported"
+        if self.timbro_conflict_message:
+            return "conflict"
+        if not self.vat:
+            return "rnc_missing"
+        if self.timbro_connection_state == "not_connected":
+            return "not_connected"
+        if self._timbro_is_database_copy():
+            return "database_copy"
+        if self.timbro_connection_state == "key_rejected":
+            return "key_rejected"
+        if self._timbro_issuer_mismatch():
+            return "issuer_mismatch"
+        if self.timbro_fiscal_readiness_state == "ready":
+            return "ready"
+        return "action_required"
+
+    def _timbro_setup_copy(self, state):
+        _ = self.env._
+        if state == "unsupported":
+            return (
+                _("Timbro solo factura para negocios de la República Dominicana que facturan en pesos dominicanos"),
+                _("Para usar Timbro, el país fiscal de tu negocio debe ser República Dominicana y su moneda, el peso dominicano (DOP)."),
             )
-        return installation_id
+        if state == "conflict":
+            return _("Hay otro módulo de facturación electrónica"), self.timbro_conflict_message
+        if state == "rnc_missing":
+            return (
+                _("¿Cuál es el RNC de tu negocio?"),
+                _("Escríbelo como aparece en la DGII, sin guiones."),
+            )
+        if state == "not_connected":
+            return (
+                _("Pega tu clave de facturación"),
+                _(
+                    "Cuando la DGII acepte tu factura de prueba, el propietario del negocio la crea en "
+                    "Timbro (%(url)s), en Configuración del negocio › Clave de facturación.",
+                    url=TIMBRO_WORKSPACE_URL,
+                ),
+            )
+        if state == "database_copy":
+            return (
+                _("Esta base de datos es una copia"),
+                _(
+                    "Esta copia no envía facturas a Timbro. Para usarla, crea otra clave de facturación "
+                    "en Timbro y pégala aquí. Si creas otra clave, la base de datos original deja de "
+                    "enviar facturas hasta que pegues la nueva también allí."
+                ),
+            )
+        if state == "key_rejected":
+            return (
+                _("Timbro no acepta tu clave de facturación"),
+                _("Crea una clave nueva en Timbro, en Configuración del negocio › Clave de facturación, y pégala aquí."),
+            )
+        if state == "issuer_mismatch":
+            return (
+                _("La clave de facturación es de otro negocio")
+                if self.timbro_issuer_tax_id
+                else _("Revisa tu clave de facturación"),
+                self._timbro_issuer_mismatch_message(self.timbro_issuer_tax_id),
+            )
+        if state == "ready":
+            return (
+                _("Listo para facturar en pruebas"),
+                _(
+                    "%(readiness)s. Tus facturas van al ambiente de pruebas de la DGII (TesteCF) "
+                    "y no tienen valor fiscal.",
+                    readiness=self.timbro_readiness_message,
+                ),
+            )
+        return (
+            self.timbro_readiness_message or _("Revisa tu configuración en Timbro"),
+            _("Termínalo en Timbro y luego pulsa «Revisar ahora»."),
+        )
+
+    def _timbro_can_issue(self, document_code):
+        self.ensure_one()
+        if self.timbro_fiscal_readiness_state != "ready":
+            return False
+        if self.timbro_numbering_mode == "external":
+            return True
+        return any(
+            row.document_type == document_code and row.status == "ready"
+            for row in self.sudo().timbro_numbering_readiness_ids
+        )
+
+    def _timbro_company_tax_id(self):
+        self.ensure_one()
+        return re.sub(r"\D", "", self.vat or "")
+
+    def _timbro_issuer_mismatch(self):
+        self.ensure_one()
+        return (
+            self.timbro_connection_state != "not_connected"
+            and (self.timbro_issuer_tax_id or "") != self._timbro_company_tax_id()
+        )
+
+    def _timbro_issuer_mismatch_message(self, issuer_tax_id):
+        self.ensure_one()
+        if not issuer_tax_id:
+            return self.env._(
+                "Odoo todavía no sabe de qué negocio es la clave. Pulsa «Revisar ahora» para confirmarlo con Timbro."
+            )
+        return self.env._(
+            "La clave es del negocio con RNC %(issuer)s y tu compañía tiene el RNC %(company)s. "
+            "Corrige el RNC o pega una clave del negocio con RNC %(company)s.",
+            issuer=issuer_tax_id,
+            company=self._timbro_company_tax_id(),
+        )
+
+    def _timbro_current_database_uuid(self):
+        return self.env["ir.config_parameter"].sudo().get_str("database.uuid")
+
+    def _timbro_is_database_copy(self):
+        self.ensure_one()
+        return (
+            self.timbro_connection_state != "not_connected"
+            and self.timbro_database_uuid != self._timbro_current_database_uuid()
+        )
+
+    def _timbro_sending_blocker(self):
+        """Return why this company cannot send to Timbro now, or False."""
+        self.ensure_one()
+        blocker = self._timbro_connection_blocker()
+        if blocker:
+            return blocker
+        if self._timbro_issuer_mismatch():
+            return self._timbro_issuer_mismatch_message(self.timbro_issuer_tax_id)
+        return False
+
+    def _timbro_connection_blocker(self):
+        """Return why this company cannot call Timbro at all, or False."""
+        self.ensure_one()
+        _ = self.env._
+        if self.timbro_conflict_message:
+            return self.timbro_conflict_message
+        if self.timbro_connection_state == "not_connected":
+            return _("Conecta Odoo con Timbro en Facturación › Configuración › Ajustes.")
+        if self._timbro_is_database_copy():
+            return _(
+                "Esta base de datos es una copia y no envía facturas. Conéctala en "
+                "Facturación › Configuración › Ajustes."
+            )
+        if self.timbro_connection_state == "key_rejected":
+            return _(
+                "Timbro no acepta tu clave de facturación. Pega una nueva en "
+                "Facturación › Configuración › Ajustes."
+            )
+        return False
+
+    def _timbro_billing_key(self):
+        self.ensure_one()
+        return self.env["l10n_do_timbro.billing_key"].sudo().search(
+            [("company_id", "=", self.id)], limit=1
+        ).secret
+
+    @api.model
+    def _timbro_new_client(self, key):
+        return TimbroClient(timbro_origin(), key)
+
+    def _timbro_client(self):
+        self.ensure_one()
+        return self._timbro_client_unless(self._timbro_sending_blocker())
+
+    def _timbro_readiness_client(self):
+        self.ensure_one()
+        return self._timbro_client_unless(self._timbro_connection_blocker())
+
+    def _timbro_client_unless(self, blocker):
+        key = self._timbro_billing_key()
+        if blocker or not key:
+            raise self._timbro_connection_hold(blocker or self.env._("Falta la clave de facturación"))
+        return self._timbro_new_client(key)
+
+    def _timbro_connection_hold(self, reason):
+        return TimbroHttpError(
+            CONNECTION_HOLD_CODE,
+            reason,
+            retryable=True,
+            action=self.env._("Odoo la envía cuando la conexión con Timbro vuelva a estar lista."),
+        )
+
+    @api.model
+    def _timbro_sendable_company_ids(self):
+        companies = self.sudo().search([("timbro_connection_state", "=", "connected")])
+        return [company.id for company in companies if not company._timbro_sending_blocker()]
+
+    def _timbro_mark_key_rejected(self):
+        self.ensure_one()
+        self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write({
+            "timbro_connection_state": "key_rejected",
+            "timbro_fiscal_readiness_state": "action_required",
+            "timbro_readiness_message": self.env._("Timbro no acepta tu clave de facturación"),
+            "timbro_last_checked_at": fields.Datetime.now(),
+        })
+
+    def _timbro_release_held_work(self):
+        self.ensure_one()
+        held = self.env["l10n_do_timbro.outbox"].sudo().search([
+            ("company_id", "=", self.id),
+            ("state", "=", "retry"),
+            ("last_error_code", "=", CONNECTION_HOLD_CODE),
+        ])
+        if held:
+            held.with_context(timbro_internal_outbox=True).write({
+                "state": "pending",
+                "next_attempt_at": fields.Datetime.now(),
+            })
+
+    def _timbro_installation_identity(self):
+        self.ensure_one()
+        blocker = self._timbro_sending_blocker()
+        if blocker:
+            raise UserError(blocker)
+        return self.timbro_database_uuid
+
+    def _timbro_assert_administrator(self):
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(self.env._("Solo un administrador de Odoo puede cambiar la conexión con Timbro."))
 
     def write(self, values):
         values = dict(values)
@@ -169,13 +402,15 @@ class ResCompany(models.Model):
         }
         system_managed = {
             "timbro_source_connection_id",
+            "timbro_environment",
+            "timbro_database_uuid",
             "timbro_connection_state",
             "timbro_readiness_message",
             "timbro_last_checked_at",
             "timbro_legal_issuer_id",
+            "timbro_issuer_tax_id",
             "timbro_custody_readiness_state",
             "timbro_fiscal_readiness_state",
-            "timbro_payment_readiness_state",
             "timbro_received_sync_cursor",
             "timbro_received_sync_source_connection_id",
             "timbro_received_sync_environment",
@@ -183,24 +418,18 @@ class ResCompany(models.Model):
             "timbro_received_last_sync_at",
             "timbro_received_sync_error",
         }.intersection(values)
-        if system_managed and not self.env.context.get("l10n_do_timbro_connection_internal"):
-            raise UserError(_("Timbro connection and readiness fields are managed by the connector"))
-        protected = {"timbro_origin", "timbro_environment", "vat"}.intersection(values)
-        if protected and not self.env.context.get("l10n_do_timbro_connection_internal"):
-            for company in self:
-                if company.timbro_connection_state in {"pending", "connected"} and any(
-                    values[field] != company[field] for field in protected
-                ):
-                    raise UserError(
-                        _("Cancel or replace the Timbro connection before changing its origin, environment, or RNC")
-                    )
+        internal = self.env.context.get(CONNECTION_INTERNAL)
+        if system_managed and not internal:
+            raise UserError(self.env._("La conexión con Timbro solo se cambia desde Facturación › Configuración › Ajustes."))
         if "timbro_source_connection_id" in values and any(
             values["timbro_source_connection_id"] != company.timbro_source_connection_id
             for company in self
         ):
             values.setdefault("timbro_legal_issuer_id", False)
+            values.setdefault("timbro_issuer_tax_id", False)
             values.setdefault("timbro_custody_readiness_state", "unknown")
-            values.setdefault("timbro_fiscal_readiness_state", "not_ready")
+            values.setdefault("timbro_fiscal_readiness_state", "unknown")
+            values.setdefault("timbro_readiness_message", False)
             values.setdefault("timbro_last_checked_at", False)
         result = super().write(values)
         if "timbro_source_connection_id" in values:
@@ -216,8 +445,8 @@ class ResCompany(models.Model):
 
     def _timbro_quarantine_replaced_received_work(self, previous_source_connection_id):
         self.ensure_one()
-        message = _(
-            "This work belongs to a replaced Timbro connection; review it before continuing"
+        message = self.env._(
+            "Este trabajo pertenece a una conexión con Timbro que ya no está activa; revísalo antes de continuar."
         )
         documents = self.env["l10n_do_timbro.received_document"].sudo().search([
             ("company_id", "=", self.id),
@@ -248,17 +477,89 @@ class ResCompany(models.Model):
                 "last_error_message": message,
             })
 
-    def _timbro_source_credential(self):
+    def _timbro_connect(self, key):
+        """Connect this company with a pasted Clave de facturación."""
         self.ensure_one()
-        key = (self.timbro_credential_parameter or "").strip()
-        return os.environ.get(key) if key else None
+        self._timbro_assert_administrator()
+        _ = self.env._
+        state = self._timbro_setup_state_value()
+        if state == "unsupported":
+            raise UserError(self._timbro_setup_copy(state)[0])
+        if state == "conflict":
+            raise UserError(self.timbro_conflict_message)
+        if state == "rnc_missing":
+            raise UserError(_("Escribe el RNC de tu negocio antes de conectar Timbro."))
+        key = (key or "").strip()
+        if not is_billing_key(key):
+            raise UserError(_("Esa no es una clave de facturación completa. Cópiala otra vez completa desde Timbro."))
+        try:
+            client = self._timbro_new_client(key)
+            numbering = client.numbering_readiness()
+            custody = client.certificate_custody_readiness()
+            source_connection_id = str(uuid.UUID(str(numbering.get("source_connection_id"))))
+            projection = normalize_readiness(
+                numbering,
+                custody,
+                source_connection_id=source_connection_id,
+                environment="sandbox",
+            )
+        except TimbroHttpError as error:
+            raise UserError(self._timbro_call_error_message(error, connecting=True)) from error
+        except (AttributeError, TypeError, ValueError) as error:
+            raise UserError(_(
+                "Timbro envió una respuesta que Odoo no reconoce. Inténtalo otra vez; si se repite, escríbenos."
+            )) from error
+        if projection["issuer_tax_id"] != self._timbro_company_tax_id():
+            raise UserError(self._timbro_issuer_mismatch_message(projection["issuer_tax_id"]))
 
-    def _timbro_readiness_client(self):
+        Key = self.env["l10n_do_timbro.billing_key"].sudo()
+        Key.search([("company_id", "=", self.id)]).unlink()
+        Key.create({"company_id": self.id, "secret": key})
+        self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write({
+            "timbro_source_connection_id": source_connection_id,
+            "timbro_environment": "sandbox",
+            "timbro_database_uuid": self._timbro_current_database_uuid(),
+            "timbro_connection_state": "connected",
+        })
+        self._timbro_apply_readiness(projection)
+        self._timbro_release_held_work()
+        return True
+
+    def _timbro_call_error_message(self, error, *, connecting=False):
+        _ = self.env._
+        if error.status in (401, 403):
+            return _(
+                "Timbro no acepta esta clave de facturación. Revisa que la copiaste completa "
+                "o crea una nueva en Timbro."
+            )
+        if error.code == "transport_error" or (error.status or 0) >= 500:
+            return _(
+                "No pudimos comunicarnos con Timbro. Revisa la conexión a Internet de Odoo "
+                "e inténtalo otra vez."
+            )
+        if error.code == "invalid_readiness_response":
+            if connecting:
+                return _("%(message)s. Escríbenos para revisarlo.", message=str(error))
+            return _("%(message)s. %(action)s", message=str(error), action=error.action)
+        if error.code == CONNECTION_HOLD_CODE:
+            return str(error)
+        return _("Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos minutos; si se repite, escríbenos.")
+
+    def _timbro_disconnect(self):
         self.ensure_one()
-        return TimbroClient(self.timbro_origin, self._timbro_source_credential())
+        self._timbro_assert_administrator()
+        self.env["l10n_do_timbro.billing_key"].sudo().search([("company_id", "=", self.id)]).unlink()
+        self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write({
+            "timbro_source_connection_id": False,
+            "timbro_environment": False,
+            "timbro_database_uuid": False,
+            "timbro_connection_state": "not_connected",
+        })
+        return True
 
     def _timbro_apply_readiness(self, projection):
         self.ensure_one()
+        _ = self.env._
         checked_at = fields.Datetime.now()
         Readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
             l10n_do_timbro_readiness_internal=True
@@ -291,55 +592,44 @@ class ResCompany(models.Model):
         if existing:
             Readiness.browse([row.id for row in existing.values()]).unlink()
 
-        # External numbering is supplied and checked on each source document;
-        # central Timbro ranges are therefore not an applicable readiness gate
-        # in that mode. Keep projecting all ten rows for visibility and future
-        # mode changes, while evaluating only the applicable authority here.
-        applicable_rows = [] if self.timbro_numbering_mode == "external" else projection["rows"]
-        ready_count = sum(row["status"] == "ready" for row in applicable_rows)
         custody_status = projection["custody_status"]
-        if custody_status == "ready" and self.timbro_numbering_mode == "external":
-            fiscal_state = "ready"
-            message = _(
-                "Certificado disponible; la numeración externa se verificará en cada comprobante"
-            )
-        elif custody_status == "ready" and ready_count == len(applicable_rows):
-            fiscal_state = "ready"
-            message = _("Certificado y rangos disponibles para los diez tipos de e-CF")
-        elif custody_status == "ready" and ready_count:
-            fiscal_state = "partial"
-            message = _(
-                "Certificado disponible; %(ready)s de %(total)s tipos de e-CF tienen numeración lista",
-                ready=ready_count,
-                total=len(applicable_rows),
-            )
-        elif custody_status == "unavailable":
+        ready_codes = [row["document_type"] for row in projection["rows"] if row["status"] == "ready"]
+        if projection["issuer_tax_id"] != self._timbro_company_tax_id():
             fiscal_state = "action_required"
-            message = _("La custodia del certificado no está disponible; revísala en Timbro")
+            message = self._timbro_issuer_mismatch_message(projection["issuer_tax_id"])
+        elif custody_status == "ready" and self.timbro_numbering_mode == "external":
+            fiscal_state = "ready"
+            message = _("Puedes emitir con tu propia numeración; revisamos el rango en cada factura")
+        elif custody_status == "ready" and ready_codes:
+            fiscal_state = "ready"
+            message = _(
+                "Puedes emitir: %(documents)s",
+                documents=", ".join(
+                    f"{DOCUMENT_TYPE_NAMES[code]} (E{code})" for code in ready_codes
+                ),
+            )
         elif custody_status == "ready":
             fiscal_state = "action_required"
-            message = _("El certificado está disponible, pero ningún rango fiscal está listo")
+            message = _("Falta el rango de numeración de la DGII")
+        elif custody_status == "unavailable":
+            fiscal_state = "action_required"
+            message = _("Timbro no puede usar tu certificado de firma")
         else:
             fiscal_state = "not_ready"
-            message = _("Completa la configuración del certificado y la numeración en Timbro")
-        self.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            message = _("Falta tu certificado de firma")
+        self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write({
             "timbro_legal_issuer_id": projection["legal_issuer_id"],
+            "timbro_issuer_tax_id": projection["issuer_tax_id"],
             "timbro_custody_readiness_state": custody_status,
             "timbro_fiscal_readiness_state": fiscal_state,
             "timbro_readiness_message": message,
             "timbro_last_checked_at": checked_at,
         })
+        self.env["l10n_do_timbro.outbox"].sudo()._rearm_held(self)
 
     def _timbro_refresh_readiness(self, *, raise_on_error=False):
         self.ensure_one()
         try:
-            if self.timbro_connection_state != "connected" or not self.timbro_source_connection_id:
-                raise TimbroHttpError(
-                    "connection_not_ready",
-                    "Connect this Odoo company to Timbro before checking readiness",
-                    retryable=False,
-                    action="Complete the Timbro connection",
-                )
             client = self._timbro_readiness_client()
             projection = normalize_readiness(
                 client.numbering_readiness(),
@@ -347,58 +637,31 @@ class ResCompany(models.Model):
                 source_connection_id=self.timbro_source_connection_id,
                 environment=self.timbro_environment,
             )
-            self._timbro_apply_readiness(projection)
-            return True
         except TimbroHttpError as error:
-            blocked = error.status in {401, 403} or error.code == "credential_missing"
-            values = {
-                "timbro_readiness_message": _(
-                    "No fue posible verificar la preparación fiscal: %(message)s",
-                    message=str(error),
-                ),
-                "timbro_last_checked_at": fields.Datetime.now(),
-            }
-            if blocked:
-                values.update({
-                    "timbro_connection_state": "blocked",
-                    "timbro_fiscal_readiness_state": "action_required",
-                })
-            self.sudo().with_context(l10n_do_timbro_connection_internal=True).write(values)
+            if error.status in (401, 403):
+                self._timbro_mark_key_rejected()
             if raise_on_error:
-                raise UserError(f"{values['timbro_readiness_message']}. {error.action}") from error
+                raise UserError(self._timbro_call_error_message(error)) from error
+            _logger.info("Timbro readiness refresh skipped for company %s: %s", self.id, error.code)
             return False
+        self._timbro_apply_readiness(projection)
+        return True
 
     def action_timbro_refresh_readiness(self):
         self.ensure_one()
-        if not self.env.user.has_group("base.group_system"):
-            raise AccessError(_("Only a system administrator can refresh Timbro readiness"))
+        self._timbro_assert_administrator()
         self._timbro_refresh_readiness(raise_on_error=True)
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
-                "title": _("Estado fiscal actualizado"),
+                "title": self.env._("Estado revisado"),
                 "message": self.timbro_readiness_message,
-                "type": "success" if self.timbro_fiscal_readiness_state in {"ready", "partial"} else "warning",
+                "type": "success" if self.timbro_fiscal_readiness_state == "ready" else "warning",
                 "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
             },
         }
-
-    def action_timbro_manage_numbering(self):
-        self.ensure_one()
-        if not self.env.user.has_group("base.group_system"):
-            raise AccessError(_("Only a system administrator can manage Timbro numbering"))
-        attempt = self.env["l10n_do_timbro.connection_attempt"].sudo().search([
-            ("company_id", "=", self.id),
-            ("source_connection_id", "=", self.timbro_source_connection_id),
-            ("state", "=", "connected"),
-            ("verification_uri", "!=", False),
-        ], limit=1)
-        parsed = urlparse(attempt.verification_uri or "")
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
-            raise UserError(_("Reconnect this company to obtain its secure Timbro workspace link"))
-        url = urlunparse((parsed.scheme, parsed.netloc, "/onboarding/numeracion", "", "", ""))
-        return {"type": "ir.actions.act_url", "url": url, "target": "new"}
 
     @api.model
     def _cron_timbro_refresh_readiness(self):
@@ -406,28 +669,3 @@ class ResCompany(models.Model):
         for company in companies:
             with self.env.cr.savepoint():
                 company._timbro_refresh_readiness()
-
-    def action_timbro_connect(self):
-        self.ensure_one()
-        attempt = self.env["l10n_do_timbro.connection_attempt"]._start_for_company(self)
-        if attempt.state == "pending_approval" and attempt.verification_uri:
-            return attempt.action_open_verification()
-        return {
-            "type": "ir.actions.act_window",
-            "name": _("Conexión con Timbro"),
-            "res_model": "l10n_do_timbro.connection_attempt",
-            "res_id": attempt.id,
-            "view_mode": "form",
-            "target": "current",
-        }
-
-    def action_timbro_connection_attempts(self):
-        self.ensure_one()
-        return {
-            "type": "ir.actions.act_window",
-            "name": _("Conexiones con Timbro"),
-            "res_model": "l10n_do_timbro.connection_attempt",
-            "view_mode": "list,form",
-            "domain": [("company_id", "=", self.id)],
-            "context": {"default_company_id": self.id},
-        }

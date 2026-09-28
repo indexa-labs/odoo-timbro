@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="ir_cron_timbro_outbox_drain" model="ir.cron">
-        <field name="name">Timbro: procesar bandeja de salida fiscal</field>
+        <field name="name">Timbro: enviar facturas</field>
         <field name="model_id" ref="model_l10n_do_timbro_outbox"/>
         <field name="state">code</field>
         <field name="code">model._cron_drain()</field>
@@ -9,17 +9,8 @@
         <field name="interval_type">minutes</field>
         <field name="active">True</field>
     </record>
-    <record id="ir_cron_timbro_connection_drain" model="ir.cron">
-        <field name="name">Timbro: procesar autorizaciones de conexión</field>
-        <field name="model_id" ref="model_l10n_do_timbro_connection_attempt"/>
-        <field name="state">code</field>
-        <field name="code">model._cron_drain()</field>
-        <field name="interval_number">1</field>
-        <field name="interval_type">minutes</field>
-        <field name="active">True</field>
-    </record>
     <record id="ir_cron_timbro_received_document_sync" model="ir.cron">
-        <field name="name">Timbro: sincronizar documentos recibidos</field>
+        <field name="name">Timbro: traer comprobantes recibidos</field>
         <field name="model_id" ref="model_l10n_do_timbro_received_document"/>
         <field name="state">code</field>
         <field name="code">model._cron_sync()</field>
@@ -28,7 +19,7 @@
         <field name="active">True</field>
     </record>
     <record id="ir_cron_timbro_readiness_refresh" model="ir.cron">
-        <field name="name">Timbro: actualizar disponibilidad fiscal</field>
+        <field name="name">Timbro: revisar el estado de la facturación</field>
         <field name="model_id" ref="base.model_res_company"/>
         <field name="state">code</field>
         <field name="code">model._cron_timbro_refresh_readiness()</field>

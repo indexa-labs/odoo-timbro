@@ -1,21 +1,70 @@
 # Timbro Fiscal Point of Sale
 
-`pos_timbro` is the Community Odoo 19.0 POS adapter for the existing
+`pos_timbro` is the Community Odoo 20.0 POS adapter for the existing
 `l10n_do_timbro` connector. It is intentionally small: a configured POS
 uses the standard customer selector, stores an ordinary Dominican sales
 document choice on the POS order, and sets the configured company-scoped
 anonymous customer when no buyer is selected.
 
+The document type follows the customer. A customer with a Dominican RNC or
+cédula gives "Crédito fiscal · E31"; any other customer gives "Consumidor final
+· E32". The fiscal identity belongs to the customer's company (its commercial
+contact): a tax ID is Dominican when that company's fiscal identity is
+"Identidad dominicana", or when it is "Según el país" and its country is empty
+or the Dominican Republic; the browser and the server apply the same rule, and
+the invoice names that company as the buyer. The type changes whenever the
+customer changes, from the product or the payment screen. "Tipo de factura"
+offers only the types valid for that customer, and E45 asks for the government
+entity and the authority reference.
+
+"Regímenes especiales · E44" appears only for a customer whose company has
+"Identidad del comprador E44", the same rule that offers E44 on a backend
+invoice. It asks for the legal basis and the authority reference. A
+"Contribuyente dominicano" needs a Dominican RNC or cédula of 9 or 11 digits; a
+"Diplomático extranjero" needs a foreign identity and its identification.
+"Exportación · E46" appears only for a foreign customer and asks for the
+exporter kind and the authority reference; the customer needs its foreign
+identification. Before payment the register also checks the lines: every E44
+line needs an exempt tax, and every E46 line needs zero-rated ITBIS with no
+additional tax. The server checks the same rules again when the order syncs,
+before it creates the invoice. "Cobrar con QR" is hidden for E44 and E46
+because Checkout's payer flow issues only consumer, fiscal credit and
+government invoices. On a phone or small tablet, "Tipo de factura" and "Cobrar
+con QR" are in the actions menu.
+
 When a configured POS order is paid, Odoo creates exactly one `account.move`
 invoice for the order. The invoice receives the selected document type and is
 posted through the existing connector seam. Posting creates or reuses the
 company-scoped Timbro outbox row; no browser callback calls Timbro and POS does
-not download an invoice PDF. The receipt and order list show commercial paid,
-fiscal pending, fiscal issued, or action required separately.
+not download an invoice PDF. On a Timbro register, a paid ticket reads
+"Factura electrónica pendiente" until the invoice is issued, then "Factura
+electrónica emitida". An unpaid bill and a refund ticket carry no fiscal line.
+Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
+"Factura con problema"; the customer ticket reads pending for every state but
+issued.
 
-This slice supports E31, E32, and E45 ordinary sales, plus the existing cash
-and payment-terminal tenders. Optional Checkout starts from a check-specific
-printed QR. Odoo freezes the check before reserving the Payment, reuses the
+A paid sale is never refused at sync because a document type is not ready: its
+invoice waits in the outbox, which holds a row while its company is not
+connected or its type has no ready range, and sends it after the next readiness
+refresh finds the type ready. Opening a Timbro register warns about each type
+it uses (E31, E32, E34 and E45) whose numbering is not ready, for example
+"Todavía no puedes emitir Notas de Crédito (E34). Las ventas a Consumidor final,
+con Crédito fiscal y a entidades gubernamentales sí funcionan." When no type is
+ready or the company is not connected, it reads "Todavía no puedes emitir
+facturas."
+
+The browser receives only the register settings it uses: whether Timbro and
+Checkout are on, the anonymous customer and the Checkout payment method. The
+Checkout origin, merchant account and credential name stay on the server.
+
+This slice supports E31, E32, E44, E45, and E46 ordinary sales. Every POS payment method
+carries a "Forma de pago para la DGII", filled from its type when empty: cash is
+1 (Efectivo), bank is 3 (Tarjeta de crédito o débito), and customer account is 4
+(Venta a crédito). Any method with a form is accepted, so a manual card method
+for a standalone card device works like cash. Change returned in cash is netted
+into the cash allocation, and mixed tenders give one allocation per form.
+Optional Checkout ("Cobrar con QR") starts from a
+check-specific QR printed on the bill. Odoo freezes the check before reserving the Payment, reuses the
 same active URL on repeated printing, and keeps all API calls and credentials
 on the server. The Payment carries product SKU, name, public description, and
 an optional public HTTPS image URL. Checkout and ordinary Odoo tenders cannot
@@ -24,6 +73,12 @@ collect the same check.
 Checkout accepts quantities with up to two decimal places and unit prices with
 up to four. The connector rejects a line when mapping it would change either
 value; harmless binary-float representation noise is normalized at that edge.
+
+A refund starts only from a sale whose invoice is issued. Otherwise the register
+stops before payment with "Esta venta todavía no tiene su factura aceptada.
+Espera a que esté emitida y vuelve a intentar el reembolso." A refund carries
+no document type; the server derives the E34 note from the refunded sale. The
+QR payment method is offered only when refunding a sale paid by QR.
 
 Checkout refunds are server-owned and durable:
 staff use Odoo's native POS Return Products flow to create a paid `is_refund`
@@ -47,12 +102,23 @@ can remain in `fiscal_pending` until the related Odoo move is accepted by the
 fiscal connector; `payment_unknown`, `operator_required`, and `failed` states
 direct operators to retrieve the Gateway Refund before retrying.
 
-Anonymous E32 sales are limited to DOP 250,000; above that amount the cashier
-must select an identified buyer with an RNC or cédula before payment.
+Anonymous E32 sales below RD$250,000.00 need no buyer identity. At or above that
+amount, converted to DOP from the order currency, the register blocks the sale
+before payment with "Para ventas de RD$250,000 o más, agrega el RNC o la cédula
+del cliente." The server applies the same rule at sync.
 
 ## Evidence boundary
 
 The module tests are deterministic local Community Odoo tests. They prove model
-constraints, order intent validation, invoice handoff, idempotency guards, and
-the pure UI contract. They do not prove DGII, TesteCF, Timbro provider
+constraints, order intent validation, invoice handoff, and idempotency guards.
+Headless-browser tours prove that a Timbro cash sale with change posts one E32
+invoice with its cash allocation and queues one fiscal document; that choosing a
+customer with an RNC switches the sale to E31 and a cash and manual card payment
+gives two allocations; that an anonymous RD$250,000.00 sale is blocked until a
+customer with an RNC is chosen from the payment screen; that a missing E34 range
+warns at session open while sales still post; that a register without Timbro
+shows no Timbro control; that the QR dialog reserves, prints, and cancels
+against an in-process fake; that a phone-sized register offers both Timbro
+actions in its actions menu; and that a refund waits for the sale's invoice,
+then syncs without a document type once the invoice is issued. They do not prove DGII, TesteCF, Timbro provider
 qualification, deployment configuration, or production readiness.

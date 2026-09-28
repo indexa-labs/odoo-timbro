@@ -9,6 +9,7 @@
                 <field name="timbro_tax_treatment"/>
                 <field name="timbro_additional_tax"/>
                 <field name="timbro_special_regime_additional_code"/>
+                <field name="timbro_withholding"/>
             </xpath>
         </field>
     </record>
