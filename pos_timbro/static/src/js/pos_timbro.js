@@ -95,6 +95,35 @@ function checkoutErrorMessage(error) {
 }
 
 patch(PosStore.prototype, {
+    async checkTimbroSaleReadiness(order) {
+        if (
+            !this.config.timbro_enabled ||
+            order.isRefund ||
+            order.finalized ||
+            order.isTimbroCheckoutLocked()
+        ) {
+            return true;
+        }
+        try {
+            return await this.data.call("pos.config", "check_timbro_sale_readiness", [
+                [this.config.id],
+                order.timbro_document_code || "32",
+            ]);
+        } catch (error) {
+            this.dialog.add(AlertDialog, {
+                title: _t("Revisa la factura"),
+                body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment"),
+            });
+            return false;
+        }
+    },
+    async pay() {
+        const order = this.getOrder();
+        if (order && order.canPay() && !(await this.checkTimbroSaleReadiness(order))) {
+            return;
+        }
+        return super.pay(...arguments);
+    },
     getDefaultPartnerId() {
         const partnerId = this.config.timbro_enabled && this.config.timbro_anonymous_partner_id?.id;
         return partnerId || super.getDefaultPartnerId(...arguments);
@@ -566,6 +595,9 @@ patch(OrderPaymentValidation.prototype, {
                 title: _t("Revisa la factura"),
                 body: issue,
             });
+            return false;
+        }
+        if (!(await this.pos.checkTimbroSaleReadiness(this.order))) {
             return false;
         }
         return super.isOrderValid(...arguments);

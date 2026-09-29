@@ -6,15 +6,13 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from odoo import fields
+from odoo.addons.l10n_do_timbro.models.client import TimbroResponse
+from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
+from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 
-from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
-from odoo.addons.l10n_do_timbro.models.client import TimbroResponse
-from odoo.addons.point_of_sale.tests.common import CommonPosTest
-
 from ..models.checkout_client import TimbroPaymentsClient
-
 
 
 @tagged("post_install", "-at_install")
@@ -119,6 +117,11 @@ class PosTimbroTests(CommonPosTest):
 
     def _draft_checkout_order(self, *, taxes=None, discount=0, price_unit=100, qty=1):
         self._enable_checkout()
+        readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
+            l10n_do_timbro_readiness_internal=True,
+        )
+        if not readiness.search([("company_id", "=", self.company.id), ("document_type", "=", "32")]):
+            readiness.create({"company_id": self.company.id, "document_type": "32", "status": "ready"})
         session = self._open_session()
         taxes = taxes or self.tax
         discounted_unit = price_unit * (1 - discount / 100)
@@ -584,7 +587,9 @@ class PosTimbroTests(CommonPosTest):
             "name": fields.Date.today(),
             "rate": 1 / 70,
         })
-        values = {"config_id": self.pos_config_eur.id, "company_id": self.company.id, "date_order": fields.Datetime.now()}
+        values = {
+            "config_id": self.pos_config_eur.id, "company_id": self.company.id, "date_order": fields.Datetime.now(),
+        }
         below = self.env["pos.order"].new({**values, "amount_total": 3571.42})
         at_or_above = self.env["pos.order"].new({**values, "amount_total": 3571.43})
         self.assertFalse(below._timbro_requires_consumer_identity())
@@ -834,7 +839,7 @@ class PosTimbroTests(CommonPosTest):
         with self.assertRaises(AccessError):
             Attempt.browse(attempt.id).read(["state"])
 
-    def test_paid_pos_sync_twice_creates_one_invoice_payment_and_outbox(self):
+    def test_paid_pos_sync_and_session_close_keep_one_invoice_payment_and_outbox(self):
         session = self._open_session()
         self.pos_session = session
         self.currency = session.currency_id
@@ -868,6 +873,22 @@ class PosTimbroTests(CommonPosTest):
 
         with self.assertRaises(UserError):
             order.write({"timbro_document_code": "31"})
+
+        closing_data = session.get_closing_control_data()
+        cash_method = self.config._get_cash_payment_method()
+        session.close_session_from_ui({cash_method.id: closing_data["default_cash_details"]["payment_amount"]})
+        self.assertEqual(session.state, "closed")
+        related_moves = session._get_related_account_moves()
+        self.assertTrue(related_moves)
+        for move in related_moves:
+            self.assertEqual(move.state, "posted")
+            self.assertAlmostEqual(sum(move.line_ids.mapped("balance")), 0, places=2)
+        self.assertFalse(session.move_ids.line_ids.filtered(
+            lambda line: line.account_id.account_type in ("income", "income_other") and line.balance
+        ))
+        self.assertEqual(order.account_move.id, invoice_id)
+        self.assertEqual(self.env["pos.payment"].search_count([("pos_order_id", "=", order.id)]), payment_count)
+        self.assertEqual(outbox.search_count(outbox_domain), 1)
 
     def test_paid_pos_sync_with_changed_amounts_after_invoice_is_refused(self):
         session = self._open_session()
@@ -1028,6 +1049,113 @@ class PosTimbroTests(CommonPosTest):
         with self.assertRaisesRegex(UserError, "ya tiene pagos"):
             self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
 
+    def test_new_checkout_collection_requires_fiscal_readiness(self):
+        order, _line = self._draft_checkout_order()
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "timbro_fiscal_readiness_state": "action_required",
+        })
+        with self.assertRaises(UserError):
+            order.action_timbro_checkout_reserve()
+        self.assertFalse(self.env["pos_timbro.checkout_attempt"].search([
+            ("order_id", "=", order.id),
+        ]))
+        self.assertFalse(order.payment_ids)
+        self.assertFalse(order.account_move)
+
+    def test_new_checkout_collection_requires_the_selected_numbering_type(self):
+        order, _line = self._draft_checkout_order()
+        self.company.sudo().timbro_numbering_readiness_ids.with_context(
+            l10n_do_timbro_readiness_internal=True,
+        ).unlink()
+        with self.assertRaisesRegex(UserError, "E32"):
+            order.action_timbro_checkout_reserve()
+        self.assertFalse(order.checkout_attempt_id)
+
+    def test_readiness_check_refuses_an_unknown_document_type(self):
+        with self.assertRaises(UserError):
+            self.config.check_timbro_sale_readiness("99")
+
+    def test_cashier_can_check_readiness_without_accounting_access(self):
+        order, _line = self._draft_checkout_order()
+        cashier = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Readiness cashier",
+            "login": "readiness-cashier",
+            "company_id": self.company.id,
+            "company_ids": [(6, 0, self.company.ids)],
+            "group_ids": [(6, 0, self.env.ref("point_of_sale.group_pos_user").ids)],
+        })
+        self.assertTrue(order.config_id.with_user(cashier).check_timbro_sale_readiness("32"))
+
+    def test_other_company_cashier_cannot_check_register_readiness(self):
+        other_company = self.env["res.company"].create({"name": "Other readiness company"})
+        cashier = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Other readiness cashier",
+            "login": "other-readiness-cashier",
+            "company_id": other_company.id,
+            "company_ids": [(6, 0, other_company.ids)],
+            "group_ids": [(6, 0, self.env.ref("point_of_sale.group_pos_user").ids)],
+        })
+        with self.assertRaises(AccessError):
+            self.config.with_user(cashier).check_timbro_sale_readiness("32")
+
+    def test_checkout_only_offers_ready_invoice_types(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        self.assertEqual(attempt.request_json["invoicing"]["allowedTypes"], ["consumer"])
+
+    def test_existing_checkout_attempt_resumes_after_readiness_is_lost(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "timbro_fiscal_readiness_state": "action_required",
+        })
+        projection = order.action_timbro_checkout_reserve()
+        self.assertEqual(projection["attemptId"], attempt.id)
+        self.assertEqual(self.env["pos_timbro.checkout_attempt"].search_count([
+            ("order_id", "=", order.id),
+        ]), 1)
+
+    def test_readiness_loss_before_payment_creation_does_not_create_a_payment(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+            "timbro_fiscal_readiness_state": "action_required",
+        })
+        client = TimbroPaymentsClient("https://api.timbro.example", "fixture-only")
+        with patch.object(type(attempt), "_client", return_value=client), \
+                patch.object(TimbroPaymentsClient, "list_payments", return_value={"data": []}), \
+                patch.object(TimbroPaymentsClient, "create_payment") as create_payment:
+            projection = attempt.action_process()
+        create_payment.assert_not_called()
+        self.assertEqual(projection["state"], "failed")
+        self.assertIn("E32", projection["message"])
+        self.assertFalse(order.payment_ids)
+
+    def test_unexpected_checkout_error_propagates_to_the_framework(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        with patch.object(type(attempt), "_client", side_effect=RuntimeError("unexpected defect")):
+            with self.assertRaisesRegex(RuntimeError, "unexpected defect"):
+                attempt.action_process()
+
+    def test_recovery_worker_rolls_back_an_unexpected_checkout_error(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        with patch.object(type(attempt), "_client", side_effect=RuntimeError("unexpected defect")), \
+                patch("odoo.addons.pos_timbro.models.checkout_attempt._logger.exception"):
+            self.env["pos_timbro.checkout_attempt"].cron_recover()
+        self.assertEqual(attempt.state, "reserved")
+        self.assertFalse(attempt.lease_until)
+        self.assertFalse(attempt.payment_id)
+
+    def test_timbro_register_requires_a_sales_invoice_journal(self):
+        with self.assertRaisesRegex(ValidationError, "invoice|facturas"):
+            self.config.journal_id = self.e2e_cash_journal
+
+    def test_timbro_register_requires_a_sales_closing_journal(self):
+        with self.assertRaisesRegex(ValidationError, "closing|cierre"):
+            self.config.closing_journal_id = self.e2e_cash_journal
+
     def test_checkout_tender_cannot_be_submitted_as_an_ordinary_sale_payment(self):
         method = self._enable_checkout()
         session = self._open_session()
@@ -1102,6 +1230,10 @@ class PosTimbroTests(CommonPosTest):
             self.assertEqual(attempt.state, "failed")
             self.assertFalse(attempt.payment_id)
             self.assertFalse(attempt.checkout_url)
+
+            self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
+                "timbro_fiscal_readiness_state": "action_required",
+            })
 
             attempt.action_process()
 

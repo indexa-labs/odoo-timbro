@@ -53,6 +53,16 @@ con Crédito fiscal y a entidades gubernamentales sí funcionan." When no type i
 ready or the company is not connected, it reads "Todavía no puedes emitir
 facturas."
 
+Before starting a new collection, the register checks its company's connection,
+the selected type's numbering readiness, and its invoice and session-closing
+sales journals. Cash and manual-card sales check before opening the payment
+screen and again before validation; Checkout checks before reserving a QR and
+before creating a Payment. An unavailable type shows a short recovery message.
+This check needs a connection to Odoo. An already reserved Checkout attempt
+still resumes after readiness changes, and a lost creation response is recovered
+by the same source and version before considering a new Payment. Checkout
+offers only invoice types currently ready for that company.
+
 The browser receives only the register settings it uses: whether Timbro and
 Checkout are on, the anonymous customer and the Checkout payment method. The
 Checkout origin, merchant account and credential name stay on the server.
@@ -116,7 +126,9 @@ invoice with its cash allocation and queues one fiscal document; that choosing a
 customer with an RNC switches the sale to E31 and a cash and manual card payment
 gives two allocations; that an anonymous RD$250,000.00 sale is blocked until a
 customer with an RNC is chosen from the payment screen; that a missing E34 range
-warns at session open while sales still post; that a register without Timbro
+warns at session open while a ready E32 sale still posts; that an unavailable
+E32 blocks both cash and QR collection in English on desktop and Spanish on a
+phone; that a register without Timbro
 shows no Timbro control; that the QR dialog reserves, prints, and cancels
 against an in-process fake; that a phone-sized register offers both Timbro
 actions in its actions menu; and that a refund waits for the sale's invoice,

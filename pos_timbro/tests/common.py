@@ -68,7 +68,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
             "website": "https://pos.example",
         })
         connect_timbro(company, timbro_fiscal_readiness_state="ready")
-        cls._set_numbering_readiness({code: "ready" for code in ("31", "32", "34", "45")})
+        cls._set_numbering_readiness({code: "ready" for code in ("31", "32", "34", "44", "45", "46")})
         cls.timbro_pricelist = pricelist
         cls.timbro_tax = tax
 

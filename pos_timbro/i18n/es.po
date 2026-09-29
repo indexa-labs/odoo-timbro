@@ -1,0 +1,52 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-29 19:49+0000\n"
+"PO-Revision-Date: 2026-09-29 19:49+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
+msgid "Connect to Odoo to check invoicing before collecting payment"
+msgstr "Conéctate a Odoo para comprobar la facturación antes de cobrar"
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+#, python-format
+msgid ""
+"E%(code)s invoicing is unavailable. Ask an accounting manager to review "
+"Timbro setup"
+msgstr ""
+"La facturación E%(code)s no está disponible. Pide al responsable contable "
+"revisar la configuración de Timbro"
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+msgid "Select a sales journal for invoices in the POS settings"
+msgstr ""
+"Selecciona un diario de ventas para las facturas en los ajustes del POS"
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+msgid "Select a sales journal for session closing in the POS settings"
+msgstr ""
+"Selecciona un diario de ventas para el cierre de sesión en los ajustes del "
+"POS"
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+msgid "This invoice type is unavailable at this register"
+msgstr "Este tipo de factura no está disponible en esta caja"

@@ -10,12 +10,14 @@ import json
 import logging
 import uuid
 from datetime import timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
-from odoo import api, fields, models, _
+from odoo import _, api, fields, models
+from odoo.addons.l10n_do_timbro.models.client import TimbroHttpError
 from odoo.exceptions import UserError, ValidationError
 
 from .checkout_mapping import (
+    DOCUMENT_TYPES,
     CheckoutMappingError,
     build_checkout_payment_request,
     canonical_sale_sha256,
@@ -50,7 +52,9 @@ class CheckoutAttempt(models.Model):
     )
     company_id = fields.Many2one(related="order_id.company_id", store=True, index=True, readonly=True)
     config_id = fields.Many2one(related="order_id.config_id", store=True, index=True, readonly=True)
-    environment = fields.Selection([("test", "Pruebas"), ("live", "Producción")], required=True, readonly=True, copy=False)
+    environment = fields.Selection(
+        [("test", "Pruebas"), ("live", "Producción")], required=True, readonly=True, copy=False,
+    )
     state = fields.Selection([
         ("reserved", "Reservado"), ("creating", "Creando pago"), ("collecting", "Esperando pago"),
         ("reconciling", "Conciliando"), ("releasing", "Liberando autorización"),
@@ -97,7 +101,10 @@ class CheckoutAttempt(models.Model):
 
     @api.model
     def _safe_projection_fields(self):
-        return ("attemptId", "state", "paymentStatus", "checkoutUrl", "source", "canCancel", "canRetry", "isLocked", "message", "action")
+        return (
+            "attemptId", "state", "paymentStatus", "checkoutUrl", "source",
+            "canCancel", "canRetry", "isLocked", "message", "action",
+        )
 
     def _safe_projection(self):
         self.ensure_one()
@@ -178,6 +185,12 @@ class CheckoutAttempt(models.Model):
             allow_splits=config.checkout_allow_splits,
             allow_tips=config.checkout_allow_tips,
         )
+        config.check_timbro_sale_readiness(snapshot["document_type"])
+        if config.timbro_enabled:
+            company = config.company_id.sudo()
+            request["invoicing"]["allowedTypes"] = sorted(
+                name for code, name in DOCUMENT_TYPES.items() if company._timbro_can_issue(code)
+            )
         source_hash = _digest({"source": snapshot["source"], "sale": request["sale"]})
         key = f"odoo-pos-checkout-{order.company_id.id}-{order.id}-{snapshot['source']['version']}-{source_hash[:16]}"
         return self.create({
@@ -237,7 +250,10 @@ class CheckoutAttempt(models.Model):
             # partially paid POS order behind for the recovery worker.
             with self.env.cr.savepoint():
                 self._apply_succeeded(normalized)
-            self.write({"state": "succeeded", "locked": False, "completed_at": fields.Datetime.now(), "last_error_message": False, "action": False})
+            self.write({
+                "state": "succeeded", "locked": False, "completed_at": fields.Datetime.now(),
+                "last_error_message": False, "action": False,
+            })
             return normalized
         self.write({**values, "state": "collecting", "locked": True})
         return normalized
@@ -251,7 +267,7 @@ class CheckoutAttempt(models.Model):
         """Recover a committed create after an Odoo/browser restart using the list cursor."""
         cursor = None
         reference = self.sale_json.get("reference")
-        for _ in range(10):
+        for _page in range(10):
             page = client.list_payments(cursor=cursor, sale_reference=reference, limit=50)
             for resource in page.get("data") or []:
                 source = resource.get("source") or {}
@@ -277,16 +293,25 @@ class CheckoutAttempt(models.Model):
                 self.write({"state": "creating"})
                 client = self._client()
                 resource = self._find_existing_payment(client)
-                resource = resource or client.create_payment(self.request_json, self.idempotency_key)
+                if not resource:
+                    document_code = next(
+                        code for code, name in DOCUMENT_TYPES.items()
+                        if name == self.request_json["invoicing"]["type"]
+                    )
+                    self.order_id.config_id.check_timbro_sale_readiness(document_code)
+                    resource = client.create_payment(self.request_json, self.idempotency_key)
                 payment_id = resource.get("id") if isinstance(resource, dict) else None
                 if not payment_id:
                     raise ValidationError(_("Checkout no devolvió un identificador de Payment."))
                 self.write({"payment_id": payment_id})
             self.write({"state": "reconciling"})
             self._reconcile()
-        except (CheckoutMappingError, Exception) as error:
+        except (TimbroHttpError, CheckoutMappingError, UserError, TimeoutError) as error:
             # Keep the durable row actionable. Do not expose remote response bodies or credentials.
-            _logger.warning("Checkout attempt %s needs recovery: %s", self.id, getattr(error, "code", type(error).__name__))
+            _logger.warning(
+                "Checkout attempt %s needs recovery: %s",
+                self.id, getattr(error, "code", type(error).__name__),
+            )
             self._set_error(error, retryable=getattr(error, "retryable", True))
         finally:
             self.write({"lease_until": False})
@@ -309,7 +334,7 @@ class CheckoutAttempt(models.Model):
             self._client().cancel_payment(self.payment_id, key)
             # POST is only a request. A fresh authenticated GET is the release proof.
             self._reconcile(self._client().get_payment(self.payment_id))
-        except Exception as error:
+        except (TimbroHttpError, CheckoutMappingError, UserError, TimeoutError) as error:
             self._set_error(error, retryable=True)
         return self._safe_projection()
 
@@ -321,35 +346,9 @@ class CheckoutAttempt(models.Model):
         ], limit=limit, order="last_attempt_at asc, id asc")
         for attempt in attempts:
             try:
-                attempt.action_process()
+                # A framework error must roll back this attempt before the batch continues.
+                with self.env.cr.savepoint():
+                    attempt.action_process()
             except Exception:
                 _logger.exception("Unhandled Checkout recovery failure for attempt %s", attempt.id)
         return True
-
-
-class CheckoutAllocation(models.Model):
-    _name = "pos_timbro.checkout_allocation"
-    _description = "Asignación capturada de Timbro Checkout"
-    _order = "id"
-    _check_company_auto = True
-
-    attempt_id = fields.Many2one(
-        "pos_timbro.checkout_attempt", required=True, ondelete="restrict", index=True,
-        check_company=True,
-    )
-    order_id = fields.Many2one(related="attempt_id.order_id", store=True, index=True, readonly=True)
-    company_id = fields.Many2one(related="attempt_id.company_id", store=True, index=True, readonly=True)
-    allocation_id = fields.Char(required=True, readonly=True, copy=False, index=True)
-    amount = fields.Monetary(currency_field="currency_id", required=True, readonly=True, copy=False)
-    currency_id = fields.Many2one(related="attempt_id.currency_id", store=True, readonly=True)
-    payment_method_summary = fields.Json(readonly=True, copy=False)
-    pos_payment_id = fields.Many2one(
-        "pos.payment", readonly=True, copy=False, ondelete="restrict", check_company=True,
-    )
-
-    _unique_allocation = models.Constraint(
-        "unique(attempt_id, allocation_id)", "A captured Checkout allocation cannot be applied twice.",
-    )
-    _unique_payment = models.Constraint(
-        "unique(pos_payment_id)", "An Odoo payment can belong to only one captured allocation.",
-    )

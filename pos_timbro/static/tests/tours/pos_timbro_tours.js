@@ -11,6 +11,52 @@ import { inLeftSide } from "@point_of_sale/../tests/pos/tours/utils/common";
 import { negate } from "@point_of_sale/../tests/generic_helpers/utils";
 import { registry } from "@web/core/registry";
 
+registry.category("web_tour.tours").add("pos_timbro_sale_readiness_blocked", {
+    steps: () => [
+        Chrome.startPoS(),
+        Dialog.confirm("Open Register"),
+        ProductScreen.clickDisplayedProduct("Timbro POS good"),
+        ProductScreen.clickPayButton(false),
+        { trigger: ".modal:contains('E32 invoicing is unavailable')" },
+        Dialog.confirm(),
+        { trigger: negate(".payment-screen", ".pos-content") },
+        {
+            trigger: ".control-buttons .timbro-checkout-button:contains('Cobrar con QR')",
+            run: "click",
+        },
+        { trigger: ".modal:contains('E32 invoicing is unavailable')" },
+        Dialog.confirm(),
+    ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_sale_readiness_blocked_es_phone", {
+    steps: () => [
+        Chrome.startPoS(),
+        ProductScreen.clickDisplayedProduct("Timbro POS good"),
+        { trigger: ".btn-switchpane.pay-button", run: "click" },
+        {
+            trigger: ".modal[role='dialog']:contains('La facturación E32 no está disponible')",
+            run() {
+                const body = document.querySelector(".modal-body");
+                if (body.scrollWidth > body.clientWidth) {
+                    throw new Error("The Spanish readiness message overflows the phone dialog");
+                }
+                if (!document.querySelector(".modal").contains(document.activeElement)) {
+                    throw new Error("Keyboard focus must stay inside the readiness dialog");
+                }
+            },
+        },
+        Dialog.confirm(),
+        { trigger: negate(".payment-screen", ".pos-content") },
+        inLeftSide([
+            ...ProductScreen.clickControlButtonMore(),
+            { trigger: ".control-buttons-modal .timbro-checkout-button", run: "click" },
+            { trigger: ".modal:contains('La facturación E32 no está disponible')" },
+            Dialog.confirm(),
+        ]),
+    ].flat(),
+});
+
 registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
     steps: () =>
         [

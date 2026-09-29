@@ -148,7 +148,9 @@ class PosTimbroTourTests(TimbroPosTourCommon):
 
     def test_sale_whose_itbis_timbro_cannot_reconcile_is_blocked_before_payment(self):
         company = self.timbro_config.company_id
-        included = self.timbro_tax.copy({"name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included"})
+        included = self.timbro_tax.copy({
+            "name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included",
+        })
         self.env["product.product"].create({
             "name": "Timbro POS ITBIS incluido",
             "available_in_pos": True,
@@ -163,7 +165,9 @@ class PosTimbroTourTests(TimbroPosTourCommon):
 
     def test_sale_whose_itbis_timbro_cannot_reconcile_gets_no_qr(self):
         company = self.checkout_config.company_id
-        included = self.timbro_tax.copy({"name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included"})
+        included = self.timbro_tax.copy({
+            "name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included",
+        })
         self.env["product.product"].create({
             "name": "Timbro POS ITBIS incluido",
             "available_in_pos": True,
@@ -180,7 +184,9 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def test_price_included_carts_that_timbro_reconciles_are_paid_and_sent_tax_inclusive(self):
         company = self.timbro_config.company_id
         company.tax_calculation_rounding_method = "round_globally"
-        included = self.timbro_tax.copy({"name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included"})
+        included = self.timbro_tax.copy({
+            "name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included",
+        })
         self.env["product.product"].create([
             {
                 "name": f"Timbro POS incluido {price} {suffix}",
@@ -203,14 +209,19 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             self.assertEqual([line["unit_price"] for line in wire["lines"]], prices)
             self.assertEqual(wire["payment_allocations"], [{"method": "1", "amount": "%.2f" % order.amount_total}])
 
-    def test_missing_range_warns_at_session_open_and_still_sells(self):
+    def test_missing_refund_range_warns_without_blocking_a_ready_sale(self):
         self._set_numbering_readiness({"34": "action_required"})
-        self.main_pos_config.company_id.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
-            "timbro_fiscal_readiness_state": "action_required",
-        })
         self.start_pos_tour("pos_timbro_readiness_warning", pos_config=self.timbro_config)
         order = self._single_order(self.timbro_config)
         self.assertEqual(order.timbro_document_code, "32")
+
+    def test_missing_sale_range_blocks_cash_and_qr_before_collection(self):
+        self._set_numbering_readiness({"32": "action_required"})
+        self.start_pos_tour("pos_timbro_sale_readiness_blocked", pos_config=self.checkout_config)
+        orders = self.env["pos.order"].search([("config_id", "=", self.checkout_config.id)])
+        self.assertFalse(orders.mapped("payment_ids"))
+        self.assertFalse(orders.mapped("account_move"))
+        self.assertFalse(self.env["pos_timbro.checkout_attempt"].search([("order_id", "in", orders.ids)]))
 
     def test_register_without_timbro_shows_no_timbro_control(self):
         self.start_pos_tour("pos_timbro_absent_without_timbro")
@@ -244,7 +255,10 @@ class PosTimbroTourTests(TimbroPosTourCommon):
 
         order_class = type(self.env["pos.order"])
         with (
-            patch.object(order_class, "action_timbro_checkout_reserve", lambda self: {**collecting, "state": "reserved"}),
+            patch.object(
+                order_class, "action_timbro_checkout_reserve",
+                lambda self: {**collecting, "state": "reserved"},
+            ),
             patch.object(order_class, "action_timbro_checkout_process", process_checkout),
             patch.object(order_class, "action_timbro_checkout_cancel", lambda self: canceled),
         ):
@@ -380,6 +394,20 @@ class PosTimbroPhoneTourTests(TimbroPosTourCommon):
             "checkout_allow_tips": False,
         })
 
+    def test_spanish_readiness_error_blocks_payment_on_a_phone(self):
+        self.env["res.lang"]._activate_lang("es_ES")
+        self.env["ir.module.module"].search([("state", "=", "installed")])._update_translations(
+            filter_lang="es_ES",
+        )
+        self.pos_user.lang = "es_ES"
+        self._set_numbering_readiness({"32": "action_required"})
+        self.checkout_config.open_ui()
+        self.checkout_config.current_session_id.set_opening_control(0, "Spanish readiness test")
+        self.start_pos_tour("pos_timbro_sale_readiness_blocked_es_phone", pos_config=self.checkout_config)
+        orders = self.env["pos.order"].search([("config_id", "=", self.checkout_config.id)])
+        self.assertFalse(orders.mapped("payment_ids"))
+        self.assertFalse(orders.mapped("account_move"))
+
     def test_phone_register_offers_the_invoice_type_and_the_qr_collection(self):
         collecting = {
             "attemptId": 1,
@@ -391,7 +419,10 @@ class PosTimbroPhoneTourTests(TimbroPosTourCommon):
         }
         order_class = type(self.env["pos.order"])
         with (
-            patch.object(order_class, "action_timbro_checkout_reserve", lambda self: {**collecting, "state": "reserved"}),
+            patch.object(
+                order_class, "action_timbro_checkout_reserve",
+                lambda self: {**collecting, "state": "reserved"},
+            ),
             patch.object(order_class, "action_timbro_checkout_process", lambda self: collecting),
         ):
             self.start_pos_tour("pos_timbro_phone_controls", pos_config=self.checkout_config)

@@ -3,11 +3,10 @@
 
 import os
 
-from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError, ValidationError
 
 from .checkout_client import TimbroPaymentsClient
-
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
 CONSUMER_IDENTITY_THRESHOLD_DOP = 250000
@@ -28,16 +27,6 @@ BROWSER_CONFIG_FIELDS = frozenset({
     "checkout_enabled",
     "checkout_payment_method_id",
 })
-DGII_PAYMENT_FORMS = [
-    ("1", "Efectivo"),
-    ("2", "Cheque, transferencia o depósito"),
-    ("3", "Tarjeta de crédito o débito"),
-    ("4", "Venta a crédito"),
-    ("5", "Bonos o certificados de regalo"),
-    ("6", "Permuta"),
-    ("8", "Otras formas de pago"),
-]
-DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
 
 
 def _spanish_list(items, conjunction):
@@ -163,7 +152,9 @@ class PosConfig(models.Model):
     def _check_checkout_configuration(self):
         for config in self.filtered("checkout_enabled"):
             if config.company_id.country_id.code != "DO":
-                raise ValidationError(_("Checkout Timbro solo puede activarse para una empresa de República Dominicana."))
+                raise ValidationError(_(
+                    "Checkout Timbro solo puede activarse para una empresa de República Dominicana."
+                ))
             if not config.checkout_api_origin or not config.checkout_api_origin.startswith("https://"):
                 raise ValidationError(_("Configure el origen HTTPS de la API de pagos antes de activar Checkout."))
             if not config.checkout_merchant_account_id or not config.checkout_api_credential_env:
@@ -180,7 +171,9 @@ class PosConfig(models.Model):
             if config.checkout_allow_tips:
                 tip_product = config._checkout_tip_product()
                 if not tip_product or not tip_product.active:
-                    raise ValidationError(_("Configure el producto contable de propina antes de permitir propina voluntaria."))
+                    raise ValidationError(_(
+                        "Configure el producto contable de propina antes de permitir propina voluntaria."
+                    ))
                 if tip_product.company_id not in (False, config.company_id):
                     raise ValidationError(_("El producto de propina debe pertenecer a la empresa del POS."))
 
@@ -205,6 +198,37 @@ class PosConfig(models.Model):
         return dop._convert(
             CONSUMER_IDENTITY_THRESHOLD_DOP, self.currency_id, self.company_id, fields.Date.context_today(self),
         )
+
+    @api.constrains("timbro_enabled", "journal_id", "closing_journal_id", "company_id")
+    def _check_timbro_sale_journals(self):
+        configs = self.filtered("timbro_enabled")
+        configs._check_company(["journal_id", "closing_journal_id"])
+        for config in configs:
+            if not config.journal_id or config.journal_id.type != "sale":
+                raise ValidationError(self.env._("Select a sales journal for invoices in the POS settings"))
+            if not config.closing_journal_id or config.closing_journal_id.type != "sale":
+                raise ValidationError(self.env._("Select a sales journal for session closing in the POS settings"))
+
+    def check_timbro_sale_readiness(self, document_code):
+        """Check a new collection; never call this to reconcile an existing payment."""
+        self.ensure_one()
+        self.check_access("read")
+        if not self.timbro_enabled:
+            return True
+        if document_code not in ORDINARY_DOCUMENT_CODES:
+            raise UserError(self.env._("This invoice type is unavailable at this register"))
+        self._check_timbro_sale_journals()
+        # The caller's config access scopes this read to its company. No secrets are returned.
+        company = self.company_id.sudo()
+        blocker = company._timbro_sending_blocker()
+        if blocker:
+            raise UserError(blocker)
+        if not company._timbro_can_issue(document_code):
+            raise UserError(self.env._(
+                "E%(code)s invoicing is unavailable. Ask an accounting manager to review Timbro setup",
+                code=document_code,
+            ))
+        return True
 
     def _timbro_readiness_warning(self):
         self.ensure_one()
@@ -240,29 +264,3 @@ class PosConfig(models.Model):
                 values["_timbro_consumer_identity_threshold"] = config._timbro_consumer_identity_threshold()
                 values["_timbro_readiness_warning"] = config._timbro_readiness_warning()
         return result
-
-
-class PosPaymentMethod(models.Model):
-    _inherit = "pos.payment.method"
-
-    timbro_checkout_dedicated = fields.Boolean(
-        string="Método Checkout dedicado",
-        help="Este método bancario solo recibe asignaciones capturadas por Checkout Timbro.",
-    )
-    timbro_dgii_payment_form = fields.Selection(
-        DGII_PAYMENT_FORMS,
-        string="Forma de pago para la DGII",
-        compute="_compute_timbro_dgii_payment_form",
-        store=True,
-        precompute=True,
-        readonly=False,
-        required=True,
-        help="Forma de pago que la factura electrónica declara para este método.",
-    )
-
-    @api.depends("type")
-    def _compute_timbro_dgii_payment_form(self):
-        for method in self:
-            method.timbro_dgii_payment_form = (
-                DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.timbro_dgii_payment_form
-            )
