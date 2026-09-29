@@ -1,5 +1,7 @@
 import { expect, test } from "@odoo/hoot";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
+import { PosOrder } from "@point_of_sale/app/models/pos_order";
+import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
 import { patchTranslations } from "@web/../tests/web_test_helpers";
 
 test("a new collection stops when Odoo cannot confirm readiness", async () => {
@@ -41,4 +43,40 @@ test("an existing Checkout collection resumes without a new readiness request", 
 
     expect(await PosStore.prototype.checkTimbroSaleReadiness.call(store, order)).toBe(true);
     expect.verifySteps([]);
+});
+
+test("a confirmed terminal payment can reopen payment completion after readiness changes", async () => {
+    const order = Object.assign(Object.create(PosOrder.prototype), {
+        payment_ids: [{ payment_status: "done" }],
+        canPay: () => true,
+    });
+    const store = {
+        getOrder: () => order,
+        checkTimbroSaleReadiness: () => expect.step("unexpected readiness request"),
+        navigate: (screen) => expect.step(screen),
+    };
+
+    expect(order.hasTimbroCapturedPayment).toBe(true);
+    await PosStore.prototype.pay.call(store);
+    expect.verifySteps(["PaymentScreen"]);
+});
+
+test("a captured partial payment does not admit another tender when readiness is lost", async () => {
+    const order = Object.assign(Object.create(PosOrder.prototype), {
+        payment_ids: [{ payment_status: "done", amount: 10 }],
+    });
+    const screen = {
+        currentOrder: order,
+        pos: {
+            async checkTimbroSaleReadiness(checkedOrder) {
+                expect(checkedOrder).toBe(order);
+                expect.step("new tender refused");
+                return false;
+            },
+        },
+    };
+
+    expect(await PaymentScreen.prototype.addNewPaymentLine.call(screen, {})).toBe(false);
+    expect(order.payment_ids).toHaveLength(1);
+    expect.verifySteps(["new tender refused"]);
 });

@@ -119,7 +119,10 @@ patch(PosStore.prototype, {
     },
     async pay() {
         const order = this.getOrder();
-        if (order && order.canPay() && !(await this.checkTimbroSaleReadiness(order))) {
+        if (
+            order && order.canPay() && !order.hasTimbroCapturedPayment &&
+            !(await this.checkTimbroSaleReadiness(order))
+        ) {
             return;
         }
         return super.pay(...arguments);
@@ -448,6 +451,9 @@ patch(PosOrder.prototype, {
             this.timbro_checkout_locked || CHECKOUT_ACTIVE_STATES.has(this.timbro_checkout_state)
         );
     },
+    get hasTimbroCapturedPayment() {
+        return this.payment_ids.some((payment) => payment.payment_status === "done");
+    },
     assertEditable() {
         if (this.isTimbroCheckoutLocked()) {
             throw new Error(_t("Esta cuenta está reservada para un cobro con QR"));
@@ -597,7 +603,7 @@ patch(OrderPaymentValidation.prototype, {
             });
             return false;
         }
-        if (!(await this.pos.checkTimbroSaleReadiness(this.order))) {
+        if (!this.order.hasTimbroCapturedPayment && !(await this.pos.checkTimbroSaleReadiness(this.order))) {
             return false;
         }
         return super.isOrderValid(...arguments);
@@ -605,6 +611,12 @@ patch(OrderPaymentValidation.prototype, {
 });
 
 patch(PaymentScreen.prototype, {
+    async addNewPaymentLine(paymentMethod, args = {}) {
+        if (!(await this.pos.checkTimbroSaleReadiness(this.currentOrder))) {
+            return false;
+        }
+        return super.addNewPaymentLine(...arguments);
+    },
     get configPaymentMethods() {
         const methods = super.configPaymentMethods;
         const checkoutMethodId = this.pos.config.checkout_payment_method_id?.id;

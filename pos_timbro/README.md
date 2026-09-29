@@ -56,12 +56,17 @@ facturas."
 Before starting a new collection, the register checks its company's connection,
 the selected type's numbering readiness, and its invoice and session-closing
 sales journals. Cash and manual-card sales check before opening the payment
-screen and again before validation; Checkout checks before reserving a QR and
+screen, adding a new tender and validating; Checkout checks before reserving a QR and
 before creating a Payment. An unavailable type shows a short recovery message.
 This check needs a connection to Odoo. An already reserved Checkout attempt
 still resumes after readiness changes, and a lost creation response is recovered
 by the same source and version before considering a new Payment. Checkout
 offers only invoice types currently ready for that company.
+
+A native electronic payment reported as captured can still open the payment
+screen and complete validation after readiness changes. Adding another tender
+requires a fresh check, including after a partial capture. Existing terminal
+requests and their recovery remain with Odoo's payment interface.
 
 The browser receives only the register settings it uses: whether Timbro and
 Checkout are on, the anonymous customer and the Checkout payment method. The
