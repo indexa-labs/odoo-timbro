@@ -766,6 +766,7 @@ class CheckoutRefund(models.Model):
             })
         return self._safe_projection()
 
+    @api.private
     @api.model
     def cron_recover(self, limit=50):
         rows = self.sudo().search([

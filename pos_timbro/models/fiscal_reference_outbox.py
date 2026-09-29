@@ -296,6 +296,7 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         except RuntimeError:
             return
 
+    @api.private
     @api.model
     def cron_drain(self, limit=20):
         """Claim and commit before each Checkout HTTP callback."""
@@ -319,9 +320,10 @@ class CheckoutFiscalReferenceOutbox(models.Model):
             claimed = self.env.cr.fetchone()
             if not claimed:
                 break
-            self.env.cr.commit()
+            self.env["ir.cron"]._commit_progress()
             self.browse(claimed[0])._process_claimed()
-            self.env.cr.commit()
+            if not self.env["ir.cron"]._commit_progress(1):
+                break
         return True
 
 

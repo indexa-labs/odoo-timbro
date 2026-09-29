@@ -338,6 +338,7 @@ class CheckoutAttempt(models.Model):
             self._set_error(error, retryable=True)
         return self._safe_projection()
 
+    @api.private
     @api.model
     def cron_recover(self, limit=50):
         attempts = self.sudo().search([

@@ -10,6 +10,7 @@ from odoo.addons.l10n_do_timbro.models.client import TimbroResponse
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.orm.models import get_public_method
 from odoo.tests.common import tagged
 
 from ..models.checkout_client import TimbroPaymentsClient
@@ -1138,6 +1139,22 @@ class PosTimbroTests(CommonPosTest):
             with self.assertRaisesRegex(RuntimeError, "unexpected defect"):
                 attempt.action_process()
 
+    def test_scheduled_checkout_workers_are_not_callable_over_rpc(self):
+        scheduled_workers = (
+            ("pos_timbro.checkout_attempt", "cron_recover", "ir_cron_timbro_checkout_recovery", 50),
+            ("pos_timbro.checkout_refund", "cron_recover", "ir_cron_timbro_checkout_refund_recovery", 50),
+            ("pos_timbro.fiscal_reference_outbox", "cron_drain", "ir_cron_timbro_checkout_fiscal_reference", 20),
+        )
+        for model_name, method_name, cron_id, limit in scheduled_workers:
+            with self.subTest(model=model_name, method=method_name):
+                worker = self.env[model_name]
+                with self.assertRaisesRegex(AccessError, "cannot be called remotely"):
+                    get_public_method(worker, method_name)
+                with patch.object(type(worker), method_name) as scheduled_call:
+                    self.env.ref(f"pos_timbro.{cron_id}").sudo().ir_actions_server_id.run()
+                scheduled_call.assert_called_once_with(limit)
+        self.assertTrue(callable(get_public_method(self.config, "check_timbro_sale_readiness")))
+
     def test_recovery_worker_rolls_back_an_unexpected_checkout_error(self):
         order, _line = self._draft_checkout_order()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
@@ -1462,6 +1479,31 @@ class PosTimbroTests(CommonPosTest):
                 },
             },
         }
+
+    def test_fiscal_callback_worker_reports_progress_before_and_after_delivery(self):
+        row, _response = self._fiscal_reference_row()
+        row.with_context(pos_timbro_internal_callback=True).write({
+            "state": "pending", "lease_token": False, "lease_until": False,
+        })
+        self.env.flush_all()
+        events = []
+
+        def commit_progress(_cron, processed=0):
+            events.append(processed)
+            return 0 if processed else float("inf")
+
+        def deliver(claimed):
+            claimed.invalidate_recordset()
+            self.assertEqual(claimed, row)
+            self.assertEqual(claimed.state, "processing")
+            self.assertTrue(claimed.lease_token)
+            events.append("delivery")
+
+        with patch.object(type(self.env["ir.cron"]), "_commit_progress", autospec=True,
+                          side_effect=commit_progress), \
+                patch.object(type(row), "_process_claimed", autospec=True, side_effect=deliver):
+            self.env["pos_timbro.fiscal_reference_outbox"].cron_drain(2)
+        self.assertEqual(events, [0, "delivery", 1])
 
     def test_fiscal_reference_delivery_is_leased_and_identity_checked(self):
         row, response = self._fiscal_reference_row()
