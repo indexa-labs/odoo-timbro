@@ -27,6 +27,9 @@
         "web.assets_tests": [
             "pos_timbro/static/tests/tours/**/*",
         ],
+        "web.assets_unit_tests": [
+            "pos_timbro/static/tests/unit/**/*.test.js",
+        ],
     },
     "installable": True,
     "application": False,
