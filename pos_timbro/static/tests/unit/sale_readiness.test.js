@@ -1,6 +1,7 @@
 import { expect, test } from "@odoo/hoot";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
+import { PosPayment } from "@point_of_sale/app/models/pos_payment";
 import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
 import { patchTranslations } from "@web/../tests/web_test_helpers";
 
@@ -47,7 +48,7 @@ test("an existing Checkout collection resumes without a new readiness request", 
 
 test("a confirmed terminal payment can reopen payment completion after readiness changes", async () => {
     const order = Object.assign(Object.create(PosOrder.prototype), {
-        payment_ids: [{ payment_status: "done" }],
+        payment_ids: [Object.assign(Object.create(PosPayment.prototype), { payment_status: "done" })],
         canPay: () => true,
     });
     const store = {
@@ -61,9 +62,25 @@ test("a confirmed terminal payment can reopen payment completion after readiness
     expect.verifySteps(["PaymentScreen"]);
 });
 
+test("an uncertain terminal request can reopen recovery after readiness changes", async () => {
+    const order = Object.assign(Object.create(PosOrder.prototype), {
+        payment_ids: [Object.assign(Object.create(PosPayment.prototype), { payment_status: "retry" })],
+        canPay: () => true,
+    });
+    const store = {
+        getOrder: () => order,
+        checkTimbroSaleReadiness: () => expect.step("unexpected readiness request"),
+        navigate: (screen) => expect.step(screen),
+    };
+
+    expect(order.hasTimbroCapturedPayment).toBe(false);
+    await PosStore.prototype.pay.call(store);
+    expect.verifySteps(["PaymentScreen"]);
+});
+
 test("a captured partial payment does not admit another tender when readiness is lost", async () => {
     const order = Object.assign(Object.create(PosOrder.prototype), {
-        payment_ids: [{ payment_status: "done", amount: 10 }],
+        payment_ids: [Object.assign(Object.create(PosPayment.prototype), { payment_status: "done", amount: 10 })],
     });
     const screen = {
         currentOrder: order,

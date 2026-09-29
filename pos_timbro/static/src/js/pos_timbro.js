@@ -119,8 +119,9 @@ patch(PosStore.prototype, {
     },
     async pay() {
         const order = this.getOrder();
+        const hasElectronicPayment = order?.payment_ids.some((payment) => payment.isElectronic());
         if (
-            order && order.canPay() && !order.hasTimbroCapturedPayment &&
+            order && order.canPay() && !hasElectronicPayment &&
             !(await this.checkTimbroSaleReadiness(order))
         ) {
             return;
@@ -452,7 +453,7 @@ patch(PosOrder.prototype, {
         );
     },
     get hasTimbroCapturedPayment() {
-        return this.payment_ids.some((payment) => payment.payment_status === "done");
+        return this.payment_ids.some((payment) => payment.isElectronic() && payment.isDone());
     },
     assertEditable() {
         if (this.isTimbroCheckoutLocked()) {
