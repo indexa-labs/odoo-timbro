@@ -20,7 +20,6 @@ from .outbox import LeaseLost
 from .received_xml import ReceivedXmlError, parse_received_ecf
 from .retry import retry_delay
 
-
 _logger = logging.getLogger(__name__)
 _INTERNAL = "l10n_do_timbro_received_internal"
 _DOCUMENT_TYPES = ("31", "32", "33", "34", "41", "43", "44", "45", "46", "47")
@@ -91,7 +90,13 @@ class TimbroReceivedDocument(models.Model):
         copy=False,
         index=True,
     )
-    fiscal_reception_id = fields.Char(string="Recepción en Timbro", required=True, readonly=True, copy=False, index=True)
+    fiscal_reception_id = fields.Char(
+        string="Recepción en Timbro",
+        required=True,
+        readonly=True,
+        copy=False,
+        index=True,
+    )
     environment = fields.Selection(
         [("sandbox", "Pruebas"), ("certification", "Certificación"), ("production", "En vivo")],
         string="Ambiente",
@@ -187,7 +192,13 @@ class TimbroReceivedDocument(models.Model):
         copy=False,
     )
     attempt_count = fields.Integer(string="Intentos", default=0, readonly=True, copy=False)
-    next_attempt_at = fields.Datetime(string="Próximo intento", default=fields.Datetime.now, readonly=True, copy=False, index=True)
+    next_attempt_at = fields.Datetime(
+        string="Próximo intento",
+        default=fields.Datetime.now,
+        readonly=True,
+        copy=False,
+        index=True,
+    )
     lease_token = fields.Char(readonly=True, copy=False)
     lease_until = fields.Datetime(readonly=True, copy=False)
     last_error_code = fields.Char(string="Código del último problema", readonly=True, copy=False)
@@ -195,7 +206,13 @@ class TimbroReceivedDocument(models.Model):
 
     expected_xml_sha256 = fields.Char(string="Huella SHA-256 esperada", readonly=True, copy=False)
     xml_sha256 = fields.Char(string="Huella SHA-256 del XML", readonly=True, copy=False)
-    xml_attachment_id = fields.Many2one("ir.attachment", string="XML firmado", readonly=True, copy=False, ondelete="restrict")
+    xml_attachment_id = fields.Many2one(
+        "ir.attachment",
+        string="XML firmado",
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+    )
     parsed_snapshot_json = fields.Text(string="Datos leídos del XML", readonly=True, copy=False)
     issued_on = fields.Date(string="Fecha de emisión", readonly=True, copy=False)
     signed_at = fields.Datetime(string="Fecha de firma", readonly=True, copy=False)
@@ -220,9 +237,7 @@ class TimbroReceivedDocument(models.Model):
     dop_taxable_amount_text = fields.Char(string="Gravado fiscal en DOP", readonly=True, copy=False)
     dop_exempt_amount_text = fields.Char(string="Exento fiscal en DOP", readonly=True, copy=False)
     dop_itbis_amount_text = fields.Char(string="ITBIS fiscal en DOP", readonly=True, copy=False)
-    dop_additional_tax_amount_text = fields.Char(
-        string="Impuestos adicionales en DOP", readonly=True, copy=False
-    )
+    dop_additional_tax_amount_text = fields.Char(string="Impuestos adicionales en DOP", readonly=True, copy=False)
     dop_generic_additional_tax_amount_text = fields.Char(
         string="Impuestos adicionales genéricos en DOP", readonly=True, copy=False
     )
@@ -245,7 +260,8 @@ class TimbroReceivedDocument(models.Model):
         compute="_compute_vendor_bill_id",
     )
     response_outbox_id = fields.Many2one(
-        "l10n_do_timbro.received_response_outbox", string="Respuesta por enviar",
+        "l10n_do_timbro.received_response_outbox",
+        string="Respuesta por enviar",
         readonly=True,
         copy=False,
     )
@@ -268,20 +284,58 @@ class TimbroReceivedDocument(models.Model):
     )
 
     _projected_fields = {
-        "company_id", "source_connection_id", "fiscal_reception_id", "environment",
-        "fiscal_number", "document_type",
-        "reception_state", "not_received_reason", "received_at", "issuer_tax_id", "issuer_name",
-        "buyer_tax_id", "buyer_name", "response_status", "response_submission_state",
-        "response_recorded_at", "response_motive", "hydration_state", "hydration_resume_state",
-        "attempt_count", "next_attempt_at", "lease_token", "lease_until", "last_error_code",
-        "last_error_message", "expected_xml_sha256", "xml_sha256", "xml_attachment_id",
-        "parsed_snapshot_json", "issued_on", "signed_at", "currency_id", "exchange_rate_text",
-        "tax_included", "purchase_order_number", "modified_fiscal_number", "modification_code",
-        "total_amount_text", "taxable_amount_text", "exempt_amount_text", "itbis_amount_text",
-        "additional_tax_amount_text", "itbis_withheld_text", "isr_withheld_text", "amount_total",
-        "dop_total_amount_text", "dop_taxable_amount_text", "dop_exempt_amount_text",
-        "dop_itbis_amount_text", "dop_additional_tax_amount_text",
-        "line_ids", "response_outbox_id",
+        "company_id",
+        "source_connection_id",
+        "fiscal_reception_id",
+        "environment",
+        "fiscal_number",
+        "document_type",
+        "reception_state",
+        "not_received_reason",
+        "received_at",
+        "issuer_tax_id",
+        "issuer_name",
+        "buyer_tax_id",
+        "buyer_name",
+        "response_status",
+        "response_submission_state",
+        "response_recorded_at",
+        "response_motive",
+        "hydration_state",
+        "hydration_resume_state",
+        "attempt_count",
+        "next_attempt_at",
+        "lease_token",
+        "lease_until",
+        "last_error_code",
+        "last_error_message",
+        "expected_xml_sha256",
+        "xml_sha256",
+        "xml_attachment_id",
+        "parsed_snapshot_json",
+        "issued_on",
+        "signed_at",
+        "currency_id",
+        "exchange_rate_text",
+        "tax_included",
+        "purchase_order_number",
+        "modified_fiscal_number",
+        "modification_code",
+        "total_amount_text",
+        "taxable_amount_text",
+        "exempt_amount_text",
+        "itbis_amount_text",
+        "additional_tax_amount_text",
+        "itbis_withheld_text",
+        "isr_withheld_text",
+        "amount_total",
+        "dop_total_amount_text",
+        "dop_taxable_amount_text",
+        "dop_exempt_amount_text",
+        "dop_itbis_amount_text",
+        "dop_additional_tax_amount_text",
+        "line_ids",
+        "response_outbox_id",
     }
 
     @api.model_create_multi
@@ -291,9 +345,7 @@ class TimbroReceivedDocument(models.Model):
         return super().create(vals_list)
 
     def write(self, values):
-        if self._projected_fields.intersection(values) and (
-            not self.env.su or not self.env.context.get(_INTERNAL)
-        ):
+        if self._projected_fields.intersection(values) and (not self.env.su or not self.env.context.get(_INTERNAL)):
             raise AccessError(_("Los datos del comprobante recibido los actualiza solo la conexión con Timbro."))
         if "partner_id" in values:
             locked = self.filtered("vendor_bill_id")
@@ -311,8 +363,10 @@ class TimbroReceivedDocument(models.Model):
         for record in self:
             record.is_foreign_currency = bool(record.currency_id and record.currency_id.name != "DOP")
 
-    def unlink(self):
-        raise AccessError(_("Los comprobantes recibidos se conservan para auditoría y no se pueden borrar."))
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_retained_receipt(self):
+        if self:
+            raise AccessError(_("Los comprobantes recibidos se conservan para auditoría y no se pueden borrar."))
 
     @api.model
     def _client_for_company(self, company):
@@ -426,16 +480,19 @@ class TimbroReceivedDocument(models.Model):
     @api.model
     def _upsert_summary(self, company, summary):
         values = self._summary_values(company, summary)
-        record = self.sudo().search([
-            ("company_id", "=", company.id),
-            ("environment", "=", values["environment"]),
-            ("fiscal_reception_id", "=", values["fiscal_reception_id"]),
-        ], limit=1)
+        record = self.sudo().search(
+            [
+                ("company_id", "=", company.id),
+                ("environment", "=", values["environment"]),
+                ("fiscal_reception_id", "=", values["fiscal_reception_id"]),
+            ],
+            limit=1,
+        )
         if record:
             record._assert_summary_identity(values)
-            record.with_context(**{_INTERNAL: True}).write({
-                key: value for key, value in values.items() if key not in {"company_id", "fiscal_reception_id"}
-            })
+            record.with_context(**{_INTERNAL: True}).write(
+                {key: value for key, value in values.items() if key not in {"company_id", "fiscal_reception_id"}}
+            )
             return record
         record = self.sudo().with_context(**{_INTERNAL: True}).create(values)
         record._match_partner()
@@ -455,8 +512,7 @@ class TimbroReceivedDocument(models.Model):
             "buyer_tax_id",
         )
         if any(
-            (self[field_name].id if field_name == "company_id" else self[field_name])
-            != values[field_name]
+            (self[field_name].id if field_name == "company_id" else self[field_name]) != values[field_name]
             for field_name in immutable_fields
         ):
             raise TimbroHttpError(
@@ -481,13 +537,15 @@ class TimbroReceivedDocument(models.Model):
     @api.model
     def _sync_company_page(self, company, client=None):
         self.env.cr.execute("SELECT id FROM res_company WHERE id = %s FOR UPDATE", (company.id,))
-        company.invalidate_recordset([
-            "timbro_source_connection_id",
-            "timbro_environment",
-            "timbro_received_sync_source_connection_id",
-            "timbro_received_sync_environment",
-            "timbro_received_sync_cursor",
-        ])
+        company.invalidate_recordset(
+            [
+                "timbro_source_connection_id",
+                "timbro_environment",
+                "timbro_received_sync_source_connection_id",
+                "timbro_received_sync_environment",
+                "timbro_received_sync_cursor",
+            ]
+        )
         if company.timbro_connection_state != "connected" or not company.timbro_source_connection_id:
             raise TimbroHttpError(
                 "received_document_connection_unavailable",
@@ -527,14 +585,16 @@ class TimbroReceivedDocument(models.Model):
                 retryable=True,
                 action="Lo intentaremos otra vez automáticamente.",
             )
-        company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
-            "timbro_received_sync_cursor": next_cursor,
-            "timbro_received_sync_source_connection_id": company.timbro_source_connection_id or False,
-            "timbro_received_sync_environment": company.timbro_environment,
-            "timbro_received_sync_state": "ready",
-            "timbro_received_last_sync_at": fields.Datetime.now(),
-            "timbro_received_sync_error": False,
-        })
+        company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
+            {
+                "timbro_received_sync_cursor": next_cursor,
+                "timbro_received_sync_source_connection_id": company.timbro_source_connection_id or False,
+                "timbro_received_sync_environment": company.timbro_environment,
+                "timbro_received_sync_state": "ready",
+                "timbro_received_last_sync_at": fields.Datetime.now(),
+                "timbro_received_sync_error": False,
+            }
+        )
         return len(data)
 
     def _match_partner(self):
@@ -584,7 +644,6 @@ class TimbroReceivedDocument(models.Model):
         row = self.env.cr.fetchone()
         if not row:
             return self.browse()
-        self.env.cr.commit()
         record = self.browse(row[0])
         record.invalidate_recordset()
         return record
@@ -601,15 +660,17 @@ class TimbroReceivedDocument(models.Model):
             raise LeaseLost("received-document lease lost")
 
     def _finish_hydration(self, token, state, **values):
-        values.update({
-            "hydration_state": state,
-            "hydration_resume_state": False if state == "ready" else values.get("hydration_resume_state"),
-            "lease_token": False,
-            "lease_until": False,
-            "last_error_code": False,
-            "last_error_message": False,
-            "next_attempt_at": False if state == "ready" else values.get("next_attempt_at"),
-        })
+        values.update(
+            {
+                "hydration_state": state,
+                "hydration_resume_state": False if state == "ready" else values.get("hydration_resume_state"),
+                "lease_token": False,
+                "lease_until": False,
+                "last_error_code": False,
+                "last_error_message": False,
+                "next_attempt_at": False if state == "ready" else values.get("next_attempt_at"),
+            }
+        )
         self._fenced_write(token, values)
 
     def _fenced_write(self, token, values):
@@ -650,7 +711,8 @@ class TimbroReceivedDocument(models.Model):
                         not_received_reason=resource.get("not_received_reason") or False,
                         next_attempt_at=fields.Datetime.now(),
                         **{
-                            key: value for key, value in values.items()
+                            key: value
+                            for key, value in values.items()
                             if key not in {"company_id", "fiscal_reception_id"}
                         },
                     )
@@ -734,15 +796,23 @@ class TimbroReceivedDocument(models.Model):
                 self._match_partner()
         except (TimbroHttpError, ReceivedXmlError) as error:
             retryable = isinstance(error, TimbroHttpError) and error.retryable
+            error_message = str(error)
+            if isinstance(error, ReceivedXmlError) and error.code == "item_codes_invalid":
+                error_message = _("The signed e-CF item-code table is invalid.")
             try:
-                self._fenced_write(token, {
-                    "hydration_state": "retry" if retryable else "action_required",
-                    "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count) if retryable else False,
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": error.code,
-                    "last_error_message": str(error),
-                })
+                self._fenced_write(
+                    token,
+                    {
+                        "hydration_state": "retry" if retryable else "action_required",
+                        "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count)
+                        if retryable
+                        else False,
+                        "lease_token": False,
+                        "lease_until": False,
+                        "last_error_code": error.code,
+                        "last_error_message": error_message,
+                    },
+                )
             except LeaseLost:
                 return
         except LeaseLost:
@@ -750,14 +820,19 @@ class TimbroReceivedDocument(models.Model):
         except Exception:
             _logger.exception("Unexpected received-document hydration failure for %s", self.id)
             try:
-                self._fenced_write(token, {
-                    "hydration_state": "retry",
-                    "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": "received_document_worker_failure",
-                    "last_error_message": _("Algo falló al descargar el comprobante; lo intentaremos otra vez automáticamente."),
-                })
+                self._fenced_write(
+                    token,
+                    {
+                        "hydration_state": "retry",
+                        "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
+                        "lease_token": False,
+                        "lease_until": False,
+                        "last_error_code": "received_document_worker_failure",
+                        "last_error_message": _(
+                            "Algo falló al descargar el comprobante; lo intentaremos otra vez automáticamente."
+                        ),
+                    },
+                )
             except LeaseLost:
                 return
 
@@ -777,10 +852,17 @@ class TimbroReceivedDocument(models.Model):
     def _archive_xml(self, artifact):
         self.ensure_one()
         artifact_id = f"received-document:{self.environment}:{self.fiscal_reception_id}"
-        existing = self.env["ir.attachment"].sudo().search([
-            ("company_id", "=", self.company_id.id),
-            ("timbro_artifact_id", "=", artifact_id),
-        ], limit=1)
+        existing = (
+            self.env["ir.attachment"]
+            .sudo()
+            .search(
+                [
+                    ("company_id", "=", self.company_id.id),
+                    ("timbro_artifact_id", "=", artifact_id),
+                ],
+                limit=1,
+            )
+        )
         if existing:
             if (
                 existing.res_model != self._name
@@ -811,14 +893,21 @@ class TimbroReceivedDocument(models.Model):
         }
         try:
             with self.env.cr.savepoint():
-                return self.env["ir.attachment"].sudo().with_context(
-                    l10n_do_timbro_internal_artifact=True
-                ).create(values)
+                return (
+                    self.env["ir.attachment"].sudo().with_context(l10n_do_timbro_internal_artifact=True).create(values)
+                )
         except IntegrityError:
-            existing = self.env["ir.attachment"].sudo().search([
-                ("company_id", "=", self.company_id.id),
-                ("timbro_artifact_id", "=", artifact_id),
-            ], limit=1)
+            existing = (
+                self.env["ir.attachment"]
+                .sudo()
+                .search(
+                    [
+                        ("company_id", "=", self.company_id.id),
+                        ("timbro_artifact_id", "=", artifact_id),
+                    ],
+                    limit=1,
+                )
+            )
             if existing:
                 if (
                     existing.res_model == self._name
@@ -839,6 +928,7 @@ class TimbroReceivedDocument(models.Model):
         return {
             "line_number": item["line_number"],
             "item_code": item["item_code"] or False,
+            "item_codes": item.get("item_codes") or [],
             "item_name": item["item_name"],
             "description": item["description"] or False,
             "quantity_text": item["quantity"],
@@ -865,33 +955,46 @@ class TimbroReceivedDocument(models.Model):
 
     @api.model
     def _cron_sync(self, hydration_limit=20):
-        companies = self.env["res.company"].sudo().search([
-            ("timbro_connection_state", "=", "connected"),
-        ])
+        companies = (
+            self.env["res.company"]
+            .sudo()
+            .search(
+                [
+                    ("timbro_connection_state", "=", "connected"),
+                ]
+            )
+        )
         for company in companies:
             try:
                 with self.env.cr.savepoint():
                     self._sync_company_page(company)
             except TimbroHttpError as error:
-                company.with_context(l10n_do_timbro_connection_internal=True).write({
-                    "timbro_received_sync_state": "action_required" if not error.retryable else "retry",
-                    "timbro_received_sync_error": str(error),
-                })
+                company.with_context(l10n_do_timbro_connection_internal=True).write(
+                    {
+                        "timbro_received_sync_state": "action_required" if not error.retryable else "retry",
+                        "timbro_received_sync_error": str(error),
+                    }
+                )
             except Exception:
                 _logger.exception("Unexpected received-document page failure for company %s", company.id)
-                company.with_context(l10n_do_timbro_connection_internal=True).write({
-                    "timbro_received_sync_state": "retry",
-                    "timbro_received_sync_error": _(
-                        "Algo falló al traer los comprobantes recibidos; lo intentaremos otra vez automáticamente."
-                    ),
-                })
-            self.env.cr.commit()
+                company.with_context(l10n_do_timbro_connection_internal=True).write(
+                    {
+                        "timbro_received_sync_state": "retry",
+                        "timbro_received_sync_error": _(
+                            "Algo falló al traer los comprobantes recibidos; lo intentaremos otra vez automáticamente."
+                        ),
+                    }
+                )
+            if not self.env["ir.cron"]._commit_progress(1):
+                return True
         for _index in range(hydration_limit):
             record = self._claim_hydration()
             if not record:
                 break
+            self.env["ir.cron"]._commit_progress()
             record._hydrate_claimed()
-            self.env.cr.commit()
+            if not self.env["ir.cron"]._commit_progress(1):
+                return True
         self.env["l10n_do_timbro.received_response_outbox"]._cron_drain()
         return True
 
@@ -910,13 +1013,20 @@ class TimbroReceivedDocument(models.Model):
                 or record.environment != record.company_id.timbro_environment
                 or record.source_connection_id != record.company_id.timbro_source_connection_id
             ):
-                raise UserError(_("Este comprobante es de otra conexión con Timbro; conéctate otra vez con la misma clave para continuar."))
-            record.sudo().with_context(**{_INTERNAL: True}).write({
-                "hydration_state": record.hydration_resume_state,
-                "next_attempt_at": fields.Datetime.now(),
-                "last_error_code": False,
-                "last_error_message": False,
-            })
+                raise UserError(
+                    _(
+                        "Este comprobante es de otra conexión con Timbro; conéctate otra vez con la "
+                        "misma clave para continuar."
+                    )
+                )
+            record.sudo().with_context(**{_INTERNAL: True}).write(
+                {
+                    "hydration_state": record.hydration_resume_state,
+                    "next_attempt_at": fields.Datetime.now(),
+                    "last_error_code": False,
+                    "last_error_message": False,
+                }
+            )
         return True
 
     def action_open_xml(self):
@@ -945,12 +1055,8 @@ class TimbroReceivedDocument(models.Model):
         if decision == "rejected" and not motive:
             raise ValidationError(_("Escribe el motivo del rechazo."))
         if motive and (len(motive) > 250 or _XML_10_FORBIDDEN.search(motive)):
-            raise ValidationError(_(
-                "El motivo del rechazo admite hasta 250 caracteres, sin caracteres de control."
-            ))
-        outbox = self.env["l10n_do_timbro.received_response_outbox"]._create_for_document(
-            self, decision, motive
-        )
+            raise ValidationError(_("El motivo del rechazo admite hasta 250 caracteres, sin caracteres de control."))
+        outbox = self.env["l10n_do_timbro.received_response_outbox"]._create_for_document(self, decision, motive)
         self.sudo().with_context(**{_INTERNAL: True}).write({"response_outbox_id": outbox.id})
         return True
 
@@ -967,6 +1073,17 @@ class TimbroReceivedDocument(models.Model):
         self.response_outbox_id._retry_blocked()
         return True
 
+    def _validate_supplier_issuer_identity(self):
+        self.ensure_one()
+        supplier = self.partner_id.commercial_partner_id
+        issuer_tax_id = _digits(self.issuer_tax_id)
+        supplier_tax_id = _digits(supplier.vat)
+        if not issuer_tax_id or supplier_tax_id != issuer_tax_id:
+            raise ValidationError(
+                _("The supplier tax ID does not match this e-CF. Select the supplier identified in the document.")
+            )
+        return supplier
+
     def _validate_vendor_bill_creation(self, included):
         self.ensure_one()
         self._vendor_bill_move_type()
@@ -974,6 +1091,8 @@ class TimbroReceivedDocument(models.Model):
             raise UserError(_("Espera a que el comprobante esté listo."))
         if not self.partner_id:
             raise ValidationError(_("Elige el proveedor antes de crear la factura."))
+        if self.document_type != "34":
+            self._validate_supplier_issuer_identity()
         included = self.line_ids.filtered("include_in_bill")
         if not included:
             raise ValidationError(_("El comprobante no tiene líneas facturables."))
@@ -981,23 +1100,25 @@ class TimbroReceivedDocument(models.Model):
         if blockers:
             raise ValidationError(_("Elige la cuenta de gasto y los impuestos de cada línea facturable."))
         if self.company_id.currency_id != self.env.ref("base.DOP"):
-            raise ValidationError(_("La moneda de tu negocio debe ser el peso dominicano (DOP) para usar la tasa de cambio firmada."))
-        if any(Decimal(value or "0") for value in (
-            self.itbis_withheld_text,
-            self.isr_withheld_text,
-        )) or any(
-            Decimal(line.itbis_withheld_text or "0") or Decimal(line.isr_withheld_text or "0")
-            for line in included
+            raise ValidationError(
+                _("La moneda de tu negocio debe ser el peso dominicano (DOP) para usar la tasa de cambio firmada.")
+            )
+        if any(
+            Decimal(value or "0")
+            for value in (
+                self.itbis_withheld_text,
+                self.isr_withheld_text,
+            )
+        ) or any(
+            Decimal(line.itbis_withheld_text or "0") or Decimal(line.isr_withheld_text or "0") for line in included
         ):
-            raise ValidationError(_(
-                "Este comprobante tiene retenciones; Odoo todavía no puede crear su factura de proveedor."
-            ))
-        if Decimal(self.additional_tax_amount_text or "0") or any(
-            line.additional_tax_codes for line in included
-        ):
-            raise ValidationError(_(
-                "Este comprobante tiene impuestos adicionales; Odoo todavía no puede crear su factura de proveedor."
-            ))
+            raise ValidationError(
+                _("Este comprobante tiene retenciones; Odoo todavía no puede crear su factura de proveedor.")
+            )
+        if Decimal(self.additional_tax_amount_text or "0") or any(line.additional_tax_codes for line in included):
+            raise ValidationError(
+                _("Este comprobante tiene impuestos adicionales; Odoo todavía no puede crear su factura de proveedor.")
+            )
 
     def _prepare_vendor_bill_line_values(self, source_line):
         self.ensure_one()
@@ -1007,17 +1128,92 @@ class TimbroReceivedDocument(models.Model):
         self.ensure_one()
         move_type = _VENDOR_BILL_MOVE_TYPES.get(self.document_type)
         if not move_type:
-            raise ValidationError(_(
-                "Un comprobante E%(document_type)s no se puede convertir en factura de proveedor.",
-                document_type=self.document_type,
-            ))
+            raise ValidationError(
+                _(
+                    "Un comprobante E%(document_type)s no se puede convertir en factura de proveedor.",
+                    document_type=self.document_type,
+                )
+            )
         return move_type
+
+    def _resolve_modified_vendor_bill(self):
+        self.ensure_one()
+        modified_number = (self.modified_fiscal_number or "").strip()
+        if not modified_number:
+            raise ValidationError(
+                _(
+                    "El e-CF E34 no indica el e-NCF modificado. Revisa el XML con el proveedor "
+                    "antes de crear la nota de crédito."
+                )
+            )
+        if not self.partner_id:
+            raise ValidationError(_("Elige el proveedor del e-CF antes de crear la nota de crédito."))
+        if not self.currency_id:
+            raise ValidationError(
+                _(
+                    "El e-CF no indica una moneda válida. Revisa el documento recibido antes de crear "
+                    "la nota de crédito."
+                )
+            )
+
+        supplier = self._validate_supplier_issuer_identity()
+
+        originals = (
+            self.env["account.move"]
+            .with_company(self.company_id)
+            .search(
+                [
+                    ("company_id", "=", self.company_id.id),
+                    ("partner_id.commercial_partner_id", "=", supplier.id),
+                    ("move_type", "=", "in_invoice"),
+                    "|",
+                    ("ref", "=", modified_number),
+                    "&",
+                    ("name", "=", f"{modified_number[:3]} {modified_number[3:]}"),
+                    ("l10n_latam_document_type_id.doc_code_prefix", "=", modified_number[:3]),
+                ],
+                limit=2,
+            )
+        )
+        if not originals:
+            raise ValidationError(
+                _(
+                    "No se encontró la factura de proveedor %(number)s para este negocio y proveedor. "
+                    "Verifica el e-NCF, el negocio y el proveedor asignado antes de crear la nota de crédito.",
+                    number=modified_number,
+                )
+            )
+        if len(originals) > 1:
+            raise ValidationError(
+                _(
+                    "Hay varias facturas de proveedor de este negocio y proveedor con el e-NCF %(number)s. "
+                    "Revisa los duplicados antes de crear la nota de crédito.",
+                    number=modified_number,
+                )
+            )
+
+        original = originals
+        if original.state != "posted":
+            raise ValidationError(
+                _(
+                    "La factura de proveedor %(number)s debe estar publicada antes de crear la nota de crédito.",
+                    number=modified_number,
+                )
+            )
+        if original.currency_id != self.currency_id:
+            raise ValidationError(
+                _(
+                    "La moneda del e-CF E34 debe coincidir con la factura de proveedor %(number)s.",
+                    number=modified_number,
+                )
+            )
+        return original
 
     def _prepare_vendor_bill_values(self, included):
         self.ensure_one()
         move_type = self._vendor_bill_move_type()
         document_type = self.env["l10n_latam.document.type"]._timbro_for_code(self.document_type)
-        return {
+        values = {
             "move_type": move_type,
             "company_id": self.company_id.id,
             "partner_id": self.partner_id.id,
@@ -1031,10 +1227,11 @@ class TimbroReceivedDocument(models.Model):
             "ref": self.fiscal_number,
             "l10n_latam_document_type_id": document_type.id or False,
             "l10n_latam_document_number": self.fiscal_number[3:],
-            "invoice_line_ids": [
-                Command.create(self._prepare_vendor_bill_line_values(line)) for line in included
-            ],
+            "invoice_line_ids": [Command.create(self._prepare_vendor_bill_line_values(line)) for line in included],
         }
+        if move_type == "in_refund":
+            values["reversed_entry_id"] = self._resolve_modified_vendor_bill().id
+        return values
 
     def _validate_and_link_vendor_bill(self, move, included):
         self.ensure_one()
@@ -1050,33 +1247,38 @@ class TimbroReceivedDocument(models.Model):
                 raise ValidationError(_("Una línea de la factura en borrador perdió su relación con el comprobante."))
             projected = move_line.price_total if self.tax_included else move_line.price_subtotal
             if not self.currency_id.is_zero(float(Decimal(str(projected)) - Decimal(source_line.amount_text))):
-                raise ValidationError(_(
-                    "Una línea de la factura no coincide con el monto firmado; revisa sus impuestos y su descuento."
-                ))
-            move_line.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
-                "timbro_received_document_line_id": source_line.id,
-            })
+                raise ValidationError(
+                    _("Una línea de la factura no coincide con el monto firmado; revisa sus impuestos y su descuento.")
+                )
+            move_line.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+                {
+                    "timbro_received_document_line_id": source_line.id,
+                }
+            )
         difference = Decimal(str(move.amount_total)) - Decimal(self.total_amount_text)
         if not self.currency_id.is_zero(float(difference)):
-            raise ValidationError(_(
-                "El total de la factura no coincide con el comprobante firmado; revisa impuestos, "
-                "descuentos, recargos y retenciones."
-            ))
-        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
-            "timbro_received_document_id": self.id,
-        })
+            raise ValidationError(
+                _(
+                    "El total de la factura no coincide con el comprobante firmado; revisa impuestos, "
+                    "descuentos, recargos y retenciones."
+                )
+            )
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {
+                "timbro_received_document_id": self.id,
+            }
+        )
 
     def action_create_vendor_bill(self):
         self.ensure_one()
+        self.check_access("read")
         self.env.cr.execute(f"SELECT id FROM {self._table} WHERE id = %s FOR UPDATE", (self.id,))
         self.invalidate_recordset(["vendor_bill_ids"])
         if self.vendor_bill_id:
             return self._open_vendor_bill()
         included = self.line_ids.filtered("include_in_bill")
         self._validate_vendor_bill_creation(included)
-        move = self.env["account.move"].with_company(self.company_id).create(
-            self._prepare_vendor_bill_values(included)
-        )
+        move = self.env["account.move"].with_company(self.company_id).create(self._prepare_vendor_bill_values(included))
         try:
             self._validate_and_link_vendor_bill(move, included)
         except Exception:

@@ -78,19 +78,25 @@ class TimbroDominicanInvoicingTests(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.env.ref("base.DOP").active = True
-        cls.company = cls.env["res.company"].create({
-            "name": "Colmado Timbro",
-            "country_id": cls.env.ref("base.do").id,
-            "currency_id": cls.env.ref("base.DOP").id,
-            "vat": "131793916",
-        })
+        cls.company = cls.env["res.company"].create(
+            {
+                "name": "Colmado Timbro",
+                "country_id": cls.env.ref("base.do").id,
+                "currency_id": cls.env.ref("base.DOP").id,
+                "vat": "131793916",
+            }
+        )
         cls.env.user.company_ids |= cls.company
         cls.env["account.chart.template"].try_loading("do", cls.company, install_demo=False)
         cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=cls.company.ids))
         cls.company = cls.company.with_env(cls.env)
-        cls.journal = cls.env["account.journal"].search([
-            ("company_id", "=", cls.company.id), ("type", "=", "sale"),
-        ], limit=1)
+        cls.journal = cls.env["account.journal"].search(
+            [
+                ("company_id", "=", cls.company.id),
+                ("type", "=", "sale"),
+            ],
+            limit=1,
+        )
         cls.chart = cls.env["account.chart.template"].with_company(cls.company)
         cls.tax = cls.chart.ref("tax_18_sale")
 
@@ -106,12 +112,16 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.company._timbro_connect(BILLING_KEY)
 
     def _draft_invoice(self):
-        return self.env["account.move"].create({
-            "move_type": "out_invoice",
-            "journal_id": self.journal.id,
-            "partner_id": self.company.timbro_final_consumer_partner_id.id,
-            "invoice_line_ids": [(0, 0, {"name": "Café", "quantity": 1, "price_unit": 100, "tax_ids": [(6, 0, self.tax.ids)]})],
-        })
+        return self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "journal_id": self.journal.id,
+                "partner_id": self.company.timbro_final_consumer_partner_id.id,
+                "invoice_line_ids": [
+                    (0, 0, {"name": "Café", "quantity": 1, "price_unit": 100, "tax_ids": [(6, 0, self.tax.ids)]})
+                ],
+            }
+        )
 
     def _posted_invoice(self):
         move = self._draft_invoice()
@@ -159,6 +169,9 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(len(rows), 1)
         row = rows
         self.assertEqual(row.source_id, prepared_identity)
+        self.assertEqual(row.source_connection_id, SOURCE_ID)
+        self.assertEqual(row.environment, "sandbox")
+        self.assertEqual(row.service_origin, "https://stamp.timbro.do")
         self.assertNotIn(":unbound:", row.source_id)
         self.assertEqual(row.attempt_count, 0)
 
@@ -167,16 +180,38 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(row.state, "pending")
         self.assertEqual(self.timbro.issued, [])
 
-        self.timbro.source_connection_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         self.company._timbro_connect(BILLING_KEY)
-        self.assertNotEqual(self.company.timbro_source_connection_id, SOURCE_ID)
+        self.assertEqual(self.company.timbro_source_connection_id, SOURCE_ID)
         self._drain()
         self.assertEqual(self.timbro.issued, [prepared_identity])
+
         move.invalidate_recordset()
         self.assertEqual(move.timbro_source_id, prepared_identity)
         self.assertEqual(move.timbro_operation_status, "accepted")
         self._drain()
         self.assertEqual(self.timbro.issued, [prepared_identity])
+
+    def test_prepared_draft_cannot_be_sent_through_another_source_connection(self):
+        move = self._draft_invoice()
+        prepared_identity = move.timbro_prepared_source_identity
+        self.company._timbro_disconnect()
+        move.action_post()
+        row = self._row(move)
+        retained_payload = row.payload_json
+
+        self.timbro.source_connection_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        self.company._timbro_connect(BILLING_KEY)
+        self._drain()
+        self.assertEqual(self.timbro.issued, [])
+        self.assertEqual(row.state, "blocked")
+        self.assertEqual(row.last_error_code, "source_connection_changed")
+        self.assertEqual(row.source_connection_id, SOURCE_ID)
+        self.assertEqual(row.source_id, prepared_identity)
+        self.assertEqual(row.payload_json, retained_payload)
+        self.assertEqual(move.timbro_source_id, prepared_identity)
+        self.assertEqual(len(self._row(move)), 1)
+        self._drain()
+        self.assertEqual(self.timbro.issued, [])
 
     def test_prepared_identity_is_not_reused_and_does_not_bypass_key_rejection(self):
         move = self._draft_invoice()
@@ -223,9 +258,13 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
     def test_another_einvoice_module_stops_posting_and_sending(self):
         move = self._posted_invoice()
-        self.env["ir.module.module"].create({
-            "name": "l10n_do_edi", "shortdesc": "Facturación electrónica DO", "state": "installed",
-        })
+        self.env["ir.module.module"].create(
+            {
+                "name": "l10n_do_edi",
+                "shortdesc": "Facturación electrónica DO",
+                "state": "installed",
+            }
+        )
         self.company.invalidate_recordset(["timbro_conflict_message"])
         self.assertIn("otro módulo de facturación electrónica", self.company._timbro_sending_blocker())
         with self.assertRaisesRegex(UserError, "otro módulo de facturación electrónica"):
@@ -238,44 +277,63 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         return json.loads(self._row(move).payload_json)["document"]["snapshot"]
 
     def _sale(self, lines):
-        return self.env["account.move"].create({
-            "move_type": "out_invoice",
-            "journal_id": self.journal.id,
-            "partner_id": self.company.timbro_final_consumer_partner_id.id,
-            "invoice_line_ids": [
-                (0, 0, {"name": name, "quantity": 1, "price_unit": price, "tax_ids": [(6, 0, taxes.ids)]})
-                for name, price, taxes in lines
-            ],
-        })
+        return self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "journal_id": self.journal.id,
+                "partner_id": self.company.timbro_final_consumer_partner_id.id,
+                "invoice_line_ids": [
+                    (0, 0, {"name": name, "quantity": 1, "price_unit": price, "tax_ids": [(6, 0, taxes.ids)]})
+                    for name, price, taxes in lines
+                ],
+            }
+        )
 
     def _service_bill(self, taxes, prices=(1000,)):
-        supplier = self.env["res.partner"].create({
-            "name": "Juan Plomero",
-            "vat": "00114272360",
-            "email": "juan@example.com",
-            "street": "Calle 1",
-            "timbro_municipality_code": "010100",
-            "timbro_province_code": "010000",
-        })
+        supplier = self.env["res.partner"].create(
+            {
+                "name": "Juan Plomero",
+                "vat": "00114272360",
+                "email": "juan@example.com",
+                "street": "Calle 1",
+                "timbro_municipality_code": "010100",
+                "timbro_province_code": "010000",
+            }
+        )
         service = self.env["product.product"].create({"name": "Plomería", "type": "service"})
-        return self.env["account.move"].create({
-            "move_type": "in_invoice",
-            "journal_id": self.env["account.journal"].search([
-                ("company_id", "=", self.company.id), ("type", "=", "purchase"),
-            ], limit=1).id,
-            "invoice_date": fields.Date.today(),
-            "partner_id": supplier.id,
-            "timbro_payment_type": "1",
-            "l10n_latam_document_number": "PROV-001",
-            "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("41").id,
-            "invoice_line_ids": [(0, 0, {
-                "product_id": service.id,
-                "name": "Plomería",
-                "quantity": 1,
-                "price_unit": price,
-                "tax_ids": [(6, 0, taxes.ids)],
-            }) for price in prices],
-        })
+        return self.env["account.move"].create(
+            {
+                "move_type": "in_invoice",
+                "journal_id": self.env["account.journal"]
+                .search(
+                    [
+                        ("company_id", "=", self.company.id),
+                        ("type", "=", "purchase"),
+                    ],
+                    limit=1,
+                )
+                .id,
+                "invoice_date": fields.Date.today(),
+                "partner_id": supplier.id,
+                "timbro_payment_type": "1",
+                "l10n_latam_document_number": "PROV-001",
+                "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("41").id,
+                "invoice_line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "product_id": service.id,
+                            "name": "Plomería",
+                            "quantity": 1,
+                            "price_unit": price,
+                            "tax_ids": [(6, 0, taxes.ids)],
+                        },
+                    )
+                    for price in prices
+                ],
+            }
+        )
 
     def test_taxable_sale_sends_net_prices_whose_itbis_matches_odoo(self):
         move = self._sale([("Queso", 45.99, self.tax), ("Pan", 8.75, self.tax)])
@@ -317,7 +375,11 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual([line["unit_price"] for line in wire["lines"]], ["100.0000", "50.0000"])
 
     def test_e41_posts_with_the_chart_withholding_taxes(self):
-        individual = self.chart.ref("tax_18_purch") | self.chart.ref("ret_100_tax_person") | self.chart.ref("ret_10_income_person")
+        individual = (
+            self.chart.ref("tax_18_purch")
+            | self.chart.ref("ret_100_tax_person")
+            | self.chart.ref("ret_10_income_person")
+        )
         for taxes in (individual, self.chart.ref("tax_group_person_services")):
             with self.subTest(taxes=taxes.mapped("name")):
                 move = self._service_bill(taxes)

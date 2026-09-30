@@ -31,6 +31,7 @@
             "pos_timbro/static/tests/unit/**/*.test.js",
         ],
     },
+    "uninstall_hook": "_uninstall_hook",
     "installable": True,
     "application": False,
 }

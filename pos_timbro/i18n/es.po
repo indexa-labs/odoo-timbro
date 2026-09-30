@@ -31,6 +31,41 @@ msgstr ""
 "revisar la configuración de Timbro"
 
 #. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Electronic invoice accepted"
+msgstr "Factura electrónica aceptada"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Electronic invoice pending"
+msgstr "Factura electrónica pendiente"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_view_form_timbro
+msgid "Fiscal document"
+msgstr "Comprobante fiscal"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_view_form_timbro
+msgid "Fiscal files"
+msgstr "Archivos fiscales"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Fiscal review required"
+msgstr "Revisión fiscal necesaria"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Fiscal status unconfirmed"
+msgstr "Estado fiscal sin confirmar"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
+msgid "Payment confirmation does not confirm fiscal issuance"
+msgstr "La confirmación del pago no confirma la emisión fiscal"
+
+#. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
 msgid "Select a sales journal for invoices in the POS settings"
@@ -47,6 +82,21 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
+#: code:addons/pos_timbro/models/pos_session.py:0
+msgid ""
+"Session reversal requires the posted late invoice and matching POS fiscal "
+"source"
+msgstr ""
+"La reversión de la sesión requiere la factura tardía contabilizada y el "
+"origen fiscal POS correspondiente"
+
+#. module: pos_timbro
+#. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
 msgid "This invoice type is unavailable at this register"
 msgstr "Este tipo de factura no está disponible en esta caja"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__timbro_enabled
+msgid "Use Timbro invoicing"
+msgstr "Usar facturación Timbro"

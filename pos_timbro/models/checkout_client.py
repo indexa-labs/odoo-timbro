@@ -48,9 +48,7 @@ class TimbroPaymentsClient:
         idempotency_key: str | None = None,
     ) -> dict:
         payload = (
-            json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-            if body is not None
-            else None
+            json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8") if body is not None else None
         )
         headers = {
             "Accept": "application/json",
@@ -62,9 +60,7 @@ class TimbroPaymentsClient:
             headers["Idempotency-Key"] = idempotency_key
         response = self.transport.request(method, f"{self.origin}{path}", headers, payload)
         if response.status < 200 or response.status >= 300:
-            raise _problem_error(
-                response.body if isinstance(response.body, dict) else {}, response.status
-            )
+            raise _problem_error(response.body if isinstance(response.body, dict) else {}, response.status)
         if not isinstance(response.body, dict):
             raise TimbroHttpError(
                 "invalid_payment_response",
@@ -77,18 +73,14 @@ class TimbroPaymentsClient:
         return response.body
 
     def create_payment(self, request: dict, idempotency_key: str) -> dict:
-        return self._request(
-            "POST", "/v1/payments", body=request, idempotency_key=idempotency_key
-        )
+        return self._request("POST", "/v1/payments", body=request, idempotency_key=idempotency_key)
 
     def get_payment(self, payment_id: str) -> dict:
         return self._request("GET", f"/v1/payments/{quote(payment_id, safe='')}")
 
     def create_refund(self, request: dict, idempotency_key: str) -> dict:
         """Create a durable full or partial refund request for a captured Payment."""
-        return self._request(
-            "POST", "/v1/refunds", body=request, idempotency_key=idempotency_key
-        )
+        return self._request("POST", "/v1/refunds", body=request, idempotency_key=idempotency_key)
 
     def get_refund(self, refund_id: str) -> dict:
         """Read the authoritative refund projection after an uncertain request."""

@@ -26,7 +26,8 @@
                         <field name="state" widget="badge"/>
                         <field name="company_id"/>
                         <field name="config_id"/>
-                        <field name="move_id"/>
+                        <field name="move_id" invisible="not move_id"/>
+                        <field name="pos_order_id" invisible="not pos_order_id"/>
                         <field name="attempt_id"/>
                         <field name="payment_id"/>
                     </group>

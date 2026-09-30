@@ -21,12 +21,14 @@ READY_SALE_PHRASES = {
     "31": "con Crédito fiscal",
     "45": "a entidades gubernamentales",
 }
-BROWSER_CONFIG_FIELDS = frozenset({
-    "timbro_enabled",
-    "timbro_anonymous_partner_id",
-    "checkout_enabled",
-    "checkout_payment_method_id",
-})
+BROWSER_CONFIG_FIELDS = frozenset(
+    {
+        "timbro_enabled",
+        "timbro_anonymous_partner_id",
+        "checkout_enabled",
+        "checkout_payment_method_id",
+    }
+)
 
 
 def _spanish_list(items, conjunction):
@@ -39,8 +41,7 @@ class PosConfig(models.Model):
     _inherit = "pos.config"
 
     timbro_enabled = fields.Boolean(
-        string="Usar facturación fiscal Timbro",
-        help="Crea una factura de Odoo por cada venta POS pagada y la envía al flujo fiscal del conector.",
+        string="Use Timbro invoicing",
     )
     timbro_anonymous_partner_id = fields.Many2one(
         "res.partner",
@@ -122,39 +123,55 @@ class PosConfig(models.Model):
             raise ValidationError(_("Con Timbro activo, la propina se registra antes del pago."))
 
     @api.depends(
-        "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
-        "checkout_api_credential_env", "checkout_payment_method_id",
-        "checkout_payment_method_id.type", "checkout_payment_method_id.timbro_checkout_dedicated",
-        "payment_method_ids", "checkout_allow_tips", "tip_product_id",
+        "checkout_enabled",
+        "checkout_api_origin",
+        "checkout_merchant_account_id",
+        "checkout_api_credential_env",
+        "checkout_payment_method_id",
+        "checkout_payment_method_id.type",
+        "checkout_payment_method_id.timbro_checkout_dedicated",
+        "payment_method_ids",
+        "checkout_allow_tips",
+        "tip_product_id",
     )
     def _compute_checkout_readiness(self):
         for config in self:
             tip_product = config._checkout_tip_product()
-            configured = all((
-                config.checkout_api_origin,
-                config.checkout_merchant_account_id,
-                config.checkout_api_credential_env,
-                config.checkout_payment_method_id,
-                config.checkout_payment_method_id in config.payment_method_ids,
-                config.checkout_payment_method_id.type == "bank",
-                config.checkout_payment_method_id.timbro_checkout_dedicated,
-                not config.checkout_allow_tips or (tip_product and tip_product.active),
-            ))
-            config.checkout_readiness = "ready" if config.checkout_enabled and configured else (
-                "blocked" if config.checkout_enabled else "not_configured"
+            configured = all(
+                (
+                    config.checkout_api_origin,
+                    config.checkout_merchant_account_id,
+                    config.checkout_api_credential_env,
+                    config.checkout_payment_method_id,
+                    config.checkout_payment_method_id in config.payment_method_ids,
+                    config.checkout_payment_method_id.type == "bank",
+                    config.checkout_payment_method_id.timbro_checkout_dedicated,
+                    not config.checkout_allow_tips or (tip_product and tip_product.active),
+                )
+            )
+            config.checkout_readiness = (
+                "ready"
+                if config.checkout_enabled and configured
+                else ("blocked" if config.checkout_enabled else "not_configured")
             )
 
     @api.constrains(
-        "checkout_enabled", "checkout_api_origin", "checkout_merchant_account_id",
-        "checkout_api_credential_env", "checkout_payment_method_id", "payment_method_ids",
-        "checkout_allow_tips", "tip_product_id", "company_id",
+        "checkout_enabled",
+        "checkout_api_origin",
+        "checkout_merchant_account_id",
+        "checkout_api_credential_env",
+        "checkout_payment_method_id",
+        "payment_method_ids",
+        "checkout_allow_tips",
+        "tip_product_id",
+        "company_id",
     )
     def _check_checkout_configuration(self):
         for config in self.filtered("checkout_enabled"):
             if config.company_id.country_id.code != "DO":
-                raise ValidationError(_(
-                    "Checkout Timbro solo puede activarse para una empresa de República Dominicana."
-                ))
+                raise ValidationError(
+                    _("Checkout Timbro solo puede activarse para una empresa de República Dominicana.")
+                )
             if not config.checkout_api_origin or not config.checkout_api_origin.startswith("https://"):
                 raise ValidationError(_("Configure el origen HTTPS de la API de pagos antes de activar Checkout."))
             if not config.checkout_merchant_account_id or not config.checkout_api_credential_env:
@@ -171,9 +188,9 @@ class PosConfig(models.Model):
             if config.checkout_allow_tips:
                 tip_product = config._checkout_tip_product()
                 if not tip_product or not tip_product.active:
-                    raise ValidationError(_(
-                        "Configure el producto contable de propina antes de permitir propina voluntaria."
-                    ))
+                    raise ValidationError(
+                        _("Configure el producto contable de propina antes de permitir propina voluntaria.")
+                    )
                 if tip_product.company_id not in (False, config.company_id):
                     raise ValidationError(_("El producto de propina debe pertenecer a la empresa del POS."))
 
@@ -196,7 +213,10 @@ class PosConfig(models.Model):
         self.ensure_one()
         dop = self.env.ref("base.DOP")
         return dop._convert(
-            CONSUMER_IDENTITY_THRESHOLD_DOP, self.currency_id, self.company_id, fields.Date.context_today(self),
+            CONSUMER_IDENTITY_THRESHOLD_DOP,
+            self.currency_id,
+            self.company_id,
+            fields.Date.context_today(self),
         )
 
     @api.constrains("timbro_enabled", "journal_id", "closing_journal_id", "company_id")
@@ -224,10 +244,12 @@ class PosConfig(models.Model):
         if blocker:
             raise UserError(blocker)
         if not company._timbro_can_issue(document_code):
-            raise UserError(self.env._(
-                "E%(code)s invoicing is unavailable. Ask an accounting manager to review Timbro setup",
-                code=document_code,
-            ))
+            raise UserError(
+                self.env._(
+                    "E%(code)s invoicing is unavailable. Ask an accounting manager to review Timbro setup",
+                    code=document_code,
+                )
+            )
         return True
 
     def _timbro_readiness_warning(self):
@@ -235,9 +257,9 @@ class PosConfig(models.Model):
         company = self.company_id.sudo()
         if not self.timbro_enabled or company.timbro_numbering_mode == "external":
             return False
-        ready = set(company.timbro_numbering_readiness_ids.filtered(
-            lambda row: row.status == "ready"
-        ).mapped("document_type"))
+        ready = set(
+            company.timbro_numbering_readiness_ids.filtered(lambda row: row.status == "ready").mapped("document_type")
+        )
         if company.timbro_connection_state != "connected" or company._timbro_issuer_mismatch():
             ready = set()
         missing = [name for code, name in REGISTER_DOCUMENT_NAMES.items() if code not in ready]
@@ -256,7 +278,8 @@ class PosConfig(models.Model):
         if result:
             values = result[0]
             for name in [
-                name for name in values
+                name
+                for name in values
                 if name.startswith(("timbro_", "checkout_")) and name not in BROWSER_CONFIG_FIELDS
             ]:
                 del values[name]

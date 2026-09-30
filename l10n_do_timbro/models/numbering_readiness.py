@@ -7,7 +7,6 @@ from odoo.exceptions import AccessError
 from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .readiness_projection import AUTHORIZATION_STATES, DOCUMENT_TYPES, UNAVAILABLE_REASONS
 
-
 UNAVAILABLE_REASON_LABELS = {
     "authorization_missing": "Falta el rango de la DGII",
     "authorization_not_active": "La autorización no está activa",

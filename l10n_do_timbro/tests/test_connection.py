@@ -9,7 +9,6 @@ from odoo.tools import config
 from ..models.client import TimbroHttpError
 from .common import BILLING_KEY, ISSUER_ID, ISSUER_TAX_ID, SOURCE_ID, custody_readiness, numbering_readiness
 
-
 ANOTHER_BUSINESS_MESSAGE = (
     "La clave es del negocio con RNC 101850043 y tu compañía tiene el RNC 131793916. "
     "Corrige el RNC o pega una clave del negocio con RNC 131793916."
@@ -44,19 +43,27 @@ class TimbroConnectionTests(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.env.ref("base.DOP").active = True
-        cls.company = cls.env["res.company"].create({
-            "name": "Colmado Timbro",
-            "country_id": cls.env.ref("base.do").id,
-            "currency_id": cls.env.ref("base.DOP").id,
-            "vat": "131793916",
-        })
+        cls.company = cls.env["res.company"].create(
+            {
+                "name": "Colmado Timbro",
+                "country_id": cls.env.ref("base.do").id,
+                "currency_id": cls.env.ref("base.DOP").id,
+                "vat": "131793916",
+            }
+        )
         cls.env.user.company_ids |= cls.company
 
     def _settings(self, key=BILLING_KEY):
-        return self.env["res.config.settings"].with_company(self.company).create({
-            "company_id": self.company.id,
-            "timbro_billing_key": key,
-        })
+        return (
+            self.env["res.config.settings"]
+            .with_company(self.company)
+            .create(
+                {
+                    "company_id": self.company.id,
+                    "timbro_billing_key": key,
+                }
+            )
+        )
 
     def _connect(self, fake, key=BILLING_KEY):
         settings = self._settings(key)
@@ -101,13 +108,19 @@ class TimbroConnectionTests(TransactionCase):
 
     def test_key_is_readable_only_by_connector_code(self):
         self._connect(FakeTimbro())
-        administrator = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Administradora",
-            "login": "timbro-key-administrator",
-            "company_id": self.company.id,
-            "company_ids": [Command.set(self.company.ids)],
-            "group_ids": [Command.set([self.env.ref("base.group_system").id])],
-        })
+        administrator = (
+            self.env["res.users"]
+            .with_context(no_reset_password=True)
+            .create(
+                {
+                    "name": "Administradora",
+                    "login": "timbro-key-administrator",
+                    "company_id": self.company.id,
+                    "company_ids": [Command.set(self.company.ids)],
+                    "group_ids": [Command.set([self.env.ref("base.group_system").id])],
+                }
+            )
+        )
         with self.assertRaises(AccessError):
             self.env["l10n_do_timbro.billing_key"].with_user(administrator).search([]).read(["secret"])
 
@@ -194,9 +207,7 @@ class TimbroConnectionTests(TransactionCase):
 
     def test_an_unknown_issuer_tax_id_is_confirmed_by_the_next_refresh(self):
         self._connect(FakeTimbro())
-        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
-            {"timbro_issuer_tax_id": False}
-        )
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({"timbro_issuer_tax_id": False})
         self.assertEqual(self.company.timbro_setup_state, "issuer_mismatch")
         self.assertEqual(self.company.timbro_setup_heading, "Revisa tu clave de facturación")
         self.assertEqual(
@@ -225,10 +236,13 @@ class TimbroConnectionTests(TransactionCase):
         self.assertFalse(self.company._timbro_sending_blocker())
 
     def test_other_refusals_are_explained_in_spanish(self):
-        fake = FakeTimbro(error=TimbroHttpError("rate_limited", "Too Many Requests", status=429, retryable=True, action="-"))
+        fake = FakeTimbro(
+            error=TimbroHttpError("rate_limited", "Too Many Requests", status=429, retryable=True, action="-")
+        )
         self.assertEqual(
             self._refused(fake),
-            "Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos minutos; si se repite, escríbenos.",
+            "Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos minutos; "
+            "si se repite, escríbenos.",
         )
 
     def test_saving_settings_does_not_keep_a_pasted_key(self):

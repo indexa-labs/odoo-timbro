@@ -3,7 +3,6 @@
 
 from odoo import fields, models
 
-
 TAX_TREATMENT_PRESETS = {
     "tax_18_sale": "itbis_18",
     "tax_18_purch": "itbis_18",
@@ -57,15 +56,23 @@ class ResCompany(models.Model):
 
     def _timbro_enable_journal_documents(self):
         self.ensure_one()
-        journals = self.env["account.journal"].search([
-            ("company_id", "=", self.id),
-            ("type", "in", ("sale", "purchase")),
-            ("l10n_latam_use_documents", "=", False),
-        ])
-        in_use = self.env["account.move"].search([
-            ("journal_id", "in", journals.ids),
-            ("posted_before", "=", True),
-        ]).journal_id
+        journals = self.env["account.journal"].search(
+            [
+                ("company_id", "=", self.id),
+                ("type", "in", ("sale", "purchase")),
+                ("l10n_latam_use_documents", "=", False),
+            ]
+        )
+        in_use = (
+            self.env["account.move"]
+            .search(
+                [
+                    ("journal_id", "in", journals.ids),
+                    ("posted_before", "=", True),
+                ]
+            )
+            .journal_id
+        )
         (journals - in_use).write({"l10n_latam_use_documents": True})
 
     def _timbro_preset_tax_treatments(self):
@@ -87,15 +94,18 @@ class ResCompany(models.Model):
     def _timbro_ensure_final_consumer(self):
         self.ensure_one()
         if not self.timbro_final_consumer_partner_id:
-            self.timbro_final_consumer_partner_id = self.env["res.partner"].create({
-                "name": "Consumidor final",
-                "company_id": self.id,
-            })
+            self.timbro_final_consumer_partner_id = self.env["res.partner"].create(
+                {
+                    "name": "Consumidor final",
+                    "company_id": self.id,
+                }
+            )
 
 
 class AccountChartTemplate(models.AbstractModel):
     _inherit = "account.chart.template"
 
     def _post_load_data(self, template_code, company, template_data):
-        super()._post_load_data(template_code, company, template_data)
+        result = super()._post_load_data(template_code, company, template_data)
         (company or self.env.company)._timbro_apply_presets()
+        return result

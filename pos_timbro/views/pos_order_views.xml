@@ -16,15 +16,38 @@
                         string="Reintentar coordinación fiscal"
                         invisible="not is_refund or checkout_refund_state != 'fiscal_pending'"/>
             </header>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_timbro_artifacts" type="object" class="oe_stat_button"
+                        icon="fa-file-text-o" invisible="timbro_artifact_attachment_count == 0">
+                    <field name="timbro_artifact_attachment_count" widget="statinfo" string="Fiscal files"/>
+                </button>
+            </xpath>
             <field name="fiscal_position_id" position="after">
                 <field name="timbro_document_code" invisible="not config_id.timbro_enabled"/>
                 <field name="timbro_fiscal_state" widget="badge" invisible="not config_id.timbro_enabled"/>
+                <field name="timbro_receipt_fiscal_number" string="e-NCF" invisible="not timbro_receipt_fiscal_number"/>
                 <field name="checkout_attempt_state" widget="badge" invisible="not config_id.checkout_enabled"/>
                 <field name="checkout_payment_status" invisible="not config_id.checkout_enabled"/>
                 <field name="checkout_locked" invisible="not config_id.checkout_enabled"/>
                 <field name="checkout_refund_id" invisible="not is_refund"/>
                 <field name="checkout_refund_state" widget="badge" invisible="not is_refund"/>
             </field>
+            <xpath expr="//notebook" position="inside">
+                <page name="timbro_fiscal_document" string="Fiscal document" invisible="not timbro_source_id">
+                    <group>
+                        <group>
+                            <field name="timbro_source_id" invisible="1"/>
+                            <field name="timbro_operation_status" widget="badge"/>
+                            <field name="timbro_accepted_at" invisible="not timbro_accepted_at"/>
+                            <field name="timbro_signed_document_status"/>
+                            <field name="timbro_printed_representation_status"/>
+                        </group>
+                        <group>
+                            <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
         </field>
     </record>
     <record id="pos_order_view_tree_timbro" model="ir.ui.view">

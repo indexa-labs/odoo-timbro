@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 
 class MappingError(ValueError):
@@ -34,10 +34,9 @@ def reconcile_source_net_unit_price(total_excluded, quantity, currency_rounding)
         return (amount / quantum).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * quantum
 
     reconstructed_total = unit_price * quantity
-    if (
-        round_to_quantum(reconstructed_total, currency_quantum) != round_to_quantum(total, currency_quantum)
-        or round_to_quantum(reconstructed_total, Decimal("0.01")) != round_to_quantum(total, Decimal("0.01"))
-    ):
+    if round_to_quantum(reconstructed_total, currency_quantum) != round_to_quantum(
+        total, currency_quantum
+    ) or round_to_quantum(reconstructed_total, Decimal("0.01")) != round_to_quantum(total, Decimal("0.01")):
         raise MappingError(
             "net_unit_price_unrepresentable",
             "La base neta no se puede representar con cuatro decimales por unidad sin alterar el total",
@@ -49,27 +48,71 @@ def reconcile_source_net_unit_price(total_excluded, quantity, currency_rounding)
 SUPPORTED_DOCUMENT_TYPES = {str(code) for code in (31, 32, 33, 34, 41, 43, 44, 45, 46, 47)}
 TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
 FOREIGN_CURRENCIES = {
-    "BRL", "CAD", "CHF", "CHY", "XDR", "DKK", "EUR", "GBP", "JPY", "NOK",
-    "SCP", "SEK", "USD", "VEF", "HTG", "MXN", "COP",
+    "BRL",
+    "CAD",
+    "CHF",
+    "CHY",
+    "XDR",
+    "DKK",
+    "EUR",
+    "GBP",
+    "JPY",
+    "NOK",
+    "SCP",
+    "SEK",
+    "USD",
+    "VEF",
+    "HTG",
+    "MXN",
+    "COP",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 EXPIRY_REQUIRED_DOCUMENT_TYPES = {"31", "33", "41", "44", "45", "46", "47"}
 EXPIRY_FORBIDDEN_DOCUMENT_TYPES = {"32", "34", "43"}
 PAYMENT_METHODS = {
-    "1": "1", "cash": "1",
-    "2": "2", "bank_transfer": "2", "transfer": "2", "cheque": "2", "check": "2", "deposit": "2",
-    "3": "3", "card": "3",
-    "4": "4", "credit_sale": "4", "credit": "4",
-    "5": "5", "gift_certificate": "5",
-    "6": "6", "barter": "6",
-    "7": "7", "credit_note": "7",
-    "8": "8", "other": "8",
+    "1": "1",
+    "cash": "1",
+    "2": "2",
+    "bank_transfer": "2",
+    "transfer": "2",
+    "cheque": "2",
+    "check": "2",
+    "deposit": "2",
+    "3": "3",
+    "card": "3",
+    "4": "4",
+    "credit_sale": "4",
+    "credit": "4",
+    "5": "5",
+    "gift_certificate": "5",
+    "6": "6",
+    "barter": "6",
+    "7": "7",
+    "credit_note": "7",
+    "8": "8",
+    "other": "8",
 }
 MEASUREMENT_UNITS = {
-    "unit": "31", "piece": "31", "kilogram": "8", "litre": "9", "liter": "9", "metre": "10",
-    "31": "31", "43": "43", "un": "31", "u": "31", "kg": "8", "l": "9", "m": "10",
+    "unit": "31",
+    "piece": "31",
+    "kilogram": "8",
+    "litre": "9",
+    "liter": "9",
+    "metre": "10",
+    "31": "31",
+    "43": "43",
+    "un": "31",
+    "u": "31",
+    "kg": "8",
+    "l": "9",
+    "m": "10",
 }
-GOVERNMENT_KINDS = {"central_government", "decentralized_or_autonomous", "social_security", "other_noncommercial_government"}
+GOVERNMENT_KINDS = {
+    "central_government",
+    "decentralized_or_autonomous",
+    "social_security",
+    "other_noncommercial_government",
+}
 BUYER_FIELD_LABELS = {
     "contact_name": "contacto del cliente",
     "email": "correo del cliente",
@@ -84,7 +127,11 @@ ITBIS_RATES = {"1": Decimal("0.18"), "2": Decimal("0.16")}
 TAX_INCLUSIVE_DOCUMENT_TYPES = {"31", "32", "33", "34", "45"}
 FISCAL_TOTALS_ERROR_CODES = {"fiscal_totals_mismatch", "payment_allocation_total_mismatch"}
 ADDITIONAL_TAX_RATES = {
-    "001": Decimal("0.10"), "002": Decimal("0.02"), "003": Decimal("0.16"), "004": Decimal("0.10"), "005": Decimal("0.17"),
+    "001": Decimal("0.10"),
+    "002": Decimal("0.02"),
+    "003": Decimal("0.16"),
+    "004": Decimal("0.10"),
+    "005": Decimal("0.17"),
 }
 
 
@@ -92,21 +139,31 @@ def _decimal(value, places: int, field: str, *, absolute: bool = False) -> str:
     try:
         number = Decimal(str(value if value is not None else "0"))
     except (InvalidOperation, ValueError) as exc:
-        raise MappingError("invalid_decimal", f"«{field}» no es un número", f"Corrige «{field}» antes de confirmar.") from exc
+        raise MappingError(
+            "invalid_decimal", f"«{field}» no es un número", f"Corrige «{field}» antes de confirmar."
+        ) from exc
     if absolute:
         number = abs(number)
     if number < 0:
-        raise MappingError("negative_decimal", f"«{field}» no puede ser negativo", f"Corrige «{field}» e inténtalo otra vez.")
+        raise MappingError(
+            "negative_decimal", f"«{field}» no puede ser negativo", f"Corrige «{field}» e inténtalo otra vez."
+        )
     quantum = Decimal(1).scaleb(-places)
     if number.as_tuple().exponent < -places:
-        raise MappingError("decimal_precision", f"«{field}» tiene más de {places} decimales", f"Redondea «{field}» e inténtalo otra vez.")
+        raise MappingError(
+            "decimal_precision",
+            f"«{field}» tiene más de {places} decimales",
+            f"Redondea «{field}» e inténtalo otra vez.",
+        )
     return format(number.quantize(quantum), "f")
 
 
 def _positive_decimal(value, places: int, field: str) -> str:
     result = _decimal(value, places, field)
     if Decimal(result) <= 0:
-        raise MappingError("non_positive_decimal", f"«{field}» debe ser mayor que cero", f"Corrige «{field}» e inténtalo otra vez.")
+        raise MappingError(
+            "non_positive_decimal", f"«{field}» debe ser mayor que cero", f"Corrige «{field}» e inténtalo otra vez."
+        )
     return result
 
 
@@ -115,7 +172,11 @@ def _text(value, field: str, maximum: int, *, optional: bool = False) -> str | N
         return None
     result = str(value or "")
     if not result.strip() or len(result) > maximum:
-        raise MappingError("text_invalid", f"«{field}» no puede estar vacío ni pasar de {maximum} caracteres", f"Corrige «{field}» e inténtalo otra vez.")
+        raise MappingError(
+            "text_invalid",
+            f"«{field}» no puede estar vacío ni pasar de {maximum} caracteres",
+            f"Corrige «{field}» e inténtalo otra vez.",
+        )
     return result
 
 
@@ -126,21 +187,29 @@ def _date(value, field: str) -> str:
     try:
         datetime.strptime(result, "%d-%m-%Y")
     except (TypeError, ValueError) as exc:
-        raise MappingError("invalid_date", f"«{field}» no es una fecha válida", f"Corrige «{field}» e inténtalo otra vez.") from exc
+        raise MappingError(
+            "invalid_date", f"«{field}» no es una fecha válida", f"Corrige «{field}» e inténtalo otra vez."
+        ) from exc
     return result
 
 
 def _document_type(snapshot: dict) -> str:
     document_type = str(snapshot.get("document_type") or "32")
     if document_type not in SUPPORTED_DOCUMENT_TYPES:
-        raise MappingError("document_type_unknown", f"Timbro no emite el tipo E{document_type}", "Elige un tipo de comprobante entre E31 y E47.")
+        raise MappingError(
+            "document_type_unknown",
+            f"Timbro no emite el tipo E{document_type}",
+            "Elige un tipo de comprobante entre E31 y E47.",
+        )
     return document_type
 
 
 def _tax_id(value, field: str) -> str:
     normalized = re.sub(r"[- ]", "", str(value or ""))
     if not re.fullmatch(r"[0-9]{9}(?:[0-9]{2})?", normalized):
-        raise MappingError("tax_id_invalid", f"«{field}» no es un RNC ni una cédula", f"Corrige «{field}» e inténtalo otra vez.")
+        raise MappingError(
+            "tax_id_invalid", f"«{field}» no es un RNC ni una cédula", f"Corrige «{field}» e inténtalo otra vez."
+        )
     return normalized
 
 
@@ -181,9 +250,27 @@ def _buyer(snapshot: dict, *, required: bool = False) -> dict:
             "legal_name": _text(buyer.get("legal_name"), "razón social del cliente", 150),
         }
     if kind not in {None, "domestic"}:
-        raise MappingError("buyer_identity_invalid", "El tipo de identidad del cliente no es válido", "Elige consumidor final, identidad dominicana o identidad extranjera.")
-    result = {"identity_kind": "domestic", "buyer": {"tax_id": _tax_id(buyer.get("tax_id"), "RNC o cédula del cliente"), "legal_name": _text(buyer.get("legal_name"), "razón social del cliente", 150)}}
-    for key, maximum in (("contact_name", 80), ("email", 80), ("address", 100), ("municipality_code", 6), ("province_code", 6), ("purchase_order_number", 20), ("internal_code", 20)):
+        raise MappingError(
+            "buyer_identity_invalid",
+            "El tipo de identidad del cliente no es válido",
+            "Elige consumidor final, identidad dominicana o identidad extranjera.",
+        )
+    result = {
+        "identity_kind": "domestic",
+        "buyer": {
+            "tax_id": _tax_id(buyer.get("tax_id"), "RNC o cédula del cliente"),
+            "legal_name": _text(buyer.get("legal_name"), "razón social del cliente", 150),
+        },
+    }
+    for key, maximum in (
+        ("contact_name", 80),
+        ("email", 80),
+        ("address", 100),
+        ("municipality_code", 6),
+        ("province_code", 6),
+        ("purchase_order_number", 20),
+        ("internal_code", 20),
+    ):
         value = buyer.get(key)
         if value not in (None, False) and str(value).strip():
             result["buyer"][key] = _text(value, BUYER_FIELD_LABELS[key], maximum)
@@ -200,7 +287,11 @@ def _currency(snapshot: dict) -> tuple[str, dict | None]:
     if code == "DOP":
         return "DOP", None
     if code not in FOREIGN_CURRENCIES:
-        raise MappingError("currency_unsupported", f"La DGII no admite la moneda {code}", "Usa pesos dominicanos u otra moneda que admita la DGII.")
+        raise MappingError(
+            "currency_unsupported",
+            f"La DGII no admite la moneda {code}",
+            "Usa pesos dominicanos u otra moneda que admita la DGII.",
+        )
     rate = _positive_decimal(snapshot.get("exchange_rate"), 4, "tasa de cambio")
     return "DOP", {"currency_code": code, "exchange_rate": rate}
 
@@ -208,8 +299,51 @@ def _currency(snapshot: dict) -> tuple[str, dict | None]:
 def _measurement_unit(value) -> str:
     unit = MEASUREMENT_UNITS.get(str(value or "").lower())
     if unit is None:
-        raise MappingError("measurement_unit_invalid", "La unidad de medida de la línea no tiene código de la DGII", "Elige en la unidad de medida su código de la DGII (del 1 al 62).")
+        raise MappingError(
+            "measurement_unit_invalid",
+            "La unidad de medida de la línea no tiene código de la DGII",
+            "Elige en la unidad de medida su código de la DGII (del 1 al 62).",
+        )
     return unit
+
+
+def _item_codes(value) -> list[dict[str, str]]:
+    error = MappingError(
+        "item_codes_invalid",
+        "The e-CF item-code list is invalid.",
+        "Use up to five codes per line, with type codes up to 14 characters and values up to 35.",
+    )
+    if not isinstance(value, list) or len(value) > 5:
+        raise error
+    normalized = []
+    for item_code in value:
+        if not isinstance(item_code, dict) or set(item_code) != {"type_code", "code"}:
+            raise error
+        type_code = item_code["type_code"]
+        code = item_code["code"]
+        if (
+            not isinstance(type_code, str)
+            or not type_code.strip()
+            or len(type_code) > 14
+            or not _xml_10_text(type_code)
+            or not isinstance(code, str)
+            or not code.strip()
+            or len(code) > 35
+            or not _xml_10_text(code)
+        ):
+            raise error
+        normalized.append({"type_code": type_code, "code": code})
+    return normalized
+
+
+def _xml_10_text(value: str) -> bool:
+    return all(
+        ord(character) in (0x09, 0x0A, 0x0D)
+        or 0x20 <= ord(character) <= 0xD7FF
+        or 0xE000 <= ord(character) <= 0xFFFD
+        or 0x10000 <= ord(character) <= 0x10FFFF
+        for character in value
+    )
 
 
 def _line(line: dict, *, document_type: str, adjustment: bool = False) -> dict:
@@ -217,35 +351,64 @@ def _line(line: dict, *, document_type: str, adjustment: bool = False) -> dict:
     description = _text(line.get("description"), "descripción de la línea", 80)
     treatment = str(line.get("tax_treatment") or "")
     if treatment not in TAX_TREATMENTS:
-        raise MappingError("tax_treatment_missing", f"Un impuesto de la línea {identifier} no tiene tratamiento para la DGII", "Ábrelo en Facturación › Configuración › Impuestos, elige su tratamiento e inténtalo otra vez.")
+        raise MappingError(
+            "tax_treatment_missing",
+            f"Un impuesto de la línea {identifier} no tiene tratamiento para la DGII",
+            "Ábrelo en Facturación › Configuración › Impuestos, elige su tratamiento e inténtalo otra vez.",
+        )
     item_kind = str(line.get("item_kind") or "good")
     if item_kind not in {"good", "service"}:
-        raise MappingError("item_kind_invalid", f"La línea {identifier} no dice si es un bien o un servicio", "Revisa el tipo del producto e inténtalo otra vez.")
+        raise MappingError(
+            "item_kind_invalid",
+            f"La línea {identifier} no dice si es un bien o un servicio",
+            "Revisa el tipo del producto e inténtalo otra vez.",
+        )
     result = {
         "source_line_id": identifier,
         "name": description,
         "quantity": _positive_decimal(line.get("quantity"), 2, f"cantidad de la línea {identifier}"),
         "measurement_unit": _measurement_unit(line.get("measurement_unit") or "unit"),
         "unit_price": _decimal(line.get("unit_price"), 4, f"precio de la línea {identifier}", absolute=adjustment),
-        "billing_indicator": {"itbis_18": "1", "itbis_16": "2", "zero_rated": "3", "exempt": "4", "non_billable": "0"}[treatment],
+        "billing_indicator": {"itbis_18": "1", "itbis_16": "2", "zero_rated": "3", "exempt": "4", "non_billable": "0"}[
+            treatment
+        ],
         "goods_or_service_indicator": "2" if item_kind == "service" else "1",
     }
+    item_codes = _item_codes(line.get("item_codes", []))
+    if item_codes:
+        result["item_codes"] = item_codes
     if result["goods_or_service_indicator"] not in {"1", "2"}:
-        raise MappingError("item_kind_invalid", f"La línea {identifier} no dice si es un bien o un servicio", "Revisa el tipo del producto e inténtalo otra vez.")
+        raise MappingError(
+            "item_kind_invalid",
+            f"La línea {identifier} no dice si es un bien o un servicio",
+            "Revisa el tipo del producto e inténtalo otra vez.",
+        )
     if document_type == "41" and result["billing_indicator"] == "0":
-        raise MappingError("purchase_line_non_billable", "El Comprobante de Compras (E41) no admite líneas no facturables", "Usa una línea facturable o exenta e inténtalo otra vez.")
+        raise MappingError(
+            "purchase_line_non_billable",
+            "El Comprobante de Compras (E41) no admite líneas no facturables",
+            "Usa una línea facturable o exenta e inténtalo otra vez.",
+        )
     additional = line.get("additional_tax_codes")
     if line.get("additional_tax"):
         additional = list(additional or []) + [line["additional_tax"]]
     if additional:
         if document_type in {"43", "46", "47"}:
-            raise MappingError("additional_tax_unsupported", f"El tipo E{document_type} no admite impuestos adicionales", "Quita el impuesto adicional de la línea e inténtalo otra vez.")
+            raise MappingError(
+                "additional_tax_unsupported",
+                f"El tipo E{document_type} no admite impuestos adicionales",
+                "Quita el impuesto adicional de la línea e inténtalo otra vez.",
+            )
         normalized = []
         for code in additional:
             if isinstance(code, dict):
                 code = code.get("kind") or code.get("code")
             if str(code) not in {"legal_tip", "001", "002", "003", "004", "005"}:
-                raise MappingError("additional_tax_invalid", "La DGII no admite ese impuesto adicional", "Usa la propina legal o quita el impuesto e inténtalo otra vez.")
+                raise MappingError(
+                    "additional_tax_invalid",
+                    "La DGII no admite ese impuesto adicional",
+                    "Usa la propina legal o quita el impuesto e inténtalo otra vez.",
+                )
             normalized.append("001" if str(code) == "legal_tip" else str(code))
         result["additional_tax_codes"] = normalized
     return result
@@ -263,10 +426,18 @@ def _allocations(snapshot: dict) -> list[dict]:
     for allocation in allocations:
         method = PAYMENT_METHODS.get(str(allocation.get("method") or "").lower())
         if method is None:
-            raise MappingError("payment_method_invalid", "Una forma de pago no tiene código de la DGII (del 1 al 8)", "Elige la forma de pago para la DGII del método de pago e inténtalo otra vez.")
+            raise MappingError(
+                "payment_method_invalid",
+                "Una forma de pago no tiene código de la DGII (del 1 al 8)",
+                "Elige la forma de pago para la DGII del método de pago e inténtalo otra vez.",
+            )
         amount = _decimal(allocation.get("amount"), 2, "monto del pago")
         if Decimal(amount) <= 0:
-            raise MappingError("payment_allocation_invalid", "Cada pago debe ser mayor que cero", "Corrige el pago e inténtalo otra vez.")
+            raise MappingError(
+                "payment_allocation_invalid",
+                "Cada pago debe ser mayor que cero",
+                "Corrige el pago e inténtalo otra vez.",
+            )
         grouped[method] = grouped.get(method, Decimal("0")) + Decimal(amount)
     if len(grouped) > 7:
         raise MappingError(
@@ -274,7 +445,10 @@ def _allocations(snapshot: dict) -> list[dict]:
             "La DGII admite hasta siete formas de pago por factura",
             "Junta los pagos en menos formas de pago e inténtalo otra vez.",
         )
-    return [{"method": method, "amount": format(amount.quantize(Decimal("0.01")), "f")} for method, amount in sorted(grouped.items())]
+    return [
+        {"method": method, "amount": format(amount.quantize(Decimal("0.01")), "f")}
+        for method, amount in sorted(grouped.items())
+    ]
 
 
 def _payment_type(snapshot: dict, *, optional: bool = False) -> str | None:
@@ -283,15 +457,29 @@ def _payment_type(snapshot: dict, *, optional: bool = False) -> str | None:
         value = None if optional else "1"
     value = str(value)
     if value not in {"1", "2", "3"}:
-        raise MappingError("payment_type_invalid", "El tipo de pago debe ser contado (1), crédito (2) o gratuito (3)", "Corrige el plazo de pago e inténtalo otra vez.")
+        raise MappingError(
+            "payment_type_invalid",
+            "El tipo de pago debe ser contado (1), crédito (2) o gratuito (3)",
+            "Corrige el plazo de pago e inténtalo otra vez.",
+        )
     if value == "2" and not snapshot.get("payment_due"):
-        raise MappingError("payment_due_missing", "Una venta a crédito necesita fecha de vencimiento", "Escribe la fecha de vencimiento e inténtalo otra vez.")
+        raise MappingError(
+            "payment_due_missing",
+            "Una venta a crédito necesita fecha de vencimiento",
+            "Escribe la fecha de vencimiento e inténtalo otra vez.",
+        )
     if value != "2" and snapshot.get("payment_due"):
-        raise MappingError("payment_due_unexpected", "Solo una venta a crédito lleva fecha de vencimiento", "Usa un plazo de pago a crédito o quita la fecha.")
+        raise MappingError(
+            "payment_due_unexpected",
+            "Solo una venta a crédito lleva fecha de vencimiento",
+            "Usa un plazo de pago a crédito o quita la fecha.",
+        )
     return value
 
 
-def _shared(snapshot: dict, *, adjustment: bool = False, allow_discounts: bool = True, allow_payment_due: bool = True) -> dict:
+def _shared(
+    snapshot: dict, *, adjustment: bool = False, allow_discounts: bool = True, allow_payment_due: bool = True
+) -> dict:
     result = {}
     if allow_payment_due and snapshot.get("payment_due"):
         result["payment_due_on"] = _date(snapshot["payment_due"], "fecha de vencimiento del pago")
@@ -321,13 +509,21 @@ def _sales_snapshot(snapshot: dict, document_type: str, *, project_buyer: bool =
         if document_type == "32" and buyer.get("identity_kind") not in {"anonymous", "foreign"}:
             buyer = {"identity_kind": "domestic", **buyer}
         result["buyer"] = buyer
-    result.update({
-        "income_type": str(snapshot.get("income_type") or "01"),
-        "payment_type": _payment_type(snapshot),
-        "lines": [_line(line, document_type=document_type, adjustment=adjustment) for line in snapshot.get("lines", [])],
-    })
+    result.update(
+        {
+            "income_type": str(snapshot.get("income_type") or "01"),
+            "payment_type": _payment_type(snapshot),
+            "lines": [
+                _line(line, document_type=document_type, adjustment=adjustment) for line in snapshot.get("lines", [])
+            ],
+        }
+    )
     if not result["lines"]:
-        raise MappingError("empty_invoice", f"El comprobante E{document_type} necesita al menos una línea", "Añade una línea e inténtalo otra vez.")
+        raise MappingError(
+            "empty_invoice",
+            f"El comprobante E{document_type} necesita al menos una línea",
+            "Añade una línea e inténtalo otra vez.",
+        )
     allocations = _allocations(snapshot)
     if allocations and document_type != "34":
         result["payment_allocations"] = allocations
@@ -373,7 +569,11 @@ def _purchase_snapshot(snapshot: dict) -> dict:
             value = line.get(key)
             if value is not None:
                 amount = _decimal(value, 2, "ITBIS retenido" if target == "itbis_amount" else "ISR retenido")
-                if target == "income_tax_amount" and Decimal(amount) > 0 and projected["goods_or_service_indicator"] != "2":
+                if (
+                    target == "income_tax_amount"
+                    and Decimal(amount) > 0
+                    and projected["goods_or_service_indicator"] != "2"
+                ):
                     raise MappingError(
                         "income_tax_withholding_not_applicable",
                         "La retención de ISR del Comprobante de Compras (E41) solo aplica a servicios",
@@ -384,7 +584,11 @@ def _purchase_snapshot(snapshot: dict) -> dict:
         projected["withholding"] = withholding_result
         result["lines"].append(projected)
     if not result["lines"]:
-        raise MappingError("empty_invoice", "El Comprobante de Compras (E41) necesita al menos una línea", "Añade una línea e inténtalo otra vez.")
+        raise MappingError(
+            "empty_invoice",
+            "El Comprobante de Compras (E41) necesita al menos una línea",
+            "Añade una línea e inténtalo otra vez.",
+        )
     return result
 
 
@@ -396,9 +600,17 @@ def _minor_expense_snapshot(snapshot: dict) -> dict:
     result["lines"] = [_line(line, document_type="43") for line in snapshot.get("lines", [])]
     for line in result["lines"]:
         if line["billing_indicator"] != "4":
-            raise MappingError("minor_expense_tax_invalid", "Las líneas del Comprobante para Gastos Menores (E43) deben ser exentas", "Usa un impuesto exento en cada línea.")
+            raise MappingError(
+                "minor_expense_tax_invalid",
+                "Las líneas del Comprobante para Gastos Menores (E43) deben ser exentas",
+                "Usa un impuesto exento en cada línea.",
+            )
     if not result["lines"]:
-        raise MappingError("empty_invoice", "El Comprobante para Gastos Menores (E43) necesita al menos una línea", "Añade una línea e inténtalo otra vez.")
+        raise MappingError(
+            "empty_invoice",
+            "El Comprobante para Gastos Menores (E43) necesita al menos una línea",
+            "Añade una línea e inténtalo otra vez.",
+        )
     return result
 
 
@@ -408,14 +620,31 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         buyer = snapshot.get("buyer") or {}
         kind = buyer.get("identity_kind") or "domestic"
         if kind == "domestic":
-            result["buyer"] = {"identity_kind": "domestic", "tax_id": _tax_id(buyer.get("tax_id"), "RNC o cédula del cliente"), "legal_name": _text(buyer.get("legal_name"), "razón social del cliente", 150)}
+            result["buyer"] = {
+                "identity_kind": "domestic",
+                "tax_id": _tax_id(buyer.get("tax_id"), "RNC o cédula del cliente"),
+                "legal_name": _text(buyer.get("legal_name"), "razón social del cliente", 150),
+            }
         elif kind == "foreign_diplomat":
-            result["buyer"] = {"identity_kind": "foreign_diplomat", "foreign_identifier": _text(buyer.get("foreign_identifier"), "identificación del diplomático", 20), "legal_name": _text(buyer.get("legal_name"), "nombre del diplomático", 150)}
+            result["buyer"] = {
+                "identity_kind": "foreign_diplomat",
+                "foreign_identifier": _text(buyer.get("foreign_identifier"), "identificación del diplomático", 20),
+                "legal_name": _text(buyer.get("legal_name"), "nombre del diplomático", 150),
+            }
         else:
-            raise MappingError("special_regime_buyer_invalid", "El Comprobante para Regímenes Especiales (E44) necesita un contribuyente dominicano o un diplomático extranjero", "Elige la identidad del comprador E44 en el contacto e inténtalo otra vez.")
+            raise MappingError(
+                "special_regime_buyer_invalid",
+                "El Comprobante para Regímenes Especiales (E44) necesita un contribuyente dominicano "
+                "o un diplomático extranjero",
+                "Elige la identidad del comprador E44 en el contacto e inténtalo otra vez.",
+            )
         for line in result["lines"]:
             if line["billing_indicator"] != "4":
-                raise MappingError("special_regime_tax_invalid", "Las líneas del Comprobante para Regímenes Especiales (E44) deben ser exentas", "Usa un impuesto exento en cada línea.")
+                raise MappingError(
+                    "special_regime_tax_invalid",
+                    "Las líneas del Comprobante para Regímenes Especiales (E44) deben ser exentas",
+                    "Usa un impuesto exento en cada línea.",
+                )
         eligibility = snapshot.get("special_regime_basis")
         if (
             not isinstance(eligibility, dict)
@@ -436,7 +665,11 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         entity_kind = snapshot.get("government_entity_kind")
         authority = snapshot.get("government_authority_reference")
         if entity_kind not in GOVERNMENT_KINDS or not isinstance(authority, str) or not authority.strip():
-            raise MappingError("government_eligibility_invalid", "Falta la clasificación gubernamental de la Factura Gubernamental (E45)", "Elige la entidad gubernamental y escribe su referencia en la factura e inténtalo otra vez.")
+            raise MappingError(
+                "government_eligibility_invalid",
+                "Falta la clasificación gubernamental de la Factura Gubernamental (E45)",
+                "Elige la entidad gubernamental y escribe su referencia en la factura e inténtalo otra vez.",
+            )
         result["government_eligibility"] = {"entity_kind": entity_kind, "authority_reference": authority.strip()}
     else:
         buyer = snapshot.get("buyer") or {}
@@ -461,7 +694,11 @@ def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict
         result["export_eligibility"]["authority_reference"] = eligibility["authority_reference"].strip()
         for line in result["lines"]:
             if line["billing_indicator"] != "3":
-                raise MappingError("export_tax_invalid", "Las líneas de la Factura de Exportación (E46) deben llevar ITBIS tasa cero", "Usa un impuesto de tasa cero en cada línea.")
+                raise MappingError(
+                    "export_tax_invalid",
+                    "Las líneas de la Factura de Exportación (E46) deben llevar ITBIS tasa cero",
+                    "Usa un impuesto de tasa cero en cada línea.",
+                )
     return result
 
 
@@ -475,7 +712,9 @@ def _foreign_payment_snapshot(snapshot: dict) -> dict:
         result["payment_allocations"] = allocations
     payee = snapshot.get("foreign_payee") or {}
     result["foreign_payee"] = {
-        "foreign_identifier": _text(payee.get("foreign_identifier"), "identificación del beneficiario del exterior", 20),
+        "foreign_identifier": _text(
+            payee.get("foreign_identifier"), "identificación del beneficiario del exterior", 20
+        ),
         "legal_name": _text(payee.get("legal_name"), "nombre del beneficiario del exterior", 150),
     }
     withholding_basis = snapshot.get("withholding_basis")
@@ -496,7 +735,11 @@ def _foreign_payment_snapshot(snapshot: dict) -> dict:
     for line in snapshot.get("lines", []):
         projected = _line(line, document_type="47")
         if projected["billing_indicator"] != "4":
-            raise MappingError("foreign_payment_tax_invalid", "Las líneas del Comprobante para Pagos al Exterior (E47) deben ser exentas", "Usa un impuesto exento en cada línea.")
+            raise MappingError(
+                "foreign_payment_tax_invalid",
+                "Las líneas del Comprobante para Pagos al Exterior (E47) deben ser exentas",
+                "Usa un impuesto exento en cada línea.",
+            )
         if projected["goods_or_service_indicator"] != "2":
             raise MappingError(
                 "foreign_payment_requires_service",
@@ -507,7 +750,11 @@ def _foreign_payment_snapshot(snapshot: dict) -> dict:
         projected["income_tax_withheld"] = income_tax
         result["lines"].append(projected)
     if not result["lines"]:
-        raise MappingError("empty_invoice", "El Comprobante para Pagos al Exterior (E47) necesita al menos una línea", "Añade una línea e inténtalo otra vez.")
+        raise MappingError(
+            "empty_invoice",
+            "El Comprobante para Pagos al Exterior (E47) necesita al menos una línea",
+            "Añade una línea e inténtalo otra vez.",
+        )
     return result
 
 
@@ -588,7 +835,9 @@ def _tax_inclusive_body(snapshot: dict, body: dict, document_type: str) -> dict 
             line = {
                 **line,
                 "unit_price": _decimal(
-                    source["gross_unit_price"], 4, f"precio de la línea {line['source_line_id']}",
+                    source["gross_unit_price"],
+                    4,
+                    f"precio de la línea {line['source_line_id']}",
                     absolute=document_type in {"33", "34"},
                 ),
             }
@@ -618,7 +867,8 @@ def _reconciled_body(snapshot: dict, body: dict, document_type: str, *, reconcil
         "fiscal_totals_mismatch",
         f"Con estos precios el comprobante tendría impuestos de {tax} y un total de {total}, "
         f"pero la factura tiene impuestos de {expected[0]} y un total de {expected[1]}",
-        "Cambia el precio o la cantidad de una línea con ITBIS incluido para que el ITBIS cuadre al centavo, e inténtalo otra vez.",
+        "Cambia el precio o la cantidad de una línea con ITBIS incluido para que el ITBIS cuadre al centavo, "
+        "e inténtalo otra vez.",
     )
 
 
@@ -634,15 +884,31 @@ def _action(snapshot: dict, document_type: str) -> dict:
         return {"kind": "issue"}
     affected = snapshot.get("affected_operation_id")
     if not affected or not UUID_RE.fullmatch(str(affected)):
-        raise MappingError("affected_operation_missing", "La nota necesita la factura original aceptada por Timbro", "Relaciona la nota con la factura original e inténtalo otra vez.")
+        raise MappingError(
+            "affected_operation_missing",
+            "La nota necesita la factura original aceptada por Timbro",
+            "Relaciona la nota con la factura original e inténtalo otra vez.",
+        )
     original_id = snapshot.get("original_source_id")
     original_version = snapshot.get("original_source_version")
     if not original_id or original_version is None:
-        raise MappingError("original_source_missing", "La nota no tiene la referencia de la factura original", "Crea la nota desde la factura original e inténtalo otra vez.")
-    correction = str(snapshot.get("adjustment_correction") or ("cancel" if document_type == "34" else "correct_amounts"))
-    allowed = {"33": {"correct_text", "correct_amounts"}, "34": {"cancel", "correct_text", "correct_amounts"}}[document_type]
+        raise MappingError(
+            "original_source_missing",
+            "La nota no tiene la referencia de la factura original",
+            "Crea la nota desde la factura original e inténtalo otra vez.",
+        )
+    correction = str(
+        snapshot.get("adjustment_correction") or ("cancel" if document_type == "34" else "correct_amounts")
+    )
+    allowed = {"33": {"correct_text", "correct_amounts"}, "34": {"cancel", "correct_text", "correct_amounts"}}[
+        document_type
+    ]
     if correction not in allowed:
-        raise MappingError("adjustment_correction_invalid", "Ese tipo de corrección no se admite en este comprobante", "Elige otro tipo de corrección e inténtalo otra vez.")
+        raise MappingError(
+            "adjustment_correction_invalid",
+            "Ese tipo de corrección no se admite en este comprobante",
+            "Elige otro tipo de corrección e inténtalo otra vez.",
+        )
     return {
         "kind": "debit_note" if document_type == "33" else "credit_note",
         "correction": correction,
@@ -659,7 +925,11 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reco
     review instead of refusing it, for sales the customer has already paid.
     """
     if numbering_mode not in {"central", "external"}:
-        raise MappingError("invalid_numbering_mode", "La numeración elegida no es válida", "Elige si Timbro asigna los números o usas tu propia numeración.")
+        raise MappingError(
+            "invalid_numbering_mode",
+            "La numeración elegida no es válida",
+            "Elige si Timbro asigna los números o usas tu propia numeración.",
+        )
     document_type = _document_type(snapshot)
     source_id = _text(snapshot.get("source_id"), "referencia de la factura", 128)
     source_version = _text(snapshot.get("source_version"), "versión de la factura", 128)
@@ -667,12 +937,24 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reco
     if numbering_mode == "external":
         number = str(snapshot.get("external_fiscal_number") or "")
         if not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
-            raise MappingError("external_number_invalid", "El e-NCF no tiene el formato correcto", f"Escribe E{document_type} seguido de diez dígitos.")
+            raise MappingError(
+                "external_number_invalid",
+                "El e-NCF no tiene el formato correcto",
+                f"Escribe E{document_type} seguido de diez dígitos.",
+            )
         expiry = snapshot.get("sequence_expires_on")
         if document_type in EXPIRY_REQUIRED_DOCUMENT_TYPES and not expiry:
-            raise MappingError("sequence_expiry_missing", f"Falta la fecha de vencimiento de tu rango para el tipo E{document_type}", "Escríbela en la factura e inténtalo otra vez.")
+            raise MappingError(
+                "sequence_expiry_missing",
+                f"Falta la fecha de vencimiento de tu rango para el tipo E{document_type}",
+                "Escríbela en la factura e inténtalo otra vez.",
+            )
         if document_type in EXPIRY_FORBIDDEN_DOCUMENT_TYPES and expiry:
-            raise MappingError("sequence_expiry_forbidden", f"El tipo E{document_type} no lleva fecha de vencimiento del rango", "Quita la fecha e inténtalo otra vez.")
+            raise MappingError(
+                "sequence_expiry_forbidden",
+                f"El tipo E{document_type} no lleva fecha de vencimiento del rango",
+                "Quita la fecha e inténtalo otra vez.",
+            )
         numbering = {"kind": "external_assignment", "fiscal_number": number}
         if expiry:
             numbering["sequence_expires_on"] = _date(expiry, "fecha de vencimiento del rango")
@@ -690,7 +972,8 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reco
     return {
         "id": source_id,
         "version": source_version,
-        "printed_representation_profile": snapshot.get("printed_representation_profile") or ("receipt_80mm" if document_type in {"31", "32", "41", "43"} else "a4"),
+        "printed_representation_profile": snapshot.get("printed_representation_profile")
+        or ("receipt_80mm" if document_type in {"31", "32", "41", "43"} else "a4"),
         "numbering_instruction": numbering,
         "action": _action(snapshot, document_type),
         "document": {"kind": f"type{document_type}", "snapshot": snapshot_body},

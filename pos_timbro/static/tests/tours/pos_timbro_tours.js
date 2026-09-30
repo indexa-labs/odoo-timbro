@@ -78,7 +78,7 @@ registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
             FeedbackScreen.isShown(),
             FeedbackScreen.checkTicketData({
                 cssRules: [
-                    { css: ".timbro-fiscal-status", text: "Factura electrónica pendiente" },
+                    { css: ".timbro-fiscal-status", text: "Electronic invoice pending" },
                     { css: ".timbro-checkout-bill", text: "Escanea", negation: true },
                 ],
             }),
@@ -163,7 +163,7 @@ registry.category("web_tour.tours").add("pos_timbro_special_regime_cash_sale", {
             PaymentScreen.clickValidate(),
             FeedbackScreen.isShown(),
             FeedbackScreen.checkTicketData({
-                cssRules: [{ css: ".timbro-fiscal-status", text: "Factura electrónica pendiente" }],
+                cssRules: [{ css: ".timbro-fiscal-status", text: "Electronic invoice pending" }],
             }),
         ].flat(),
 });

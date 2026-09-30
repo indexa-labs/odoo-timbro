@@ -10,11 +10,10 @@ import json
 import logging
 import uuid
 from datetime import timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
-from odoo import api, fields, models, _
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
-
 
 _logger = logging.getLogger(__name__)
 REFUND_LEASE_MINUTES = 5
@@ -29,7 +28,8 @@ def _digest(value):
 def _minor_units(amount, currency):
     quantum = Decimal("1")
     value = (Decimal(str(amount)) * (Decimal(10) ** currency.decimal_places)).quantize(
-        quantum, rounding=ROUND_HALF_UP,
+        quantum,
+        rounding=ROUND_HALF_UP,
     )
     return int(value)
 
@@ -47,15 +47,27 @@ class CheckoutRefund(models.Model):
         index=True,
     )
     order_id = fields.Many2one(
-        "pos.order", required=True, ondelete="restrict", index=True, copy=False,
+        "pos.order",
+        required=True,
+        ondelete="restrict",
+        index=True,
+        copy=False,
         check_company=True,
     )
     company_id = fields.Many2one(related="order_id.company_id", store=True, readonly=True, index=True)
     original_move_id = fields.Many2one(
-        "account.move", related="order_id.account_move", store=True, readonly=True, index=True,
+        "account.move",
+        related="order_id.account_move",
+        store=True,
+        readonly=True,
+        index=True,
     )
     attempt_id = fields.Many2one(
-        "pos_timbro.checkout_attempt", required=True, ondelete="restrict", index=True, copy=False,
+        "pos_timbro.checkout_attempt",
+        required=True,
+        ondelete="restrict",
+        index=True,
+        copy=False,
         check_company=True,
     )
     payment_id = fields.Char(string="Pago Checkout", required=True, readonly=True, copy=False, index=True)
@@ -76,20 +88,36 @@ class CheckoutRefund(models.Model):
         copy=False,
     )
     refund_order_id = fields.Many2one(
-        "pos.order", string="Orden POS nativa de devolución", readonly=True, copy=False, index=True,
-        ondelete="restrict", check_company=True,
+        "pos.order",
+        string="Orden POS nativa de devolución",
+        readonly=True,
+        copy=False,
+        index=True,
+        ondelete="restrict",
+        check_company=True,
     )
     refund_move_id = fields.Many2one(
-        "account.move", string="Movimiento de devolución de Odoo", readonly=True, copy=False, index=True,
-        ondelete="restrict", check_company=True,
+        "account.move",
+        string="Movimiento de devolución de Odoo",
+        readonly=True,
+        copy=False,
+        index=True,
+        ondelete="restrict",
+        check_company=True,
     )
     currency_id = fields.Many2one(related="attempt_id.currency_id", store=True, readonly=True)
     amount = fields.Monetary(currency_field="currency_id", required=True, readonly=True, copy=False)
     kind = fields.Selection(
-        [("partial", "Parcial"), ("full", "Total")], required=True, readonly=True, copy=False,
+        [("partial", "Parcial"), ("full", "Total")],
+        required=True,
+        readonly=True,
+        copy=False,
     )
     fiscal_required = fields.Boolean(
-        string="Requiere nota fiscal E34", default=True, readonly=True, copy=False,
+        string="Requiere nota fiscal E34",
+        default=True,
+        readonly=True,
+        copy=False,
         help="Una devolución que contiene solo dinero no fiscal nunca se envía como nota E34.",
     )
     reference = fields.Char(required=True, readonly=True, copy=False)
@@ -108,7 +136,12 @@ class CheckoutRefund(models.Model):
             ("declined", "Rechazado"),
             ("unknown", "Resultado desconocido"),
             ("operator_required", "Requiere operador"),
-        ], default="not_attempted", required=True, readonly=True, copy=False, index=True,
+        ],
+        default="not_attempted",
+        required=True,
+        readonly=True,
+        copy=False,
+        index=True,
     )
     provider_status = fields.Selection(
         [
@@ -118,7 +151,9 @@ class CheckoutRefund(models.Model):
             ("declined", "Rechazado"),
             ("unknown", "Resultado desconocido"),
             ("operator_required", "Requiere operador"),
-        ], readonly=True, copy=False,
+        ],
+        readonly=True,
+        copy=False,
     )
     provider_reference = fields.Char(readonly=True, copy=False)
     provider_message = fields.Text(readonly=True, copy=False)
@@ -131,7 +166,12 @@ class CheckoutRefund(models.Model):
             ("accepted", "Nota aceptada"),
             ("rejected", "Nota rechazada"),
             ("operator_required", "Requiere operador"),
-        ], default="not_requested", required=True, readonly=True, copy=False, index=True,
+        ],
+        default="not_requested",
+        required=True,
+        readonly=True,
+        copy=False,
+        index=True,
     )
     timbro_fiscal_document_id = fields.Char(readonly=True, copy=False, index=True)
     fiscal_e_ncf = fields.Char(readonly=True, copy=False)
@@ -153,7 +193,12 @@ class CheckoutRefund(models.Model):
             ("completed", "Devolución y nota conciliadas"),
             ("failed", "Requiere recuperación"),
             ("blocked", "Bloqueada"),
-        ], default="draft", required=True, readonly=True, copy=False, index=True,
+        ],
+        default="draft",
+        required=True,
+        readonly=True,
+        copy=False,
+        index=True,
     )
     retry_count = fields.Integer(default=0, readonly=True, copy=False)
     lease_until = fields.Datetime(readonly=True, copy=False, index=True)
@@ -182,9 +227,7 @@ class CheckoutRefund(models.Model):
 
     def _lock_row(self):
         self.ensure_one()
-        self.env.cr.execute(
-            "SELECT id FROM pos_timbro_checkout_refund WHERE id = %s FOR UPDATE", [self.id]
-        )
+        self.env.cr.execute("SELECT id FROM pos_timbro_checkout_refund WHERE id = %s FOR UPDATE", [self.id])
         self.invalidate_recordset()
         return self
 
@@ -210,10 +253,14 @@ class CheckoutRefund(models.Model):
         return {
             "draft": _("Solicite la devolución y conserve esta misma clave si la red falla."),
             "payment_pending": _("Consulte el Refund nuevamente; no cree otra devolución."),
-            "payment_succeeded": _("Espere la aceptación del E34 nativo; la coordinación Gateway se adjunta automáticamente."),
+            "payment_succeeded": _(
+                "Espere la aceptación del E34 nativo; la coordinación Gateway se adjunta automáticamente."
+            ),
             "payment_unknown": _("Consulte el Refund antes de reintentar con la misma clave."),
             "operator_required": _("Revise la capacidad del proveedor y resuelva el Refund en el Gateway."),
-            "fiscal_pending": _("Espere la aceptación del E34 nativo; la coordinación Gateway se reintentará automáticamente."),
+            "fiscal_pending": _(
+                "Espere la aceptación del E34 nativo; la coordinación Gateway se reintentará automáticamente."
+            ),
             "failed": _("Consulte el Refund y reintente esta coordinación durable."),
             "blocked": _("Reconecte Checkout y cree una devolución nueva en esta instalación si corresponde."),
         }.get(state, "")
@@ -246,10 +293,7 @@ class CheckoutRefund(models.Model):
             "refundMoveId": self.refund_move_id.id or False,
             "canRetry": self.state in ("draft", "failed", "payment_unknown", "payment_declined"),
             "canAttachFiscal": bool(
-                self.state != "blocked"
-                and self.refund_id
-                and self.fiscal_required
-                and self.fiscal_status != "accepted"
+                self.state != "blocked" and self.refund_id and self.fiscal_required and self.fiscal_status != "accepted"
             ),
             "message": self.last_error_message or self._state_message(),
             "action": self.action or self._state_action(),
@@ -260,9 +304,13 @@ class CheckoutRefund(models.Model):
         refund_order.ensure_one()
         original = refund_order.refunded_order_id
         if not refund_order.is_refund or not original:
-            raise ValidationError(_("La devolución Checkout debe ser una orden POS nativa vinculada a su venta original."))
+            raise ValidationError(
+                _("La devolución Checkout debe ser una orden POS nativa vinculada a su venta original.")
+            )
         if refund_order.state not in ("paid", "done") or not refund_order.account_move:
-            raise ValidationError(_("La orden de devolución debe estar pagada y tener su nota de crédito POS generada."))
+            raise ValidationError(
+                _("La orden de devolución debe estar pagada y tener su nota de crédito POS generada.")
+            )
         if refund_order.amount_total >= 0 or refund_order.currency_id.is_zero(refund_order.amount_total):
             raise ValidationError(_("La orden de devolución debe tener un total negativo exacto."))
         if refund_order.account_move.move_type != "out_refund":
@@ -278,18 +326,25 @@ class CheckoutRefund(models.Model):
         if not linked_lines:
             raise ValidationError(_("La orden de devolución no tiene líneas nativas enlazadas a la venta original."))
         tip_lines = linked_lines.filtered(
-            lambda line: getattr(line, "timbro_checkout_tip", False)
-            or getattr(line.refunded_orderline_id, "timbro_checkout_tip", False)
+            lambda line: (
+                getattr(line, "timbro_checkout_tip", False)
+                or getattr(line.refunded_orderline_id, "timbro_checkout_tip", False)
+            )
         )
         fiscal_lines = linked_lines - tip_lines
         for line in linked_lines:
             original_line = line.refunded_orderline_id
-            if line.qty >= 0 or original_line.product_uom_id.compare(
-                original_line.refunded_qty, abs(original_line.qty),
-            ) > 0:
-                raise ValidationError(_(
-                    "La devolución supera la cantidad disponible de una línea de la venta original."
-                ))
+            if (
+                line.qty >= 0
+                or original_line.product_uom_id.compare(
+                    original_line.refunded_qty,
+                    abs(original_line.qty),
+                )
+                > 0
+            ):
+                raise ValidationError(
+                    _("La devolución supera la cantidad disponible de una línea de la venta original.")
+                )
         return original, fiscal_lines, tip_lines
 
     def _validate_checkout_tender(self, attempt, refund_order):
@@ -304,10 +359,12 @@ class CheckoutRefund(models.Model):
             or not payments
             or any(payment.payment_method_id != method for payment in payments)
         ):
-            raise ValidationError(_(
-                "La devolución Checkout debe pagarse únicamente con el método dedicado de Checkout; "
-                "efectivo y otros terminales se devuelven por su propio canal."
-            ))
+            raise ValidationError(
+                _(
+                    "La devolución Checkout debe pagarse únicamente con el método dedicado de Checkout; "
+                    "efectivo y otros terminales se devuelven por su propio canal."
+                )
+            )
 
     @api.model
     def _create_for_attempt(self, attempt, refund_order, *, reference=None):
@@ -329,9 +386,9 @@ class CheckoutRefund(models.Model):
             or refund_order.config_id != attempt.config_id
             or refund_order.currency_id != attempt.currency_id
         ):
-            raise ValidationError(_(
-                "La devolución POS, su configuración y su moneda deben pertenecer a la misma empresa del Payment."
-            ))
+            raise ValidationError(
+                _("La devolución POS, su configuración y su moneda deben pertenecer a la misma empresa del Payment.")
+            )
         attempt._lock_row()
         self.env.cr.execute(
             "SELECT id FROM pos_order WHERE id IN %s ORDER BY id FOR UPDATE",
@@ -342,10 +399,13 @@ class CheckoutRefund(models.Model):
         refund_order.lines.invalidate_recordset()
         original.lines.invalidate_recordset()
         original, fiscal_lines, _tip_lines = self._validate_native_refund_order(refund_order)
-        existing = self.search([
-            ("company_id", "=", attempt.company_id.id),
-            ("refund_order_id", "=", refund_order.id),
-        ], limit=1)
+        existing = self.search(
+            [
+                ("company_id", "=", attempt.company_id.id),
+                ("refund_order_id", "=", refund_order.id),
+            ],
+            limit=1,
+        )
         if existing:
             return existing
         if attempt.state != "succeeded" or not attempt.payment_id:
@@ -355,16 +415,22 @@ class CheckoutRefund(models.Model):
         self._validate_checkout_tender(attempt, refund_order)
         currency = attempt.currency_id
         amount = abs(Decimal(str(refund_order.amount_total))).quantize(
-            Decimal(1).scaleb(-currency.decimal_places), rounding=ROUND_HALF_UP,
+            Decimal(1).scaleb(-currency.decimal_places),
+            rounding=ROUND_HALF_UP,
         )
         captured = sum((Decimal(str(row.amount)) for row in attempt.allocation_ids), Decimal("0"))
         reserved = sum(
-            (Decimal(str(row.amount)) for row in self.search([
-                ("payment_id", "=", attempt.payment_id),
-                # A locally failed create can still have reached the Gateway. Keep its
-                # amount reserved until the same durable row is reconciled or declined.
-                ("state", "!=", "payment_declined"),
-            ])),
+            (
+                Decimal(str(row.amount))
+                for row in self.search(
+                    [
+                        ("payment_id", "=", attempt.payment_id),
+                        # A locally failed create can still have reached the Gateway. Keep its
+                        # amount reserved until the same durable row is reconciled or declined.
+                        ("state", "!=", "payment_declined"),
+                    ]
+                )
+            ),
             Decimal("0"),
         )
         remaining = captured - reserved
@@ -392,31 +458,33 @@ class CheckoutRefund(models.Model):
             "amount": {"currency": currency.name, "minorUnits": _minor_units(amount, currency)},
             "allocationIds": requested.mapped("allocation_id"),
         }
-        refund = self.create({
-            "order_id": attempt.order_id.id,
-            "refund_order_id": refund_order.id,
-            "refund_move_id": refund_order.account_move.id,
-            "attempt_id": attempt.id,
-            "payment_id": attempt.payment_id,
-            "allocation_ids": [(6, 0, requested.ids)],
-            "allocation_amounts": [],
-            "amount": amount,
-            "kind": "full" if amount == captured and not reserved else "partial",
-            "fiscal_required": bool(fiscal_lines),
-            "reference": reference[:128],
-            "source_id": source_id,
-            "source_version": source_version,
-            "idempotency_key": key,
-            "request_json": request,
-            "state": "draft",
-            "payment_refund_status": "not_attempted",
-            "fiscal_status": "not_requested",
-            "action": (
-                _("Solicite la devolución y conserve esta misma clave si la red falla.")
-                if fiscal_lines else
-                _("El reembolso incluye únicamente dinero no fiscal; no se emitirá una nota E34.")
-            ),
-        })
+        refund = self.create(
+            {
+                "order_id": attempt.order_id.id,
+                "refund_order_id": refund_order.id,
+                "refund_move_id": refund_order.account_move.id,
+                "attempt_id": attempt.id,
+                "payment_id": attempt.payment_id,
+                "allocation_ids": [(6, 0, requested.ids)],
+                "allocation_amounts": [],
+                "amount": amount,
+                "kind": "full" if amount == captured and not reserved else "partial",
+                "fiscal_required": bool(fiscal_lines),
+                "reference": reference[:128],
+                "source_id": source_id,
+                "source_version": source_version,
+                "idempotency_key": key,
+                "request_json": request,
+                "state": "draft",
+                "payment_refund_status": "not_attempted",
+                "fiscal_status": "not_requested",
+                "action": (
+                    _("Solicite la devolución y conserve esta misma clave si la red falla.")
+                    if fiscal_lines
+                    else _("El reembolso incluye únicamente dinero no fiscal; no se emitirá una nota E34.")
+                ),
+            }
+        )
         return refund
 
     def _client(self):
@@ -476,10 +544,7 @@ class CheckoutRefund(models.Model):
 
         requested_ids = self.request_json.get("allocationIds") or []
         requested_set = set(requested_ids)
-        known = {
-            row.allocation_id: row
-            for row in self.attempt_id.allocation_ids
-        }
+        known = {row.allocation_id: row for row in self.attempt_id.allocation_ids}
         normalized_amounts = []
         amount_ids = []
         attributed_minor_units = 0
@@ -502,13 +567,15 @@ class CheckoutRefund(models.Model):
                 raise ValidationError(_("Checkout devolvió una atribución ajena o inválida para el Refund."))
             amount_ids.append(allocation_id)
             attributed_minor_units += minor_units
-            normalized_amounts.append({
-                "id": allocation_id,
-                "amount": {
-                    "currency": self.currency_id.name,
-                    "minorUnits": minor_units,
-                },
-            })
+            normalized_amounts.append(
+                {
+                    "id": allocation_id,
+                    "amount": {
+                        "currency": self.currency_id.name,
+                        "minorUnits": minor_units,
+                    },
+                }
+            )
         if allocation_ids != amount_ids or len(amount_ids) != len(set(amount_ids)):
             raise ValidationError(_("Las identidades y los importes por asignación del Refund no coinciden."))
         if attributed_minor_units != expected_minor_units:
@@ -527,16 +594,30 @@ class CheckoutRefund(models.Model):
         payment_status = resource.get("status") or provider.get("status") or "unknown"
         fiscal_status = fiscal.get("status") or self.fiscal_status
         if payment_status not in {
-            "pending", "processing", "succeeded", "declined", "unknown", "operator_required",
+            "pending",
+            "processing",
+            "succeeded",
+            "declined",
+            "unknown",
+            "operator_required",
         }:
             raise ValidationError(_("Checkout devolvió un estado de Refund desconocido."))
         provider_status = provider.get("status") or payment_status
         if provider_status not in {
-            "not_attempted", "pending", "succeeded", "declined", "unknown", "operator_required",
+            "not_attempted",
+            "pending",
+            "succeeded",
+            "declined",
+            "unknown",
+            "operator_required",
         }:
             raise ValidationError(_("Checkout devolvió un estado de proveedor desconocido."))
         if fiscal_status not in {
-            "not_requested", "pending", "accepted", "rejected", "operator_required",
+            "not_requested",
+            "pending",
+            "accepted",
+            "rejected",
+            "operator_required",
         }:
             raise ValidationError(_("Checkout devolvió un estado de coordinación fiscal desconocido."))
         returned_fiscal_identity = (
@@ -545,33 +626,37 @@ class CheckoutRefund(models.Model):
             fiscal.get("acceptedAt"),
         )
         if fiscal_status == "accepted" and not all(returned_fiscal_identity):
-            raise ValidationError(_(
-                "El Gateway marcó la coordinación fiscal como aceptada sin la identidad, "
-                "el e-NCF y la fecha de aceptación de Timbro."
-            ))
+            raise ValidationError(
+                _(
+                    "El Gateway marcó la coordinación fiscal como aceptada sin la identidad, "
+                    "el e-NCF y la fecha de aceptación de Timbro."
+                )
+            )
         if self.fiscal_status == "accepted" and fiscal_status != "accepted":
-            raise ValidationError(_(
-                "El Gateway intentó reemplazar una coordinación fiscal ya aceptada con un estado distinto."
-            ))
+            raise ValidationError(
+                _("El Gateway intentó reemplazar una coordinación fiscal ya aceptada con un estado distinto.")
+            )
         for stored, returned, label in (
             (self.timbro_fiscal_document_id, returned_fiscal_identity[0], _("identidad fiscal")),
             (self.fiscal_e_ncf, returned_fiscal_identity[1], _("e-NCF")),
             (self.fiscal_accepted_at, returned_fiscal_identity[2], _("fecha de aceptación")),
         ):
             if stored and returned and stored != returned:
-                raise ValidationError(_(
-                    "El Gateway devolvió una %(field)s distinta para una coordinación fiscal inmutable.",
-                    field=label,
-                ))
+                raise ValidationError(
+                    _(
+                        "El Gateway devolvió una %(field)s distinta para una coordinación fiscal inmutable.",
+                        field=label,
+                    )
+                )
         returned_provider_attempt_id = provider.get("attemptId")
         if (
             self.provider_attempt_id
             and returned_provider_attempt_id
             and self.provider_attempt_id != returned_provider_attempt_id
         ):
-            raise ValidationError(_(
-                "Checkout devolvió una identidad de intento de proveedor distinta para el mismo Refund."
-            ))
+            raise ValidationError(
+                _("Checkout devolvió una identidad de intento de proveedor distinta para el mismo Refund.")
+            )
         values = {
             "refund_projection": resource,
             "refund_id": resource.get("id") or self.refund_id,
@@ -604,14 +689,14 @@ class CheckoutRefund(models.Model):
             next_state = "operator_required"
         else:
             next_state = "payment_unknown"
-        values.update({
-            "state": next_state,
-            "action": (
-                provider.get("message")
-                if next_state == "operator_required"
-                else self._state_action_for(next_state)
-            ),
-        })
+        values.update(
+            {
+                "state": next_state,
+                "action": (
+                    provider.get("message") if next_state == "operator_required" else self._state_action_for(next_state)
+                ),
+            }
+        )
         self.write(values)
         return resource
 
@@ -625,47 +710,55 @@ class CheckoutRefund(models.Model):
         move = refund_order.account_move
         if move.move_type != "out_refund":
             raise ValidationError(_("La devolución POS debe generar un account move out_refund."))
-        self.env.cr.execute(
-            "SELECT id FROM account_move WHERE id = %s FOR UPDATE", [move.id]
-        )
+        self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [move.id])
         move.invalidate_recordset()
         if fiscal_lines and move.state != "posted":
-            move.with_context(l10n_do_timbro_internal_projection=True).write({
-                "timbro_adjustment_correction": refund_order._timbro_refund_correction_kind(),
-                "timbro_adjustment_reason": self.reference,
-            })
+            move.with_context(l10n_do_timbro_internal_projection=True).write(
+                {
+                    "timbro_adjustment_correction": refund_order._timbro_refund_correction_kind(),
+                    "timbro_adjustment_reason": self.reference,
+                }
+            )
             move.action_post()
         elif not fiscal_lines:
-            self.write({
-                "fiscal_required": False,
-                "fiscal_status": "not_requested",
-                "state": "completed" if self.payment_refund_status == "succeeded" else self.state,
-                "completed_at": fields.Datetime.now() if self.payment_refund_status == "succeeded" else False,
-                "action": False if self.payment_refund_status == "succeeded" else _(
-                    "El reembolso incluye únicamente dinero no fiscal; no se emite una nota E34."
+            self.write(
+                {
+                    "fiscal_required": False,
+                    "fiscal_status": "not_requested",
+                    "state": "completed" if self.payment_refund_status == "succeeded" else self.state,
+                    "completed_at": fields.Datetime.now() if self.payment_refund_status == "succeeded" else False,
+                    "action": False
+                    if self.payment_refund_status == "succeeded"
+                    else _("El reembolso incluye únicamente dinero no fiscal; no se emite una nota E34."),
+                }
+            )
+        self.write(
+            {
+                "refund_move_id": move.id,
+                "fiscal_status": self.fiscal_status
+                if self.fiscal_status == "accepted"
+                else ("pending" if self.fiscal_required else "not_requested"),
+                "state": (
+                    "completed"
+                    if self.payment_refund_status == "succeeded"
+                    and (not self.fiscal_required or self.fiscal_status == "accepted")
+                    else "fiscal_pending"
+                    if self.fiscal_required and self.payment_refund_status == "succeeded"
+                    else self.state
                 ),
-            })
-        self.write({
-            "refund_move_id": move.id,
-            "fiscal_status": self.fiscal_status if self.fiscal_status == "accepted" else (
-                "pending" if self.fiscal_required else "not_requested"
-            ),
-            "state": (
-                "completed" if self.payment_refund_status == "succeeded" and (
-                    not self.fiscal_required or self.fiscal_status == "accepted"
-                )
-                else "fiscal_pending" if self.fiscal_required and self.payment_refund_status == "succeeded"
-                else self.state
-            ),
-            "completed_at": fields.Datetime.now() if self.payment_refund_status == "succeeded" and (
-                not self.fiscal_required or self.fiscal_status == "accepted"
-            ) else False,
-            "action": (
-                False if self.fiscal_status == "accepted" else
-                _("La nota E34 nativa está pendiente de aceptación fiscal.") if self.fiscal_required else
-                _("El dinero no fiscal fue devuelto sin emitir una nota E34.")
-            ),
-        })
+                "completed_at": fields.Datetime.now()
+                if self.payment_refund_status == "succeeded"
+                and (not self.fiscal_required or self.fiscal_status == "accepted")
+                else False,
+                "action": (
+                    False
+                    if self.fiscal_status == "accepted"
+                    else _("La nota E34 nativa está pendiente de aceptación fiscal.")
+                    if self.fiscal_required
+                    else _("El dinero no fiscal fue devuelto sin emitir una nota E34.")
+                ),
+            }
+        )
         return move
 
     def _fiscal_coordination_payload(self):
@@ -674,10 +767,12 @@ class CheckoutRefund(models.Model):
         if not move or move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
             return None
         if not all((move.timbro_operation_id, move.timbro_fiscal_number, move.timbro_accepted_at)):
-            raise ValidationError(_(
-                "La nota E34 aceptada no tiene todavía la identidad, el e-NCF y la fecha "
-                "de aceptación autoritativos de Timbro."
-            ))
+            raise ValidationError(
+                _(
+                    "La nota E34 aceptada no tiene todavía la identidad, el e-NCF y la fecha "
+                    "de aceptación autoritativos de Timbro."
+                )
+            )
         return {
             "timbroFiscalDocumentId": move.timbro_operation_id,
             "eNcf": move.timbro_fiscal_number,
@@ -693,7 +788,9 @@ class CheckoutRefund(models.Model):
         if not payload:
             return self
         resource = self._client().attach_refund_fiscal_coordination(
-            self.refund_id, payload, f"{self.idempotency_key}-fiscal",
+            self.refund_id,
+            payload,
+            f"{self.idempotency_key}-fiscal",
         )
         self._refresh_from_refund(resource)
         return self
@@ -706,11 +803,13 @@ class CheckoutRefund(models.Model):
         now = fields.Datetime.now()
         if self.lease_until and self.lease_until > now and self.last_attempt_at and self.last_attempt_at != now:
             return self._safe_projection()
-        self.write({
-            "lease_until": now + timedelta(minutes=REFUND_LEASE_MINUTES),
-            "last_attempt_at": now,
-            "state": "requesting",
-        })
+        self.write(
+            {
+                "lease_until": now + timedelta(minutes=REFUND_LEASE_MINUTES),
+                "last_attempt_at": now,
+                "state": "requesting",
+            }
+        )
         try:
             client = self._client()
             resource = None
@@ -733,17 +832,19 @@ class CheckoutRefund(models.Model):
                 self.id,
                 getattr(error, "code", type(error).__name__),
             )
-            self.write({
-                "state": "failed",
-                "retry_count": self.retry_count + 1,
-                "last_error_code": getattr(error, "code", "refund_error"),
-                "last_error_message": str(error),
-                "action": getattr(
-                    error,
-                    "action",
-                    _("Consulte el Refund en el Gateway y reintente con la misma clave."),
-                ),
-            })
+            self.write(
+                {
+                    "state": "failed",
+                    "retry_count": self.retry_count + 1,
+                    "last_error_code": getattr(error, "code", "refund_error"),
+                    "last_error_message": str(error),
+                    "action": getattr(
+                        error,
+                        "action",
+                        _("Consulte el Refund en el Gateway y reintente con la misma clave."),
+                    ),
+                }
+            )
         finally:
             self.write({"lease_until": False})
         return self._safe_projection()
@@ -757,22 +858,34 @@ class CheckoutRefund(models.Model):
         try:
             self._auto_attach_fiscal_coordination()
         except Exception as error:
-            self.write({
-                "state": "failed",
-                "retry_count": self.retry_count + 1,
-                "last_error_code": getattr(error, "code", "fiscal_coordination_error"),
-                "last_error_message": str(error),
-                "action": getattr(error, "action", _("Espere la aceptación E34 y reintente con la misma clave.")),
-            })
+            self.write(
+                {
+                    "state": "failed",
+                    "retry_count": self.retry_count + 1,
+                    "last_error_code": getattr(error, "code", "fiscal_coordination_error"),
+                    "last_error_message": str(error),
+                    "action": getattr(error, "action", _("Espere la aceptación E34 y reintente con la misma clave.")),
+                }
+            )
         return self._safe_projection()
 
     @api.private
     @api.model
     def cron_recover(self, limit=50):
-        rows = self.sudo().search([
-            ("state", "in", ("draft", "requesting", "payment_pending", "payment_unknown", "failed", "fiscal_pending")),
-            "|", ("lease_until", "=", False), ("lease_until", "<", fields.Datetime.now()),
-        ], limit=limit, order="last_attempt_at asc, id asc")
+        rows = self.sudo().search(
+            [
+                (
+                    "state",
+                    "in",
+                    ("draft", "requesting", "payment_pending", "payment_unknown", "failed", "fiscal_pending"),
+                ),
+                "|",
+                ("lease_until", "=", False),
+                ("lease_until", "<", fields.Datetime.now()),
+            ],
+            limit=limit,
+            order="last_attempt_at asc, id asc",
+        )
         for row in rows:
             try:
                 row.action_process()

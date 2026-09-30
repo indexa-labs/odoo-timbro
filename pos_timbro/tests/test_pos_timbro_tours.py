@@ -17,87 +17,112 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         cls.timbro_config = cls._create_timbro_config("Caja Timbro", "TCSH")
         cls.card_method = cls.bank_payment_method.copy(default={"name": "Tarjeta"})
         cls.timbro_config.write({"payment_method_ids": [(4, cls.card_method.id)]})
-        checkout_method = cls.bank_payment_method.copy(default={
-            "name": "Cobro con QR",
-            "timbro_checkout_dedicated": True,
-        })
+        checkout_method = cls.bank_payment_method.copy(
+            default={
+                "name": "Cobro con QR",
+                "timbro_checkout_dedicated": True,
+            }
+        )
         cls.checkout_config = cls._create_timbro_config("Caja QR", "TQRC")
-        cls.checkout_config.write({
-            "payment_method_ids": [(4, checkout_method.id)],
-            "checkout_enabled": True,
-            "checkout_api_origin": "https://api.timbro.example",
-            "checkout_merchant_account_id": "merchant_account_test",
-            "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
-            "checkout_environment": "test",
-            "checkout_payment_method_id": checkout_method.id,
-            "checkout_allow_tips": False,
-        })
+        cls.checkout_config.write(
+            {
+                "payment_method_ids": [(4, checkout_method.id)],
+                "checkout_enabled": True,
+                "checkout_api_origin": "https://api.timbro.example",
+                "checkout_merchant_account_id": "merchant_account_test",
+                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
+                "checkout_environment": "test",
+                "checkout_payment_method_id": checkout_method.id,
+                "checkout_allow_tips": False,
+            }
+        )
         company = cls.main_pos_config.company_id
-        exempt = cls.env["account.tax"].create({
-            "name": "POS Timbro exento",
-            "amount": 0,
-            "amount_type": "percent",
-            "type_tax_use": "sale",
-            "company_id": company.id,
-            "tax_group_id": cls.timbro_tax.tax_group_id.id,
-            "timbro_tax_treatment": "exempt",
-        })
-        cls.env["product.product"].create({
-            "name": "Timbro POS exento",
-            "available_in_pos": True,
-            "list_price": 100,
-            "company_id": company.id,
-            "taxes_id": [(6, 0, exempt.ids)],
-        })
-        zero_rated = cls.env["account.tax"].create({
-            "name": "POS Timbro tasa cero",
-            "amount": 0,
-            "amount_type": "percent",
-            "type_tax_use": "sale",
-            "company_id": company.id,
-            "tax_group_id": cls.timbro_tax.tax_group_id.id,
-            "timbro_tax_treatment": "zero_rated",
-        })
-        cls.env["product.product"].create({
-            "name": "Timbro POS tasa cero",
-            "available_in_pos": True,
-            "list_price": 100,
-            "company_id": company.id,
-            "taxes_id": [(6, 0, zero_rated.ids)],
-        })
-        cls.export_customer = cls.env["res.partner"].create({
-            "name": "Importadora del Norte",
-            "is_company": True,
-            "vat": "US-99-1234567",
-            "country_id": cls.env.ref("base.us").id,
-        })
-        cls.special_regime_customer = cls.env["res.partner"].create({
-            "name": "Cliente Régimen Especial",
-            "vat": "131246796",
-            "country_id": company.country_id.id,
-            "timbro_e44_buyer_kind": "domestic",
-        })
+        exempt = cls.env["account.tax"].create(
+            {
+                "name": "POS Timbro exento",
+                "amount": 0,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "company_id": company.id,
+                "tax_group_id": cls.timbro_tax.tax_group_id.id,
+                "timbro_tax_treatment": "exempt",
+            }
+        )
+        cls.env["product.product"].create(
+            {
+                "name": "Timbro POS exento",
+                "available_in_pos": True,
+                "list_price": 100,
+                "company_id": company.id,
+                "taxes_id": [(6, 0, exempt.ids)],
+            }
+        )
+        zero_rated = cls.env["account.tax"].create(
+            {
+                "name": "POS Timbro tasa cero",
+                "amount": 0,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "company_id": company.id,
+                "tax_group_id": cls.timbro_tax.tax_group_id.id,
+                "timbro_tax_treatment": "zero_rated",
+            }
+        )
+        cls.env["product.product"].create(
+            {
+                "name": "Timbro POS tasa cero",
+                "available_in_pos": True,
+                "list_price": 100,
+                "company_id": company.id,
+                "taxes_id": [(6, 0, zero_rated.ids)],
+            }
+        )
+        cls.export_customer = cls.env["res.partner"].create(
+            {
+                "name": "Importadora del Norte",
+                "is_company": True,
+                "vat": "US-99-1234567",
+                "country_id": cls.env.ref("base.us").id,
+            }
+        )
+        cls.special_regime_customer = cls.env["res.partner"].create(
+            {
+                "name": "Cliente Régimen Especial",
+                "vat": "131246796",
+                "country_id": company.country_id.id,
+                "timbro_e44_buyer_kind": "domestic",
+            }
+        )
 
     def _single_order(self, config):
         order = self.env["pos.order"].search([("config_id", "=", config.id)])
         self.assertEqual(len(order), 1)
         self.assertIn(order.state, ("paid", "done"))
-        self.assertEqual(order.account_move.state, "posted")
+        if order.timbro_source_id:
+            self.assertFalse(order.is_singly_invoiced)
+            source_domain = [("pos_order_id", "=", order.id)]
+        else:
+            self.assertEqual(order.account_move.state, "posted")
+            source_domain = [("move_id", "=", order.account_move.id)]
         self.assertEqual(
-            self.env["l10n_do_timbro.outbox"].sudo().search_count([("move_id", "=", order.account_move.id)]),
+            self.env["l10n_do_timbro.outbox"].sudo().search_count(source_domain),
             1,
         )
         return order
 
-    def test_cash_sale_posts_e32_and_queues_one_fiscal_document(self):
+    def test_cash_sale_retains_e32_pos_source_and_queues_one_fiscal_document(self):
         self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
         order = self._single_order(self.timbro_config)
         self.assertEqual(order.timbro_document_code, "32")
         self.assertEqual(order.partner_id, self.anonymous)
-        self.assertEqual(order.account_move.l10n_latam_document_type_id.code, "32")
+        self.assertFalse(order.account_move)
         self.assertTrue(order.payment_ids.filtered("is_change"))
+        source = order._timbro_pos_source_outbox()
+        request = json.loads(source.payload_json)
+        self.assertEqual(request["document"]["kind"], "type32")
+        snapshot = request["document"]["snapshot"]
         self.assertEqual(
-            order.account_move._timbro_snapshot()["payment_allocations"],
+            snapshot["payment_allocations"],
             [{"method": "1", "amount": "118.00"}],
         )
 
@@ -148,33 +173,48 @@ class PosTimbroTourTests(TimbroPosTourCommon):
 
     def test_sale_whose_itbis_timbro_cannot_reconcile_is_blocked_before_payment(self):
         company = self.timbro_config.company_id
-        included = self.timbro_tax.copy({
-            "name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included",
-        })
-        self.env["product.product"].create({
-            "name": "Timbro POS ITBIS incluido",
-            "available_in_pos": True,
-            "list_price": 100,
-            "company_id": company.id,
-            "taxes_id": [(6, 0, included.ids)],
-        })
+        included = self.timbro_tax.copy(
+            {
+                "name": "POS Timbro ITBIS 18 incluido",
+                "price_include_override": "tax_included",
+            }
+        )
+        self.env["product.product"].create(
+            {
+                "name": "Timbro POS ITBIS incluido",
+                "available_in_pos": True,
+                "list_price": 100,
+                "company_id": company.id,
+                "taxes_id": [(6, 0, included.ids)],
+            }
+        )
         self.start_pos_tour("pos_timbro_unreconcilable_itbis_is_blocked_before_payment", pos_config=self.timbro_config)
-        self.assertFalse(self.env["pos.order"].search([
-            ("config_id", "=", self.timbro_config.id), ("state", "in", ("paid", "done")),
-        ]))
+        self.assertFalse(
+            self.env["pos.order"].search(
+                [
+                    ("config_id", "=", self.timbro_config.id),
+                    ("state", "in", ("paid", "done")),
+                ]
+            )
+        )
 
     def test_sale_whose_itbis_timbro_cannot_reconcile_gets_no_qr(self):
         company = self.checkout_config.company_id
-        included = self.timbro_tax.copy({
-            "name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included",
-        })
-        self.env["product.product"].create({
-            "name": "Timbro POS ITBIS incluido",
-            "available_in_pos": True,
-            "list_price": 100,
-            "company_id": company.id,
-            "taxes_id": [(6, 0, included.ids)],
-        })
+        included = self.timbro_tax.copy(
+            {
+                "name": "POS Timbro ITBIS 18 incluido",
+                "price_include_override": "tax_included",
+            }
+        )
+        self.env["product.product"].create(
+            {
+                "name": "Timbro POS ITBIS incluido",
+                "available_in_pos": True,
+                "list_price": 100,
+                "company_id": company.id,
+                "taxes_id": [(6, 0, included.ids)],
+            }
+        )
         reserved = []
         order_class = type(self.env["pos.order"])
         with patch.object(order_class, "action_timbro_checkout_reserve", lambda order: reserved.append(order.id)):
@@ -184,26 +224,37 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def test_price_included_carts_that_timbro_reconciles_are_paid_and_sent_tax_inclusive(self):
         company = self.timbro_config.company_id
         company.tax_calculation_rounding_method = "round_globally"
-        included = self.timbro_tax.copy({
-            "name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included",
-        })
-        self.env["product.product"].create([
+        included = self.timbro_tax.copy(
             {
-                "name": f"Timbro POS incluido {price} {suffix}",
-                "available_in_pos": True,
-                "list_price": price,
-                "company_id": company.id,
-                "taxes_id": [(6, 0, included.ids)],
+                "name": "POS Timbro ITBIS 18 incluido",
+                "price_include_override": "tax_included",
             }
-            for price, suffixes in ((25, "AB"), (10, "ABC"))
-            for suffix in suffixes
-        ])
+        )
+        self.env["product.product"].create(
+            [
+                {
+                    "name": f"Timbro POS incluido {price} {suffix}",
+                    "available_in_pos": True,
+                    "list_price": price,
+                    "company_id": company.id,
+                    "taxes_id": [(6, 0, included.ids)],
+                }
+                for price, suffixes in ((25, "AB"), (10, "ABC"))
+                for suffix in suffixes
+            ]
+        )
         self.start_pos_tour("pos_timbro_price_included_carts_are_paid", pos_config=self.timbro_config)
         orders = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)], order="id")
         self.assertEqual(orders.mapped("amount_total"), [50, 30])
+        self.assertEqual(orders.mapped("amount_tax"), [7.63, 4.58])
         for order, prices in zip(orders, (["25.0000"] * 2, ["10.0000"] * 3)):
-            outbox = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", order.account_move.id)])
+            outbox = order._timbro_pos_source_outbox()
+            self.assertTrue(outbox)
+            self.assertFalse(order.account_move)
             self.assertEqual(outbox.state, "pending")
+            source = order._timbro_pos_snapshot()
+            self.assertEqual(source["amount_tax"], order.amount_tax)
+            self.assertEqual(source["amount_total"], order.amount_total)
             wire = json.loads(outbox.payload_json)["document"]["snapshot"]
             self.assertEqual(wire["tax_inclusive_amounts"], "1")
             self.assertEqual([line["unit_price"] for line in wire["lines"]], prices)
@@ -256,7 +307,8 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         order_class = type(self.env["pos.order"])
         with (
             patch.object(
-                order_class, "action_timbro_checkout_reserve",
+                order_class,
+                "action_timbro_checkout_reserve",
                 lambda self: {**collecting, "state": "reserved"},
             ),
             patch.object(order_class, "action_timbro_checkout_process", process_checkout),
@@ -273,13 +325,15 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         def reserve_checkout(order):
             attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
             if attempt.state == "reserved":
-                attempt.with_context(timbro_checkout_internal=True).write({
-                    "state": "collecting",
-                    "payment_status": "requires_customer_action",
-                    "payment_id": "payment_pos_reload_tour",
-                    "checkout_url": "https://checkout.timbro.example/pay/pos-reload-tour",
-                    "locked": True,
-                })
+                attempt.with_context(timbro_checkout_internal=True).write(
+                    {
+                        "state": "collecting",
+                        "payment_status": "requires_customer_action",
+                        "payment_id": "payment_pos_reload_tour",
+                        "checkout_url": "https://checkout.timbro.example/pay/pos-reload-tour",
+                        "locked": True,
+                    }
+                )
             attempt_ids.append(attempt.id)
             return attempt._safe_projection()
 
@@ -294,9 +348,11 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         ):
             self.start_pos_tour("pos_timbro_checkout_qr_reload", pos_config=self.checkout_config)
 
-        attempts = self.env["pos_timbro.checkout_attempt"].search([
-            ("order_id.config_id", "=", self.checkout_config.id),
-        ])
+        attempts = self.env["pos_timbro.checkout_attempt"].search(
+            [
+                ("order_id.config_id", "=", self.checkout_config.id),
+            ]
+        )
         self.assertEqual(len(attempts), 1)
         self.assertEqual(attempt_ids, [attempts.id, attempts.id])
         self.assertEqual(process_attempt_ids, [attempts.id, attempts.id])
@@ -310,58 +366,87 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         session.set_opening_control(0, None)
         product = self.env["product.product"].search([("name", "=", "Timbro POS good")])
         taxes = self.timbro_tax.compute_all(100, session.currency_id, 1)
-        result = self.env["pos.order"].sync_from_ui([{
-            "amount_paid": taxes["total_included"],
-            "amount_return": 0,
-            "amount_tax": taxes["total_included"] - taxes["total_excluded"],
-            "amount_total": taxes["total_included"],
-            "date_order": fields.Datetime.to_string(fields.Datetime.now()),
-            "fiscal_position_id": config.default_fiscal_position_id.id,
-            "pricelist_id": config.pricelist_id.id,
-            "name": "Order timbro-refund-tour",
-            "lines": [(0, 0, {
-                "price_unit": 100,
-                "product_id": product.id,
-                "price_subtotal": taxes["total_excluded"],
-                "price_subtotal_incl": taxes["total_included"],
-                "qty": 1,
-                "tax_ids": [(6, 0, self.timbro_tax.ids)],
-            })],
-            "partner_id": False,
-            "session_id": session.id,
-            "payment_ids": [(0, 0, {
-                "amount": taxes["total_included"],
-                "name": fields.Datetime.to_string(fields.Datetime.now()),
-                "payment_method_id": config.payment_method_ids.filtered(lambda method: method.type == "cash").id,
-            })],
-            "uuid": "timbro-refund-tour-0001",
-            "user_id": self.pos_user.id,
-            "to_invoice": True,
-            "timbro_document_code": "32",
-        }])
+        result = self.env["pos.order"].sync_from_ui(
+            [
+                {
+                    "amount_paid": taxes["total_included"],
+                    "amount_return": 0,
+                    "amount_tax": taxes["total_included"] - taxes["total_excluded"],
+                    "amount_total": taxes["total_included"],
+                    "date_order": fields.Datetime.to_string(fields.Datetime.now()),
+                    "fiscal_position_id": config.default_fiscal_position_id.id,
+                    "pricelist_id": config.pricelist_id.id,
+                    "name": "Order timbro-refund-tour",
+                    "lines": [
+                        (
+                            0,
+                            0,
+                            {
+                                "price_unit": 100,
+                                "product_id": product.id,
+                                "price_subtotal": taxes["total_excluded"],
+                                "price_subtotal_incl": taxes["total_included"],
+                                "qty": 1,
+                                "tax_ids": [(6, 0, self.timbro_tax.ids)],
+                            },
+                        )
+                    ],
+                    "partner_id": False,
+                    "session_id": session.id,
+                    "payment_ids": [
+                        (
+                            0,
+                            0,
+                            {
+                                "amount": taxes["total_included"],
+                                "name": fields.Datetime.to_string(fields.Datetime.now()),
+                                "payment_method_id": config.payment_method_ids.filtered(
+                                    lambda method: method.type == "cash"
+                                ).id,
+                            },
+                        )
+                    ],
+                    "uuid": "timbro-refund-tour-0001",
+                    "user_id": self.pos_user.id,
+                    "to_invoice": True,
+                    "timbro_document_code": "32",
+                }
+            ]
+        )
         return self.env["pos.order"].browse(result["pos.order"][0]["id"])
 
     def test_refund_waits_until_the_sale_invoice_is_issued(self):
         sale = self._paid_sale_in_an_open_session()
         self.assertEqual(sale.timbro_fiscal_state, "fiscal_pending")
         self.start_pos_tour("pos_timbro_refund_waits_for_the_invoice", pos_config=self.timbro_config)
-        self.assertFalse(self.env["pos.order"].search([
-            ("config_id", "=", self.timbro_config.id), ("is_refund", "=", True), ("state", "!=", "draft"),
-        ]))
+        self.assertFalse(
+            self.env["pos.order"].search(
+                [
+                    ("config_id", "=", self.timbro_config.id),
+                    ("is_refund", "=", True),
+                    ("state", "!=", "draft"),
+                ]
+            )
+        )
 
     def test_refund_of_an_issued_sale_syncs_without_a_document_type(self):
         sale = self._paid_sale_in_an_open_session()
-        sale.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write({
-            "timbro_operation_id": "123e4567-e89b-12d3-a456-426614174111",
-            "timbro_operation_status": "accepted",
-            "timbro_fiscal_number": "E320000000111",
-            "timbro_accepted_at": "2026-09-25T07:00:00Z",
-        })
+        sale.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {
+                "timbro_operation_id": "123e4567-e89b-12d3-a456-426614174111",
+                "timbro_operation_status": "accepted",
+                "timbro_fiscal_number": "E320000000111",
+                "timbro_accepted_at": "2026-09-25T07:00:00Z",
+            }
+        )
         self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
         self.start_pos_tour("pos_timbro_refund_of_an_issued_sale", pos_config=self.timbro_config)
-        refund = self.env["pos.order"].search([
-            ("config_id", "=", self.timbro_config.id), ("is_refund", "=", True),
-        ])
+        refund = self.env["pos.order"].search(
+            [
+                ("config_id", "=", self.timbro_config.id),
+                ("is_refund", "=", True),
+            ]
+        )
         self.assertEqual(len(refund), 1)
         self.assertIn(refund.state, ("paid", "done"))
         self.assertFalse(refund.timbro_document_code)
@@ -378,21 +463,25 @@ class PosTimbroPhoneTourTests(TimbroPosTourCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        checkout_method = cls.bank_payment_method.copy(default={
-            "name": "Cobro con QR",
-            "timbro_checkout_dedicated": True,
-        })
+        checkout_method = cls.bank_payment_method.copy(
+            default={
+                "name": "Cobro con QR",
+                "timbro_checkout_dedicated": True,
+            }
+        )
         cls.checkout_config = cls._create_timbro_config("Caja QR", "TQRP")
-        cls.checkout_config.write({
-            "payment_method_ids": [(4, checkout_method.id)],
-            "checkout_enabled": True,
-            "checkout_api_origin": "https://api.timbro.example",
-            "checkout_merchant_account_id": "merchant_account_test",
-            "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
-            "checkout_environment": "test",
-            "checkout_payment_method_id": checkout_method.id,
-            "checkout_allow_tips": False,
-        })
+        cls.checkout_config.write(
+            {
+                "payment_method_ids": [(4, checkout_method.id)],
+                "checkout_enabled": True,
+                "checkout_api_origin": "https://api.timbro.example",
+                "checkout_merchant_account_id": "merchant_account_test",
+                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
+                "checkout_environment": "test",
+                "checkout_payment_method_id": checkout_method.id,
+                "checkout_allow_tips": False,
+            }
+        )
 
     def test_spanish_readiness_error_blocks_payment_on_a_phone(self):
         self.env["res.lang"]._activate_lang("es_ES")
@@ -420,7 +509,8 @@ class PosTimbroPhoneTourTests(TimbroPosTourCommon):
         order_class = type(self.env["pos.order"])
         with (
             patch.object(
-                order_class, "action_timbro_checkout_reserve",
+                order_class,
+                "action_timbro_checkout_reserve",
                 lambda self: {**collecting, "state": "reserved"},
             ),
             patch.object(order_class, "action_timbro_checkout_process", lambda self: collecting),

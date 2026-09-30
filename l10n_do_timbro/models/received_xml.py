@@ -15,7 +15,6 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree
 
-
 MAX_XML_BYTES = 10 * 1024 * 1024
 DOCUMENT_TYPES = {"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"}
 ADDITIONAL_TAX_CODES = {f"{code:03d}" for code in range(1, 40)}
@@ -64,7 +63,9 @@ def _decimal(node: ElementTree.Element | None, name: str, *, required: bool = Fa
     try:
         number = Decimal(value)
     except InvalidOperation as exc:
-        raise ReceivedXmlError("invalid_xml_decimal", f"El comprobante firmado tiene un valor no válido en {name}") from exc
+        raise ReceivedXmlError(
+            "invalid_xml_decimal", f"El comprobante firmado tiene un valor no válido en {name}"
+        ) from exc
     if not number.is_finite():
         raise ReceivedXmlError("invalid_xml_decimal", f"El comprobante firmado tiene un valor no válido en {name}")
     if number < 0:
@@ -100,20 +101,70 @@ def _datetime(value: str, name: str) -> str | None:
     raise ReceivedXmlError("invalid_xml_datetime", f"El comprobante firmado tiene un valor no válido en {name}")
 
 
+def _parse_item_codes(item: ElementTree.Element) -> list[dict[str, str]]:
+    tables = [child for child in item if _local_name(child.tag) == "TablaCodigosItem"]
+    if not tables:
+        return []
+    if len(tables) != 1:
+        raise ReceivedXmlError("item_codes_invalid", "The signed e-CF item-code table is invalid.")
+    table = tables[0]
+    entries = list(table)
+    if not 1 <= len(entries) <= 5 or any(_local_name(entry.tag) != "CodigosItem" for entry in entries):
+        raise ReceivedXmlError("item_codes_invalid", "The signed e-CF item-code table is invalid.")
+    item_codes = []
+    for entry in entries:
+        fields = list(entry)
+        if (
+            len(fields) != 2
+            or [_local_name(field.tag) for field in fields] != ["TipoCodigo", "CodigoItem"]
+            or any(list(field) for field in fields)
+        ):
+            raise ReceivedXmlError("item_codes_invalid", "The signed e-CF item-code table is invalid.")
+        type_code = fields[0].text or ""
+        code = fields[1].text or ""
+        if (
+            not type_code.strip()
+            or len(type_code) > 14
+            or not _xml_10_text(type_code)
+            or not code.strip()
+            or len(code) > 35
+            or not _xml_10_text(code)
+        ):
+            raise ReceivedXmlError("item_codes_invalid", "The signed e-CF item-code table is invalid.")
+        item_codes.append({"type_code": type_code, "code": code})
+    return item_codes
+
+
+def _xml_10_text(value: str) -> bool:
+    return all(
+        ord(character) in (0x09, 0x0A, 0x0D)
+        or 0x20 <= ord(character) <= 0xD7FF
+        or 0xE000 <= ord(character) <= 0xFFFD
+        or 0x10000 <= ord(character) <= 0x10FFFF
+        for character in value
+    )
+
+
 def _parse_line(item: ElementTree.Element, fallback_number: int, *, foreign_currency: bool) -> dict:
     number_text = _text(item, "NumeroLinea") or str(fallback_number)
     if not number_text.isdigit() or int(number_text) < 1:
         raise ReceivedXmlError("invalid_line_number", "El comprobante firmado tiene un valor no válido en NumeroLinea")
     quantity = _decimal(item, "CantidadItem", required=True)
     if Decimal(quantity) <= 0:
-        raise ReceivedXmlError("invalid_line_quantity", "El comprobante firmado tiene una CantidadItem que no es mayor que cero")
+        raise ReceivedXmlError(
+            "invalid_line_quantity", "El comprobante firmado tiene una CantidadItem que no es mayor que cero"
+        )
     name = _text(item, "NombreItem", required=True)
     billing_indicator = _text(item, "IndicadorFacturacion", required=True)
     if billing_indicator not in {"1", "2", "3", "4", "5"}:
-        raise ReceivedXmlError("billing_indicator_invalid", "El comprobante firmado tiene un valor no válido en IndicadorFacturacion")
+        raise ReceivedXmlError(
+            "billing_indicator_invalid", "El comprobante firmado tiene un valor no válido en IndicadorFacturacion"
+        )
     good_or_service = _text(item, "IndicadorBienoServicio")
     if good_or_service not in {"", "1", "2"}:
-        raise ReceivedXmlError("good_or_service_invalid", "El comprobante firmado tiene un valor no válido en IndicadorBienoServicio")
+        raise ReceivedXmlError(
+            "good_or_service_invalid", "El comprobante firmado tiene un valor no válido en IndicadorBienoServicio"
+        )
     other = _descendant(item, "OtraMonedaDetalle")
     if foreign_currency and other is None:
         raise ReceivedXmlError(
@@ -124,15 +175,19 @@ def _parse_line(item: ElementTree.Element, fallback_number: int, *, foreign_curr
     discount_dop = _decimal(item, "DescuentoMonto")
     surcharge_dop = _decimal(item, "RecargoMonto")
     amount_dop = _decimal(item, "MontoItem", required=True)
+    item_codes = _parse_item_codes(item)
     additional_tax_codes = [
         _text(tax, "TipoImpuesto", required=True)
         for tax in _descendants(_descendant(item, "TablaImpuestoAdicional"), "ImpuestoAdicional")
     ]
     if any(code not in ADDITIONAL_TAX_CODES for code in additional_tax_codes):
-        raise ReceivedXmlError("additional_tax_code_invalid", "El comprobante firmado tiene un código de impuesto adicional no válido")
+        raise ReceivedXmlError(
+            "additional_tax_code_invalid", "El comprobante firmado tiene un código de impuesto adicional no válido"
+        )
     return {
         "line_number": int(number_text),
-        "item_code": _text(item, "CodigoItem")[:35],
+        "item_code": item_codes[0]["code"] if len(item_codes) == 1 else "",
+        "item_codes": item_codes,
         "item_name": name[:150],
         "description": _text(item, "DescripcionItem")[:1000],
         "quantity": quantity,
@@ -162,7 +217,9 @@ def _parse_additional_taxes(node: ElementTree.Element | None, *, foreign_currenc
     for tax in _descendants(parent, detail_name):
         code = _text(tax, f"TipoImpuesto{suffix}", required=True)
         if code not in ADDITIONAL_TAX_CODES:
-            raise ReceivedXmlError("additional_tax_code_invalid", "El comprobante firmado tiene un código de impuesto adicional no válido")
+            raise ReceivedXmlError(
+                "additional_tax_code_invalid", "El comprobante firmado tiene un código de impuesto adicional no válido"
+            )
         rate = _decimal(tax, f"TasaImpuestoAdicional{suffix}", required=True)
         amount_fields = (
             f"MontoImpuestoSelectivoConsumoEspecifico{suffix}",
@@ -171,20 +228,24 @@ def _parse_additional_taxes(node: ElementTree.Element | None, *, foreign_currenc
         )
         amounts = {name: _decimal(tax, name) for name in amount_fields}
         amount = format(sum((Decimal(value) for value in amounts.values()), Decimal("0")), "f")
-        details.append({
-            "code": code,
-            "rate": rate,
-            "amount": amount,
-            "legal_tip_amount": amounts[f"OtrosImpuestosAdicionales{suffix}"] if code == LEGAL_TIP_CODE else "0",
-            **amounts,
-        })
+        details.append(
+            {
+                "code": code,
+                "rate": rate,
+                "amount": amount,
+                "legal_tip_amount": amounts[f"OtrosImpuestosAdicionales{suffix}"] if code == LEGAL_TIP_CODE else "0",
+                **amounts,
+            }
+        )
     legal_tips = [detail for detail in details if detail["code"] == LEGAL_TIP_CODE]
     if len(legal_tips) > 1:
         raise ReceivedXmlError("legal_tip_ambiguous", "El comprobante firmado tiene más de una propina legal")
     if legal_tips:
         legal_tip = legal_tips[0]
         if Decimal(legal_tip["rate"]) != LEGAL_TIP_RATE:
-            raise ReceivedXmlError("legal_tip_rate_invalid", "El comprobante firmado tiene una propina legal distinta del 10 %")
+            raise ReceivedXmlError(
+                "legal_tip_rate_invalid", "El comprobante firmado tiene una propina legal distinta del 10 %"
+            )
         if any(
             Decimal(legal_tip[name])
             for name in (
@@ -197,7 +258,9 @@ def _parse_additional_taxes(node: ElementTree.Element | None, *, foreign_currenc
                 "La propina legal del comprobante firmado debe ir en OtrosImpuestosAdicionales",
             )
         if Decimal(legal_tip["legal_tip_amount"]) <= 0:
-            raise ReceivedXmlError("legal_tip_amount_missing", "La propina legal del comprobante firmado no tiene monto")
+            raise ReceivedXmlError(
+                "legal_tip_amount_missing", "La propina legal del comprobante firmado no tiene monto"
+            )
     return details
 
 
@@ -218,10 +281,7 @@ def _validate_projection(lines: list[dict], totals: dict, dop_totals: dict, exch
         "received_document_line_total_mismatch",
         "Las líneas facturables no suman los totales gravado y exento firmados",
     )
-    additional_total = (
-        Decimal(totals["generic_additional_tax_amount"])
-        + Decimal(totals["legal_tip_amount"])
-    )
+    additional_total = Decimal(totals["generic_additional_tax_amount"]) + Decimal(totals["legal_tip_amount"])
     _assert_close(
         additional_total,
         Decimal(totals["additional_tax_amount"]),
@@ -269,7 +329,10 @@ def parse_received_ecf(content: bytes) -> dict:
         raise ReceivedXmlError("xml_size_invalid", "El comprobante firmado está vacío o pesa más de 10 MB")
     probe = content.upper()
     if b"<!DOCTYPE" in probe or b"<!ENTITY" in probe:
-        raise ReceivedXmlError("xml_declaration_forbidden", "El comprobante firmado contiene un DTD o una entidad XML no permitida (forbidden)")
+        raise ReceivedXmlError(
+            "xml_declaration_forbidden",
+            "El comprobante firmado contiene un DTD o una entidad XML no permitida (forbidden)",
+        )
     try:
         root = ElementTree.fromstring(content)
     except ElementTree.ParseError as exc:
@@ -298,12 +361,12 @@ def parse_received_ecf(content: bytes) -> dict:
         raise ReceivedXmlError("currency_invalid", "El comprobante firmado tiene un valor no válido en TipoMoneda")
     foreign_currency = currency != "DOP"
     exchange_rate = (
-        _decimal(other_currency, "TipoCambio", required=foreign_currency)
-        if other_currency is not None
-        else "1"
+        _decimal(other_currency, "TipoCambio", required=foreign_currency) if other_currency is not None else "1"
     )
     if Decimal(exchange_rate) <= 0:
-        raise ReceivedXmlError("exchange_rate_invalid", "El comprobante firmado tiene un TipoCambio que no es mayor que cero")
+        raise ReceivedXmlError(
+            "exchange_rate_invalid", "El comprobante firmado tiene un TipoCambio que no es mayor que cero"
+        )
     dop_totals = {
         "taxable_amount": _decimal(totals, "MontoGravadoTotal"),
         "exempt_amount": _decimal(totals, "MontoExento"),
@@ -313,11 +376,7 @@ def parse_received_ecf(content: bytes) -> dict:
     }
     dop_additional_taxes = _parse_additional_taxes(totals, foreign_currency=False)
     dop_legal_tip = next(
-        (
-            Decimal(tax["legal_tip_amount"])
-            for tax in dop_additional_taxes
-            if tax["code"] == LEGAL_TIP_CODE
-        ),
+        (Decimal(tax["legal_tip_amount"]) for tax in dop_additional_taxes if tax["code"] == LEGAL_TIP_CODE),
         Decimal("0"),
     )
     dop_totals["legal_tip_amount"] = format(dop_legal_tip, "f")
@@ -339,11 +398,7 @@ def parse_received_ecf(content: bytes) -> dict:
         }
         invoice_additional_taxes = _parse_additional_taxes(other_currency, foreign_currency=True)
         invoice_legal_tip = next(
-            (
-                Decimal(tax["legal_tip_amount"])
-                for tax in invoice_additional_taxes
-                if tax["code"] == LEGAL_TIP_CODE
-            ),
+            (Decimal(tax["legal_tip_amount"]) for tax in invoice_additional_taxes if tax["code"] == LEGAL_TIP_CODE),
             Decimal("0"),
         )
         invoice_totals["legal_tip_amount"] = format(invoice_legal_tip, "f")
@@ -360,8 +415,7 @@ def parse_received_ecf(content: bytes) -> dict:
         invoice_additional_taxes = dop_additional_taxes
 
     parsed_lines = [
-        _parse_line(item, index, foreign_currency=foreign_currency)
-        for index, item in enumerate(items, start=1)
+        _parse_line(item, index, foreign_currency=foreign_currency) for index, item in enumerate(items, start=1)
     ]
     if len(parsed_lines) != len({line["line_number"] for line in parsed_lines}):
         raise ReceivedXmlError("duplicate_line_number", "El comprobante firmado repite un NumeroLinea")

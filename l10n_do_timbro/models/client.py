@@ -45,7 +45,18 @@ class TimbroReceivedDocumentArtifact:
 
 
 class TimbroHttpError(RuntimeError):
-    def __init__(self, code: str, message: str, *, status: int | None = None, path: str | None = None, request_id: str | None = None, problems: tuple[dict, ...] = (), retryable: bool = False, action: str):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        status: int | None = None,
+        path: str | None = None,
+        request_id: str | None = None,
+        problems: tuple[dict, ...] = (),
+        retryable: bool = False,
+        action: str,
+    ):
         super().__init__(message)
         self.code = code
         self.status = status
@@ -130,8 +141,12 @@ class TimbroClient:
         self.credential = credential
         self.transport = transport or UrllibTransport()
 
-    def _request(self, method: str, path: str, body: dict | None = None, extra_headers: dict[str, str] | None = None) -> dict:
-        payload = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8") if body is not None else None
+    def _request(
+        self, method: str, path: str, body: dict | None = None, extra_headers: dict[str, str] | None = None
+    ) -> dict:
+        payload = (
+            json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8") if body is not None else None
+        )
         headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
@@ -184,17 +199,19 @@ class TimbroClient:
         response: str | None = None,
         recovery: str | None = None,
     ) -> dict:
-        query = urlencode({
-            key: value
-            for key, value in {
-                "cursor": cursor,
-                "limit": limit,
-                "state": state,
-                "response": response,
-                "recovery": recovery,
-            }.items()
-            if value is not None
-        })
+        query = urlencode(
+            {
+                key: value
+                for key, value in {
+                    "cursor": cursor,
+                    "limit": limit,
+                    "state": state,
+                    "response": response,
+                    "recovery": recovery,
+                }.items()
+                if value is not None
+            }
+        )
         return self._request("GET", f"/v1/received-documents{'?' + query if query else ''}")
 
     def get_received_document(self, fiscal_reception_id: str) -> dict:
@@ -293,7 +310,8 @@ class TimbroClient:
     def artifact(self, operation_id: str, artifact_kind: str) -> TimbroArtifact:
         path = f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}"
         response = self.transport.request(
-            "GET", f"{self.origin}{path}",
+            "GET",
+            f"{self.origin}{path}",
             {
                 "Accept": "application/pdf, application/xml, application/octet-stream",
                 "Authorization": f"Bearer {self.credential}",
@@ -354,7 +372,8 @@ def _problem_error(problem: dict, status: int) -> TimbroHttpError:
     raw_problems = problem.get("problems") if isinstance(problem.get("problems"), list) else []
     problems = tuple(
         {key: str(item[key]) for key in ("path", "code", "message") if item.get(key)}
-        for item in raw_problems if isinstance(item, dict)
+        for item in raw_problems
+        if isinstance(item, dict)
     )
     first = problems[0] if problems else {}
     blockers = problem.get("issuance_blockers") if isinstance(problem.get("issuance_blockers"), list) else []
@@ -363,7 +382,12 @@ def _problem_error(problem: dict, status: int) -> TimbroHttpError:
     if blocker_codes:
         details = f"{details}; bloqueos: {', '.join(blocker_codes)}"
     return TimbroHttpError(
-        str(problem.get("code") or problem.get("type") or "http_error"), details,
-        status=status, path=first.get("path"), request_id=problem.get("request_id"), problems=problems,
-        retryable=is_retryable_http(status), action="Corrige lo que indica Timbro e inténtalo otra vez.",
+        str(problem.get("code") or problem.get("type") or "http_error"),
+        details,
+        status=status,
+        path=first.get("path"),
+        request_id=problem.get("request_id"),
+        problems=problems,
+        retryable=is_retryable_http(status),
+        action="Corrige lo que indica Timbro e inténtalo otra vez.",
     )

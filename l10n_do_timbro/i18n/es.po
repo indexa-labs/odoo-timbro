@@ -1,0 +1,3288 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* l10n_do_timbro
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-30 03:40+0000\n"
+"PO-Revision-Date: 2026-09-30 03:40+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "%(message)s %(action)s"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+#: code:addons/l10n_do_timbro/models/company.py:0
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid "%(message)s. %(action)s"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "%(message)s. Escríbenos para revisarlo."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"%(readiness)s. Tus facturas van al ambiente de pruebas de la DGII (TesteCF) "
+"y no tienen valor fiscal."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.report_invoice_document
+msgid "<strong>e-NCF</strong>"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"A customer PO reference is supported only for domestic E31 invoices and E34 "
+"credit notes."
+msgstr ""
+"La referencia de OC del cliente solo se admite para facturas E31 y notas de "
+"crédito E34 con compradores dominicanos."
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Abrir factura de proveedor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__accepted
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__accepted
+msgid "Accepted"
+msgstr "Aceptado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_accepted_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_accepted_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_accepted_at
+msgid "Accepted at Timbro"
+msgstr "Fecha de aceptación en Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__accepted_with_findings
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__accepted_with_findings
+msgid "Accepted with findings"
+msgstr "Aceptado con observaciones"
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_account_chart_template
+msgid "Account Chart Template"
+msgstr "Plantilla de plan contable"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_status__accepted
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__decision__accepted
+msgid "Aceptado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Aceptar comercialmente"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__intervention_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__intervention_required
+msgid "Action required"
+msgstr "Requiere atención"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__active
+msgid "Activa"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_special_regime_basis_kind__ratified_agreement
+msgid "Acuerdo ratificado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__exhausted
+msgid "Agotada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Algo falló al descargar el comprobante; lo intentaremos otra vez "
+"automáticamente."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid ""
+"Algo falló al enviar la respuesta; lo intentaremos otra vez automáticamente."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Algo falló al traer los comprobantes recibidos; lo intentaremos otra vez "
+"automáticamente."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__environment
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_environment
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_environment
+msgid "Ambiente"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_received_sync_environment
+msgid "Ambiente de comprobantes recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__environment
+msgid "Ambiente de origen"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__item_name
+msgid "Artículo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_ir_attachment
+msgid "Attachment"
+msgstr "Archivo adjunto"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__authentication_failed
+msgid "Autenticación fallida"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__authorization_id
+msgid "Autorización"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_expired
+msgid "Autorización vencida"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_database_uuid
+msgid "Base de datos conectada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_special_regime_basis_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_special_regime_basis_kind
+msgid "Base legal E44"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__good_or_service__1
+msgid "Bien"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__good_or_service
+msgid "Bien o servicio"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__blocked
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__blocked
+msgid "Blocked"
+msgstr "Bloqueado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_numbering_readiness_company_document_unique
+msgid "Cada negocio tiene un solo estado por tipo de comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_billing_key_company_unique
+msgid "Cada negocio tiene una sola clave de facturación."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_adjustment_correction__cancel
+msgid "Cancel"
+msgstr "Anular"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__cancelled
+msgid "Cancelada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__quantity
+msgid "Cantidad"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__quantity_text
+msgid "Cantidad firmada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__environment__certification
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__environment__certification
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_environment__certification
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_environment__certification
+msgid "Certificación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_custody_readiness_state
+msgid "Certificado de firma"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_additional_tax
+msgid ""
+"Clasifica una propina legal por separado del tratamiento ITBIS base de la "
+"línea."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_exporter_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_exporter_kind
+msgid "Clasificación de exportador E46"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_billing_key
+msgid "Clave de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_billing_key
+msgid "Clave de facturación de Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__issuer_mismatch
+msgid "Clave de otro negocio"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_connection_state__key_rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__key_rejected
+msgid "Clave rechazada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_res_company
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__company_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__company_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__company_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__company_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__company_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__company_id
+msgid "Company"
+msgstr "Compañía"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Completa la configuración de Timbro antes de confirmar facturas "
+"electrónicas."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__buyer_name
+msgid "Comprador"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e41
+msgid "Comprobante Electrónico de Compras"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e43
+msgid "Comprobante Electrónico para Gastos Menores"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e47
+msgid "Comprobante Electrónico para Pagos al Exterior"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__41
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__41
+msgid "Comprobante de Compras (E41)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__43
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__43
+msgid "Comprobante para Gastos Menores (E43)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__47
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__47
+msgid "Comprobante para Pagos al Exterior (E47)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__44
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__44
+msgid "Comprobante para Regímenes Especiales (E44)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_outbox
+msgid "Comprobante por enviar a Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_received_document
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__received_document_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__received_document_id
+msgid "Comprobante recibido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_received_document_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_received_document_id
+msgid "Comprobante recibido de Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.actions.act_window,name:l10n_do_timbro.action_timbro_received_documents
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_received_sync_state
+#: model:ir.ui.menu,name:l10n_do_timbro.menu_timbro_received_documents
+msgid "Comprobantes recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Conecta Odoo con Timbro en Facturación › Configuración › Ajustes."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_connection_state__connected
+msgid "Conectado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Conectar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Conectar esta copia"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_connection_state
+msgid "Conexión con Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_received_sync_source_connection_id
+msgid "Conexión de comprobantes recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__source_connection_id
+msgid "Conexión de origen"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__source_connection_id
+msgid "Conexión de origen de Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_res_config_settings
+msgid "Config Settings"
+msgstr "Ajustes de configuración"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_final_consumer_partner_id
+msgid "Consumidor final"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_res_partner
+msgid "Contact"
+msgstr "Contacto"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_final_consumer_partner_id
+msgid "Contacto sin RNC para facturas de consumo y ventas del punto de venta."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_special_regime_basis_kind__ratified_contract
+msgid "Contrato ratificado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_e44_buyer_kind__domestic
+msgid "Contribuyente dominicano"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__database_copy
+msgid "Copia de la base de datos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_adjustment_correction__correct_amounts
+msgid "Correct amounts"
+msgstr "Corregir importes"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_adjustment_correction__correct_text
+msgid "Correct text"
+msgstr "Corregir texto"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_adjustment_reason
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_adjustment_reason
+msgid "Correction reason"
+msgstr "Motivo de la corrección"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_adjustment_correction
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_adjustment_correction
+msgid "Correction type"
+msgstr "Tipo de corrección"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Crea una clave nueva en Timbro, en Configuración del negocio › Clave de "
+"facturación, y pégala aquí."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Crear factura de proveedor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__create_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__create_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__create_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__create_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__create_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__create_uid
+msgid "Created by"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__create_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__create_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__create_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__create_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__create_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__create_date
+msgid "Created on"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_payment_type__2
+msgid "Crédito"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Cuando la DGII acepte tu factura de prueba, el propietario del negocio la "
+"crea en Timbro (%(url)s), en Configuración del negocio › Clave de "
+"facturación."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__account_id
+msgid "Cuenta de gasto"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_received_sync_cursor
+msgid "Cursor de comprobantes recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_buyer_purchase_order_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_buyer_purchase_order_number
+msgid "Customer PO reference"
+msgstr "Referencia de OC del cliente"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__item_code
+msgid "Código"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_uom_uom__timbro_dgii_unit_code
+msgid "Código de UnidadMedida de la DGII para esta unidad"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_special_regime_additional_code
+msgid "Código de impuesto adicional E44"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_special_regime_additional_code
+msgid ""
+"Código de la DGII de otro impuesto adicional del Comprobante para Regímenes "
+"Especiales (E44)."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__modification_code
+msgid "Código de modificación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_municipality_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_province_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_municipality_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_province_code
+msgid ""
+"Código de seis dígitos de la Tabla III de la DGII, requerido para "
+"Comprobantes de Compras (E41)."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__measurement_unit_code
+msgid "Código de unidad"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move_line__timbro_measurement_unit
+msgid ""
+"Código de unidad de la DGII para el Comprobante para Regímenes Especiales "
+"(E44) y la Factura de Exportación (E46)."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__timbro_dgii_unit_code
+msgid "Código de unidad para la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__last_error_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__last_error_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__last_error_code
+msgid "Código del último problema"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__additional_tax_codes
+msgid "Códigos de impuestos adicionales"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_tax_treatment
+msgid ""
+"Cómo declara la DGII este impuesto. Odoo no lo deduce del nombre del "
+"impuesto."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__payload_json
+msgid "Datos enviados"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__parsed_snapshot_json
+msgid "Datos leídos del XML"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__decision
+msgid "Decisión"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_status
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Decisión comercial"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_recorded_at
+msgid "Decisión registrada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_state__artifact_pending
+msgid "Descargando XML"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_state__metadata_pending
+msgid "Descargando datos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Descargar XML firmado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__decentralized_or_autonomous
+msgid "Descentralizada o autónoma"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Desconectar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__description
+msgid "Descripción"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__discount_text
+msgid "Descuento"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__discount_dop_text
+msgid "Descuento en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_e44_buyer_kind__foreign_diplomat
+msgid "Diplomático extranjero"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_chart_template__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_latam_document_type__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_numbering_readiness
+msgid "Disponibilidad de numeración fiscal de Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__remaining_capacity
+msgid "Disponibles"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Documento recibido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_payment_type__1
+msgid "Efectivo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "El XML firmado todavía no está disponible."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "El comprobante no tiene líneas facturables."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_timbro_dgii_unit_code_format
+msgid "El código de unidad de la DGII tiene dos dígitos."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"El e-CF E34 no indica el e-NCF modificado. Revisa el XML con el proveedor "
+"antes de crear la nota de crédito."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"El e-CF no indica una moneda válida. Revisa el documento recibido antes de "
+"crear la nota de crédito."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "El e-NCF debe empezar con el tipo de comprobante de la factura."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_account_move_timbro_external_fiscal_number_format
+msgid "El e-NCF debe tener el tipo de comprobante seguido de diez dígitos."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "El e-NCF no se puede cambiar después de confirmar la factura."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"El motivo del rechazo admite hasta 250 caracteres, sin caracteres de "
+"control."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid "El producto elegido es de otro negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"El total de la factura no coincide con el comprobante firmado; revisa "
+"impuestos, descuentos, recargos y retenciones."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
+msgid "Electronic invoicing"
+msgstr "Facturación electrónica"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Elige el proveedor antes de crear la factura."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Elige el proveedor del e-CF antes de crear la nota de crédito."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Elige la cuenta de gasto y los impuestos de cada línea facturable."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__operation_id
+msgid "Emisión en Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__issuer_name
+msgid "Emisor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_legal_issuer_id
+msgid "Emisor en Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.module.module,summary:base.module_l10n_do_timbro
+msgid "Emite y recibe los diez tipos de e-CF dominicanos con Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_exporter_kind__free_zone_business
+msgid "Empresa de zona franca"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__conflicting
+msgid "En conflicto"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__is_foreign_currency
+msgid "En otra moneda"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__environment__production
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__environment__production
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_environment__production
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_environment__production
+msgid "En vivo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "Enter a customer PO reference or clear the field."
+msgstr "Escribe una referencia de OC del cliente o deja el campo vacío."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_government_entity_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_government_entity_kind
+msgid "Entidad gubernamental"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_delivery_state
+msgid "Entrega de respuesta"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__submitted_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__completed_at
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__succeeded
+msgid "Enviada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__submitted
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__state__succeeded
+msgid "Enviado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__processing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__in_flight
+msgid "Enviando"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_submission_state
+msgid "Envío de la decisión a la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__submission_refused
+msgid "Envío rechazado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Equivalente fiscal en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_delivery_error
+msgid "Error de entrega de respuesta"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_account_move_timbro_operation_company_unique
+msgid "Esa emisión de Timbro ya pertenece a otra factura de este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Esa no es una clave de facturación completa. Cópiala otra vez completa desde"
+" Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Escribe el RNC de tu negocio antes de conectar Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "Escribe el e-NCF antes de la fecha de vencimiento del rango."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Escribe el motivo del rechazo."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Escribe la fecha de vencimiento de tu rango de la DGII para este tipo de "
+"comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Escríbelo como aparece en la DGII, sin guiones."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_timbro_dgii_unit_code_unique
+msgid "Ese código de unidad de la DGII ya está en otra unidad de medida."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_account_move_timbro_external_fiscal_number_company_unique
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_account_move_timbro_fiscal_number_company_unique
+msgid "Ese e-NCF ya está en otra factura de este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Espera a que el comprobante esté listo para revisar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Espera a que el comprobante esté listo."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_custody_readiness_state__awaiting_certificate_registration
+msgid "Esperando el certificado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__retry
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_state__retry
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__state__retry
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_state__retry
+msgid "Esperando otro intento"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Esta base de datos es una copia"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Esta base de datos es una copia y no envía facturas. Conéctala en "
+"Facturación › Configuración › Ajustes."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Esta copia no envía facturas a Timbro. Para usarla, crea otra clave de "
+"facturación en Timbro y pégala aquí. Si creas otra clave, la base de datos "
+"original deja de enviar facturas hasta que pegues la nueva también allí."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_operation_company_unique
+msgid "Esta emisión de Timbro ya pertenece a otro comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Esta factura está sin confirmar; revisa su estado en Timbro antes de "
+"intentarlo otra vez."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid ""
+"Esta respuesta pertenece a otra conexión o a otro comprobante y no se puede "
+"enviar otra vez."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_source_version_company_unique
+msgid "Esta versión del comprobante ya está por enviar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__hydration_state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__state
+msgid "Estado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__authorization_state
+msgid "Estado de la autorización"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_readiness_message
+msgid "Estado de la facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_setup_state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_state
+msgid "Estado de la facturación electrónica"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__reception_state
+msgid "Estado de la recepción"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Estado revisado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_ir_attachment_timbro_artifact_identity_company_unique
+msgid "Este archivo fiscal ya está guardado en este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Este comprobante es de otra conexión con Timbro; conéctate otra vez con la "
+"misma clave para continuar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Este comprobante no tiene nada pendiente que intentar otra vez."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Este comprobante no tiene una respuesta pendiente."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_received_document_reception_company_unique
+msgid "Este comprobante recibido ya está guardado en este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Este comprobante tiene impuestos adicionales; Odoo todavía no puede crear su"
+" factura de proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Este comprobante tiene retenciones; Odoo todavía no puede crear su factura "
+"de proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_received_document_fiscal_number_company_unique
+msgid "Este e-NCF recibido ya está guardado en este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/numbering_readiness.py:0
+msgid "Este estado lo actualiza solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Este trabajo pertenece a una conexión con Timbro que ya no está activa; "
+"revísalo antes de continuar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "Este vínculo lo actualiza solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__exempt
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__4
+msgid "Exento"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_exempt_amount_text
+msgid "Exento fiscal en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Explica por qué lo rechazas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_exporter_kind__national_exporter
+msgid "Exportador nacional"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__move_id
+msgid "Factura"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__45
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__45
+msgid "Factura Gubernamental (E45)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e45
+msgid "Factura Gubernamental Electrónica"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__32
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__32
+msgid "Factura de Consumo (E32)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__31
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__31
+msgid "Factura de Crédito Fiscal (E31)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__46
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__46
+msgid "Factura de Exportación (E46)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e46
+msgid "Factura de Exportación Electrónica"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__vendor_bill_id
+msgid "Factura de proveedor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_fiscal_readiness_state
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Facturación electrónica"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__vendor_bill_ids
+msgid "Facturas de proveedor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.actions.act_window,name:l10n_do_timbro.outbox_action
+#: model:ir.ui.menu,name:l10n_do_timbro.menu_timbro_outbox
+msgid "Facturas por enviar a Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__mapping_state__needs_mapping
+msgid "Falta cuenta o impuestos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__rnc_missing
+msgid "Falta el RNC"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_missing
+msgid "Falta el rango de la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Falta el rango de numeración de la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Falta la clave de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Falta tu certificado de firma"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__issued_on
+msgid "Fecha de emisión"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__signed_at
+msgid "Fecha de firma"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_bank_statement_line__timbro_external_sequence_expires_on
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move__timbro_external_sequence_expires_on
+msgid ""
+"Fecha de vencimiento de tu rango de la DGII, cuando el tipo de comprobante "
+"la exige."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__ends_at
+msgid "Fin"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__signing_refused
+msgid "Firma rechazada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_artifact_archive_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_artifact_archive_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status
+msgid "Fiscal artifact archive status"
+msgstr "Estado del archivo fiscal"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/fiscal_projection.py:0
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_artifact_attachment_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_artifact_attachment_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_artifact_attachment_count
+msgid "Fiscal artifacts"
+msgstr "Archivos fiscales"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
+msgid "Fiscal files"
+msgstr "Archivos fiscales"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/module_lifecycle.py:0
+msgid ""
+"Fiscal or payment history is being updated. Retry module removal shortly."
+msgstr ""
+"Se está actualizando el historial fiscal o de pagos. Vuelva a intentar la "
+"eliminación del módulo en breve."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__central_government
+msgid "Gobierno central"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_payment_type__3
+msgid "Gratuito"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_taxable_amount_text
+msgid "Gravado fiscal en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Guardar RNC"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Hay otro módulo de facturación electrónica"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Hay otro módulo de facturación electrónica instalado (%(module)s); "
+"desinstálalo antes de conectar Timbro para no enviar cada factura dos veces."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Hay varias facturas de proveedor de este negocio y proveedor con el e-NCF "
+"%(number)s. Revisa los duplicados antes de crear la nota de crédito."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__xml_sha256
+msgid "Huella SHA-256 del XML"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_artifact_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_artifact_sha256
+msgid "Huella SHA-256 del archivo fiscal"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__expected_xml_sha256
+msgid "Huella SHA-256 esperada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_chart_template__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_latam_document_type__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__id
+msgid "ID"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__isr_withheld_text
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__isr_withheld_text
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_withholding__income_tax
+msgid "ISR retenido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__itbis_amount_text
+msgid "ITBIS"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__3
+msgid "ITBIS 0%"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__itbis_16
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__2
+msgid "ITBIS 16%"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__itbis_18
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__1
+msgid "ITBIS 18%"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_itbis_amount_text
+msgid "ITBIS fiscal en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__itbis_withheld_text
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__itbis_withheld_text
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_withholding__itbis
+msgid "ITBIS retenido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_e44_buyer_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_e44_buyer_kind
+msgid "Identidad del comprador E44"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_fiscal_identity_kind__domestic
+msgid "Identidad dominicana"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_fiscal_identity_kind__foreign
+msgid "Identidad extranjera"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_fiscal_identity_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_fiscal_identity_kind
+msgid "Identidad fiscal"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Identidad técnica"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_source_connection_id
+msgid "Identificador de la conexión"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_artifact_id
+msgid "Identificador del archivo fiscal"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_additional_tax
+msgid "Impuesto adicional"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_additional_tax__none
+msgid "Impuesto fiscal base"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__tax_ids
+msgid "Impuestos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__additional_tax_amount_text
+msgid "Impuestos adicionales"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_additional_tax_amount_text
+msgid "Impuestos adicionales en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_generic_additional_tax_amount_text
+msgid "Impuestos adicionales genéricos en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__include_in_bill
+msgid "Incluir en la factura"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__starts_at
+msgid "Inicio"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Intentar de nuevo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__attempt_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__attempt_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__attempt_count
+msgid "Intentos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_account_move
+msgid "Journal Entry"
+msgstr "Asiento contable"
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_account_move_line
+msgid "Journal Item"
+msgstr "Apunte contable"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"La Factura de Consumo (E32), la Nota de Crédito (E34) y el Comprobante para "
+"Gastos Menores (E43) no llevan fecha de vencimiento del rango."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_not_active
+msgid "La autorización no está activa"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_not_verified
+msgid "La autorización no está verificada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "La clave de facturación es de otro negocio"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"La clave es del negocio con RNC %(issuer)s y tu compañía tiene el RNC "
+"%(company)s. Corrige el RNC o pega una clave del negocio con RNC "
+"%(company)s."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"La conexión con Timbro solo se cambia desde Facturación › Configuración › "
+"Ajustes."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid "La cuenta de gasto elegida no está disponible en este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"La factura de proveedor %(number)s debe estar publicada antes de crear la "
+"nota de crédito."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "La factura en borrador no conservó todas las líneas del comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "La factura por enviar no pertenece a este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"La fecha de vencimiento del rango no se puede cambiar después de confirmar "
+"la factura."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"La moneda de tu negocio debe ser el peso dominicano (DOP) para usar la tasa "
+"de cambio firmada."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"La moneda del e-CF E34 debe coincidir con la factura de proveedor "
+"%(number)s."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid "La unidad elegida debe ser compatible con la del producto."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid "Las líneas de los comprobantes recibidos llegan solo desde Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid ""
+"Las líneas no se pueden cambiar después de crear la factura de proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid ""
+"Las respuestas comerciales se conservan para auditoría y no se pueden "
+"borrar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid "Las respuestas por enviar las actualiza solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid "Las respuestas por enviar las crea solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__write_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__write_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__write_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__write_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__write_uid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__write_uid
+msgid "Last Updated by"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__write_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__write_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__write_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__write_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__write_date
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__write_date
+msgid "Last Updated on"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_attempt_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_attempt_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_last_attempt_at
+msgid "Last attempt"
+msgstr "Último intento"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_error_message
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_error_message
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_last_error_message
+msgid "Last error"
+msgstr "Último error"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_error_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_error_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_last_error_code
+msgid "Last error code"
+msgstr "Código del último error"
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_latam_document_type
+msgid "Latam Document Type"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__lease_token
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__lease_token
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__lease_token
+msgid "Lease Token"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__lease_until
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__lease_until
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__lease_until
+msgid "Lease Until"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_special_regime_basis_kind__special_law
+msgid "Ley especial"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__mapping_state
+msgid "Lista para la factura"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__mapping_state__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_custody_readiness_state__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_fiscal_readiness_state__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__ready
+msgid "Listo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Listo para facturar en pruebas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_state__ready
+msgid "Listo para revisar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/attachment.py:0
+msgid "Los archivos fiscales los guarda solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "Los comprobantes por enviar los actualiza solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "Los comprobantes por enviar no se pueden borrar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "Los comprobantes por enviar se crean solo al confirmar su origen."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Los comprobantes recibidos llegan solo desde Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Los comprobantes recibidos se conservan para auditoría y no se pueden "
+"borrar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid ""
+"Los datos de la línea recibida los actualiza solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/attachment.py:0
+msgid ""
+"Los datos del archivo fiscal los actualiza solo la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Los datos del comprobante recibido los actualiza solo la conexión con "
+"Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_line.py:0
+msgid "Los impuestos de compra elegidos deben ser de este negocio."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__line_number
+msgid "Línea"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_received_document_line
+msgid "Línea de comprobante recibido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__timbro_received_document_line_id
+msgid "Línea de comprobante recibido de Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__line_ids
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Líneas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__vendor_bill_line_ids
+msgid "Líneas de factura de proveedor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_e44_buyer_kind
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_e44_buyer_kind
+msgid ""
+"Marca a este cliente como comprador del Comprobante para Regímenes "
+"Especiales (E44): un contribuyente dominicano con RNC o cédula, o un "
+"diplomático extranjero con su identificación."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_withholding
+msgid ""
+"Marca un impuesto negativo de compras como la retención de ITBIS o de ISR "
+"que reporta el comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_fiscal_identity_kind
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_fiscal_identity_kind
+msgid ""
+"Marca «Identidad extranjera» para un cliente del exterior aunque no tenga "
+"país. «Según el país» usa el país del contacto."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_resume_state__metadata_pending
+msgid "Metadatos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_ir_module_module
+msgid "Module"
+msgstr "Módulo"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/module_lifecycle.py:0
+msgid "Modules with retained fiscal or payment history cannot be uninstalled."
+msgstr ""
+"No se pueden desinstalar módulos con historial fiscal o de pagos que deba "
+"conservarse."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__currency_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__currency_id
+msgid "Moneda"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__amount
+msgid "Monto"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__amount_dop_text
+msgid "Monto en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__exempt_amount_text
+msgid "Monto exento"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__amount_text
+msgid "Monto firmado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__taxable_amount_text
+msgid "Monto gravado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__motive
+msgid "Motivo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__not_received_reason
+msgid "Motivo de no recepción"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_motive_draft
+msgid "Motivo de rechazo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_motive
+msgid "Motivo del rechazo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_municipality_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_municipality_code
+msgid "Municipio (código DGII)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_status__not_reviewable
+msgid "No admite respuesta"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_custody_readiness_state__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__unsupported
+msgid "No disponible"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__non_billable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__5
+msgid "No facturable"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_fiscal_readiness_state__not_ready
+msgid "No listo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"No pudimos comunicarnos con Timbro. Revisa la conexión a Internet de Odoo e "
+"inténtalo otra vez."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/res_config_settings.py:0
+msgid "No pudimos conectar Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"No puedes cambiar el comprobante después de crear su factura de proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__reception_state__not_received
+msgid "No recibido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"No se encontró la factura de proveedor %(number)s para este negocio y "
+"proveedor. Verifica el e-NCF, el negocio y el proveedor asignado antes de "
+"crear la nota de crédito."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_not_observed
+msgid "No se ha observado la autorización"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__construction_refused
+msgid "No se pudo preparar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "No se pudo relacionar cada línea de la factura con el comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__not_applicable
+msgid "Not applicable"
+msgstr "No aplica"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__not_queued
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__not_queued
+msgid "Not queued"
+msgstr "Sin enviar"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__not_ready
+msgid "Not ready"
+msgstr "No listo"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__34
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__34
+msgid "Nota de Crédito (E34)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__document_type__33
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__document_type__33
+msgid "Nota de Débito (E33)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_numbering_mode
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_numbering_mode
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Numeración de comprobantes"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__purchase_order_number
+msgid "Número de orden de compra"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_l10n_do_timbro_received_document__response_motive_draft
+msgid "Obligatorio para rechazar. Se envía una sola vez con tu decisión."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid ""
+"Odoo dejará de enviar facturas a Timbro hasta que pegues una clave de "
+"facturación otra vez. ¿Desconectar?"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Odoo la envía cuando la conexión con Timbro vuelva a estar lista."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Odoo todavía no sabe de qué negocio es la clave. Pulsa «Revisar ahora» para "
+"confirmarlo con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/fiscal_projection.py:0
+msgid "Only the Timbro connection can update these fiscal details."
+msgstr "Solo la conexión de Timbro puede actualizar estos datos fiscales."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_operation_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_operation_id
+msgid "Operación Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__other_noncommercial_government
+msgid "Otra entidad gubernamental no comercial"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__conflict
+msgid "Otro módulo instalado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__generic_additional_tax_amount_text
+msgid "Otros impuestos adicionales"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__outcome_unknown
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__outcome_unknown
+msgid "Outcome unknown"
+msgstr "Sin confirmar"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_sha256
+msgid "PDF SHA-256"
+msgstr "Huella SHA-256 del PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_artifact_id
+msgid "PDF artifact ID"
+msgstr "Identificador del archivo PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_page_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_page_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_page_count
+msgid "PDF page count"
+msgstr "Páginas del PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_profile
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_profile
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_profile
+msgid "PDF profile"
+msgstr "Perfil del PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_profile_version
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_profile_version
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_profile_version
+msgid "PDF profile version"
+msgstr "Versión del perfil del PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_result_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_result_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_result_code
+msgid "PDF result code"
+msgstr "Código del resultado del PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_size
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_size
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_size
+msgid "PDF size"
+msgstr "Tamaño del PDF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_status
+msgid "PDF status"
+msgstr "Estado del PDF"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Para usar Timbro, el país fiscal de tu negocio debe ser República Dominicana"
+" y su moneda, el peso dominicano (DOP)."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__partial
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__partial
+msgid "Partially stored"
+msgstr "Parcialmente guardado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__hydration_resume_state
+msgid "Paso pendiente"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Pega aquí tu clave de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Pega tu clave de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__state__pending
+msgid "Pendiente"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__pending
+msgid "Pending"
+msgstr "Pendiente"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__pending
+msgid "Pending storage"
+msgstr "Pendiente de guardar"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_status__pending
+msgid "Por decidir"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__pending
+msgid "Por enviar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__unit_price
+msgid "Precio unitario"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__unit_price_dop_text
+msgid "Precio unitario en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__unit_price_text
+msgid "Precio unitario firmado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__tax_included
+msgid "Precios con impuestos incluidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_received_sync_error
+msgid "Problema con los recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Problemas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_state__processing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__state__processing
+msgid "Procesando"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__processing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__processing
+msgid "Processing"
+msgstr "En proceso"
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_uom_uom
+msgid "Product Unit of Measure"
+msgstr "Unidad de medida del producto"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__product_id
+msgid "Producto"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__legal_tip_amount_text
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_additional_tax__legal_tip
+msgid "Propina legal"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_legal_tip_amount_text
+msgid "Propina legal en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__partner_id
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Proveedor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_province_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_province_code
+msgid "Provincia (código DGII)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__environment__sandbox
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__environment__sandbox
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_environment__sandbox
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_environment__sandbox
+msgid "Pruebas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__next_attempt_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__next_attempt_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__next_attempt_at
+msgid "Próximo intento"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Puedes emitir con tu propia numeración; revisamos el rango en cada factura"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Puedes emitir: %(documents)s"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__queued
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__queued
+msgid "Queued"
+msgstr "En cola"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__unavailable_reason
+msgid "Qué falta"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_company_vat
+msgid "RNC"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__buyer_tax_id
+msgid "RNC del comprador"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__issuer_tax_id
+msgid "RNC del emisor"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_issuer_tax_id
+msgid "RNC del emisor en Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__range_exhausted
+msgid "Rango agotado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Rango de numeración de la DGII para cada tipo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_numbering_readiness_ids
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_numbering_readiness_ids
+msgid "Rangos de numeración"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_range_overlap
+msgid "Rangos superpuestos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__ready
+msgid "Ready"
+msgstr "Listo"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__surcharge_text
+msgid "Recargo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__surcharge_dop_text
+msgid "Recargo en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__fiscal_reception_id
+msgid "Recepción en Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_status__rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__decision__rejected
+msgid "Rechazado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__dgii_rejected
+msgid "Rechazado por la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Rechazar comercialmente"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__received_at
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__reception_state__received
+msgid "Recibido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__superseded
+msgid "Reemplazada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_special_regime_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_special_regime_authority_reference
+msgid "Referencia de autoridad E44"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_export_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_export_authority_reference
+msgid "Referencia de autoridad E46"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_government_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_government_authority_reference
+msgid "Referencia de autoridad gubernamental"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_source_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_source_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__source_id
+msgid "Referencia enviada a Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_withholding_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_withholding_authority_reference
+msgid "Referencia legal de retención"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_bank_statement_line__timbro_withholding_authority_reference
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move__timbro_withholding_authority_reference
+msgid "Referencia legal explícita para la retención de pagos al exterior E47."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e44
+msgid "Regímenes Especiales Electrónico"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__rejected
+msgid "Rejected"
+msgstr "Rechazado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__authority_rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__authority_rejected
+msgid "Rejected by DGII"
+msgstr "Rechazado por la DGII"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Remove the customer PO reference or use a domestic buyer on an E31 invoice "
+"or E34 credit note."
+msgstr ""
+"Quita la referencia de OC del cliente o usa un comprador dominicano en una "
+"factura E31 o nota de crédito E34."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_artifact_kind__printed_representation
+msgid "Representación impresa"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__status__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__blocked
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_state__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_response_outbox__state__blocked
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_fiscal_readiness_state__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_state__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__action_required
+msgid "Requiere atención"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_received_response_outbox
+msgid "Respuesta comercial por enviar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__response_outbox_id
+msgid "Respuesta por enviar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_withholding
+msgid "Retención para la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Revisa tu clave de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Revisa tu configuración en Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_list
+msgid "Revisar ahora"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__secret
+msgid "Secret"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__social_security
+msgid "Seguridad social"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_fiscal_identity_kind__automatic
+msgid "Según el país"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__good_or_service__2
+msgid "Servicio"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__service_origin
+msgid "Servicio de origen"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__unavailable
+msgid "Servicio no disponible"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_document_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_document_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_signed_document_sha256
+msgid "Signed XML SHA-256"
+msgstr "Huella SHA-256 del XML firmado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_document_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_document_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_signed_document_artifact_id
+msgid "Signed XML artifact ID"
+msgstr "Identificador del archivo XML firmado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_document_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_document_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_signed_document_status
+msgid "Signed XML status"
+msgstr "Estado del XML firmado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__next_available_sequence
+msgid "Siguiente disponible"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_custody_readiness_state__not_configured
+msgid "Sin certificado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_connection_state__not_connected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__not_connected
+msgid "Sin conectar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__outcome_unknown
+msgid "Sin confirmar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__status__unknown
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_custody_readiness_state__unknown
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_fiscal_readiness_state__unknown
+msgid "Sin revisar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_custody_readiness_state__unobserved
+msgid "Sin revisión reciente"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_state__not_started
+msgid "Sin sincronizar"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_received_sync_state__ready
+msgid "Sincronizado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid "Solo puedes intentar otra vez una respuesta que requiere atención."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Solo un administrador de Odoo puede cambiar la conexión con Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Solo un administrador de contabilidad puede traer los comprobantes "
+"recibidos."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__source_connection_id
+msgid "Source Connection"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__ready
+msgid "Stored"
+msgstr "Guardado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__suspended
+msgid "Suspendida"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__zero_rated
+msgid "Tasa cero"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__exchange_rate_text
+msgid "Tasa de cambio"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_account_tax
+msgid "Tax"
+msgstr "Impuesto"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
+msgid "Technical details"
+msgstr "Detalles técnicos"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__completed_at
+msgid "Terminada"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Terminar en Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Termínalo en Timbro y luego pulsa «Revisar ahora»."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "The admitted document and its fiscal content cannot be changed"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "The customer PO reference cannot be blank."
+msgstr "La referencia de OC del cliente no puede estar vacía."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "The product reference cannot be used in an e-CF item code."
+msgstr ""
+"La referencia del producto no se puede usar como código de artículo de un "
+"e-CF."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"The supplier tax ID does not match this e-CF. Select the supplier identified"
+" in the document."
+msgstr ""
+"El RNC del proveedor no coincide con este e-CF. Selecciona el proveedor "
+"indicado en el documento."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid ""
+"This document differs from its saved fiscal version. Check its status in "
+"Timbro before correcting it"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"This draft has no saved Source connection. Review its original Timbro "
+"connection before posting"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "This invoice is being processed. Try again shortly"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.ui.menu,name:l10n_do_timbro.menu_timbro_root
+msgid "Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_conflict_message
+msgid "Timbro Conflict Message"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_external_numbering
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_external_numbering
+msgid "Timbro External Numbering"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_prepared_database_uuid
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_prepared_database_uuid
+msgid "Timbro Prepared Database Uuid"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_prepared_environment
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_prepared_environment
+msgid "Timbro Prepared Environment"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_prepared_service_origin
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_prepared_service_origin
+msgid "Timbro Prepared Service Origin"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_prepared_source_connection_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_prepared_source_connection_id
+msgid "Timbro Prepared Source Connection"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_prepared_source_identity
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_prepared_source_identity
+msgid "Timbro Prepared Source Identity"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_setup_heading
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_heading
+msgid "Timbro Setup Heading"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_setup_help
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_help
+msgid "Timbro Setup Help"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_numbering_mode
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_numbering_mode
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid ""
+"Timbro asigna cada e-NCF. Usa tu propia numeración solo si tienes un rango "
+"de la DGII exclusivo para Odoo."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_numbering_mode__central
+msgid "Timbro asigna los números"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Timbro envió una respuesta que Odoo no reconoce. Inténtalo otra vez; si se "
+"repite, escríbenos."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_fiscal_projection
+msgid "Timbro fiscal status and artifacts"
+msgstr "Estado fiscal y archivos de Timbro"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Timbro no acepta esta clave de facturación. Revisa que la copiaste completa "
+"o crea una nueva en Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Timbro no acepta tu clave de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Timbro no acepta tu clave de facturación. Pega una nueva en Facturación › "
+"Configuración › Ajustes."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos "
+"minutos; si se repite, escríbenos."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Timbro no puede usar tu certificado de firma"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_operation_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_operation_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_operation_id
+msgid "Timbro operation"
+msgstr "Operación de Timbro"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Timbro solo factura para negocios de la República Dominicana que facturan en"
+" pesos dominicanos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_operation_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_operation_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_operation_status
+msgid "Timbro status"
+msgstr "Estado en Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.actions.server,name:l10n_do_timbro.ir_cron_timbro_outbox_drain_ir_actions_server
+msgid "Timbro: enviar facturas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.module.module,shortdesc:base.module_l10n_do_timbro
+msgid "Timbro: facturación electrónica dominicana"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.actions.server,name:l10n_do_timbro.ir_cron_timbro_readiness_refresh_ir_actions_server
+msgid "Timbro: revisar el estado de la facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.actions.server,name:l10n_do_timbro.ir_cron_timbro_received_document_sync_ir_actions_server
+msgid "Timbro: traer comprobantes recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_artifact_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_artifact_kind
+msgid "Tipo de archivo fiscal"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__document_type
+msgid "Tipo de comprobante"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__document_type
+msgid "Tipo de e-CF"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__billing_indicator
+msgid "Tipo de facturación"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_default_income_type
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_default_income_type
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Tipo de ingreso"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Tipo de ingreso que declaras a la DGII en cada factura"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_payment_type
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_payment_type
+msgid "Tipo de pago Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Tipos de comprobante"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Todavía no puedes emitir %(name)s (E%(code)s): falta el rango de numeración "
+"de la DGII."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__amount_total
+msgid "Total"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__total_amount_text
+msgid "Total firmado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__dop_total_amount_text
+msgid "Total fiscal en DOP"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
+msgid "Totales fiscales"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_tax_treatment
+msgid "Tratamiento para la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/attachment.py:0
+msgid "Un archivo fiscal guardado no se puede borrar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/attachment.py:0
+msgid "Un archivo fiscal guardado no se puede cambiar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Un comprobante E%(document_type)s no se puede convertir en factura de "
+"proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_account_move_timbro_received_document_unique
+msgid "Un comprobante recibido solo puede crear una factura de proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_received_response_outbox_document_unique
+msgid "Un comprobante recibido tiene una sola respuesta comercial."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_tax.py:0
+msgid ""
+"Un impuesto adicional del Comprobante para Regímenes Especiales (E44) no "
+"puede tener también tratamiento de impuesto base."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_tax.py:0
+msgid ""
+"Un impuesto adicional no puede tener también tratamiento de impuesto base."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "Una factura aceptada no se puede emitir otra vez."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "Una factura aceptada por Timbro no se puede cambiar."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Una línea de la factura en borrador perdió su relación con el comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid ""
+"Una línea de la factura no coincide con el monto firmado; revisa sus "
+"impuestos y su descuento."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_account_move_line_timbro_received_document_line_unique
+msgid ""
+"Una línea recibida solo puede estar en una línea de factura de proveedor."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_tax.py:0
+msgid ""
+"Una retención no puede ser también impuesto base ni impuesto adicional."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__unavailable
+msgid "Unavailable"
+msgstr "No disponible"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__product_uom_id
+msgid "Unidad de medida"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__timbro_measurement_unit
+msgid "Unidad de medida para la DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Use a nonblank reference of up to 35 characters containing only XML 1.0 "
+"characters before issuing the invoice."
+msgstr ""
+"Antes de emitir la factura, usa una referencia no vacía de hasta 35 "
+"caracteres que solo contenga caracteres válidos en XML 1.0."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_numbering_mode__external
+msgid "Uso mi propia numeración (avanzado)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__expires_on
+msgid "Vence"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_external_sequence_expires_on
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_external_sequence_expires_on
+msgid "Vencimiento del rango"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__unavailable_reason__authorization_expiration_invalid
+msgid "Vencimiento inválido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Ver facturas"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__checked_at
+msgid "Verificado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_source_version
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_source_version
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__source_version
+msgid "Versión enviada a Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__effective_on
+msgid "Vigente al"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__hydration_resume_state__artifact_pending
+msgid "XML"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__xml_attachment_id
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_artifact_kind__signed_complete_document
+msgid "XML firmado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_artifact_kind__received_signed_document
+msgid "XML recibido"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_document.py:0
+msgid "Ya decidiste sobre este comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/received_response.py:0
+msgid "Ya hay otra respuesta por enviar para este comprobante."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_company_vat
+msgid "You can use '/' to indicate that the customer has no Tax ID."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_fiscal_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_fiscal_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_fiscal_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__fiscal_number
+msgid "e-NCF"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_bank_statement_line__timbro_external_fiscal_number
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move__timbro_external_fiscal_number
+msgid ""
+"e-NCF de tu propio rango. Solo se usa si elegiste tu propia numeración."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_external_fiscal_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_external_fiscal_number
+msgid "e-NCF externo"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__modified_fiscal_number
+msgid "e-NCF modificado"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/fiscal_projection.py:0
+msgid "res_model"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "¿Cuál es el RNC de tu negocio?"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_last_checked_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_last_checked_at
+msgid "Última revisión"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Última revisión:"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_received_last_sync_at
+msgid "Última sincronización de recibidos"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__last_error_message
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__last_error_message
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_response_outbox__last_error_message
+msgid "Último problema"
+msgstr ""

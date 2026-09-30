@@ -3,13 +3,6 @@
 
 from odoo import models
 
-RECEIPT_FISCAL_STATUS = {
-    "fiscal_issued": "issued",
-    "fiscal_unknown": "pending",
-    "fiscal_pending": "pending",
-    "action_required": "pending",
-}
-
 
 class PosOrderReceipt(models.AbstractModel):
     _inherit = "pos.order.receipt"
@@ -19,6 +12,7 @@ class PosOrderReceipt(models.AbstractModel):
         url = self.state == "draft" and self.checkout_url
         data["extra_data"]["timbro_checkout_qr"] = self._order_receipt_generate_qr_code(url) if url else False
         data["extra_data"]["timbro_fiscal_status"] = (
-            not self.is_refund and RECEIPT_FISCAL_STATUS.get(self.timbro_fiscal_state, False)
+            self.config_id.timbro_enabled and not self.is_refund and self.timbro_fiscal_state
         )
+        data["extra_data"]["timbro_fiscal_number"] = self.timbro_receipt_fiscal_number
         return data

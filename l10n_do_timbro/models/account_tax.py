@@ -47,16 +47,28 @@ class AccountTax(models.Model):
         )
 
     @api.constrains(
-        "timbro_tax_treatment", "timbro_additional_tax", "timbro_special_regime_additional_code", "timbro_withholding",
+        "timbro_tax_treatment",
+        "timbro_additional_tax",
+        "timbro_special_regime_additional_code",
+        "timbro_withholding",
     )
     def _check_timbro_tax_classification(self):
         if any(
             tax.timbro_withholding
-            and (tax.timbro_tax_treatment or tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code)
+            and (
+                tax.timbro_tax_treatment
+                or tax.timbro_additional_tax != "none"
+                or tax.timbro_special_regime_additional_code
+            )
             for tax in self
         ):
             raise ValidationError(_("Una retención no puede ser también impuesto base ni impuesto adicional."))
         if any(tax.timbro_additional_tax != "none" and tax.timbro_tax_treatment for tax in self):
             raise ValidationError(_("Un impuesto adicional no puede tener también tratamiento de impuesto base."))
         if any(tax.timbro_special_regime_additional_code and tax.timbro_tax_treatment for tax in self):
-            raise ValidationError(_("Un impuesto adicional del Comprobante para Regímenes Especiales (E44) no puede tener también tratamiento de impuesto base."))
+            raise ValidationError(
+                _(
+                    "Un impuesto adicional del Comprobante para Regímenes Especiales (E44) no puede tener también "
+                    "tratamiento de impuesto base."
+                )
+            )

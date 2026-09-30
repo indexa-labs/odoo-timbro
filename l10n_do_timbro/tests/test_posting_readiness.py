@@ -13,49 +13,64 @@ class TimbroPostingReadinessTests(TransactionCase):
         super().setUpClass()
         cls.company = cls.env.company
         connect_timbro(cls.company, timbro_fiscal_readiness_state="ready")
-        cls.readiness = cls.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
-            l10n_do_timbro_readiness_internal=True
+        cls.readiness = (
+            cls.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(l10n_do_timbro_readiness_internal=True)
         )
-        cls.readiness.create([
-            {"company_id": cls.company.id, "document_type": "32", "status": "ready"},
-            {
-                "company_id": cls.company.id,
-                "document_type": "31",
-                "status": "action_required",
-                "unavailable_reason": "authorization_missing",
-            },
-        ])
+        cls.readiness.create(
+            [
+                {"company_id": cls.company.id, "document_type": "32", "status": "ready"},
+                {
+                    "company_id": cls.company.id,
+                    "document_type": "31",
+                    "status": "action_required",
+                    "unavailable_reason": "authorization_missing",
+                },
+            ]
+        )
         cls.dop = cls.env.ref("base.DOP")
         cls.dop.active = True
-        cls.journal = cls.env["account.journal"].search([
-            ("type", "=", "sale"), ("company_id", "=", cls.company.id)
-        ], limit=1)
-        cls.income = cls.env["account.account"].search([
-            ("account_type", "=", "income"), ("company_ids", "in", cls.company.ids)
-        ], limit=1)
-        cls.tax = cls.env["account.tax"].create({
-            "name": "Timbro readiness ITBIS 18",
-            "amount": 18,
-            "amount_type": "percent",
-            "type_tax_use": "sale",
-            "company_id": cls.company.id,
-            "timbro_tax_treatment": "itbis_18",
-        })
+        cls.journal = cls.env["account.journal"].search(
+            [("type", "=", "sale"), ("company_id", "=", cls.company.id)], limit=1
+        )
+        cls.income = cls.env["account.account"].search(
+            [("account_type", "=", "income"), ("company_ids", "in", cls.company.ids)], limit=1
+        )
+        cls.tax = cls.env["account.tax"].create(
+            {
+                "name": "Timbro readiness ITBIS 18",
+                "amount": 18,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "company_id": cls.company.id,
+                "timbro_tax_treatment": "itbis_18",
+            }
+        )
         cls.rnc_partner = cls.env["res.partner"].create({"name": "Cliente con RNC", "vat": "101850043"})
 
     def _invoice(self, code, partner=None):
-        return self.env["account.move"].create({
-            "move_type": "out_invoice",
-            "company_id": self.company.id,
-            "currency_id": self.dop.id,
-            "journal_id": self.journal.id,
-            "partner_id": (partner or self.env["res.partner"].create({"name": "Consumidor"})).id,
-            "invoice_line_ids": [(0, 0, {
-                "name": "Café", "account_id": self.income.id, "quantity": 1,
-                "price_unit": 100, "tax_ids": [(6, 0, self.tax.ids)],
-            })],
-            "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code(code).id,
-        })
+        return self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "company_id": self.company.id,
+                "currency_id": self.dop.id,
+                "journal_id": self.journal.id,
+                "partner_id": (partner or self.env["res.partner"].create({"name": "Consumidor"})).id,
+                "invoice_line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": "Café",
+                            "account_id": self.income.id,
+                            "quantity": 1,
+                            "price_unit": 100,
+                            "tax_ids": [(6, 0, self.tax.ids)],
+                        },
+                    )
+                ],
+                "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code(code).id,
+            }
+        )
 
     def _row(self, code):
         return self.company.sudo().timbro_numbering_readiness_ids.filtered(lambda row: row.document_type == code)
@@ -92,9 +107,12 @@ class TimbroPostingReadinessTests(TransactionCase):
         row = self._row("31")
 
         def grant(company, **kwargs):
-            row.with_context(l10n_do_timbro_readiness_internal=True).write({
-                "status": "ready", "unavailable_reason": False,
-            })
+            row.with_context(l10n_do_timbro_readiness_internal=True).write(
+                {
+                    "status": "ready",
+                    "unavailable_reason": False,
+                }
+            )
             return True
 
         with patch.object(type(self.company), "_timbro_refresh_readiness", autospec=True, side_effect=grant):
@@ -104,10 +122,12 @@ class TimbroPostingReadinessTests(TransactionCase):
     def test_external_numbering_does_not_read_ranges(self):
         self.company.timbro_numbering_mode = "external"
         move = self._invoice("31", self.rnc_partner)
-        move.write({
-            "timbro_external_fiscal_number": "E310000000001",
-            "timbro_external_sequence_expires_on": "2030-12-31",
-        })
+        move.write(
+            {
+                "timbro_external_fiscal_number": "E310000000001",
+                "timbro_external_sequence_expires_on": "2030-12-31",
+            }
+        )
         with patch.object(type(self.company), "_timbro_refresh_readiness") as refresh:
             move.action_post()
         refresh.assert_not_called()

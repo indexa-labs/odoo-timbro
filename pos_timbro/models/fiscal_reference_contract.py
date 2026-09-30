@@ -75,10 +75,7 @@ def validate_attached_payment(
     fiscal_document = payment.get("fiscalDocument")
     if not isinstance(fiscal_document, dict) or fiscal_document.get("status") != "accepted":
         _fail("checkout_fiscal_reference_not_accepted", "Checkout did not return an accepted fiscal document.")
-    if (
-        type(fiscal_document.get("revision")) is not int
-        or fiscal_document.get("revision") != fiscal_document_revision
-    ):
+    if type(fiscal_document.get("revision")) is not int or fiscal_document.get("revision") != fiscal_document_revision:
         _fail(
             "checkout_fiscal_document_revision_conflict",
             "Checkout returned the accepted reference for a different fiscal-document revision.",

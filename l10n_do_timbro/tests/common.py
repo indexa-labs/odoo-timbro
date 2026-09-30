@@ -1,9 +1,6 @@
 from ..models.readiness_projection import DOCUMENT_TYPES
 
-BILLING_KEY = (
-    "tmb_sandbox_MDEyMzQ1Njc4OWFiY2RlZg."
-    "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
-)
+BILLING_KEY = "tmb_sandbox_MDEyMzQ1Njc4OWFiY2RlZg.MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"
 SOURCE_ID = "11111111-1111-4111-8111-111111111111"
 ISSUER_ID = "22222222-2222-4222-8222-222222222222"
 ISSUER_TAX_ID = "131793916"
@@ -61,11 +58,13 @@ def connect_timbro(company, *, key=BILLING_KEY, **values):
     Key = env["l10n_do_timbro.billing_key"].sudo()
     Key.search([("company_id", "=", company.id)]).unlink()
     Key.create({"company_id": company.id, "secret": key})
-    company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
-        "timbro_source_connection_id": SOURCE_ID,
-        "timbro_environment": "sandbox",
-        "timbro_database_uuid": env["ir.config_parameter"].sudo().get_str("database.uuid"),
-        "timbro_connection_state": "connected",
-        "timbro_issuer_tax_id": company._timbro_company_tax_id() or False,
-        **values,
-    })
+    company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
+        {
+            "timbro_source_connection_id": SOURCE_ID,
+            "timbro_environment": "sandbox",
+            "timbro_database_uuid": env["ir.config_parameter"].sudo().get_str("database.uuid"),
+            "timbro_connection_state": "connected",
+            "timbro_issuer_tax_id": company._timbro_company_tax_id() or False,
+            **values,
+        }
+    )

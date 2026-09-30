@@ -14,13 +14,19 @@ class TimbroReadinessTests(TransactionCase):
         super().setUpClass()
         cls.company = cls.env.company
         cls.company.write({"vat": "131793916"})
-        cls.user = cls.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Timbro readiness reader",
-            "login": "timbro-readiness-reader",
-            "company_id": cls.company.id,
-            "company_ids": [Command.set(cls.company.ids)],
-            "group_ids": [Command.set([cls.env.ref("account.group_account_manager").id])],
-        })
+        cls.user = (
+            cls.env["res.users"]
+            .with_context(no_reset_password=True)
+            .create(
+                {
+                    "name": "Timbro readiness reader",
+                    "login": "timbro-readiness-reader",
+                    "company_id": cls.company.id,
+                    "company_ids": [Command.set(cls.company.ids)],
+                    "group_ids": [Command.set([cls.env.ref("account.group_account_manager").id])],
+                }
+            )
+        )
 
     def _connect(self):
         connect_timbro(self.company)
@@ -84,28 +90,32 @@ class TimbroReadinessTests(TransactionCase):
 
     def test_readiness_cache_is_connector_owned(self):
         self._connect()
-        Readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
-            l10n_do_timbro_readiness_internal=True
+        Readiness = (
+            self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(l10n_do_timbro_readiness_internal=True)
         )
-        row = Readiness.create({
-            "company_id": self.company.id,
-            "document_type": "32",
-            "status": "unknown",
-        })
+        row = Readiness.create(
+            {
+                "company_id": self.company.id,
+                "document_type": "32",
+                "status": "unknown",
+            }
+        )
         with self.assertRaises(AccessError):
             row.with_user(self.user).write({"status": "ready"})
 
     def test_invalid_remote_identity_does_not_replace_a_previous_cache(self):
         self._connect()
-        Readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
-            l10n_do_timbro_readiness_internal=True
+        Readiness = (
+            self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(l10n_do_timbro_readiness_internal=True)
         )
-        row = Readiness.create({
-            "company_id": self.company.id,
-            "document_type": "32",
-            "status": "ready",
-            "next_available_sequence": "8",
-        })
+        row = Readiness.create(
+            {
+                "company_id": self.company.id,
+                "document_type": "32",
+                "status": "ready",
+                "next_available_sequence": "8",
+            }
+        )
         invalid = numbering_readiness()
         invalid["source_connection_id"] = "another-source"
 
@@ -124,17 +134,21 @@ class TimbroReadinessTests(TransactionCase):
 
     def test_replacing_source_connection_clears_remote_readiness_cache(self):
         self._connect()
-        Readiness = self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
-            l10n_do_timbro_readiness_internal=True
+        Readiness = (
+            self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(l10n_do_timbro_readiness_internal=True)
         )
-        Readiness.create({
-            "company_id": self.company.id,
-            "document_type": "32",
-            "status": "ready",
-        })
-        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write({
-            "timbro_source_connection_id": "44444444-4444-4444-8444-444444444444",
-        })
+        Readiness.create(
+            {
+                "company_id": self.company.id,
+                "document_type": "32",
+                "status": "ready",
+            }
+        )
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
+            {
+                "timbro_source_connection_id": "44444444-4444-4444-8444-444444444444",
+            }
+        )
         self.company.invalidate_recordset()
         self.assertFalse(self.company.timbro_numbering_readiness_ids)
         self.assertFalse(self.company.timbro_legal_issuer_id)

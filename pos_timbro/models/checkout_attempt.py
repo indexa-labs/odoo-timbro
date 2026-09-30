@@ -47,21 +47,40 @@ class CheckoutAttempt(models.Model):
 
     name = fields.Char(default=lambda self: f"Checkout {uuid.uuid4().hex[:12]}", readonly=True, copy=False, index=True)
     order_id = fields.Many2one(
-        "pos.order", required=True, ondelete="restrict", index=True, copy=False,
+        "pos.order",
+        required=True,
+        ondelete="restrict",
+        index=True,
+        copy=False,
         check_company=True,
     )
     company_id = fields.Many2one(related="order_id.company_id", store=True, index=True, readonly=True)
     config_id = fields.Many2one(related="order_id.config_id", store=True, index=True, readonly=True)
     environment = fields.Selection(
-        [("test", "Pruebas"), ("live", "Producción")], required=True, readonly=True, copy=False,
+        [("test", "Pruebas"), ("live", "Producción")],
+        required=True,
+        readonly=True,
+        copy=False,
     )
-    state = fields.Selection([
-        ("reserved", "Reservado"), ("creating", "Creando pago"), ("collecting", "Esperando pago"),
-        ("reconciling", "Conciliando"), ("releasing", "Liberando autorización"),
-        ("succeeded", "Pagado"), ("canceled", "Cancelado"), ("expired", "Expirado"),
-        ("declined", "Rechazado"), ("failed", "Requiere acción"),
-        ("blocked", "Bloqueado"),
-    ], default="reserved", required=True, index=True, copy=False)
+    state = fields.Selection(
+        [
+            ("reserved", "Reservado"),
+            ("creating", "Creando pago"),
+            ("collecting", "Esperando pago"),
+            ("reconciling", "Conciliando"),
+            ("releasing", "Liberando autorización"),
+            ("succeeded", "Pagado"),
+            ("canceled", "Cancelado"),
+            ("expired", "Expirado"),
+            ("declined", "Rechazado"),
+            ("failed", "Requiere acción"),
+            ("blocked", "Bloqueado"),
+        ],
+        default="reserved",
+        required=True,
+        index=True,
+        copy=False,
+    )
     payment_status = fields.Char(readonly=True, copy=False)
     payment_id = fields.Char(readonly=True, copy=False, index=True)
     checkout_url = fields.Char(readonly=True, copy=False)
@@ -87,23 +106,28 @@ class CheckoutAttempt(models.Model):
     allocation_ids = fields.One2many("pos_timbro.checkout_allocation", "attempt_id", readonly=True)
 
     _payment_unique = models.Constraint(
-        "unique(company_id, payment_id)", "A Checkout Payment can belong to only one company attempt.",
+        "unique(company_id, payment_id)",
+        "A Checkout Payment can belong to only one company attempt.",
     )
 
-    def _auto_init(self):
-        result = super()._auto_init()
-        self.env.cr.execute(
-            """CREATE UNIQUE INDEX IF NOT EXISTS pos_timbro_checkout_attempt_active_order_unique
-                 ON pos_timbro_checkout_attempt (order_id)
-               WHERE state IN ('reserved', 'creating', 'collecting', 'reconciling', 'releasing')"""
-        )
-        return result
+    _active_order_unique = models.UniqueIndex(
+        "(order_id) WHERE state IN ('reserved', 'creating', 'collecting', 'reconciling', 'releasing')",
+        "This order already has an active Checkout attempt",
+    )
 
     @api.model
     def _safe_projection_fields(self):
         return (
-            "attemptId", "state", "paymentStatus", "checkoutUrl", "source",
-            "canCancel", "canRetry", "isLocked", "message", "action",
+            "attemptId",
+            "state",
+            "paymentStatus",
+            "checkoutUrl",
+            "source",
+            "canCancel",
+            "canRetry",
+            "isLocked",
+            "message",
+            "action",
         )
 
     def _safe_projection(self):
@@ -145,15 +169,17 @@ class CheckoutAttempt(models.Model):
         return self
 
     def _set_error(self, error, *, retryable=True):
-        self.write({
-            "state": "failed" if retryable else "declined",
-            "locked": True,
-            "retry_count": self.retry_count + 1,
-            "last_attempt_at": fields.Datetime.now(),
-            "last_error_code": getattr(error, "code", "checkout_error"),
-            "last_error_message": str(error),
-            "action": getattr(error, "action", _("Reconciliar el Payment en Checkout antes de continuar.")),
-        })
+        self.write(
+            {
+                "state": "failed" if retryable else "declined",
+                "locked": True,
+                "retry_count": self.retry_count + 1,
+                "last_attempt_at": fields.Datetime.now(),
+                "last_error_code": getattr(error, "code", "checkout_error"),
+                "last_error_message": str(error),
+                "action": getattr(error, "action", _("Reconciliar el Payment en Checkout antes de continuar.")),
+            }
+        )
 
     def _client(self):
         return self.config_id._checkout_client()
@@ -162,18 +188,23 @@ class CheckoutAttempt(models.Model):
     def _create_for_order(self, order):
         order.ensure_one()
         order._timbro_checkout_lock_order()
-        active = self.search([
-            ("order_id", "=", order.id),
-            "|", ("state", "in", ACTIVE_STATES), ("locked", "=", True),
-        ], limit=1)
+        active = self.search(
+            [
+                ("order_id", "=", order.id),
+                "|",
+                ("state", "in", ACTIVE_STATES),
+                ("locked", "=", True),
+            ],
+            limit=1,
+        )
         if active:
             return active
         if order.state != "draft":
             raise UserError(_("Solo se puede reservar un pedido POS en borrador."))
         if order.payment_ids:
-            raise UserError(_(
-                "Esta cuenta ya tiene pagos de Odoo. Elimine esos pagos antes de reservarla para Checkout."
-            ))
+            raise UserError(
+                _("Esta cuenta ya tiene pagos de Odoo. Elimine esos pagos antes de reservarla para Checkout.")
+            )
         config = order.config_id
         if not config.checkout_enabled:
             raise UserError(_("Checkout Timbro no está activado para esta configuración POS."))
@@ -193,20 +224,22 @@ class CheckoutAttempt(models.Model):
             )
         source_hash = _digest({"source": snapshot["source"], "sale": request["sale"]})
         key = f"odoo-pos-checkout-{order.company_id.id}-{order.id}-{snapshot['source']['version']}-{source_hash[:16]}"
-        return self.create({
-            "order_id": order.id,
-            "environment": config.checkout_environment,
-            "source_id": snapshot["source"]["id"],
-            "source_version": snapshot["source"]["version"],
-            "source_hash": source_hash,
-            "request_json": request,
-            "sale_json": request["sale"],
-            "amount": Decimal(request["sale"]["totals"]["total"]),
-            "idempotency_key": key,
-            "state": "reserved",
-            "locked": True,
-            "action": _("Abra Checkout para continuar."),
-        })
+        return self.create(
+            {
+                "order_id": order.id,
+                "environment": config.checkout_environment,
+                "source_id": snapshot["source"]["id"],
+                "source_version": snapshot["source"]["version"],
+                "source_hash": source_hash,
+                "request_json": request,
+                "sale_json": request["sale"],
+                "amount": Decimal(request["sale"]["totals"]["total"]),
+                "idempotency_key": key,
+                "state": "reserved",
+                "locked": True,
+                "action": _("Abra Checkout para continuar."),
+            }
+        )
 
     def _reconcile(self, payment=None):
         self.ensure_one()
@@ -230,8 +263,8 @@ class CheckoutAttempt(models.Model):
             "last_error_code": False,
             "last_error_message": False,
             "action": False,
-            "tip_amount": Decimal(normalized["voluntaryTip"]["minorUnits"]) /
-            (Decimal(10) ** self.currency_id.decimal_places),
+            "tip_amount": Decimal(normalized["voluntaryTip"]["minorUnits"])
+            / (Decimal(10) ** self.currency_id.decimal_places),
         }
         if normalized["status"] in ("canceled", "expired"):
             values.update({"state": normalized["status"], "locked": False, "completed_at": fields.Datetime.now()})
@@ -250,10 +283,15 @@ class CheckoutAttempt(models.Model):
             # partially paid POS order behind for the recovery worker.
             with self.env.cr.savepoint():
                 self._apply_succeeded(normalized)
-            self.write({
-                "state": "succeeded", "locked": False, "completed_at": fields.Datetime.now(),
-                "last_error_message": False, "action": False,
-            })
+            self.write(
+                {
+                    "state": "succeeded",
+                    "locked": False,
+                    "completed_at": fields.Datetime.now(),
+                    "last_error_message": False,
+                    "action": False,
+                }
+            )
             return normalized
         self.write({**values, "state": "collecting", "locked": True})
         return normalized
@@ -295,8 +333,7 @@ class CheckoutAttempt(models.Model):
                 resource = self._find_existing_payment(client)
                 if not resource:
                     document_code = next(
-                        code for code, name in DOCUMENT_TYPES.items()
-                        if name == self.request_json["invoicing"]["type"]
+                        code for code, name in DOCUMENT_TYPES.items() if name == self.request_json["invoicing"]["type"]
                     )
                     self.order_id.config_id.check_timbro_sale_readiness(document_code)
                     resource = client.create_payment(self.request_json, self.idempotency_key)
@@ -310,7 +347,8 @@ class CheckoutAttempt(models.Model):
             # Keep the durable row actionable. Do not expose remote response bodies or credentials.
             _logger.warning(
                 "Checkout attempt %s needs recovery: %s",
-                self.id, getattr(error, "code", type(error).__name__),
+                self.id,
+                getattr(error, "code", type(error).__name__),
             )
             self._set_error(error, retryable=getattr(error, "retryable", True))
         finally:
@@ -341,10 +379,16 @@ class CheckoutAttempt(models.Model):
     @api.private
     @api.model
     def cron_recover(self, limit=50):
-        attempts = self.sudo().search([
-            ("state", "in", ("reserved", "creating", "collecting", "reconciling", "releasing", "failed")),
-            "|", ("lease_until", "=", False), ("lease_until", "<", fields.Datetime.now()),
-        ], limit=limit, order="last_attempt_at asc, id asc")
+        attempts = self.sudo().search(
+            [
+                ("state", "in", ("reserved", "creating", "collecting", "reconciling", "releasing", "failed")),
+                "|",
+                ("lease_until", "=", False),
+                ("lease_until", "<", fields.Datetime.now()),
+            ],
+            limit=limit,
+            order="last_attempt_at asc, id asc",
+        )
         for attempt in attempts:
             try:
                 # A framework error must roll back this attempt before the batch continues.

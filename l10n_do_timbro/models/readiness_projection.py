@@ -108,12 +108,14 @@ def normalize_readiness(
         if status == "action_required":
             if selected is not None or reason not in UNAVAILABLE_REASONS:
                 raise _invalid(f"Timbro envió incompleto lo que falta del tipo E{document_type}")
-            rows.append({
-                "document_type": document_type,
-                "status": status,
-                "unavailable_reason": reason,
-                "effective_on": effective_on,
-            })
+            rows.append(
+                {
+                    "document_type": document_type,
+                    "status": status,
+                    "unavailable_reason": reason,
+                    "effective_on": effective_on,
+                }
+            )
             continue
         if status != "ready" or not isinstance(selected, dict) or reason is not None:
             raise _invalid(f"Timbro envió incompleto el rango del tipo E{document_type}")
@@ -133,19 +135,21 @@ def normalize_readiness(
         next_available = _sequence(selected.get("next_available_sequence"), "siguiente disponible")
         if not int(starts_at) <= int(verified_floor) <= int(next_available) <= int(ends_at):
             raise _invalid(f"Timbro envió límites de rango incoherentes para el tipo E{document_type}")
-        rows.append({
-            "document_type": document_type,
-            "status": status,
-            "unavailable_reason": None,
-            "authorization_id": authorization_id,
-            "authorization_state": authorization_state,
-            "starts_at": starts_at,
-            "ends_at": ends_at,
-            "next_available_sequence": next_available,
-            "remaining_capacity": str(remaining_capacity),
-            "expires_on": _expiry(selected.get("expires_on")),
-            "effective_on": effective_on,
-        })
+        rows.append(
+            {
+                "document_type": document_type,
+                "status": status,
+                "unavailable_reason": None,
+                "authorization_id": authorization_id,
+                "authorization_state": authorization_state,
+                "starts_at": starts_at,
+                "ends_at": ends_at,
+                "next_available_sequence": next_available,
+                "remaining_capacity": str(remaining_capacity),
+                "expires_on": _expiry(selected.get("expires_on")),
+                "effective_on": effective_on,
+            }
+        )
 
     return {
         "legal_issuer_id": legal_issuer_id,

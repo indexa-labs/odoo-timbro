@@ -2,7 +2,7 @@
 <odoo>
     <template id="report_invoice_document" inherit_id="account.report_invoice_document">
         <xpath expr="//div[@name='invoice_date']" position="after">
-            <div class="col" t-if="o.timbro_fiscal_number" name="timbro_fiscal_number">
+            <div t-if="o.timbro_fiscal_number" class="col" name="timbro_fiscal_number">
                 <strong>e-NCF</strong>
                 <div t-field="o.timbro_fiscal_number"/>
             </div>

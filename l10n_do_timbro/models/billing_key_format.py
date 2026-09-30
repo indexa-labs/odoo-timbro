@@ -8,7 +8,6 @@ from __future__ import annotations
 import base64
 import re
 
-
 BILLING_KEY_PATTERN = re.compile(r"^tmb_sandbox_([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})$")
 
 

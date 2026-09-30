@@ -86,6 +86,32 @@ const CHECKOUT_ACTIVE_STATES = new Set([
     "releasing",
 ]);
 
+// The native empty pos.order field list exposes stored projections to the ORM serializer.
+// Their source and outcome remain server-owned, so POS sync must reload them from Odoo.
+const SERVER_OWNED_FISCAL_FIELDS = new Set([
+    "timbro_operation_id",
+    "timbro_operation_status",
+    "timbro_fiscal_number",
+    "timbro_accepted_at",
+    "timbro_signed_document_status",
+    "timbro_signed_document_sha256",
+    "timbro_signed_document_artifact_id",
+    "timbro_printed_representation_status",
+    "timbro_printed_representation_sha256",
+    "timbro_printed_representation_artifact_id",
+    "timbro_printed_representation_profile",
+    "timbro_printed_representation_profile_version",
+    "timbro_printed_representation_result_code",
+    "timbro_printed_representation_size",
+    "timbro_printed_representation_page_count",
+    "timbro_artifact_archive_status",
+    "timbro_last_error_code",
+    "timbro_last_error_message",
+    "timbro_last_attempt_at",
+    "timbro_source_id",
+    "timbro_source_version",
+]);
+
 function checkoutErrorMessage(error) {
     return (
         error?.data?.message ||
@@ -185,6 +211,13 @@ function timbroFiscalTotals(lines, taxInclusive, round) {
 }
 
 patch(PosOrder.prototype, {
+    serializeForORM() {
+        const values = super.serializeForORM(...arguments);
+        for (const field of SERVER_OWNED_FISCAL_FIELDS) {
+            delete values[field];
+        }
+        return values;
+    },
     setup(vals) {
         super.setup(...arguments);
         if (this.config.timbro_enabled && !this.isRefund && !this.timbro_document_code) {
@@ -577,13 +610,17 @@ patch(GeneratePrinterData.prototype, {
         const url = !this.order.finalized && this.order.timbro_checkout_url;
         data.extra_data.timbro_checkout_qr = url ? this.generateQrCode(url) : false;
         data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
+        data.extra_data.timbro_fiscal_number =
+            data.extra_data.timbro_fiscal_status === "fiscal_issued"
+                ? this.order.timbro_receipt_fiscal_number || false
+                : false;
         return data;
     },
     timbroFiscalStatus() {
         if (!this.order.config_id.timbro_enabled || !this.order.finalized || this.order.isRefund) {
             return false;
         }
-        return this.order.timbro_fiscal_state === "fiscal_issued" ? "issued" : "pending";
+        return this.order.timbro_fiscal_state || "fiscal_pending";
     },
 });
 

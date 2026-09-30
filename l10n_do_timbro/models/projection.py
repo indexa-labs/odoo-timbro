@@ -7,15 +7,17 @@ except ImportError:  # direct import for dependency-free contract tests
     from client import TimbroHttpError
 
 
-CURRENT_OUTCOMES = frozenset({
-    "rejected",
-    "processing",
-    "outcome_unknown",
-    "accepted",
-    "accepted_with_findings",
-    "authority_rejected",
-    "intervention_required",
-})
+CURRENT_OUTCOMES = frozenset(
+    {
+        "rejected",
+        "processing",
+        "outcome_unknown",
+        "accepted",
+        "accepted_with_findings",
+        "authority_rejected",
+        "intervention_required",
+    }
+)
 
 PRINTED_PROFILE_VERSIONS = {
     "receipt_80mm": "receipt_80mm.v1",
@@ -69,8 +71,10 @@ def normalize_projection(projection: dict) -> dict:
         raise _invalid("Timbro envió un resultado de factura desconocido (outcome)")
 
     status = {
-        "processing": "processing", "accepted": "accepted",
-        "accepted_with_findings": "accepted_with_findings", "rejected": "rejected",
+        "processing": "processing",
+        "accepted": "accepted",
+        "accepted_with_findings": "accepted_with_findings",
+        "rejected": "rejected",
         "authority_rejected": "authority_rejected",
         "outcome_unknown": "outcome_unknown",
         "intervention_required": "intervention_required",
@@ -85,12 +89,17 @@ def normalize_projection(projection: dict) -> dict:
     printed = projection["printed_representation"]
     signed_status = signed.get("status")
     if not isinstance(signed_status, str) or signed_status not in {
-        "not_applicable", "pending", "ready",
+        "not_applicable",
+        "pending",
+        "ready",
     }:
         raise _invalid("Timbro envió un estado desconocido para el XML firmado")
     printed_status = printed.get("status")
     if not isinstance(printed_status, str) or printed_status not in {
-        "not_applicable", "pending", "ready", "unavailable",
+        "not_applicable",
+        "pending",
+        "ready",
+        "unavailable",
     }:
         raise _invalid("Timbro envió un estado desconocido para el PDF")
     _validate_profile_identity(printed)

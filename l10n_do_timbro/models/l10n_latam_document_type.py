@@ -3,7 +3,6 @@
 
 from odoo import api, models
 
-
 DOCUMENT_TYPE_XMLIDS = {
     "31": "l10n_do.ecf_31",
     "32": "l10n_do.ecf_32",

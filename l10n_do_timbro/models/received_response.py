@@ -12,7 +12,6 @@ from .client import TimbroHttpError
 from .outbox import LeaseLost
 from .retry import retry_delay
 
-
 _logger = logging.getLogger(__name__)
 _INTERNAL = "l10n_do_timbro_received_internal"
 
@@ -26,13 +25,25 @@ class TimbroReceivedResponseOutbox(models.Model):
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade")
     source_connection_id = fields.Char(required=True, readonly=True, copy=False, index=True)
     received_document_id = fields.Many2one(
-        "l10n_do_timbro.received_document", string="Comprobante recibido", required=True, index=True, ondelete="restrict", check_company=True
+        "l10n_do_timbro.received_document",
+        string="Comprobante recibido",
+        required=True,
+        index=True,
+        ondelete="restrict",
+        check_company=True,
     )
-    decision = fields.Selection([("accepted", "Aceptado"), ("rejected", "Rechazado")], string="Decisión", required=True, readonly=True)
+    decision = fields.Selection(
+        [("accepted", "Aceptado"), ("rejected", "Rechazado")], string="Decisión", required=True, readonly=True
+    )
     motive = fields.Char(string="Motivo", readonly=True)
     state = fields.Selection(
-        [("pending", "Pendiente"), ("processing", "Procesando"), ("retry", "Esperando otro intento"),
-         ("succeeded", "Enviado"), ("blocked", "Requiere atención")],
+        [
+            ("pending", "Pendiente"),
+            ("processing", "Procesando"),
+            ("retry", "Esperando otro intento"),
+            ("succeeded", "Enviado"),
+            ("blocked", "Requiere atención"),
+        ],
         string="Estado",
         required=True,
         default="pending",
@@ -63,7 +74,8 @@ class TimbroReceivedResponseOutbox(models.Model):
             raise AccessError(_("Las respuestas por enviar las actualiza solo la conexión con Timbro."))
         return super().write(values)
 
-    def unlink(self):
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_retained_response(self):
         raise AccessError(_("Las respuestas comerciales se conservan para auditoría y no se pueden borrar."))
 
     def _retry_blocked(self):
@@ -74,21 +86,23 @@ class TimbroReceivedResponseOutbox(models.Model):
             self.last_error_code.endswith("_conflict")
             or self.last_error_code == "received_document_source_connection_changed"
         ):
-            raise UserError(_(
-                "Esta respuesta pertenece a otra conexión o a otro comprobante y no se puede enviar otra vez."
-            ))
+            raise UserError(
+                _("Esta respuesta pertenece a otra conexión o a otro comprobante y no se puede enviar otra vez.")
+            )
         try:
             self.received_document_id._lock_current_source_connection()
         except TimbroHttpError as error:
             raise UserError(_("%(message)s. %(action)s", message=str(error), action=error.action)) from error
-        self.sudo().with_context(**{_INTERNAL: True}).write({
-            "state": "pending",
-            "next_attempt_at": fields.Datetime.now(),
-            "lease_until": False,
-            "lease_token": False,
-            "last_error_code": False,
-            "last_error_message": False,
-        })
+        self.sudo().with_context(**{_INTERNAL: True}).write(
+            {
+                "state": "pending",
+                "next_attempt_at": fields.Datetime.now(),
+                "lease_until": False,
+                "lease_token": False,
+                "last_error_code": False,
+                "last_error_message": False,
+            }
+        )
 
     @api.model
     def _create_for_document(self, document, decision, motive):
@@ -97,13 +111,19 @@ class TimbroReceivedResponseOutbox(models.Model):
             if existing.decision != decision or (existing.motive or False) != (motive or False):
                 raise UserError(_("Ya hay otra respuesta por enviar para este comprobante."))
             return existing
-        return self.sudo().with_context(**{_INTERNAL: True}).create({
-            "company_id": document.company_id.id,
-            "source_connection_id": document.source_connection_id,
-            "received_document_id": document.id,
-            "decision": decision,
-            "motive": motive or False,
-        })
+        return (
+            self.sudo()
+            .with_context(**{_INTERNAL: True})
+            .create(
+                {
+                    "company_id": document.company_id.id,
+                    "source_connection_id": document.source_connection_id,
+                    "received_document_id": document.id,
+                    "decision": decision,
+                    "motive": motive or False,
+                }
+            )
+        )
 
     @api.model
     def _claim(self):
@@ -134,7 +154,6 @@ class TimbroReceivedResponseOutbox(models.Model):
         row = self.env.cr.fetchone()
         if not row:
             return self.browse()
-        self.env.cr.commit()
         record = self.browse(row[0])
         record.invalidate_recordset()
         return record
@@ -179,32 +198,34 @@ class TimbroReceivedResponseOutbox(models.Model):
                 )
                 if not self.env.cr.fetchone():
                     raise LeaseLost("The commercial-response outbox lease was lost")
-                document.sudo().with_context(**{_INTERNAL: True}).write(
-                    document._response_projection_values(values)
+                document.sudo().with_context(**{_INTERNAL: True}).write(document._response_projection_values(values))
+                self._fenced_write(
+                    token,
+                    {
+                        "state": "succeeded",
+                        "next_attempt_at": False,
+                        "lease_token": False,
+                        "lease_until": False,
+                        "last_error_code": False,
+                        "last_error_message": False,
+                        "completed_at": fields.Datetime.now(),
+                    },
                 )
-                self._fenced_write(token, {
-                    "state": "succeeded",
-                    "next_attempt_at": False,
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": False,
-                    "last_error_message": False,
-                    "completed_at": fields.Datetime.now(),
-                })
         except TimbroHttpError as error:
             try:
-                self._fenced_write(token, {
-                    "state": "retry" if error.retryable else "blocked",
-                    "next_attempt_at": (
-                        fields.Datetime.now() + retry_delay(self.attempt_count)
-                        if error.retryable
-                        else False
-                    ),
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": error.code,
-                    "last_error_message": str(error),
-                })
+                self._fenced_write(
+                    token,
+                    {
+                        "state": "retry" if error.retryable else "blocked",
+                        "next_attempt_at": (
+                            fields.Datetime.now() + retry_delay(self.attempt_count) if error.retryable else False
+                        ),
+                        "lease_token": False,
+                        "lease_until": False,
+                        "last_error_code": error.code,
+                        "last_error_message": str(error),
+                    },
+                )
             except LeaseLost:
                 return
         except LeaseLost:
@@ -212,14 +233,19 @@ class TimbroReceivedResponseOutbox(models.Model):
         except Exception:
             _logger.exception("Unexpected commercial-response failure for outbox %s", self.id)
             try:
-                self._fenced_write(token, {
-                    "state": "retry",
-                    "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": "commercial_response_worker_failure",
-                    "last_error_message": _("Algo falló al enviar la respuesta; lo intentaremos otra vez automáticamente."),
-                })
+                self._fenced_write(
+                    token,
+                    {
+                        "state": "retry",
+                        "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
+                        "lease_token": False,
+                        "lease_until": False,
+                        "last_error_code": "commercial_response_worker_failure",
+                        "last_error_message": _(
+                            "Algo falló al enviar la respuesta; lo intentaremos otra vez automáticamente."
+                        ),
+                    },
+                )
             except LeaseLost:
                 return
 
@@ -229,6 +255,8 @@ class TimbroReceivedResponseOutbox(models.Model):
             record = self._claim()
             if not record:
                 break
+            self.env["ir.cron"]._commit_progress()
             record._process_claimed()
-            self.env.cr.commit()
+            if not self.env["ir.cron"]._commit_progress(1):
+                break
         return True

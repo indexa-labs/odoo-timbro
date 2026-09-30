@@ -25,12 +25,14 @@ class CheckoutMappingError(ValueError):
 
 DOCUMENT_TYPES = {"31": "fiscal_credit", "32": "consumer", "45": "government"}
 CHECKOUT_TYPES = frozenset(DOCUMENT_TYPES.values())
-GOVERNMENT_ENTITY_KINDS = frozenset({
-    "central_government",
-    "decentralized_or_autonomous",
-    "social_security",
-    "other_noncommercial_government",
-})
+GOVERNMENT_ENTITY_KINDS = frozenset(
+    {
+        "central_government",
+        "decentralized_or_autonomous",
+        "social_security",
+        "other_noncommercial_government",
+    }
+)
 TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
 UNITS = {"unit", "kilogram", "litre", "metre", "piece"}
 PAYMENT_STATUSES = {
@@ -228,9 +230,7 @@ def _buyer(snapshot: dict) -> dict:
             ("email", "email", 80),
         ):
             if buyer.get(source_key):
-                result[target_key] = _bounded_text(
-                    buyer[source_key], f"buyer {source_key.replace('_', ' ')}", maximum
-                )
+                result[target_key] = _bounded_text(buyer[source_key], f"buyer {source_key.replace('_', ' ')}", maximum)
         return result
     raise _error(
         "checkout_buyer_invalid",
@@ -250,9 +250,7 @@ def _product(value: dict | None) -> dict | None:
         ("image_url", "imageUrl", 2048),
     ):
         if value.get(source_key):
-            result[target_key] = _bounded_text(
-                value[source_key], f"product {source_key.replace('_', ' ')}", maximum
-            )
+            result[target_key] = _bounded_text(value[source_key], f"product {source_key.replace('_', ' ')}", maximum)
     image_url = result.get("imageUrl")
     if image_url and not is_explicit_public_https_url(image_url):
         raise _error(
@@ -391,9 +389,7 @@ def build_checkout_payment_request(
             )
         invoicing["governmentEligibility"] = {
             "entityKind": entity_kind,
-            "authorityReference": _bounded_text(
-                authority, "government authority reference", 128
-            ),
+            "authorityReference": _bounded_text(authority, "government authority reference", 128),
         }
     request = {
         "source": source,
@@ -404,9 +400,7 @@ def build_checkout_payment_request(
         "checkoutPreferences": {"splits": bool(allow_splits), "tips": bool(allow_tips)},
     }
     if merchant_account_id:
-        request["merchantAccountId"] = _bounded_text(
-            merchant_account_id, "Checkout merchant account ID", 128
-        )
+        request["merchantAccountId"] = _bounded_text(merchant_account_id, "Checkout merchant account ID", 128)
     return request
 
 
@@ -538,9 +532,10 @@ def normalize_checkout_payment(
             "The Payment amount does not match the reserved POS check",
             "Keep the check locked and reconcile the Payment amount.",
         )
-    voluntary_tip = _money(
-        payment.get("voluntaryTip"), "voluntary tip", expected_currency, required=False
-    ) or {"currency": expected_currency, "minorUnits": 0}
+    voluntary_tip = _money(payment.get("voluntaryTip"), "voluntary tip", expected_currency, required=False) or {
+        "currency": expected_currency,
+        "minorUnits": 0,
+    }
     total_amount = _money(payment.get("totalAmount"), "total captured amount", expected_currency)
     if total_amount["minorUnits"] != amount["minorUnits"] + voluntary_tip["minorUnits"]:
         raise _error(
@@ -578,9 +573,7 @@ def normalize_checkout_payment(
                 "Checkout returned a non-public HTTPS payer URL",
                 "Keep the check locked and inspect the configured Checkout origin.",
             )
-        checkout_url_expires_at = _bounded_text(
-            next_action.get("expiresAt"), "Checkout payer URL expiry", 64
-        )
+        checkout_url_expires_at = _bounded_text(next_action.get("expiresAt"), "Checkout payer URL expiry", 64)
         if not re.fullmatch(
             r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})",
             checkout_url_expires_at,
@@ -628,9 +621,7 @@ def normalize_checkout_payment(
                     "Keep the check locked and reconcile the Payment in Timbro.",
                 )
             seen.add(allocation_id)
-            allocation_amount = _money(
-                raw.get("amount"), "captured allocation amount", expected_currency
-            )
+            allocation_amount = _money(raw.get("amount"), "captured allocation amount", expected_currency)
             if allocation_amount["minorUnits"] <= 0:
                 raise _error(
                     "checkout_allocation_invalid",
@@ -643,9 +634,7 @@ def normalize_checkout_payment(
                     "id": allocation_id,
                     "amount": allocation_amount,
                     "paymentMethodSummary": payment_method_summary,
-                    "dgiiPaymentMethod": dgii_payment_method_for_summary(
-                        payment_method_summary
-                    ),
+                    "dgiiPaymentMethod": dgii_payment_method_for_summary(payment_method_summary),
                 }
             )
         if sum(item["amount"]["minorUnits"] for item in allocations) != total_amount["minorUnits"]:

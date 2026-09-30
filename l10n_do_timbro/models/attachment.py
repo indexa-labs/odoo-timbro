@@ -13,7 +13,10 @@ class IrAttachment(models.Model):
     _inherit = "ir.attachment"
 
     timbro_artifact_id = fields.Char(
-        string="Identificador del archivo fiscal", index=True, copy=False, readonly=True,
+        string="Identificador del archivo fiscal",
+        index=True,
+        copy=False,
+        readonly=True,
     )
     timbro_artifact_kind = fields.Selection(
         [
@@ -21,13 +24,22 @@ class IrAttachment(models.Model):
             ("printed_representation", "Representación impresa"),
             ("received_signed_document", "XML recibido"),
         ],
-        string="Tipo de archivo fiscal", index=True, copy=False, readonly=True,
+        string="Tipo de archivo fiscal",
+        index=True,
+        copy=False,
+        readonly=True,
     )
     timbro_artifact_sha256 = fields.Char(
-        string="Huella SHA-256 del archivo fiscal", index=True, copy=False, readonly=True,
+        string="Huella SHA-256 del archivo fiscal",
+        index=True,
+        copy=False,
+        readonly=True,
     )
     timbro_operation_id = fields.Char(
-        string="Operación Timbro", index=True, copy=False, readonly=True,
+        string="Operación Timbro",
+        index=True,
+        copy=False,
+        readonly=True,
     )
 
     _timbro_artifact_identity_company_unique = models.Constraint(
@@ -38,7 +50,10 @@ class IrAttachment(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         timbro_values = {
-            "timbro_artifact_id", "timbro_artifact_kind", "timbro_artifact_sha256", "timbro_operation_id",
+            "timbro_artifact_id",
+            "timbro_artifact_kind",
+            "timbro_artifact_sha256",
+            "timbro_operation_id",
         }
         if any(self.env.context.get(f"default_{name}") for name in timbro_values) or any(
             timbro_values.intersection(vals) for vals in vals_list
@@ -49,7 +64,10 @@ class IrAttachment(models.Model):
 
     def write(self, vals):
         timbro_values = {
-            "timbro_artifact_id", "timbro_artifact_kind", "timbro_artifact_sha256", "timbro_operation_id",
+            "timbro_artifact_id",
+            "timbro_artifact_kind",
+            "timbro_artifact_sha256",
+            "timbro_operation_id",
         }
         if timbro_values.intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):

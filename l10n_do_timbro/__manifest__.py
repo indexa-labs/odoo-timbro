@@ -22,6 +22,7 @@
         "views/report_invoice.xml",
     ],
     "post_init_hook": "_post_init_hook",
+    "uninstall_hook": "_uninstall_hook",
     "installable": True,
     "application": False,
 }

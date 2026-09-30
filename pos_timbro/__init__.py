@@ -2,3 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from . import models
+
+
+def _uninstall_hook(env):
+    env["ir.module.module"]._timbro_assert_no_pos_retained_history(protect_writers=True)
