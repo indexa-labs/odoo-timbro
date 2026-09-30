@@ -354,7 +354,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
                 self.assertAlmostEqual(move.amount_total, total, places=2)
                 wire = self._wire(move)
                 self.assertEqual(wire["tax_inclusive_amounts"], "1")
-                self.assertEqual([line["unit_price"] for line in wire["lines"]], ["%.4f" % price for price in prices])
+                self.assertEqual([line["unit_price"] for line in wire["lines"]], [f"{price:.4f}" for price in prices])
 
     def test_price_included_sale_that_timbro_cannot_reconcile_is_refused_at_posting(self):
         included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})

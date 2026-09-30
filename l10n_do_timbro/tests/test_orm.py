@@ -1657,6 +1657,67 @@ class OdooIntegrationTests(TransactionCase):
         with self.assertRaises(UserError):
             first.write({"timbro_external_sequence_expires_on": "2029-12-31"})
 
+    def test_external_purchase_family_numbers_share_create_and_write_validation(self):
+        self.company.timbro_numbering_mode = "external"
+        supplier = self.env["res.partner"].create(
+            {"name": "External numbering supplier", "country_id": self.env.ref("base.do").id}
+        )
+        expense = self.env["account.account"].search(
+            [("account_type", "=", "expense"), ("company_ids", "in", self.company.ids)], limit=1
+        )
+        self.assertTrue(expense)
+        moves = self.env["account.move"]
+        for code in ("41", "43", "47"):
+            with self.subTest(code=code):
+                line = {"name": "Numbering validation", "account_id": expense.id, "price_unit": 100}
+                expiry = "2029-12-31" if code != "43" else False
+                created = self._purchase_invoice(
+                    code,
+                    supplier,
+                    line,
+                    timbro_external_sequence_expires_on=expiry,
+                    timbro_external_fiscal_number=f"E{code}7000000001",
+                )
+                updated = self._purchase_invoice(code, supplier, line)
+                updated.write(
+                    {
+                        "timbro_external_fiscal_number": f"E{code}7000000002",
+                        "timbro_external_sequence_expires_on": expiry,
+                    }
+                )
+                self.env.flush_all()
+                self.assertEqual(created.timbro_external_fiscal_number, f"E{code}7000000001")
+                self.assertEqual(updated.timbro_external_fiscal_number, f"E{code}7000000002")
+                moves |= created | updated
+        self.assertEqual(set(moves.mapped("state")), {"draft"})
+        self.assertFalse(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "in", moves.ids)]))
+
+    def test_pending_module_change_refuses_external_number_and_new_source(self):
+        move = self._invoice()
+        request = move._timbro_issue_request()
+        self.company.timbro_numbering_mode = "external"
+        number = f"E32{7000000000 + move.id:010d}"
+        module = self.env["ir.module.module"].search([("name", "=", "l10n_do_timbro")], limit=1)
+        module.write({"state": "to upgrade"})
+        expected_error = "Finish or cancel the module operation"
+        Move = self.env["account.move"]
+        Outbox = self.env["l10n_do_timbro.outbox"]
+        move_count = Move.search_count([])
+        outbox_count = Outbox.search_count([])
+
+        with self.assertRaisesRegex(UserError, expected_error), self.env.cr.savepoint():
+            move.with_user(self.account_user).write({"timbro_external_fiscal_number": number})
+        with self.assertRaisesRegex(UserError, expected_error), self.env.cr.savepoint():
+            self._invoice(timbro_external_fiscal_number=f"E32{7000000001 + move.id:010d}")
+        with self.assertRaisesRegex(UserError, expected_error), self.env.cr.savepoint():
+            Outbox.sudo().with_context(timbro_internal_outbox=True)._create_from_move(move, request)
+
+        move.invalidate_recordset()
+        self.assertFalse(move.timbro_external_fiscal_number)
+        self.assertEqual(move.state, "draft")
+        self.assertEqual(Move.search_count([]), move_count)
+        self.assertEqual(Outbox.search_count([]), outbox_count)
+
     def _projection(self, operation_id, outcome, signed_status, printed_status):
         fixture_numbers = {
             "op-pending": 8000000001,
@@ -1784,10 +1845,13 @@ class OdooIntegrationTests(TransactionCase):
                 )
 
                 class ConflictingClient:
-                    def get(self, returned_operation_id):
-                        return conflicting_projection
+                    def __init__(self, projection):
+                        self.projection = projection
 
-                with patch.object(type(row), "_client", return_value=ConflictingClient()):
+                    def get(self, returned_operation_id):
+                        return self.projection
+
+                with patch.object(type(row), "_client", return_value=ConflictingClient(conflicting_projection)):
                     row._process_claimed()
 
                 row.invalidate_recordset()

@@ -156,6 +156,7 @@ class TimbroOutbox(models.Model):
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
             raise AccessError(self.env._("Los comprobantes por enviar se crean solo al confirmar su origen."))
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     def write(self, vals):
@@ -500,7 +501,7 @@ class TimbroOutbox(models.Model):
         try:
             with self.env.cr.savepoint():
                 return Attachment.with_context(l10n_do_timbro_internal_artifact=True).create(values)
-        except IntegrityError:
+        except IntegrityError as exc:
             # A concurrent worker may have won the company-scoped identity
             # race. Re-read after the savepoint and reject a different owner
             # instead of turning the accepted operation into worker_failure.
@@ -517,7 +518,7 @@ class TimbroOutbox(models.Model):
                     "Este archivo fiscal ya está guardado en otro comprobante",
                     retryable=False,
                     action="Revisa el archivo adjunto y el comprobante en Timbro antes de intentarlo otra vez.",
-                )
+                ) from exc
             if identity_existing:
                 return identity_existing
             existing = Attachment.search(domain, limit=1)

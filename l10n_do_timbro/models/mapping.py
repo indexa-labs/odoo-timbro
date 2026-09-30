@@ -45,7 +45,7 @@ def reconcile_source_net_unit_price(total_excluded, quantity, currency_rounding)
     return unit_price
 
 
-SUPPORTED_DOCUMENT_TYPES = {str(code) for code in (31, 32, 33, 34, 41, 43, 44, 45, 46, 47)}
+SUPPORTED_DOCUMENT_TYPES = frozenset(str(code) for code in (31, 32, 33, 34, 41, 43, 44, 45, 46, 47))
 TAX_TREATMENTS = {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}
 FOREIGN_CURRENCIES = {
     "BRL",
@@ -830,7 +830,7 @@ def _tax_inclusive_body(snapshot: dict, body: dict, document_type: str) -> dict 
     if not itbis_lines or any(line.get("gross_unit_price") is None for line in itbis_lines):
         return None
     lines = []
-    for source, line in zip(source_lines, body["lines"]):
+    for source, line in zip(source_lines, body["lines"], strict=True):
         if source.get("gross_unit_price") is not None:
             line = {
                 **line,

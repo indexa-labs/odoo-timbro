@@ -36,7 +36,23 @@ class PosTimbroRefundTests(PosTimbroTests):
                 "timbro_source_version": "v1",
                 "timbro_fiscal_number": "E310000000777",
                 "timbro_accepted_at": "2026-09-11T07:00:00Z",
+                "timbro_signed_document_artifact_id": "xml_artifact_refund_original_test",
             }
+        )
+        self.assertEqual(move.state, "posted")
+        self.assertEqual(move.timbro_operation_status, "accepted")
+        self.assertTrue(
+            order._timbro_has_accepted_fiscal_identity(),
+            {
+                "order_source_id": order.timbro_source_id,
+                "move_source_id": move.timbro_source_id,
+                "move_source_version": move.timbro_source_version,
+                "move_operation_id": move.timbro_operation_id,
+                "move_status": move.timbro_operation_status,
+                "move_number": move.timbro_fiscal_number,
+                "move_accepted_at": move.timbro_accepted_at,
+                "move_signed_artifact": move.timbro_signed_document_artifact_id,
+            },
         )
         attempt = self.env["pos_timbro.checkout_attempt"].create(
             {
@@ -121,14 +137,18 @@ class PosTimbroRefundTests(PosTimbroTests):
             }
         )
         order.invalidate_recordset()
-        order.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
-            {
-                "timbro_operation_id": "223e4567-e89b-12d3-a456-426614174000",
-                "timbro_operation_status": "accepted",
-                "timbro_fiscal_number": "E320000000777",
-                "timbro_accepted_at": "2026-09-11T07:01:00Z",
-            }
-        )
+        accepted_projection = {
+            "timbro_operation_id": "223e4567-e89b-12d3-a456-426614174000",
+            "timbro_operation_status": "accepted",
+            "timbro_source_id": attempt.source_id,
+            "timbro_source_version": attempt.source_version,
+            "timbro_fiscal_number": "E320000000777",
+            "timbro_accepted_at": "2026-09-11T07:01:00Z",
+            "timbro_signed_document_artifact_id": "xml_artifact_checkout_tip_original_test",
+        }
+        order.sudo().with_context(l10n_do_timbro_internal_projection=True).write(accepted_projection)
+        order.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(accepted_projection)
+        self.assertTrue(order._timbro_has_accepted_fiscal_identity())
         return order, attempt
 
     def _native_refund(self, original, *, partial=False, tender="checkout"):
@@ -433,10 +453,14 @@ class PosTimbroRefundTests(PosTimbroTests):
             {
                 "timbro_operation_id": "323e4567-e89b-12d3-a456-426614174000",
                 "timbro_operation_status": "accepted",
+                "timbro_source_id": "source_included_tax_refund_test",
+                "timbro_source_version": "v1",
                 "timbro_fiscal_number": "E320000000778",
                 "timbro_accepted_at": "2026-09-11T07:02:00Z",
+                "timbro_signed_document_artifact_id": "xml_artifact_included_tax_refund_test",
             }
         )
+        self.assertTrue(sale._timbro_has_accepted_fiscal_identity())
 
         refund_order = self._native_refund(sale, partial=True, tender="cash")
         move = refund_order.account_move

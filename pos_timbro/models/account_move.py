@@ -1,7 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import _, api, fields, models
+import json
+
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
@@ -47,37 +49,83 @@ class AccountMove(models.Model):
             if not origin_id:
                 continue
             if not self.env.su or not self.env.context.get("linked_to_pos"):
-                raise AccessError(_("Solo el flujo nativo de facturación POS puede enlazar el origen fiscal."))
+                raise AccessError(self.env._("Solo el flujo nativo de facturación POS puede enlazar el origen fiscal."))
             if not isinstance(origin_id, int):
-                raise ValidationError(_("El origen fiscal POS debe ser una orden POS existente."))
+                raise ValidationError(self.env._("El origen fiscal POS debe ser una orden POS existente."))
             origin = self.env["pos.order"].browse(origin_id).with_user(self.env.uid).exists()
             origin.check_access("read")
             origin.check_access("write")
             move_company_id = vals.get("company_id") or self.env.company.id
-            source = origin._timbro_pos_source_outbox() if origin else self.env["l10n_do_timbro.outbox"]
-            if (
-                not origin
-                or vals.get("move_type") != "out_invoice"
-                or origin.company_id.id != move_company_id
-                or origin.state not in {"paid", "done"}
-                or origin.is_singly_invoiced
-                or origin.is_refund
-                or origin.timbro_document_code != "32"
-                or not source
-                or source.company_id != origin.company_id
-                or source.pos_order_id != origin
-                or source.move_id
-                or source.source_id != origin.timbro_source_id
-                or source.source_version != origin.timbro_source_version
-            ):
-                raise ValidationError(
-                    _("La factura tardía requiere el origen E32 directo de este pedido POS y la misma empresa.")
+            source = origin._timbro_pos_source_outbox()
+            if vals.get("move_type") == "out_invoice":
+                if (
+                    origin.company_id.id != move_company_id
+                    or origin.state not in {"paid", "done"}
+                    or origin.is_singly_invoiced
+                    or origin.is_refund
+                    or origin.timbro_document_code != "32"
+                    or not source
+                    or source.company_id != origin.company_id
+                    or source.pos_order_id != origin
+                    or source.move_id
+                    or source.source_id != origin.timbro_source_id
+                    or source.source_version != origin.timbro_source_version
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "La factura tardía requiere el origen E32 directo de este pedido POS y la misma empresa."
+                        )
+                    )
+            elif vals.get("move_type") == "out_refund" and origin.is_refund:
+                original = origin.refunded_order_id
+                original_source = original._timbro_direct_e32_source_outbox() if original else False
+                refund_snapshot = origin._timbro_direct_refund_snapshot()
+                expected_reversal = (
+                    original.account_move.id
+                    if original and original.account_move and original.is_singly_invoiced
+                    else False
                 )
+                source_request = {}
+                if source:
+                    try:
+                        source_request = json.loads(source.payload_json)
+                    except (TypeError, ValueError):
+                        source_request = {}
+                if (
+                    origin.company_id.id != move_company_id
+                    or origin.state not in {"paid", "done"}
+                    or not original_source
+                    or (refund_snapshot and origin.timbro_document_code != "34")
+                    or (refund_snapshot and not source)
+                    or (not refund_snapshot and (source or origin.timbro_document_code == "34"))
+                    or (
+                        source
+                        and (
+                            source.company_id != origin.company_id
+                            or source.pos_order_id != origin
+                            or source.move_id
+                            or source.source_id != origin.timbro_source_id
+                            or source.source_version != origin.timbro_source_version
+                            or source_request.get("document", {}).get("kind") != "type34"
+                            or source_request.get("action", {}).get("kind") != "credit_note"
+                        )
+                    )
+                    or vals.get("l10n_latam_document_type_id")
+                    or (vals.get("reversed_entry_id") or False) != expected_reversal
+                ):
+                    raise ValidationError(
+                        self.env._(
+                            "El crédito POS debe quedar enlazado a la devolución nativa y no puede emitir otra "
+                            "fuente fiscal."
+                        )
+                    )
+            else:
+                raise ValidationError(self.env._("El origen fiscal POS no admite este tipo de movimiento contable."))
         return super().create(vals_list)
 
     def write(self, vals):
         if "timbro_pos_fiscal_origin_id" in vals:
-            raise AccessError(_("El origen fiscal POS de una factura no se puede cambiar."))
+            raise AccessError(self.env._("El origen fiscal POS de una factura no se puede cambiar."))
         return super().write(vals)
 
     def _timbro_is_pos_session_aggregate(self):
@@ -225,7 +273,7 @@ class AccountMove(models.Model):
                 )
             except PaymentProjectionError as error:
                 raise UserError(
-                    _(
+                    self.env._(
                         "Los pagos de la orden no se pueden representar en la tabla fiscal: %(error)s",
                         error=str(error),
                     )

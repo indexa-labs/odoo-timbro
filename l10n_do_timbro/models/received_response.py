@@ -5,7 +5,7 @@ import logging
 import uuid
 from datetime import timedelta
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from .client import TimbroHttpError
@@ -66,33 +66,36 @@ class TimbroReceivedResponseOutbox(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Las respuestas por enviar las crea solo la conexión con Timbro."))
+            raise AccessError(self.env._("Las respuestas por enviar las crea solo la conexión con Timbro."))
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     def write(self, values):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Las respuestas por enviar las actualiza solo la conexión con Timbro."))
+            raise AccessError(self.env._("Las respuestas por enviar las actualiza solo la conexión con Timbro."))
         return super().write(values)
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_retained_response(self):
-        raise AccessError(_("Las respuestas comerciales se conservan para auditoría y no se pueden borrar."))
+        raise AccessError(self.env._("Las respuestas comerciales se conservan para auditoría y no se pueden borrar."))
 
     def _retry_blocked(self):
         self.ensure_one()
         if self.state != "blocked":
-            raise UserError(_("Solo puedes intentar otra vez una respuesta que requiere atención."))
+            raise UserError(self.env._("Solo puedes intentar otra vez una respuesta que requiere atención."))
         if self.last_error_code and (
             self.last_error_code.endswith("_conflict")
             or self.last_error_code == "received_document_source_connection_changed"
         ):
             raise UserError(
-                _("Esta respuesta pertenece a otra conexión o a otro comprobante y no se puede enviar otra vez.")
+                self.env._(
+                    "Esta respuesta pertenece a otra conexión o a otro comprobante y no se puede enviar otra vez."
+                )
             )
         try:
             self.received_document_id._lock_current_source_connection()
         except TimbroHttpError as error:
-            raise UserError(_("%(message)s. %(action)s", message=str(error), action=error.action)) from error
+            raise UserError(self.env._("%(message)s. %(action)s", message=str(error), action=error.action)) from error
         self.sudo().with_context(**{_INTERNAL: True}).write(
             {
                 "state": "pending",
@@ -109,7 +112,7 @@ class TimbroReceivedResponseOutbox(models.Model):
         existing = self.sudo().search([("received_document_id", "=", document.id)], limit=1)
         if existing:
             if existing.decision != decision or (existing.motive or False) != (motive or False):
-                raise UserError(_("Ya hay otra respuesta por enviar para este comprobante."))
+                raise UserError(self.env._("Ya hay otra respuesta por enviar para este comprobante."))
             return existing
         return (
             self.sudo()
@@ -241,7 +244,7 @@ class TimbroReceivedResponseOutbox(models.Model):
                         "lease_token": False,
                         "lease_until": False,
                         "last_error_code": "commercial_response_worker_failure",
-                        "last_error_message": _(
+                        "last_error_message": self.env._(
                             "Algo falló al enviar la respuesta; lo intentaremos otra vez automáticamente."
                         ),
                     },

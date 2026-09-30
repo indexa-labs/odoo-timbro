@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import fields, models
+from odoo import api, fields, models
 
 
 class CheckoutAllocation(models.Model):
@@ -39,3 +39,8 @@ class CheckoutAllocation(models.Model):
         "unique(pos_payment_id)",
         "An Odoo payment can belong to only one captured allocation.",
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
+        return super().create(vals_list)

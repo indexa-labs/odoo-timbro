@@ -12,7 +12,7 @@ import uuid
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.addons.l10n_do_timbro.models.client import TimbroHttpError
 from odoo.addons.l10n_do_timbro.models.retry import retry_delay
 from odoo.exceptions import AccessError
@@ -251,19 +251,20 @@ class CheckoutFiscalReferenceOutbox(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get("pos_timbro_internal_callback"):
-            raise AccessError(_("Checkout fiscal-reference rows are created only by fiscal coordination."))
+            raise AccessError(self.env._("Checkout fiscal-reference rows are created only by fiscal coordination."))
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
         return super().create(vals_list)
 
     def write(self, vals):
         if not self.env.su or not self.env.context.get("pos_timbro_internal_callback"):
-            raise AccessError(_("Checkout fiscal-reference rows are immutable outside the delivery worker."))
+            raise AccessError(self.env._("Checkout fiscal-reference rows are immutable outside the delivery worker."))
         if self._identity_fields.intersection(vals):
-            raise AccessError(_("The accepted fiscal reference cannot be changed"))
+            raise AccessError(self.env._("The accepted fiscal reference cannot be changed"))
         return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_retained_reference(self):
-        raise AccessError(_("Checkout fiscal-reference rows cannot be deleted."))
+        raise AccessError(self.env._("Checkout fiscal-reference rows cannot be deleted."))
 
     def _client(self):
         self.ensure_one()

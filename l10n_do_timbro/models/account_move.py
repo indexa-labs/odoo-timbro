@@ -4,24 +4,28 @@
 import re
 from decimal import Decimal
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .mapping import (
     FISCAL_TOTALS_ERROR_CODES,
+    SUPPORTED_DOCUMENT_TYPES,
     MappingError,
     allocate_cumulatively,
     build_issue_request,
     reconcile_source_net_unit_price,
 )
 
+_FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
+_FISCAL_NUMBER_PATTERN = _FISCAL_NUMBER_TYPE_PATTERN + "[0-9]{10}"
+
 
 class AccountMove(models.Model):
     _name = "account.move"
     _inherit = ["account.move", "l10n_do_timbro.fiscal_projection"]
 
-    _timbro_supported_document_codes = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
+    _timbro_supported_document_codes = frozenset(SUPPORTED_DOCUMENT_TYPES)
     _timbro_adjustment_document_codes = frozenset({"33", "34"})
     _timbro_snapshot_fields = frozenset(
         {
@@ -131,8 +135,7 @@ class AccountMove(models.Model):
     )
 
     _timbro_external_fiscal_number_format = models.Constraint(
-        "CHECK(timbro_external_fiscal_number IS NULL OR "
-        "timbro_external_fiscal_number ~ '^E(31|32|33|34|41|43|44|45|46|47)[0-9]{10}$')",
+        f"CHECK(timbro_external_fiscal_number IS NULL OR timbro_external_fiscal_number ~ '^{_FISCAL_NUMBER_PATTERN}$')",
         "El e-NCF debe tener el tipo de comprobante seguido de diez dígitos.",
     )
     _timbro_external_fiscal_number_company_unique = models.Constraint(
@@ -162,13 +165,13 @@ class AccountMove(models.Model):
             number = move.timbro_external_fiscal_number
             document_type = move._timbro_document_code()
             if number and document_type and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
-                raise ValidationError(_("El e-NCF debe empezar con el tipo de comprobante de la factura."))
+                raise ValidationError(self.env._("El e-NCF debe empezar con el tipo de comprobante de la factura."))
             expiry = move.timbro_external_sequence_expires_on
             if expiry and not number:
-                raise ValidationError(_("Escribe el e-NCF antes de la fecha de vencimiento del rango."))
+                raise ValidationError(self.env._("Escribe el e-NCF antes de la fecha de vencimiento del rango."))
             if expiry and document_type in {"32", "34", "43"}:
                 raise ValidationError(
-                    _(
+                    self.env._(
                         "La Factura de Consumo (E32), la Nota de Crédito (E34) "
                         "y el Comprobante para Gastos Menores (E43) no llevan fecha de vencimiento del rango."
                     )
@@ -180,7 +183,7 @@ class AccountMove(models.Model):
                 and not expiry
             ):
                 raise ValidationError(
-                    _("Escribe la fecha de vencimiento de tu rango de la DGII para este tipo de comprobante.")
+                    self.env._("Escribe la fecha de vencimiento de tu rango de la DGII para este tipo de comprobante.")
                 )
 
     @api.depends("company_id.timbro_numbering_mode")
@@ -190,6 +193,10 @@ class AccountMove(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if self.env.context.get("default_timbro_external_fiscal_number") or any(
+            values.get("timbro_external_fiscal_number") for values in vals_list
+        ):
+            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         moves = super().create(vals_list)
         if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
             moves._timbro_capture_prepared_source_identity()
@@ -198,8 +205,8 @@ class AccountMove(models.Model):
     def write(self, vals):
         if "timbro_external_fiscal_number" in vals:
             number = vals["timbro_external_fiscal_number"]
-            if number and not re.fullmatch(r"E(?:31|32|33|34|44|45|46)[0-9]{10}", number):
-                raise ValidationError(_("El e-NCF debe tener el tipo de comprobante seguido de diez dígitos."))
+            if number and not re.fullmatch(_FISCAL_NUMBER_PATTERN, number):
+                raise ValidationError(self.env._("El e-NCF debe tener el tipo de comprobante seguido de diez dígitos."))
             changed = self.filtered(
                 lambda move: (
                     move.state == "posted"
@@ -207,7 +214,8 @@ class AccountMove(models.Model):
                 )
             )
             if changed:
-                raise UserError(_("El e-NCF no se puede cambiar después de confirmar la factura."))
+                raise UserError(self.env._("El e-NCF no se puede cambiar después de confirmar la factura."))
+            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         if "timbro_external_sequence_expires_on" in vals:
             changed = self.filtered(
                 lambda move: (
@@ -218,14 +226,14 @@ class AccountMove(models.Model):
             )
             if changed:
                 raise UserError(
-                    _("La fecha de vencimiento del rango no se puede cambiar después de confirmar la factura.")
+                    self.env._("La fecha de vencimiento del rango no se puede cambiar después de confirmar la factura.")
                 )
         if self._timbro_snapshot_fields.intersection(vals):
             accepted = self.filtered(
                 lambda move: move.timbro_operation_status in {"accepted", "accepted_with_findings"}
             )
             if accepted:
-                raise UserError(_("Una factura aceptada por Timbro no se puede cambiar."))
+                raise UserError(self.env._("Una factura aceptada por Timbro no se puede cambiar."))
         result = super().write(vals)
         if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
             self._timbro_capture_prepared_source_identity()
@@ -240,7 +248,7 @@ class AccountMove(models.Model):
             and self.journal_id.type == "purchase"
             and self.l10n_latam_use_documents
             and self.l10n_latam_document_type_id.code in self._timbro_supported_document_codes
-            and re.fullmatch(r"E(?:31|32|33|34|41|43|44|45|46|47) [0-9]{10}", self.name or "")
+            and re.fullmatch(_FISCAL_NUMBER_TYPE_PATTERN + " [0-9]{10}", self.name or "")
         ):
             return False
         return super()._must_check_constrains_date_sequence()
@@ -254,15 +262,28 @@ class AccountMove(models.Model):
             or self.debit_origin_id
         ):
             return domain
+        # The country bridge contributes E choices through the country owner's hook.
+        if hasattr(self, "_l10n_do_fiscal_sale_document_types"):
+            return domain
         extra = self._timbro_conditional_sale_document_types()
         if not extra:
             return domain
-        return [
-            (leaf[0], leaf[1], list(leaf[2]) + extra.ids)
-            if isinstance(leaf, (list, tuple)) and len(leaf) == 3 and tuple(leaf[:2]) == ("id", "in")
-            else leaf
-            for leaf in domain
+        native_types = self.env.ref("l10n_do.ecf_32")
+        if self.partner_id._l10n_do_has_rnc():
+            native_types |= self.env.ref("l10n_do.ecf_31")
+        # Only the exact native DO buyer restriction is an expansion boundary.
+        native_leaves = [
+            index
+            for index, leaf in enumerate(domain)
+            if isinstance(leaf, (list, tuple))
+            and len(leaf) == 3
+            and tuple(leaf[:2]) == ("id", "in")
+            and set(leaf[2]) == set(native_types.ids)
         ]
+        if len(native_leaves) == 1:
+            domain = list(domain)
+            domain[native_leaves[0]] = ("id", "in", (native_types | extra).ids)
+        return domain
 
     def _timbro_conditional_sale_document_types(self):
         partner = self.partner_id.commercial_partner_id
@@ -482,7 +503,7 @@ class AccountMove(models.Model):
                     "Las retenciones de la factura no corresponden a ninguna de sus líneas",
                     "Pon cada retención en la línea que la origina e inténtalo otra vez.",
                 )
-            for line, share in zip(lines, shares):
+            for line, share in zip(lines, shares, strict=True):
                 line[key] = share
         currency = self.currency_id.name
         exchange_rate = None
@@ -564,16 +585,20 @@ class AccountMove(models.Model):
             if not str(purchase_order_number).strip():
                 raise MappingError(
                     "purchase_order_number_blank",
-                    _("The customer PO reference cannot be blank."),
-                    _("Enter a customer PO reference or clear the field."),
+                    self.env._("The customer PO reference cannot be blank."),
+                    self.env._("Enter a customer PO reference or clear the field."),
                 )
             if document_type not in {"31", "34"} or self.move_type != (
                 "out_refund" if document_type == "34" else "out_invoice"
             ):
                 raise MappingError(
                     "purchase_order_number_unsupported",
-                    _("A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."),
-                    _("Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."),
+                    self.env._(
+                        "A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."
+                    ),
+                    self.env._(
+                        "Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."
+                    ),
                 )
         if document_type in {"41", "43", "47"}:
             return self._timbro_purchase_snapshot()
@@ -729,8 +754,12 @@ class AccountMove(models.Model):
             if buyer.get("identity_kind") not in (None, "domestic") or not buyer.get("tax_id"):
                 raise MappingError(
                     "purchase_order_number_unsupported",
-                    _("A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."),
-                    _("Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."),
+                    self.env._(
+                        "A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."
+                    ),
+                    self.env._(
+                        "Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."
+                    ),
                 )
             buyer["purchase_order_number"] = purchase_order_number
         currency = self.currency_id.name
@@ -885,16 +914,18 @@ class AccountMove(models.Model):
                 request = move._timbro_issue_request()
             except MappingError as error:
                 if error.code == "item_codes_invalid":
-                    message = _("The product reference cannot be used in an e-CF item code.")
-                    action = _(
+                    message = self.env._("The product reference cannot be used in an e-CF item code.")
+                    action = self.env._(
                         "Use a nonblank reference of up to 35 characters containing only XML 1.0 characters "
                         "before issuing the invoice."
                     )
-                    raise UserError(_("%(message)s %(action)s", message=message, action=action)) from error
+                    raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
                 if error.code not in FISCAL_TOTALS_ERROR_CODES or not self.env.context.get(
                     "l10n_do_timbro_hold_unreconciled_totals"
                 ):
-                    raise UserError(_("%(message)s. %(action)s", message=str(error), action=error.action)) from error
+                    raise UserError(
+                        self.env._("%(message)s. %(action)s", message=str(error), action=error.action)
+                    ) from error
                 held = error
                 request = move._timbro_issue_request(reconcile_totals=False)
             outbox = Outbox.sudo()._create_from_move(move, request)
@@ -906,7 +937,7 @@ class AccountMove(models.Model):
                 }
             )
             if outbox.move_id != move:
-                raise UserError(_("La factura por enviar no pertenece a este negocio."))
+                raise UserError(self.env._("La factura por enviar no pertenece a este negocio."))
             if held:
                 outbox._hold_for_review(held)
 
@@ -933,11 +964,11 @@ class AccountMove(models.Model):
             if company.timbro_fiscal_readiness_state != "ready":
                 raise UserError(
                     company.timbro_readiness_message
-                    or _("Completa la configuración de Timbro antes de confirmar facturas electrónicas.")
+                    or self.env._("Completa la configuración de Timbro antes de confirmar facturas electrónicas.")
                 )
             if not company._timbro_can_issue(code):
                 raise UserError(
-                    _(
+                    self.env._(
                         "Todavía no puedes emitir %(name)s (E%(code)s): falta el rango de numeración de la DGII.",
                         name=DOCUMENT_TYPE_NAMES[code],
                         code=code,
@@ -954,10 +985,12 @@ class AccountMove(models.Model):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""
         for move in self:
             if move.timbro_fiscal_number or move.timbro_operation_status in {"accepted", "accepted_with_findings"}:
-                raise UserError(_("Una factura aceptada no se puede emitir otra vez."))
+                raise UserError(self.env._("Una factura aceptada no se puede emitir otra vez."))
             if move.timbro_operation_status == "outcome_unknown":
                 raise UserError(
-                    _("Esta factura está sin confirmar; revisa su estado en Timbro antes de intentarlo otra vez.")
+                    self.env._(
+                        "Esta factura está sin confirmar; revisa su estado en Timbro antes de intentarlo otra vez."
+                    )
                 )
         self._timbro_enqueue_issue()
         return True
@@ -994,13 +1027,13 @@ class AccountMoveLine(models.Model):
             "timbro_received_document_line_id" in values for values in vals_list
         ):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(_("Este vínculo lo actualiza solo la conexión con Timbro."))
+                raise AccessError(self.env._("Este vínculo lo actualiza solo la conexión con Timbro."))
         return super().create(vals_list)
 
     def write(self, values):
         if "timbro_received_document_line_id" in values:
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(_("Este vínculo lo actualiza solo la conexión con Timbro."))
+                raise AccessError(self.env._("Este vínculo lo actualiza solo la conexión con Timbro."))
         return super().write(values)
 
 

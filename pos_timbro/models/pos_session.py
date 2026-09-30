@@ -1,12 +1,17 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import _, models
+from odoo import fields, models
 from odoo.exceptions import AccessError
 
 
 class PosSession(models.Model):
     _inherit = "pos.session"
+
+    l10n_do_pos_fiscal_family = fields.Selection(
+        selection_add=[("e", "E-series (e-CF)")],
+        ondelete={"e": "set null"},
+    )
 
     def _prepare_session_move_vals(self, orders):
         values = super()._prepare_session_move_vals(orders)
@@ -22,7 +27,9 @@ class PosSession(models.Model):
         self.ensure_one()
         order.ensure_one()
         direct_e32 = (
-            order.config_id.timbro_enabled and order.timbro_document_code == "32" and bool(order.timbro_source_id)
+            order.l10n_do_pos_fiscal_family == "e"
+            and order.timbro_document_code == "32"
+            and bool(order.timbro_source_id)
         )
         if not direct_e32:
             return super()._create_partial_reversal_move_from_session_closing(order)
@@ -62,7 +69,9 @@ class PosSession(models.Model):
             and allowed_company
             and source_matches
         ):
-            raise AccessError(_("Session reversal requires the posted late invoice and matching POS fiscal source"))
+            raise AccessError(
+                self.env._("Session reversal requires the posted late invoice and matching POS fiscal source")
+            )
 
         if self.env.su:
             return super()._create_partial_reversal_move_from_session_closing(order)

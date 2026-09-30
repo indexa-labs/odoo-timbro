@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from odoo import fields
 from odoo.tests import tagged
+from odoo.tests.common import ChromeBrowser
 
 from .common import TimbroPosTourCommon
 
@@ -247,7 +248,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         orders = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)], order="id")
         self.assertEqual(orders.mapped("amount_total"), [50, 30])
         self.assertEqual(orders.mapped("amount_tax"), [7.63, 4.58])
-        for order, prices in zip(orders, (["25.0000"] * 2, ["10.0000"] * 3)):
+        for order, prices in zip(orders, (["25.0000"] * 2, ["10.0000"] * 3), strict=True):
             outbox = order._timbro_pos_source_outbox()
             self.assertTrue(outbox)
             self.assertFalse(order.account_move)
@@ -258,7 +259,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             wire = json.loads(outbox.payload_json)["document"]["snapshot"]
             self.assertEqual(wire["tax_inclusive_amounts"], "1")
             self.assertEqual([line["unit_price"] for line in wire["lines"]], prices)
-            self.assertEqual(wire["payment_allocations"], [{"method": "1", "amount": "%.2f" % order.amount_total}])
+            self.assertEqual(wire["payment_allocations"], [{"method": "1", "amount": f"{order.amount_total:.2f}"}])
 
     def test_missing_refund_range_warns_without_blocking_a_ready_sale(self):
         self._set_numbering_readiness({"34": "action_required"})
@@ -437,6 +438,8 @@ class PosTimbroTourTests(TimbroPosTourCommon):
                 "timbro_operation_status": "accepted",
                 "timbro_fiscal_number": "E320000000111",
                 "timbro_accepted_at": "2026-09-25T07:00:00Z",
+                "timbro_signed_document_status": "ready",
+                "timbro_signed_document_artifact_id": "xml_artifact_issued_sale_tour",
             }
         )
         self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
@@ -516,3 +519,148 @@ class PosTimbroPhoneTourTests(TimbroPosTourCommon):
             patch.object(order_class, "action_timbro_checkout_process", lambda self: collecting),
         ):
             self.start_pos_tour("pos_timbro_phone_controls", pos_config=self.checkout_config)
+
+
+@tagged("post_install", "-at_install", "pos_timbro_b_composition", "-standard")
+class PosTimbroBCompositionTourTests(PosTimbroTourTests):
+    """Require an explicit selector in the native B + E composition lane."""
+
+    def test_cashier_refund_keeps_e_route_after_config_moves_to_b(self):
+        sale = self._paid_sale_in_an_open_session()
+        sale.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {
+                "timbro_operation_id": "123e4567-e89b-12d3-a456-426614174112",
+                "timbro_operation_status": "accepted",
+                "timbro_fiscal_number": "E320000000112",
+                "timbro_accepted_at": "2026-09-25T07:00:00Z",
+                "timbro_signed_document_artifact_id": "xml_artifact_refund_issued_112",
+            }
+        )
+        self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
+        session = sale.session_id
+        closing_data = session.get_closing_control_data()
+        cash_method = session.config_id._get_cash_payment_method()
+        session.close_session_from_ui({cash_method.id: closing_data["default_cash_details"]["payment_amount"]})
+
+        config = self.timbro_config
+        config.write({"l10n_do_pos_fiscal_family": "b"})
+        config.with_user(self.pos_user).open_ui()
+        b_session = config.current_session_id
+        b_session.set_opening_control(0, None)
+        self.assertEqual(b_session.l10n_do_pos_fiscal_family, "b")
+
+        self.start_pos_tour(
+            "pos_timbro_refund_of_an_issued_sale_from_b_session",
+            pos_config=config,
+        )
+        refund = self.env["pos.order"].search(
+            [
+                ("config_id", "=", config.id),
+                ("is_refund", "=", True),
+            ]
+        )
+        self.assertEqual(len(refund), 1)
+        self.assertEqual(refund.refunded_order_id, sale)
+        self.assertEqual(refund.session_id, b_session)
+        self.assertEqual(refund.session_id.l10n_do_pos_fiscal_family, "b")
+        self.assertEqual(refund.l10n_do_pos_fiscal_family, "e")
+        self.assertFalse(refund.timbro_document_code)
+
+
+@tagged("post_install", "-at_install")
+class PosTimbroConfigurationTourTests(TimbroPosTourCommon):
+    browser_size = "375x667"
+    touch_enabled = True
+    pending_order_uuid = "timbro-config-route-pending-order"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.family_config = cls._create_timbro_config("Fiscal family setup", "TFAM")
+        if cls.family_config.company_id.account_fiscal_country_id.code != "DO":
+            raise AssertionError("The POS fiscal-family form requires a Dominican fiscal company")
+        cls.family_config.open_ui()
+        session = cls.family_config.current_session_id
+        session.set_opening_control(0, "Fiscal family setup test")
+        cls.pending_order = cls.env["pos.order"].create(
+            {
+                "name": "Pending E-series POS sale",
+                "session_id": session.id,
+                "company_id": cls.family_config.company_id.id,
+                "pricelist_id": cls.family_config.pricelist_id.id,
+                "partner_id": cls.anonymous.id,
+                "uuid": cls.pending_order_uuid,
+                "amount_paid": 0,
+                "amount_return": 0,
+                "amount_tax": 0,
+                "amount_total": 0,
+            }
+        )
+        cls.pending_order.write({"state": "paid"})
+        close_result = session.close_session_from_ui({})
+        if close_result != {"status": True}:
+            raise AssertionError(f"The test POS session did not close: {close_result}")
+        cls.pending_order.invalidate_recordset()
+        if cls.pending_order.state != "done" or cls.pending_order.l10n_do_pos_fiscal_family != "e":
+            raise AssertionError("The test order must retain its E-series session origin")
+
+    def _fiscal_family_form_url(self):
+        return f"/odoo/m-pos.config/{self.family_config.id}"
+
+    def _assert_pending_e_route_retained(self):
+        self.family_config.invalidate_recordset()
+        self.pending_order.invalidate_recordset()
+        self.assertEqual(self.family_config.l10n_do_pos_fiscal_family, "e")
+        self.assertEqual(self.pending_order.state, "done")
+        self.assertEqual(self.pending_order.l10n_do_pos_fiscal_family, "e")
+        self.assertTrue(self.pending_order._l10n_do_pos_fiscal_route_is_unresolved())
+
+    def _start_tour_with_form_screenshot(self, tour_name):
+        original_wait_ready = ChromeBrowser._wait_ready
+        screenshot_captured = False
+
+        def capture_rendered_form(browser, ready_code=None, timeout=60):
+            nonlocal screenshot_captured
+            ready = original_wait_ready(browser, ready_code, timeout)
+            if ready and not screenshot_captured and "odoo.isTourReady" in ready_code:
+                screenshot_captured = True
+                if not original_wait_ready(browser, "Boolean(document.querySelector('.o_form_view'))", 10):
+                    raise AssertionError("The POS configuration form was not rendered for its screenshot")
+                browser._websocket_request(
+                    "Runtime.evaluate",
+                    params={
+                        "expression": (
+                            "document.querySelector(\".o_field_widget[name='l10n_do_pos_fiscal_family']\")"
+                            ".scrollIntoView({block: 'center'})"
+                        )
+                    },
+                )
+                screenshot = browser.take_screenshot(prefix="sc_")
+                if screenshot is None:
+                    raise AssertionError("The rendered POS configuration screenshot could not be captured")
+                screenshot.result(timeout=15)
+            return ready
+
+        with patch.object(ChromeBrowser, "_wait_ready", capture_rendered_form):
+            self.start_tour(
+                self._fiscal_family_form_url(),
+                tour_name,
+                login=self.pos_admin.login,
+            )
+
+    def test_pos_manager_cannot_change_a_pending_e_route_on_an_english_phone_form(self):
+        self._start_tour_with_form_screenshot("pos_timbro_family_change_refusal_en_phone")
+        self._assert_pending_e_route_retained()
+
+    def test_pos_manager_sees_the_spanish_pending_route_refusal_on_a_phone_form(self):
+        self.env["res.lang"]._activate_lang("es_ES")
+        self.env["ir.module.module"].search([("state", "=", "installed")])._update_translations(
+            filter_lang="es_ES",
+        )
+        self.pos_admin.lang = "es_ES"
+        self.start_tour(
+            self._fiscal_family_form_url(),
+            "pos_timbro_family_change_refusal_es_phone",
+            login=self.pos_admin.login,
+        )
+        self._assert_pending_e_route_retained()

@@ -60,6 +60,12 @@ msgstr ""
 "crédito E34 con compradores dominicanos."
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/module_lifecycle.py:0
+msgid "A module operation is in progress. Retry when it finishes."
+msgstr "Se está modificando un módulo. Inténtalo de nuevo cuando termine."
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
 msgid "Abrir factura de proveedor"
 msgstr ""
@@ -1297,6 +1303,15 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__ends_at
 msgid "Fin"
 msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/module_lifecycle.py:0
+msgid ""
+"Finish or cancel the module operation before recording fiscal documents."
+msgstr ""
+"Termina o cancela la modificación del módulo antes de registrar comprobantes"
+" fiscales."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document__response_submission_state__signing_refused

@@ -82,7 +82,7 @@ class TimbroNumberingReadiness(models.Model):
             raise AccessError(self.env._("Este estado lo actualiza solo la conexión con Timbro."))
         return super().write(values)
 
-    def unlink(self):
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_internal_readiness_update(self):
         if not self.env.su or not self.env.context.get("l10n_do_timbro_readiness_internal"):
             raise AccessError(self.env._("Este estado lo actualiza solo la conexión con Timbro."))
-        return super().unlink()

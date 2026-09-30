@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 
@@ -23,13 +23,13 @@ class ResPartner(models.Model):
         if vals.get("vat"):
             configs = self.env["pos.config"].search(
                 [
-                    ("timbro_enabled", "=", True),
+                    ("l10n_do_pos_fiscal_family", "=", "e"),
                     ("timbro_anonymous_partner_id", "in", self.ids),
                 ]
             )
             if configs:
                 raise ValidationError(
-                    _("El consumidor final anónimo de Timbro debe permanecer sin RNC ni identificador fiscal.")
+                    self.env._("El consumidor final anónimo de Timbro debe permanecer sin RNC ni identificador fiscal.")
                 )
         return super().write(vals)
 

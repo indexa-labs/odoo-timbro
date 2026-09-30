@@ -6,18 +6,14 @@
         <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//notebook" position="inside">
-            <page name="timbro_fiscal" string="Fiscalidad Timbro">
+                <page name="timbro_fiscal" string="Electronic invoicing">
                     <group>
-                        <field name="timbro_enabled"/>
                         <field name="timbro_anonymous_partner_id"
-                               invisible="not timbro_enabled"
+                               invisible="l10n_do_pos_fiscal_family != 'e'"
                                options="{'no_create': True}"
-                               required="timbro_enabled"/>
+                               required="l10n_do_pos_fiscal_family == 'e'"/>
                     </group>
-                    <div class="alert alert-info" role="alert" invisible="not timbro_enabled">
-                        Payment confirmation does not confirm fiscal issuance
-                    </div>
-                    <group string="Checkout Timbro">
+                    <group string="Timbro Checkout">
                         <field name="checkout_enabled"/>
                         <field name="checkout_readiness" widget="badge" invisible="not checkout_enabled"/>
                         <field name="checkout_api_origin" invisible="not checkout_enabled" required="checkout_enabled"/>
@@ -27,11 +23,11 @@
                         <field name="checkout_payment_method_id" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_allow_splits" invisible="not checkout_enabled"/>
                         <field name="checkout_allow_tips" invisible="not checkout_enabled"/>
-                        <field name="tip_product_id" string="Producto de propina"
+                        <field name="tip_product_id" string="Tip product"
                                invisible="not checkout_enabled or not checkout_allow_tips"/>
                     </group>
                     <div class="alert alert-warning" role="alert" invisible="not checkout_enabled">
-                        La credencial solo se lee desde la variable de entorno del servidor. Nunca se carga en el navegador ni se muestra en Odoo.
+                        The credential is read only from the server environment variable. It is never loaded into the browser or displayed in Odoo.
                     </div>
                 </page>
             </xpath>

@@ -12,7 +12,7 @@ import uuid
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
@@ -225,6 +225,11 @@ class CheckoutRefund(models.Model):
         "Una orden POS de devolución solo puede reservar un Refund Checkout.",
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
+        return super().create(vals_list)
+
     def _lock_row(self):
         self.ensure_one()
         self.env.cr.execute("SELECT id FROM pos_timbro_checkout_refund WHERE id = %s FOR UPDATE", [self.id])
@@ -233,36 +238,38 @@ class CheckoutRefund(models.Model):
 
     def _state_message(self):
         return {
-            "draft": _("La devolución está reservada y lista para solicitarse."),
-            "requesting": _("Estamos solicitando la devolución al Gateway."),
-            "payment_pending": _("El resultado del dinero devuelto aún no es final."),
-            "payment_succeeded": _("El dinero fue devuelto; la nota fiscal sigue pendiente."),
-            "payment_declined": _("El proveedor rechazó la devolución; puede revisar y corregirla."),
-            "payment_unknown": _("No se puede confirmar el dinero devuelto; consulte el Refund en el Gateway."),
-            "operator_required": _("El Gateway requiere acción del operador para esta devolución."),
-            "fiscal_pending": _("El dinero fue devuelto, pero la nota fiscal aún no fue aceptada."),
-            "completed": _("La devolución y la coordinación de la nota fiscal están conciliadas."),
-            "failed": _("La devolución necesita recuperación y una consulta del estado autoritativo."),
-            "blocked": _("La devolución pertenece a una base neutralizada y permanece bloqueada."),
-        }.get(self.state, _("Estado de devolución desconocido."))
+            "draft": self.env._("La devolución está reservada y lista para solicitarse."),
+            "requesting": self.env._("Estamos solicitando la devolución al Gateway."),
+            "payment_pending": self.env._("El resultado del dinero devuelto aún no es final."),
+            "payment_succeeded": self.env._("El dinero fue devuelto; la nota fiscal sigue pendiente."),
+            "payment_declined": self.env._("El proveedor rechazó la devolución; puede revisar y corregirla."),
+            "payment_unknown": self.env._(
+                "No se puede confirmar el dinero devuelto; consulte el Refund en el Gateway."
+            ),
+            "operator_required": self.env._("El Gateway requiere acción del operador para esta devolución."),
+            "fiscal_pending": self.env._("El dinero fue devuelto, pero la nota fiscal aún no fue aceptada."),
+            "completed": self.env._("La devolución y la coordinación de la nota fiscal están conciliadas."),
+            "failed": self.env._("La devolución necesita recuperación y una consulta del estado autoritativo."),
+            "blocked": self.env._("La devolución pertenece a una base neutralizada y permanece bloqueada."),
+        }.get(self.state, self.env._("Estado de devolución desconocido."))
 
     def _state_action(self):
         return self._state_action_for(self.state)
 
     def _state_action_for(self, state):
         return {
-            "draft": _("Solicite la devolución y conserve esta misma clave si la red falla."),
-            "payment_pending": _("Consulte el Refund nuevamente; no cree otra devolución."),
-            "payment_succeeded": _(
+            "draft": self.env._("Solicite la devolución y conserve esta misma clave si la red falla."),
+            "payment_pending": self.env._("Consulte el Refund nuevamente; no cree otra devolución."),
+            "payment_succeeded": self.env._(
                 "Espere la aceptación del E34 nativo; la coordinación Gateway se adjunta automáticamente."
             ),
-            "payment_unknown": _("Consulte el Refund antes de reintentar con la misma clave."),
-            "operator_required": _("Revise la capacidad del proveedor y resuelva el Refund en el Gateway."),
-            "fiscal_pending": _(
+            "payment_unknown": self.env._("Consulte el Refund antes de reintentar con la misma clave."),
+            "operator_required": self.env._("Revise la capacidad del proveedor y resuelva el Refund en el Gateway."),
+            "fiscal_pending": self.env._(
                 "Espere la aceptación del E34 nativo; la coordinación Gateway se reintentará automáticamente."
             ),
-            "failed": _("Consulte el Refund y reintente esta coordinación durable."),
-            "blocked": _("Reconecte Checkout y cree una devolución nueva en esta instalación si corresponde."),
+            "failed": self.env._("Consulte el Refund y reintente esta coordinación durable."),
+            "blocked": self.env._("Reconecte Checkout y cree una devolución nueva en esta instalación si corresponde."),
         }.get(state, "")
 
     def _safe_projection(self):
@@ -305,26 +312,21 @@ class CheckoutRefund(models.Model):
         original = refund_order.refunded_order_id
         if not refund_order.is_refund or not original:
             raise ValidationError(
-                _("La devolución Checkout debe ser una orden POS nativa vinculada a su venta original.")
+                self.env._("La devolución Checkout debe ser una orden POS nativa vinculada a su venta original.")
             )
         if refund_order.state not in ("paid", "done") or not refund_order.account_move:
             raise ValidationError(
-                _("La orden de devolución debe estar pagada y tener su nota de crédito POS generada.")
+                self.env._("La orden de devolución debe estar pagada y tener su nota de crédito POS generada.")
             )
         if refund_order.amount_total >= 0 or refund_order.currency_id.is_zero(refund_order.amount_total):
-            raise ValidationError(_("La orden de devolución debe tener un total negativo exacto."))
+            raise ValidationError(self.env._("La orden de devolución debe tener un total negativo exacto."))
         if refund_order.account_move.move_type != "out_refund":
-            raise ValidationError(_("La orden nativa no generó un account move out_refund."))
-        if refund_order.account_move.reversed_entry_id != original.account_move:
-            raise ValidationError(_("La nota de crédito POS debe enlazar la factura original."))
-        original_move = original.account_move
-        if not original_move or original_move.state != "posted":
-            raise UserError(_("La venta original debe estar contabilizada antes de reservar la devolución."))
-        if original_move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
-            raise UserError(_("La operación fiscal original debe estar aceptada antes de reservar la devolución."))
+            raise ValidationError(self.env._("La orden nativa no generó un account move out_refund."))
         linked_lines = refund_order.lines.filtered("refunded_orderline_id")
         if not linked_lines:
-            raise ValidationError(_("La orden de devolución no tiene líneas nativas enlazadas a la venta original."))
+            raise ValidationError(
+                self.env._("La orden de devolución no tiene líneas nativas enlazadas a la venta original.")
+            )
         tip_lines = linked_lines.filtered(
             lambda line: (
                 getattr(line, "timbro_checkout_tip", False)
@@ -332,6 +334,52 @@ class CheckoutRefund(models.Model):
             )
         )
         fiscal_lines = linked_lines - tip_lines
+        direct_source = original._timbro_direct_e32_source_outbox()
+        if direct_source:
+            expected_reversal = (
+                original.account_move
+                if original.account_move and original.is_singly_invoiced
+                else self.env["account.move"]
+            )
+            refund_source = refund_order._timbro_pos_source_outbox()
+            if (
+                original.company_id != refund_order.company_id
+                or original.config_id != refund_order.config_id
+                or original.currency_id != refund_order.currency_id
+                or refund_order.account_move.reversed_entry_id != expected_reversal
+                or refund_order.account_move.timbro_pos_fiscal_origin_id != refund_order
+                or refund_order.account_move.l10n_latam_document_type_id
+                or refund_order.account_move.timbro_source_id
+                or self.env["l10n_do_timbro.outbox"]
+                .sudo()
+                .search_count([("move_id", "=", refund_order.account_move.id)])
+                or (fiscal_lines and (not refund_source or refund_order.timbro_document_code != "34"))
+                or (not fiscal_lines and (refund_source or refund_order.timbro_document_code == "34"))
+                or (
+                    refund_source
+                    and (
+                        refund_source.move_id
+                        or refund_source.pos_order_id != refund_order
+                        or refund_source.source_id != refund_order.timbro_source_id
+                        or refund_source.source_version != refund_order.timbro_source_version
+                    )
+                )
+            ):
+                raise ValidationError(
+                    self.env._("El reembolso contable debe conservar la única fuente E34 de la devolución POS.")
+                )
+        else:
+            original_move = original.account_move
+            if not original_move or original_move.state != "posted":
+                raise UserError(
+                    self.env._("La venta original debe estar contabilizada antes de reservar la devolución.")
+                )
+            if original_move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
+                raise UserError(
+                    self.env._("La operación fiscal original debe estar aceptada antes de reservar la devolución.")
+                )
+            if refund_order.account_move.reversed_entry_id != original.account_move:
+                raise ValidationError(self.env._("La nota de crédito POS debe enlazar la factura original."))
         for line in linked_lines:
             original_line = line.refunded_orderline_id
             if (
@@ -343,7 +391,7 @@ class CheckoutRefund(models.Model):
                 > 0
             ):
                 raise ValidationError(
-                    _("La devolución supera la cantidad disponible de una línea de la venta original.")
+                    self.env._("La devolución supera la cantidad disponible de una línea de la venta original.")
                 )
         return original, fiscal_lines, tip_lines
 
@@ -360,7 +408,7 @@ class CheckoutRefund(models.Model):
             or any(payment.payment_method_id != method for payment in payments)
         ):
             raise ValidationError(
-                _(
+                self.env._(
                     "La devolución Checkout debe pagarse únicamente con el método dedicado de Checkout; "
                     "efectivo y otros terminales se devuelven por su propio canal."
                 )
@@ -376,18 +424,22 @@ class CheckoutRefund(models.Model):
         """
         attempt.ensure_one()
         if not getattr(refund_order, "_name", None) == "pos.order":
-            raise ValidationError(_("La reserva requiere una orden POS nativa de devolución; no un importe suelto."))
+            raise ValidationError(
+                self.env._("La reserva requiere una orden POS nativa de devolución; no un importe suelto.")
+            )
         refund_order.ensure_one()
         original = refund_order.refunded_order_id
         if original != attempt.order_id:
-            raise ValidationError(_("La orden POS no pertenece al Payment Checkout original."))
+            raise ValidationError(self.env._("La orden POS no pertenece al Payment Checkout original."))
         if (
             refund_order.company_id != attempt.company_id
             or refund_order.config_id != attempt.config_id
             or refund_order.currency_id != attempt.currency_id
         ):
             raise ValidationError(
-                _("La devolución POS, su configuración y su moneda deben pertenecer a la misma empresa del Payment.")
+                self.env._(
+                    "La devolución POS, su configuración y su moneda deben pertenecer a la misma empresa del Payment."
+                )
             )
         attempt._lock_row()
         self.env.cr.execute(
@@ -409,9 +461,9 @@ class CheckoutRefund(models.Model):
         if existing:
             return existing
         if attempt.state != "succeeded" or not attempt.payment_id:
-            raise UserError(_("Solo se puede devolver un Checkout Payment capturado y conciliado."))
+            raise UserError(self.env._("Solo se puede devolver un Checkout Payment capturado y conciliado."))
         if not attempt.allocation_ids:
-            raise UserError(_("El Checkout Payment no tiene asignaciones capturadas para devolver."))
+            raise UserError(self.env._("El Checkout Payment no tiene asignaciones capturadas para devolver."))
         self._validate_checkout_tender(attempt, refund_order)
         currency = attempt.currency_id
         amount = abs(Decimal(str(refund_order.amount_total))).quantize(
@@ -435,7 +487,7 @@ class CheckoutRefund(models.Model):
         )
         remaining = captured - reserved
         if amount <= 0 or amount > remaining:
-            raise ValidationError(_("El importe de devolución supera el saldo capturado disponible."))
+            raise ValidationError(self.env._("El importe de devolución supera el saldo capturado disponible."))
 
         requested = attempt.allocation_ids
 
@@ -479,9 +531,9 @@ class CheckoutRefund(models.Model):
                 "payment_refund_status": "not_attempted",
                 "fiscal_status": "not_requested",
                 "action": (
-                    _("Solicite la devolución y conserve esta misma clave si la red falla.")
+                    self.env._("Solicite la devolución y conserve esta misma clave si la red falla.")
                     if fiscal_lines
-                    else _("El reembolso incluye únicamente dinero no fiscal; no se emitirá una nota E34.")
+                    else self.env._("El reembolso incluye únicamente dinero no fiscal; no se emitirá una nota E34.")
                 ),
             }
         )
@@ -508,16 +560,16 @@ class CheckoutRefund(models.Model):
         """Validate the authoritative Refund identity and allocation ledger."""
         self.ensure_one()
         if not isinstance(resource, dict):
-            raise ValidationError(_("Checkout devolvió un Refund inválido."))
+            raise ValidationError(self.env._("Checkout devolvió un Refund inválido."))
         refund_id = resource.get("id")
         if not refund_id or (self.refund_id and refund_id != self.refund_id):
-            raise ValidationError(_("Checkout devolvió una identidad de Refund distinta."))
+            raise ValidationError(self.env._("Checkout devolvió una identidad de Refund distinta."))
         if resource.get("paymentId") != self.payment_id:
-            raise ValidationError(_("Checkout devolvió un Refund para otro Payment."))
+            raise ValidationError(self.env._("Checkout devolvió un Refund para otro Payment."))
         if resource.get("source") != {"id": self.source_id, "version": self.source_version}:
-            raise ValidationError(_("Checkout devolvió un Refund para otra coordenada de origen."))
+            raise ValidationError(self.env._("Checkout devolvió un Refund para otra coordenada de origen."))
         if resource.get("reference") != self.reference:
-            raise ValidationError(_("Checkout devolvió una referencia de Refund distinta."))
+            raise ValidationError(self.env._("Checkout devolvió una referencia de Refund distinta."))
 
         expected_minor_units = _minor_units(self.amount, self.currency_id)
         amount = resource.get("amount") or {}
@@ -527,7 +579,7 @@ class CheckoutRefund(models.Model):
             or isinstance(amount.get("minorUnits"), bool)
             or amount.get("minorUnits") != expected_minor_units
         ):
-            raise ValidationError(_("Checkout devolvió un importe o moneda de Refund distinto."))
+            raise ValidationError(self.env._("Checkout devolvió un importe o moneda de Refund distinto."))
 
         allocation_ids = resource.get("allocationIds")
         allocation_amounts = resource.get("allocationAmounts")
@@ -536,11 +588,11 @@ class CheckoutRefund(models.Model):
             or not allocation_ids
             or any(not isinstance(allocation_id, str) or not allocation_id for allocation_id in allocation_ids)
         ):
-            raise ValidationError(_("Checkout no devolvió las asignaciones autoritativas del Refund."))
+            raise ValidationError(self.env._("Checkout no devolvió las asignaciones autoritativas del Refund."))
         if not isinstance(allocation_amounts, list) or not allocation_amounts:
-            raise ValidationError(_("Checkout no devolvió los importes autoritativos por asignación."))
+            raise ValidationError(self.env._("Checkout no devolvió los importes autoritativos por asignación."))
         if len(allocation_ids) != len(set(allocation_ids)):
-            raise ValidationError(_("Checkout devolvió asignaciones duplicadas para el Refund."))
+            raise ValidationError(self.env._("Checkout devolvió asignaciones duplicadas para el Refund."))
 
         requested_ids = self.request_json.get("allocationIds") or []
         requested_set = set(requested_ids)
@@ -550,11 +602,11 @@ class CheckoutRefund(models.Model):
         attributed_minor_units = 0
         for entry in allocation_amounts:
             if not isinstance(entry, dict):
-                raise ValidationError(_("Checkout devolvió una atribución de Refund inválida."))
+                raise ValidationError(self.env._("Checkout devolvió una atribución de Refund inválida."))
             allocation_id = entry.get("id")
             entry_amount = entry.get("amount") or {}
             if not isinstance(entry_amount, dict):
-                raise ValidationError(_("Checkout devolvió un importe por asignación inválido."))
+                raise ValidationError(self.env._("Checkout devolvió un importe por asignación inválido."))
             minor_units = entry_amount.get("minorUnits")
             if (
                 allocation_id not in known
@@ -564,7 +616,7 @@ class CheckoutRefund(models.Model):
                 or not isinstance(minor_units, int)
                 or minor_units <= 0
             ):
-                raise ValidationError(_("Checkout devolvió una atribución ajena o inválida para el Refund."))
+                raise ValidationError(self.env._("Checkout devolvió una atribución ajena o inválida para el Refund."))
             amount_ids.append(allocation_id)
             attributed_minor_units += minor_units
             normalized_amounts.append(
@@ -577,9 +629,9 @@ class CheckoutRefund(models.Model):
                 }
             )
         if allocation_ids != amount_ids or len(amount_ids) != len(set(amount_ids)):
-            raise ValidationError(_("Las identidades y los importes por asignación del Refund no coinciden."))
+            raise ValidationError(self.env._("Las identidades y los importes por asignación del Refund no coinciden."))
         if attributed_minor_units != expected_minor_units:
-            raise ValidationError(_("Los importes por asignación no suman el total exacto del Refund."))
+            raise ValidationError(self.env._("Los importes por asignación no suman el total exacto del Refund."))
         return self.env["pos_timbro.checkout_allocation"].browse(
             [known[allocation_id].id for allocation_id in allocation_ids]
         ), normalized_amounts
@@ -590,7 +642,7 @@ class CheckoutRefund(models.Model):
         provider = resource.get("providerOutcome") or {}
         fiscal = resource.get("fiscalCoordination") or {}
         if not isinstance(provider, dict) or not isinstance(fiscal, dict):
-            raise ValidationError(_("Checkout devolvió estados de Refund inválidos."))
+            raise ValidationError(self.env._("Checkout devolvió estados de Refund inválidos."))
         payment_status = resource.get("status") or provider.get("status") or "unknown"
         fiscal_status = fiscal.get("status") or self.fiscal_status
         if payment_status not in {
@@ -601,7 +653,7 @@ class CheckoutRefund(models.Model):
             "unknown",
             "operator_required",
         }:
-            raise ValidationError(_("Checkout devolvió un estado de Refund desconocido."))
+            raise ValidationError(self.env._("Checkout devolvió un estado de Refund desconocido."))
         provider_status = provider.get("status") or payment_status
         if provider_status not in {
             "not_attempted",
@@ -611,7 +663,7 @@ class CheckoutRefund(models.Model):
             "unknown",
             "operator_required",
         }:
-            raise ValidationError(_("Checkout devolvió un estado de proveedor desconocido."))
+            raise ValidationError(self.env._("Checkout devolvió un estado de proveedor desconocido."))
         if fiscal_status not in {
             "not_requested",
             "pending",
@@ -619,7 +671,7 @@ class CheckoutRefund(models.Model):
             "rejected",
             "operator_required",
         }:
-            raise ValidationError(_("Checkout devolvió un estado de coordinación fiscal desconocido."))
+            raise ValidationError(self.env._("Checkout devolvió un estado de coordinación fiscal desconocido."))
         returned_fiscal_identity = (
             fiscal.get("timbroFiscalDocumentId"),
             fiscal.get("eNcf"),
@@ -627,23 +679,23 @@ class CheckoutRefund(models.Model):
         )
         if fiscal_status == "accepted" and not all(returned_fiscal_identity):
             raise ValidationError(
-                _(
+                self.env._(
                     "El Gateway marcó la coordinación fiscal como aceptada sin la identidad, "
                     "el e-NCF y la fecha de aceptación de Timbro."
                 )
             )
         if self.fiscal_status == "accepted" and fiscal_status != "accepted":
             raise ValidationError(
-                _("El Gateway intentó reemplazar una coordinación fiscal ya aceptada con un estado distinto.")
+                self.env._("El Gateway intentó reemplazar una coordinación fiscal ya aceptada con un estado distinto.")
             )
         for stored, returned, label in (
-            (self.timbro_fiscal_document_id, returned_fiscal_identity[0], _("identidad fiscal")),
-            (self.fiscal_e_ncf, returned_fiscal_identity[1], _("e-NCF")),
-            (self.fiscal_accepted_at, returned_fiscal_identity[2], _("fecha de aceptación")),
+            (self.timbro_fiscal_document_id, returned_fiscal_identity[0], self.env._("identidad fiscal")),
+            (self.fiscal_e_ncf, returned_fiscal_identity[1], self.env._("e-NCF")),
+            (self.fiscal_accepted_at, returned_fiscal_identity[2], self.env._("fecha de aceptación")),
         ):
             if stored and returned and stored != returned:
                 raise ValidationError(
-                    _(
+                    self.env._(
                         "El Gateway devolvió una %(field)s distinta para una coordinación fiscal inmutable.",
                         field=label,
                     )
@@ -655,7 +707,7 @@ class CheckoutRefund(models.Model):
             and self.provider_attempt_id != returned_provider_attempt_id
         ):
             raise ValidationError(
-                _("Checkout devolvió una identidad de intento de proveedor distinta para el mismo Refund.")
+                self.env._("Checkout devolvió una identidad de intento de proveedor distinta para el mismo Refund.")
             )
         values = {
             "refund_projection": resource,
@@ -705,14 +757,24 @@ class CheckoutRefund(models.Model):
         self.ensure_one()
         refund_order = self.refund_order_id
         if not refund_order:
-            raise UserError(_("La devolución no está enlazada a una orden POS nativa."))
+            raise UserError(self.env._("La devolución no está enlazada a una orden POS nativa."))
         _original, fiscal_lines, _tip_lines = self._validate_native_refund_order(refund_order)
         move = refund_order.account_move
         if move.move_type != "out_refund":
-            raise ValidationError(_("La devolución POS debe generar un account move out_refund."))
+            raise ValidationError(self.env._("La devolución POS debe generar un account move out_refund."))
         self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [move.id])
         move.invalidate_recordset()
-        if fiscal_lines and move.state != "posted":
+        direct_source = _original._timbro_direct_e32_source_outbox()
+        if direct_source and fiscal_lines:
+            if (
+                move.state != "posted"
+                or move.timbro_pos_fiscal_origin_id != refund_order
+                or move.l10n_latam_document_type_id
+            ):
+                raise ValidationError(
+                    self.env._("El crédito contable de una devolución E34 debe estar contabilizado sin otro emisor.")
+                )
+        elif fiscal_lines and move.state != "posted":
             move.with_context(l10n_do_timbro_internal_projection=True).write(
                 {
                     "timbro_adjustment_correction": refund_order._timbro_refund_correction_kind(),
@@ -729,7 +791,7 @@ class CheckoutRefund(models.Model):
                     "completed_at": fields.Datetime.now() if self.payment_refund_status == "succeeded" else False,
                     "action": False
                     if self.payment_refund_status == "succeeded"
-                    else _("El reembolso incluye únicamente dinero no fiscal; no se emite una nota E34."),
+                    else self.env._("El reembolso incluye únicamente dinero no fiscal; no se emite una nota E34."),
                 }
             )
         self.write(
@@ -753,9 +815,9 @@ class CheckoutRefund(models.Model):
                 "action": (
                     False
                     if self.fiscal_status == "accepted"
-                    else _("La nota E34 nativa está pendiente de aceptación fiscal.")
+                    else self.env._("La nota E34 nativa está pendiente de aceptación fiscal.")
                     if self.fiscal_required
-                    else _("El dinero no fiscal fue devuelto sin emitir una nota E34.")
+                    else self.env._("El dinero no fiscal fue devuelto sin emitir una nota E34.")
                 ),
             }
         )
@@ -763,20 +825,26 @@ class CheckoutRefund(models.Model):
 
     def _fiscal_coordination_payload(self):
         self.ensure_one()
-        move = self.refund_move_id
-        if not move or move.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
+        refund_order = self.refund_order_id
+        direct_source = (
+            refund_order.refunded_order_id._timbro_direct_e32_source_outbox()
+            if refund_order and refund_order.refunded_order_id
+            else False
+        )
+        projection = refund_order if direct_source else self.refund_move_id
+        if not projection or projection.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
             return None
-        if not all((move.timbro_operation_id, move.timbro_fiscal_number, move.timbro_accepted_at)):
+        if not all((projection.timbro_operation_id, projection.timbro_fiscal_number, projection.timbro_accepted_at)):
             raise ValidationError(
-                _(
+                self.env._(
                     "La nota E34 aceptada no tiene todavía la identidad, el e-NCF y la fecha "
                     "de aceptación autoritativos de Timbro."
                 )
             )
         return {
-            "timbroFiscalDocumentId": move.timbro_operation_id,
-            "eNcf": move.timbro_fiscal_number,
-            "acceptedAt": move.timbro_accepted_at,
+            "timbroFiscalDocumentId": projection.timbro_operation_id,
+            "eNcf": projection.timbro_fiscal_number,
+            "acceptedAt": projection.timbro_accepted_at,
         }
 
     def _auto_attach_fiscal_coordination(self):
@@ -841,7 +909,7 @@ class CheckoutRefund(models.Model):
                     "action": getattr(
                         error,
                         "action",
-                        _("Consulte el Refund en el Gateway y reintente con la misma clave."),
+                        self.env._("Consulte el Refund en el Gateway y reintente con la misma clave."),
                     ),
                 }
             )
@@ -864,7 +932,9 @@ class CheckoutRefund(models.Model):
                     "retry_count": self.retry_count + 1,
                     "last_error_code": getattr(error, "code", "fiscal_coordination_error"),
                     "last_error_message": str(error),
-                    "action": getattr(error, "action", _("Espere la aceptación E34 y reintente con la misma clave.")),
+                    "action": getattr(
+                        error, "action", self.env._("Espere la aceptación E34 y reintente con la misma clave.")
+                    ),
                 }
             )
         return self._safe_projection()

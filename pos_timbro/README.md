@@ -6,6 +6,16 @@ uses the standard customer selector, stores an ordinary Dominican sales
 document choice on the POS order, and sets the configured company-scoped
 anonymous customer when no buyer is selected.
 
+The shared `l10n_do_pos_base` fiscal-family field is the route owner. This
+adapter handles orders and sessions saved with the E-series family; an
+independent B adapter can be installed without Timbro. The old
+`timbro_enabled` setting remains a computed compatibility alias, not a second
+route switch. Sessions and orders keep the family selected when they were
+opened or created, so later configuration changes do not move a saved E sale
+to another issuer.
+New Checkout captures require the E-series family; an existing saved E attempt
+continues to reconcile from its own retained route.
+
 The document type follows the customer. A customer with a Dominican RNC or
 cédula gives "Crédito fiscal · E31"; any other customer gives "Consumidor final
 · E32". The fiscal identity belongs to the customer's company (its commercial
@@ -32,13 +42,15 @@ because Checkout's payer flow issues only consumer, fiscal credit and
 government invoices. On a phone or small tablet, "Tipo de factura" and "Cobrar
 con QR" are in the actions menu.
 
-When a configured POS order is paid, Odoo creates exactly one `account.move`
+When an E-series POS order is paid, Odoo creates exactly one `account.move`
 invoice for the order. The invoice receives the selected document type and is
 posted through the existing connector seam. Posting creates or reuses the
 company-scoped Timbro outbox row; no browser callback calls Timbro and POS does
-not download an invoice PDF. On a Timbro register, a paid ticket reads
-"Factura electrónica pendiente" until the invoice is issued, then "Factura
-electrónica emitida". An unpaid bill and a refund ticket carry no fiscal line.
+not download an invoice PDF. On an E-series register, a paid ticket reads
+"Factura electrónica pendiente" until the connector accepts the invoice and
+retains its signed XML artifact, then "Factura electrónica emitida". A PDF
+alone is not a signed fiscal document. An unpaid bill and a refund ticket
+carry no fiscal line.
 Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
 "Factura con problema"; the customer ticket reads pending for every state but
 issued.
@@ -68,9 +80,15 @@ recovery after readiness changes. A confirmed capture can complete validation.
 Adding another tender requires a fresh check, including after a partial capture.
 Existing terminal requests and their recovery remain with Odoo's payment interface.
 
-The browser receives only the register settings it uses: whether Timbro and
-Checkout are on, the anonymous customer and the Checkout payment method. The
-Checkout origin, merchant account and credential name stay on the server.
+The browser receives the selected fiscal family, the anonymous customer and
+the Checkout settings it needs. The Checkout origin, merchant account and
+credential name stay on the server.
+
+On upgrade, the adapter preserves E-series route evidence from saved POS
+orders, sessions, invoices, and fiscal outbox records even if a register's old
+Timbro switch was later disabled. An unclassified Checkout attempt or
+conflicting saved B/E route stops the upgrade for review; it is never silently
+assigned to a new issuer.
 
 This slice supports E31, E32, E44, E45, and E46 ordinary sales. Every POS payment method
 carries a "Forma de pago para la DGII", filled from its type when empty: cash is

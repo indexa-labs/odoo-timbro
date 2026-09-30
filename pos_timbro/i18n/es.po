@@ -14,6 +14,75 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #. module: pos_timbro
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_readiness__blocked
+msgid "Action required"
+msgstr "Requiere acción"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_allow_splits
+msgid "Allow split payments"
+msgstr "Permitir pagos divididos"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_allow_tips
+msgid "Allow voluntary tips"
+msgstr "Permitir propinas voluntarias"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__timbro_anonymous_partner_id
+msgid "Anonymous customer"
+msgstr "Cliente anónimo"
+
+#. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_pos_config__timbro_anonymous_partner_id
+msgid ""
+"Anonymous customer for this company. Do not assign an RNC or another tax "
+"identifier."
+msgstr ""
+"Cliente anónimo de esta empresa. No le asignes un RNC ni otro identificador "
+"fiscal."
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_api_origin
+msgid "Checkout API origin"
+msgstr "Origen de la API de Checkout"
+
+#. module: pos_timbro
+#: code:addons/pos_timbro/models/pos_payment.py:0
+msgid "Checkout allocations are recorded by payment reconciliation."
+msgstr "Las asignaciones Checkout se registran al conciliar el pago."
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_environment
+msgid "Checkout environment"
+msgstr "Entorno de Checkout"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_merchant_account_id
+msgid "Checkout merchant account"
+msgstr "Cuenta mercantil de Checkout"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_payment_method_id
+msgid "Checkout payment method"
+msgstr "Método de pago de Checkout"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_readiness
+msgid "Checkout readiness"
+msgstr "Preparación de Checkout"
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+msgid ""
+"Choose the E-series route once; the legacy Timbro switch conflicts with the "
+"selected family."
+msgstr ""
+"Selecciona una sola ruta E; la opción heredada de Timbro contradice la "
+"familia elegida."
+
+#. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Connect to Odoo to check invoicing before collecting payment"
@@ -31,6 +100,13 @@ msgstr ""
 "revisar la configuración de Timbro"
 
 #. module: pos_timbro
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__l10n_do_pos_fiscal_family__e
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_pos_fiscal_family__e
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_session__l10n_do_pos_fiscal_family__e
+msgid "E-series (e-CF)"
+msgstr "Serie E (e-CF)"
+
+#. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
 msgid "Electronic invoice accepted"
 msgstr "Factura electrónica aceptada"
@@ -39,6 +115,16 @@ msgstr "Factura electrónica aceptada"
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
 msgid "Electronic invoice pending"
 msgstr "Factura electrónica pendiente"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
+msgid "Electronic invoicing"
+msgstr "Facturación electrónica"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_enabled
+msgid "Enable Timbro Checkout"
+msgstr "Activar Checkout de Timbro"
 
 #. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_view_form_timbro
@@ -61,9 +147,54 @@ msgid "Fiscal status unconfirmed"
 msgstr "Estado fiscal sin confirmar"
 
 #. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
-msgid "Payment confirmation does not confirm fiscal issuance"
-msgstr "La confirmación del pago no confirma la emisión fiscal"
+#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_api_origin
+msgid ""
+"HTTPS origin for the Timbro API, such as https://api.timbro.do. Do not "
+"include paths or credentials."
+msgstr ""
+"Origen HTTPS de la API de Timbro, por ejemplo https://api.timbro.do. No "
+"incluyas rutas ni credenciales."
+
+#. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_api_credential_env
+msgid ""
+"Name of the server environment variable that contains the merchant "
+"credential."
+msgstr ""
+"Nombre de la variable de entorno del servidor que contiene la credencial "
+"mercantil."
+
+#. module: pos_timbro
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_readiness__not_configured
+msgid "Not configured"
+msgstr "Sin configurar"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_api_credential_env
+msgid "Payment credential environment variable"
+msgstr "Variable de entorno para la credencial de pago"
+
+#. module: pos_timbro
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_environment__live
+msgid "Production"
+msgstr "Producción"
+
+#. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_merchant_account_id
+msgid "Public merchant account identifier in Checkout."
+msgstr "Identificador público de la cuenta mercantil en Checkout."
+
+#. module: pos_timbro
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_readiness__ready
+msgid "Ready"
+msgstr "Listo"
+
+#. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_enabled
+msgid ""
+"Reserve and reconcile payment for this POS order through Timbro Checkout."
+msgstr ""
+"Reserva y concilia el pago de este pedido POS mediante Timbro Checkout."
 
 #. module: pos_timbro
 #. odoo-python
@@ -91,10 +222,40 @@ msgstr ""
 "origen fiscal POS correspondiente"
 
 #. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_payment_method_id
+msgid "Single bank payment method used for allocations captured by Checkout."
+msgstr ""
+"Único método de pago bancario para las asignaciones capturadas por Checkout."
+
+#. module: pos_timbro
+#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_environment__test
+msgid "Test"
+msgstr "Pruebas"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
+msgid ""
+"The credential is read only from the server environment variable. It is "
+"never loaded into the browser or displayed in Odoo."
+msgstr ""
+"La credencial se lee solo desde la variable de entorno del servidor. Nunca "
+"se carga en el navegador ni se muestra en Odoo."
+
+#. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
 msgid "This invoice type is unavailable at this register"
 msgstr "Este tipo de factura no está disponible en esta caja"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
+msgid "Timbro Checkout"
+msgstr "Checkout de Timbro"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
+msgid "Tip product"
+msgstr "Producto de propina"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__timbro_enabled

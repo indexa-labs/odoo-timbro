@@ -32,6 +32,11 @@ const ITBIS_RATES = { itbis_18: 0.18, itbis_16: 0.16 };
 const ADDITIONAL_TAX_RATES = { "001": 0.1, "002": 0.02, "003": 0.16, "004": 0.1, "005": 0.17 };
 const TAX_INCLUSIVE_DOCUMENTS = new Set(["31", "32", "33", "34", "45"]);
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
+const E_SERIES = "e";
+
+function hasESeriesRoute(record) {
+    return record?.l10n_do_pos_fiscal_family === E_SERIES;
+}
 
 const EXPORTER_KINDS = [
     { id: "national_exporter", label: _t("Exportador nacional") },
@@ -89,6 +94,7 @@ const CHECKOUT_ACTIVE_STATES = new Set([
 // The native empty pos.order field list exposes stored projections to the ORM serializer.
 // Their source and outcome remain server-owned, so POS sync must reload them from Odoo.
 const SERVER_OWNED_FISCAL_FIELDS = new Set([
+    "l10n_do_pos_fiscal_family",
     "timbro_operation_id",
     "timbro_operation_status",
     "timbro_fiscal_number",
@@ -123,7 +129,7 @@ function checkoutErrorMessage(error) {
 patch(PosStore.prototype, {
     async checkTimbroSaleReadiness(order) {
         if (
-            !this.config.timbro_enabled ||
+            !hasESeriesRoute(order) ||
             order.isRefund ||
             order.finalized ||
             order.isTimbroCheckoutLocked()
@@ -134,6 +140,7 @@ patch(PosStore.prototype, {
             return await this.data.call("pos.config", "check_timbro_sale_readiness", [
                 [this.config.id],
                 order.timbro_document_code || "32",
+                this.session.id,
             ]);
         } catch (error) {
             this.dialog.add(AlertDialog, {
@@ -155,7 +162,7 @@ patch(PosStore.prototype, {
         return super.pay(...arguments);
     },
     getDefaultPartnerId() {
-        const partnerId = this.config.timbro_enabled && this.config.timbro_anonymous_partner_id?.id;
+        const partnerId = hasESeriesRoute(this.session) && this.config.timbro_anonymous_partner_id?.id;
         return partnerId || super.getDefaultPartnerId(...arguments);
     },
     async afterProcessServerData() {
@@ -220,7 +227,23 @@ patch(PosOrder.prototype, {
     },
     setup(vals) {
         super.setup(...arguments);
-        if (this.config.timbro_enabled && !this.isRefund && !this.timbro_document_code) {
+        const refundedFamilies = [
+            ...new Set(
+                (this.lines || [])
+                    .map((line) => line.refunded_orderline_id?.order_id?.l10n_do_pos_fiscal_family)
+                    .filter(Boolean)
+            ),
+        ];
+        const hasSavedFamily = Object.prototype.hasOwnProperty.call(vals || {}, "l10n_do_pos_fiscal_family");
+        const sessionFamily = this.session
+            ? this.session.l10n_do_pos_fiscal_family
+            : this.config.l10n_do_pos_fiscal_family;
+        this.l10n_do_pos_fiscal_family = hasSavedFamily
+            ? vals.l10n_do_pos_fiscal_family
+            : this.isRefund && refundedFamilies.length === 1
+              ? refundedFamilies[0]
+              : sessionFamily || false;
+        if (hasESeriesRoute(this) && !this.isRefund && !this.timbro_document_code) {
             this.timbro_document_code = this.hasTimbroDomesticTaxId() ? "31" : "32";
         }
         this.timbro_checkout_attempt_id = vals.checkout_attempt_id || false;
@@ -351,7 +374,7 @@ patch(PosOrder.prototype, {
     },
     setPartner(partner) {
         super.setPartner(...arguments);
-        if (!this.config.timbro_enabled || this.isRefund) {
+        if (!hasESeriesRoute(this) || this.isRefund) {
             return;
         }
         if (this.timbro_document_code === "44" && this.getTimbroSpecialRegimeBuyerKind()) {
@@ -617,7 +640,7 @@ patch(GeneratePrinterData.prototype, {
         return data;
     },
     timbroFiscalStatus() {
-        if (!this.order.config_id.timbro_enabled || !this.order.finalized || this.order.isRefund) {
+        if (!hasESeriesRoute(this.order) || !this.order.finalized || this.order.isRefund) {
             return false;
         }
         return this.order.timbro_fiscal_state || "fiscal_pending";
@@ -626,14 +649,14 @@ patch(GeneratePrinterData.prototype, {
 
 patch(OrderPaymentValidation.prototype, {
     shouldDownloadInvoice() {
-        if (this.pos.config.timbro_enabled) {
+        if (hasESeriesRoute(this.pos.getOrder())) {
             return false;
         }
         return super.shouldDownloadInvoice(...arguments);
     },
     async isOrderValid(isForceValidate) {
         const issue =
-            this.pos.config.timbro_enabled && !this.order.isRefund && this.order.getTimbroBlockingIssue();
+            hasESeriesRoute(this.order) && !this.order.isRefund && this.order.getTimbroBlockingIssue();
         if (issue) {
             this.pos.dialog.add(AlertDialog, {
                 title: _t("Revisa la factura"),
@@ -673,7 +696,7 @@ patch(TicketScreen.prototype, {
     async onDoRefund() {
         const sale = this.getSelectedOrder();
         if (
-            this.pos.config.timbro_enabled &&
+            hasESeriesRoute(sale) &&
             sale &&
             sale.timbro_fiscal_state !== "fiscal_issued"
         ) {
@@ -687,8 +710,11 @@ patch(TicketScreen.prototype, {
         }
         await super.onDoRefund(...arguments);
         const refund = this.pos.getOrder();
-        if (this.pos.config.timbro_enabled && refund?.isRefund) {
-            refund.timbro_document_code = false;
+        if (refund?.isRefund && sale) {
+            refund.l10n_do_pos_fiscal_family = sale.l10n_do_pos_fiscal_family || false;
+            if (hasESeriesRoute(sale)) {
+                refund.timbro_document_code = false;
+            }
         }
     },
 });

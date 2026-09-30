@@ -9,19 +9,24 @@ test("a new collection stops when Odoo cannot confirm readiness", async () => {
     patchTranslations();
     const dialogs = [];
     const store = {
-        config: { id: 7, timbro_enabled: true },
+        config: { id: 7 },
+        session: { id: 19, l10n_do_pos_fiscal_family: "e" },
         data: {
             async call(model, method, args) {
                 expect.step("readiness requested");
                 expect(model).toBe("pos.config");
                 expect(method).toBe("check_timbro_sale_readiness");
-                expect(args).toEqual([[7], "32"]);
+                expect(args).toEqual([[7], "32", 19]);
                 throw new Error("Connection lost");
             },
         },
         dialog: { add: (component, props) => dialogs.push(props) },
     };
-    const order = { timbro_document_code: "32", isTimbroCheckoutLocked: () => false };
+    const order = {
+        l10n_do_pos_fiscal_family: "e",
+        timbro_document_code: "32",
+        isTimbroCheckoutLocked: () => false,
+    };
 
     expect(await PosStore.prototype.checkTimbroSaleReadiness.call(store, order)).toBe(false);
     expect(dialogs).toHaveLength(1);
@@ -31,7 +36,8 @@ test("a new collection stops when Odoo cannot confirm readiness", async () => {
 
 test("an existing Checkout collection resumes without a new readiness request", async () => {
     const store = {
-        config: { timbro_enabled: true },
+        config: {},
+        session: { id: 19, l10n_do_pos_fiscal_family: "e" },
         data: {
             async call() {
                 expect.step("unexpected readiness request");
@@ -40,9 +46,29 @@ test("an existing Checkout collection resumes without a new readiness request", 
         },
         dialog: { add: () => expect.step("unexpected refusal") },
     };
-    const order = { isTimbroCheckoutLocked: () => true };
+    const order = { l10n_do_pos_fiscal_family: "e", isTimbroCheckoutLocked: () => true };
 
     expect(await PosStore.prototype.checkTimbroSaleReadiness.call(store, order)).toBe(true);
+    expect.verifySteps([]);
+});
+
+test("a B-series order does not call the E-series readiness service", async () => {
+    const store = {
+        config: { id: 7 },
+        data: {
+            async call() {
+                expect.step("unexpected E-series readiness request");
+            },
+        },
+        dialog: { add: () => expect.step("unexpected readiness dialog") },
+    };
+
+    expect(
+        await PosStore.prototype.checkTimbroSaleReadiness.call(store, {
+            l10n_do_pos_fiscal_family: "b",
+            isTimbroCheckoutLocked: () => false,
+        })
+    ).toBe(true);
     expect.verifySteps([]);
 });
 

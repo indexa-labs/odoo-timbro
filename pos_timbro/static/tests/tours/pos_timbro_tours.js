@@ -527,3 +527,131 @@ registry.category("web_tour.tours").add("pos_timbro_refund_of_an_issued_sale", {
             }),
         ].flat(),
 });
+
+registry.category("web_tour.tours").add("pos_timbro_refund_of_an_issued_sale_from_b_session", {
+    steps: () =>
+        [
+            startRefundOfTheSale(),
+            PaymentScreen.isShown(),
+            {
+                content: "the refund keeps its original E-series route in a B-series session",
+                trigger: ".payment-screen",
+                run() {
+                    const refund = odoo.__WOWL_DEBUG__.root.env.services.pos.getOrder();
+                    if (refund.l10n_do_pos_fiscal_family !== "e" || refund.timbro_document_code) {
+                        throw new Error("The cashier refund must retain the original E-series route without a new document type");
+                    }
+                },
+            },
+            PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
+            PaymentScreen.clickValidate(),
+            FeedbackScreen.isShown(),
+        ].flat(),
+});
+
+const fiscalFamilyConfigRefusalSteps = (expectedLabels, expectedError) => [
+    {
+        trigger: ".o_form_view",
+        run() {
+            if (!document.querySelector(".o_field_widget[name='l10n_do_pos_fiscal_family'] input")) {
+                throw new Error("The POS manager must be able to edit the fiscal-family setting");
+            }
+        },
+    },
+    {
+        trigger: ".o_field_widget[name='l10n_do_pos_fiscal_family'] input.o_select_menu_toggler",
+        run() {
+            const setting = document.querySelector(".o_field_widget[name='l10n_do_pos_fiscal_family']");
+            const label = document.querySelector("#l10n_do_pos_fiscal_family_setting")?.textContent || "";
+            const option = setting.querySelector("input.o_select_menu_toggler")?.value || "";
+            setting.scrollIntoView({ block: "center" });
+            const box = setting.getBoundingClientRect();
+            if (!label.includes(expectedLabels[0])) {
+                throw new Error(`The fiscal-family field label was not rendered: ${label}`);
+            }
+            if (!option.includes(expectedLabels[1])) {
+                throw new Error(`The saved E-series option was not rendered: ${option}`);
+            }
+            if (box.width <= 0 || box.right > document.documentElement.clientWidth) {
+                throw new Error("The fiscal-family selector does not fit the 375-pixel form");
+            }
+            if (box.top < 0 || box.bottom > window.innerHeight) {
+                throw new Error("The fiscal-family selector is not reachable on the 375-pixel form");
+            }
+        },
+    },
+    {
+        trigger: ".o_field_widget[name='l10n_do_pos_fiscal_family'] input.o_select_menu_toggler",
+        run: "click",
+    },
+    {
+        trigger: ".o_clear_button",
+        run: "click",
+    },
+    {
+        trigger: ".o_form_status_indicator_buttons:not(.invisible) .o_form_button_save:visible",
+        run: "press Alt+s",
+    },
+    {
+        trigger: ".o_error_dialog [role='alert']",
+        run() {
+            const dialog = document.querySelector(".o_error_dialog");
+            const alert = dialog?.querySelector("[role='alert']");
+            if (!alert?.textContent.includes(expectedError)) {
+                throw new Error(`The pending fiscal route refusal was not rendered: ${alert?.textContent}`);
+            }
+            if (dialog.scrollWidth > dialog.clientWidth + 1) {
+                throw new Error("The pending fiscal route refusal overflows the 375-pixel dialog");
+            }
+            if (!dialog.contains(document.activeElement)) {
+                throw new Error("Keyboard focus must stay inside the pending fiscal route dialog");
+            }
+        },
+    },
+    {
+        trigger: ".o_error_dialog .btn-primary",
+        run: "click",
+    },
+    {
+        trigger: ".o_form_status_indicator_buttons:not(.invisible) .o_form_button_cancel:visible",
+        run: "click",
+    },
+    {
+        trigger: ".o_form_view",
+        async run({ waitUntil }) {
+            await waitUntil(
+                () => {
+                    const route = document.querySelector(
+                        ".o_field_widget[name='l10n_do_pos_fiscal_family'] input"
+                    );
+                    return !document.querySelector(".o_form_dirty") && route?.value.includes(expectedLabels[1]);
+                },
+                { timeout: 3000, message: "Discard did not restore the saved fiscal family" }
+            );
+            const dirty = document.querySelector(".o_form_dirty");
+            const route = document.querySelector(".o_field_widget[name='l10n_do_pos_fiscal_family'] input");
+            if (dirty) {
+                throw new Error(`Discard left the form dirty; value=${route?.value}; class=${dirty.className}`);
+            }
+            if (!route?.value.includes(expectedLabels[1])) {
+                throw new Error(`Discard did not restore the saved fiscal family: ${route?.value}`);
+            }
+        },
+    },
+];
+
+registry.category("web_tour.tours").add("pos_timbro_family_change_refusal_en_phone", {
+    steps: () =>
+        fiscalFamilyConfigRefusalSteps(
+            ["Fiscal document family", "E-series (e-CF)"],
+            "Resolve pending fiscal outcomes before changing the fiscal document family."
+        ),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_family_change_refusal_es_phone", {
+    steps: () =>
+        fiscalFamilyConfigRefusalSteps(
+            ["Familia de documentos fiscales", "Serie E (e-CF)"],
+            "Resuelve los resultados fiscales pendientes antes de cambiar la familia de documentos fiscales."
+        ),
+});

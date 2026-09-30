@@ -27,7 +27,7 @@
                     </group>
                     <group name="timbro_document_facts">
                         <field name="timbro_buyer_purchase_order_number"
-                            invisible="move_type not in ['out_invoice', 'out_refund'] or l10n_latam_document_type_id_code not in ['31', '34']"
+                            invisible="move_type not in ['out_invoice', 'out_refund'] or (l10n_latam_document_type_id_code not in ['31', '34'] and not timbro_buyer_purchase_order_number)"
                             readonly="state != 'draft'"/>
                         <field name="timbro_external_numbering" invisible="1"/>
                         <field name="timbro_external_fiscal_number" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>

@@ -9,4 +9,4 @@ def _post_init_hook(env):
 
 
 def _uninstall_hook(env):
-    env["ir.module.module"]._timbro_assert_no_base_retained_history(protect_writers=True)
+    env["ir.module.module"]._timbro_assert_no_base_retained_history()

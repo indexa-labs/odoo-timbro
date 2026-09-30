@@ -3,7 +3,7 @@
 
 from decimal import Decimal
 
-from odoo import Command, _, api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 _INTERNAL = "l10n_do_timbro_received_internal"
@@ -115,7 +115,8 @@ class TimbroReceivedDocumentLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Las líneas de los comprobantes recibidos llegan solo desde Timbro."))
+            raise AccessError(self.env._("Las líneas de los comprobantes recibidos llegan solo desde Timbro."))
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     @api.depends(
@@ -153,24 +154,24 @@ class TimbroReceivedDocumentLine(models.Model):
         for line in self:
             company = line.company_id
             if line.product_id.company_id and line.product_id.company_id != company:
-                raise ValidationError(_("El producto elegido es de otro negocio."))
+                raise ValidationError(self.env._("El producto elegido es de otro negocio."))
             if line.account_id and company not in line.account_id.company_ids:
-                raise ValidationError(_("La cuenta de gasto elegida no está disponible en este negocio."))
+                raise ValidationError(self.env._("La cuenta de gasto elegida no está disponible en este negocio."))
             if any(tax.company_id != company for tax in line.tax_ids):
-                raise ValidationError(_("Los impuestos de compra elegidos deben ser de este negocio."))
+                raise ValidationError(self.env._("Los impuestos de compra elegidos deben ser de este negocio."))
             if (
                 line.product_id
                 and line.product_uom_id
                 and not line.product_uom_id._has_common_reference(line.product_id.uom_id)
             ):
-                raise ValidationError(_("La unidad elegida debe ser compatible con la del producto."))
+                raise ValidationError(self.env._("La unidad elegida debe ser compatible con la del producto."))
 
     def write(self, values):
         if self._source_fields.intersection(values) and (not self.env.su or not self.env.context.get(_INTERNAL)):
-            raise AccessError(_("Los datos de la línea recibida los actualiza solo la conexión con Timbro."))
+            raise AccessError(self.env._("Los datos de la línea recibida los actualiza solo la conexión con Timbro."))
         if {"product_id", "account_id", "tax_ids", "product_uom_id", "include_in_bill"}.intersection(values):
             if any(line.received_document_id.vendor_bill_id for line in self):
-                raise UserError(_("Las líneas no se pueden cambiar después de crear la factura de proveedor."))
+                raise UserError(self.env._("Las líneas no se pueden cambiar después de crear la factura de proveedor."))
         return super().write(values)
 
     def _supplier_product_candidates(self):

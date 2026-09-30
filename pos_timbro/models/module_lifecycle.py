@@ -1,19 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import api, models
+from odoo import models
 from odoo.exceptions import AccessDenied
 
-_POS_HISTORY_MODELS = (
-    "account.move",
-    "l10n_do_timbro.outbox",
-    "pos.order",
-    "pos.payment",
-    "pos_timbro.checkout_allocation",
-    "pos_timbro.checkout_attempt",
-    "pos_timbro.checkout_refund",
-    "pos_timbro.fiscal_reference_outbox",
-)
 _POS_ORDER_HISTORY_FIELDS = (
     "timbro_source_id",
     "timbro_operation_id",
@@ -39,19 +29,12 @@ class PosTimbroModuleLifecycle(models.Model):
             self._timbro_assert_no_pos_retained_history()
         return result
 
-    def _timbro_assert_no_pos_retained_history(self, *, protect_writers=False):
+    def _timbro_assert_no_pos_retained_history(self):
         if not self.env.is_system():
             raise AccessDenied()
-        if protect_writers:
-            self._timbro_lock_history_tables(_POS_HISTORY_MODELS)
-
         current_env = self.sudo().env
         if self._timbro_has_pos_retained_history(current_env):
             self._timbro_raise_history_retention_error(self.env)
-        with self.env.registry.cursor(readonly=False) as cr:
-            fresh_env = api.Environment(cr, api.SUPERUSER_ID, self.env.context)
-            if self._timbro_has_pos_retained_history(fresh_env):
-                self._timbro_raise_history_retention_error(self.env)
 
     @classmethod
     def _timbro_has_pos_retained_history(cls, env):

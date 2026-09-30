@@ -113,23 +113,29 @@ class FiscalProjection(models.AbstractModel):
         compute_sudo=True,
     )
 
+    @api.model
+    def _timbro_projection_module_names(self):
+        return ("l10n_do_timbro",)
+
     @api.model_create_multi
     def create(self, vals_list):
-        if not (self.env.su and self.env.context.get("l10n_do_timbro_internal_projection")):
-            protected = self._timbro_projected_fields | self._timbro_additional_projected_fields
-            defaults = self.default_get(list(protected))
-            if any(self.env.context.get(f"default_{name}") for name in protected) or any(
-                (vals[name] or False) != (defaults.get(name) or False)
-                for vals in vals_list
-                for name in protected.intersection(vals)
-            ):
+        protected = self._timbro_projected_fields | self._timbro_additional_projected_fields
+        defaults = self.default_get(list(protected))
+        if any(self.env.context.get(f"default_{name}") for name in protected) or any(
+            (vals[name] or False) != (defaults.get(name) or False)
+            for vals in vals_list
+            for name in protected.intersection(vals)
+        ):
+            if not (self.env.su and self.env.context.get("l10n_do_timbro_internal_projection")):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
+            self.env["ir.module.module"]._timbro_lock_installed_modules(*self._timbro_projection_module_names())
         return super().create(vals_list)
 
     def write(self, vals):
         if (self._timbro_projected_fields | self._timbro_additional_projected_fields).intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
+            self.env["ir.module.module"]._timbro_lock_installed_modules(*self._timbro_projection_module_names())
         return super().write(vals)
 
     @api.depends("timbro_operation_id")

@@ -12,7 +12,9 @@ class PosOrderReceipt(models.AbstractModel):
         url = self.state == "draft" and self.checkout_url
         data["extra_data"]["timbro_checkout_qr"] = self._order_receipt_generate_qr_code(url) if url else False
         data["extra_data"]["timbro_fiscal_status"] = (
-            self.config_id.timbro_enabled and not self.is_refund and self.timbro_fiscal_state
+            self.l10n_do_pos_fiscal_family == "e"
+            and (not self.is_refund or bool(self.timbro_source_id))
+            and self.timbro_fiscal_state
         )
         data["extra_data"]["timbro_fiscal_number"] = self.timbro_receipt_fiscal_number
         return data

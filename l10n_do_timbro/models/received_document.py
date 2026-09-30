@@ -7,10 +7,10 @@ import json
 import logging
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from odoo import Command, _, api, fields, models
+from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
 
@@ -71,8 +71,8 @@ def _utc_naive(value: object) -> datetime:
             action="Lo intentaremos otra vez automáticamente.",
         ) from exc
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC).replace(tzinfo=None)
 
 
 class TimbroReceivedDocument(models.Model):
@@ -341,16 +341,21 @@ class TimbroReceivedDocument(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get(_INTERNAL):
-            raise AccessError(_("Los comprobantes recibidos llegan solo desde Timbro."))
+            raise AccessError(self.env._("Los comprobantes recibidos llegan solo desde Timbro."))
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     def write(self, values):
         if self._projected_fields.intersection(values) and (not self.env.su or not self.env.context.get(_INTERNAL)):
-            raise AccessError(_("Los datos del comprobante recibido los actualiza solo la conexión con Timbro."))
+            raise AccessError(
+                self.env._("Los datos del comprobante recibido los actualiza solo la conexión con Timbro.")
+            )
         if "partner_id" in values:
             locked = self.filtered("vendor_bill_id")
             if locked:
-                raise UserError(_("No puedes cambiar el comprobante después de crear su factura de proveedor."))
+                raise UserError(
+                    self.env._("No puedes cambiar el comprobante después de crear su factura de proveedor.")
+                )
         return super().write(values)
 
     @api.depends("vendor_bill_ids")
@@ -366,7 +371,9 @@ class TimbroReceivedDocument(models.Model):
     @api.ondelete(at_uninstall=False)
     def _unlink_except_retained_receipt(self):
         if self:
-            raise AccessError(_("Los comprobantes recibidos se conservan para auditoría y no se pueden borrar."))
+            raise AccessError(
+                self.env._("Los comprobantes recibidos se conservan para auditoría y no se pueden borrar.")
+            )
 
     @api.model
     def _client_for_company(self, company):
@@ -798,7 +805,7 @@ class TimbroReceivedDocument(models.Model):
             retryable = isinstance(error, TimbroHttpError) and error.retryable
             error_message = str(error)
             if isinstance(error, ReceivedXmlError) and error.code == "item_codes_invalid":
-                error_message = _("The signed e-CF item-code table is invalid.")
+                error_message = self.env._("The signed e-CF item-code table is invalid.")
             try:
                 self._fenced_write(
                     token,
@@ -828,7 +835,7 @@ class TimbroReceivedDocument(models.Model):
                         "lease_token": False,
                         "lease_until": False,
                         "last_error_code": "received_document_worker_failure",
-                        "last_error_message": _(
+                        "last_error_message": self.env._(
                             "Algo falló al descargar el comprobante; lo intentaremos otra vez automáticamente."
                         ),
                     },
@@ -896,7 +903,7 @@ class TimbroReceivedDocument(models.Model):
                 return (
                     self.env["ir.attachment"].sudo().with_context(l10n_do_timbro_internal_artifact=True).create(values)
                 )
-        except IntegrityError:
+        except IntegrityError as exc:
             existing = (
                 self.env["ir.attachment"]
                 .sudo()
@@ -921,7 +928,7 @@ class TimbroReceivedDocument(models.Model):
                     "El XML guardado de este comprobante no coincide con el que envió Timbro",
                     retryable=False,
                     action="Revisa el XML adjunto y el comprobante en Timbro.",
-                )
+                ) from exc
             raise
 
     def _line_values(self, item, currency):
@@ -980,7 +987,7 @@ class TimbroReceivedDocument(models.Model):
                 company.with_context(l10n_do_timbro_connection_internal=True).write(
                     {
                         "timbro_received_sync_state": "retry",
-                        "timbro_received_sync_error": _(
+                        "timbro_received_sync_error": self.env._(
                             "Algo falló al traer los comprobantes recibidos; lo intentaremos otra vez automáticamente."
                         ),
                     }
@@ -1000,21 +1007,23 @@ class TimbroReceivedDocument(models.Model):
 
     def action_sync_now(self):
         if not self.env.user.has_group("account.group_account_manager"):
-            raise AccessError(_("Solo un administrador de contabilidad puede traer los comprobantes recibidos."))
+            raise AccessError(
+                self.env._("Solo un administrador de contabilidad puede traer los comprobantes recibidos.")
+            )
         self._sync_company_page(self.env.company)
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def action_retry_hydration(self):
         for record in self:
             if record.hydration_state != "action_required" or not record.hydration_resume_state:
-                raise UserError(_("Este comprobante no tiene nada pendiente que intentar otra vez."))
+                raise UserError(self.env._("Este comprobante no tiene nada pendiente que intentar otra vez."))
             if (
                 record.company_id.timbro_connection_state != "connected"
                 or record.environment != record.company_id.timbro_environment
                 or record.source_connection_id != record.company_id.timbro_source_connection_id
             ):
                 raise UserError(
-                    _(
+                    self.env._(
                         "Este comprobante es de otra conexión con Timbro; conéctate otra vez con la "
                         "misma clave para continuar."
                     )
@@ -1032,7 +1041,7 @@ class TimbroReceivedDocument(models.Model):
     def action_open_xml(self):
         self.ensure_one()
         if not self.xml_attachment_id:
-            raise UserError(_("El XML firmado todavía no está disponible."))
+            raise UserError(self.env._("El XML firmado todavía no está disponible."))
         return {
             "type": "ir.actions.act_url",
             "url": f"/web/content/{self.xml_attachment_id.id}?download=true",
@@ -1044,18 +1053,20 @@ class TimbroReceivedDocument(models.Model):
         try:
             self._lock_current_source_connection()
         except TimbroHttpError as error:
-            raise UserError(_("%(message)s. %(action)s", message=str(error), action=error.action)) from error
+            raise UserError(self.env._("%(message)s. %(action)s", message=str(error), action=error.action)) from error
         self.env.cr.execute(f"SELECT id FROM {self._table} WHERE id = %s FOR UPDATE", (self.id,))
         self.invalidate_recordset(["response_status", "response_outbox_id"])
         if self.reception_state != "received" or self.hydration_state != "ready":
-            raise UserError(_("Espera a que el comprobante esté listo para revisar."))
+            raise UserError(self.env._("Espera a que el comprobante esté listo para revisar."))
         if self.response_status != "pending":
-            raise UserError(_("Ya decidiste sobre este comprobante."))
+            raise UserError(self.env._("Ya decidiste sobre este comprobante."))
         motive = (self.response_motive_draft or "").strip() if decision == "rejected" else False
         if decision == "rejected" and not motive:
-            raise ValidationError(_("Escribe el motivo del rechazo."))
+            raise ValidationError(self.env._("Escribe el motivo del rechazo."))
         if motive and (len(motive) > 250 or _XML_10_FORBIDDEN.search(motive)):
-            raise ValidationError(_("El motivo del rechazo admite hasta 250 caracteres, sin caracteres de control."))
+            raise ValidationError(
+                self.env._("El motivo del rechazo admite hasta 250 caracteres, sin caracteres de control.")
+            )
         outbox = self.env["l10n_do_timbro.received_response_outbox"]._create_for_document(self, decision, motive)
         self.sudo().with_context(**{_INTERNAL: True}).write({"response_outbox_id": outbox.id})
         return True
@@ -1069,7 +1080,7 @@ class TimbroReceivedDocument(models.Model):
     def action_retry_response(self):
         self.ensure_one()
         if not self.response_outbox_id:
-            raise UserError(_("Este comprobante no tiene una respuesta pendiente."))
+            raise UserError(self.env._("Este comprobante no tiene una respuesta pendiente."))
         self.response_outbox_id._retry_blocked()
         return True
 
@@ -1080,7 +1091,9 @@ class TimbroReceivedDocument(models.Model):
         supplier_tax_id = _digits(supplier.vat)
         if not issuer_tax_id or supplier_tax_id != issuer_tax_id:
             raise ValidationError(
-                _("The supplier tax ID does not match this e-CF. Select the supplier identified in the document.")
+                self.env._(
+                    "The supplier tax ID does not match this e-CF. Select the supplier identified in the document."
+                )
             )
         return supplier
 
@@ -1088,20 +1101,22 @@ class TimbroReceivedDocument(models.Model):
         self.ensure_one()
         self._vendor_bill_move_type()
         if self.hydration_state != "ready" or self.reception_state != "received":
-            raise UserError(_("Espera a que el comprobante esté listo."))
+            raise UserError(self.env._("Espera a que el comprobante esté listo."))
         if not self.partner_id:
-            raise ValidationError(_("Elige el proveedor antes de crear la factura."))
+            raise ValidationError(self.env._("Elige el proveedor antes de crear la factura."))
         if self.document_type != "34":
             self._validate_supplier_issuer_identity()
         included = self.line_ids.filtered("include_in_bill")
         if not included:
-            raise ValidationError(_("El comprobante no tiene líneas facturables."))
+            raise ValidationError(self.env._("El comprobante no tiene líneas facturables."))
         blockers = included.filtered(lambda line: not line.account_id or line.mapping_state != "ready")
         if blockers:
-            raise ValidationError(_("Elige la cuenta de gasto y los impuestos de cada línea facturable."))
+            raise ValidationError(self.env._("Elige la cuenta de gasto y los impuestos de cada línea facturable."))
         if self.company_id.currency_id != self.env.ref("base.DOP"):
             raise ValidationError(
-                _("La moneda de tu negocio debe ser el peso dominicano (DOP) para usar la tasa de cambio firmada.")
+                self.env._(
+                    "La moneda de tu negocio debe ser el peso dominicano (DOP) para usar la tasa de cambio firmada."
+                )
             )
         if any(
             Decimal(value or "0")
@@ -1113,11 +1128,13 @@ class TimbroReceivedDocument(models.Model):
             Decimal(line.itbis_withheld_text or "0") or Decimal(line.isr_withheld_text or "0") for line in included
         ):
             raise ValidationError(
-                _("Este comprobante tiene retenciones; Odoo todavía no puede crear su factura de proveedor.")
+                self.env._("Este comprobante tiene retenciones; Odoo todavía no puede crear su factura de proveedor.")
             )
         if Decimal(self.additional_tax_amount_text or "0") or any(line.additional_tax_codes for line in included):
             raise ValidationError(
-                _("Este comprobante tiene impuestos adicionales; Odoo todavía no puede crear su factura de proveedor.")
+                self.env._(
+                    "Este comprobante tiene impuestos adicionales; Odoo todavía no puede crear su factura de proveedor."
+                )
             )
 
     def _prepare_vendor_bill_line_values(self, source_line):
@@ -1129,7 +1146,7 @@ class TimbroReceivedDocument(models.Model):
         move_type = _VENDOR_BILL_MOVE_TYPES.get(self.document_type)
         if not move_type:
             raise ValidationError(
-                _(
+                self.env._(
                     "Un comprobante E%(document_type)s no se puede convertir en factura de proveedor.",
                     document_type=self.document_type,
                 )
@@ -1141,16 +1158,16 @@ class TimbroReceivedDocument(models.Model):
         modified_number = (self.modified_fiscal_number or "").strip()
         if not modified_number:
             raise ValidationError(
-                _(
+                self.env._(
                     "El e-CF E34 no indica el e-NCF modificado. Revisa el XML con el proveedor "
                     "antes de crear la nota de crédito."
                 )
             )
         if not self.partner_id:
-            raise ValidationError(_("Elige el proveedor del e-CF antes de crear la nota de crédito."))
+            raise ValidationError(self.env._("Elige el proveedor del e-CF antes de crear la nota de crédito."))
         if not self.currency_id:
             raise ValidationError(
-                _(
+                self.env._(
                     "El e-CF no indica una moneda válida. Revisa el documento recibido antes de crear "
                     "la nota de crédito."
                 )
@@ -1177,7 +1194,7 @@ class TimbroReceivedDocument(models.Model):
         )
         if not originals:
             raise ValidationError(
-                _(
+                self.env._(
                     "No se encontró la factura de proveedor %(number)s para este negocio y proveedor. "
                     "Verifica el e-NCF, el negocio y el proveedor asignado antes de crear la nota de crédito.",
                     number=modified_number,
@@ -1185,7 +1202,7 @@ class TimbroReceivedDocument(models.Model):
             )
         if len(originals) > 1:
             raise ValidationError(
-                _(
+                self.env._(
                     "Hay varias facturas de proveedor de este negocio y proveedor con el e-NCF %(number)s. "
                     "Revisa los duplicados antes de crear la nota de crédito.",
                     number=modified_number,
@@ -1195,14 +1212,14 @@ class TimbroReceivedDocument(models.Model):
         original = originals
         if original.state != "posted":
             raise ValidationError(
-                _(
+                self.env._(
                     "La factura de proveedor %(number)s debe estar publicada antes de crear la nota de crédito.",
                     number=modified_number,
                 )
             )
         if original.currency_id != self.currency_id:
             raise ValidationError(
-                _(
+                self.env._(
                     "La moneda del e-CF E34 debe coincidir con la factura de proveedor %(number)s.",
                     number=modified_number,
                 )
@@ -1237,18 +1254,22 @@ class TimbroReceivedDocument(models.Model):
         self.ensure_one()
         move_lines = move.invoice_line_ids.filtered(lambda line: line.display_type == "product")
         if len(move_lines) != len(included):
-            raise ValidationError(_("La factura en borrador no conservó todas las líneas del comprobante."))
+            raise ValidationError(self.env._("La factura en borrador no conservó todas las líneas del comprobante."))
         move_lines_by_sequence = {line.sequence: line for line in move_lines}
         if len(move_lines_by_sequence) != len(move_lines):
-            raise ValidationError(_("No se pudo relacionar cada línea de la factura con el comprobante."))
+            raise ValidationError(self.env._("No se pudo relacionar cada línea de la factura con el comprobante."))
         for source_line in included:
             move_line = move_lines_by_sequence.get(source_line.line_number)
             if not move_line:
-                raise ValidationError(_("Una línea de la factura en borrador perdió su relación con el comprobante."))
+                raise ValidationError(
+                    self.env._("Una línea de la factura en borrador perdió su relación con el comprobante.")
+                )
             projected = move_line.price_total if self.tax_included else move_line.price_subtotal
             if not self.currency_id.is_zero(float(Decimal(str(projected)) - Decimal(source_line.amount_text))):
                 raise ValidationError(
-                    _("Una línea de la factura no coincide con el monto firmado; revisa sus impuestos y su descuento.")
+                    self.env._(
+                        "Una línea de la factura no coincide con el monto firmado; revisa sus impuestos y su descuento."
+                    )
                 )
             move_line.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
                 {
@@ -1258,7 +1279,7 @@ class TimbroReceivedDocument(models.Model):
         difference = Decimal(str(move.amount_total)) - Decimal(self.total_amount_text)
         if not self.currency_id.is_zero(float(difference)):
             raise ValidationError(
-                _(
+                self.env._(
                     "El total de la factura no coincide con el comprobante firmado; revisa impuestos, "
                     "descuentos, recargos y retenciones."
                 )
@@ -1291,7 +1312,7 @@ class TimbroReceivedDocument(models.Model):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": _("Factura de proveedor"),
+            "name": self.env._("Factura de proveedor"),
             "res_model": "account.move",
             "res_id": self.vendor_bill_id.id,
             "view_mode": "form",

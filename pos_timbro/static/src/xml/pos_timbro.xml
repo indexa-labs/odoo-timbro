@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
     <t t-name="pos_timbro.ControlButtons">
-        <button t-if="this.pos.config.timbro_enabled"
+        <button t-if="this.currentOrder.l10n_do_pos_fiscal_family === 'e'"
                 class="timbro-document-button btn btn-secondary btn-lg border-0 lh-lg text-truncate"
                 t-on-click="() => this.clickTimbroDocument()">
             <t t-out="this.currentOrder.getTimbroDocumentLabel()"/>
         </button>
-        <button t-if="this.pos.config.checkout_enabled and this.currentOrder.allowsTimbroCheckout()"
+        <button t-if="this.pos.config.checkout_enabled and this.currentOrder.l10n_do_pos_fiscal_family === 'e' and this.currentOrder.allowsTimbroCheckout()"
                 class="timbro-checkout-button btn btn-primary btn-lg border-0 lh-lg text-truncate"
                 t-on-click="() => this.clickTimbroCheckout()">
             <i class="fa fa-qrcode me-1" aria-hidden="true"/>

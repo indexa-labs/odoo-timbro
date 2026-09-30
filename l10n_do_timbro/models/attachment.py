@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
 
@@ -59,7 +59,8 @@ class IrAttachment(models.Model):
             timbro_values.intersection(vals) for vals in vals_list
         ):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Los archivos fiscales los guarda solo la conexión con Timbro."))
+                raise AccessError(self.env._("Los archivos fiscales los guarda solo la conexión con Timbro."))
+            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     def write(self, vals):
@@ -71,18 +72,19 @@ class IrAttachment(models.Model):
         }
         if timbro_values.intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Los datos del archivo fiscal los actualiza solo la conexión con Timbro."))
+                raise AccessError(self.env._("Los datos del archivo fiscal los actualiza solo la conexión con Timbro."))
+            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         # The mail preview stores a first-page thumbnail on PDF attachments; it never touches the artifact bytes.
         if any(record.timbro_artifact_id for record in self) and not vals.keys() <= {"thumbnail"}:
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Un archivo fiscal guardado no se puede cambiar."))
+                raise AccessError(self.env._("Un archivo fiscal guardado no se puede cambiar."))
         return super().write(vals)
 
-    def unlink(self):
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_retained_fiscal_artifact(self):
         if any(record.timbro_artifact_id for record in self):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
-                raise AccessError(_("Un archivo fiscal guardado no se puede borrar."))
-        return super().unlink()
+                raise AccessError(self.env._("Un archivo fiscal guardado no se puede borrar."))
 
     @api.model
     def _timbro_safe_artifact_name(self, artifact_id, kind, media_type):

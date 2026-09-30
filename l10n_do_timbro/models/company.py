@@ -215,26 +215,27 @@ class ResCompany(models.Model):
         return "action_required"
 
     def _timbro_setup_copy(self, state):
-        _ = self.env._
         if state == "unsupported":
             return (
-                _("Timbro solo factura para negocios de la República Dominicana que facturan en pesos dominicanos"),
-                _(
+                self.env._(
+                    "Timbro solo factura para negocios de la República Dominicana que facturan en pesos dominicanos"
+                ),
+                self.env._(
                     "Para usar Timbro, el país fiscal de tu negocio debe ser República Dominicana "
                     "y su moneda, el peso dominicano (DOP)."
                 ),
             )
         if state == "conflict":
-            return _("Hay otro módulo de facturación electrónica"), self.timbro_conflict_message
+            return self.env._("Hay otro módulo de facturación electrónica"), self.timbro_conflict_message
         if state == "rnc_missing":
             return (
-                _("¿Cuál es el RNC de tu negocio?"),
-                _("Escríbelo como aparece en la DGII, sin guiones."),
+                self.env._("¿Cuál es el RNC de tu negocio?"),
+                self.env._("Escríbelo como aparece en la DGII, sin guiones."),
             )
         if state == "not_connected":
             return (
-                _("Pega tu clave de facturación"),
-                _(
+                self.env._("Pega tu clave de facturación"),
+                self.env._(
                     "Cuando la DGII acepte tu factura de prueba, el propietario del negocio la crea en "
                     "Timbro (%(url)s), en Configuración del negocio › Clave de facturación.",
                     url=TIMBRO_WORKSPACE_URL,
@@ -242,8 +243,8 @@ class ResCompany(models.Model):
             )
         if state == "database_copy":
             return (
-                _("Esta base de datos es una copia"),
-                _(
+                self.env._("Esta base de datos es una copia"),
+                self.env._(
                     "Esta copia no envía facturas a Timbro. Para usarla, crea otra clave de facturación "
                     "en Timbro y pégala aquí. Si creas otra clave, la base de datos original deja de "
                     "enviar facturas hasta que pegues la nueva también allí."
@@ -251,31 +252,31 @@ class ResCompany(models.Model):
             )
         if state == "key_rejected":
             return (
-                _("Timbro no acepta tu clave de facturación"),
-                _(
+                self.env._("Timbro no acepta tu clave de facturación"),
+                self.env._(
                     "Crea una clave nueva en Timbro, en Configuración del negocio › Clave de facturación, "
                     "y pégala aquí."
                 ),
             )
         if state == "issuer_mismatch":
             return (
-                _("La clave de facturación es de otro negocio")
+                self.env._("La clave de facturación es de otro negocio")
                 if self.timbro_issuer_tax_id
-                else _("Revisa tu clave de facturación"),
+                else self.env._("Revisa tu clave de facturación"),
                 self._timbro_issuer_mismatch_message(self.timbro_issuer_tax_id),
             )
         if state == "ready":
             return (
-                _("Listo para facturar en pruebas"),
-                _(
+                self.env._("Listo para facturar en pruebas"),
+                self.env._(
                     "%(readiness)s. Tus facturas van al ambiente de pruebas de la DGII (TesteCF) "
                     "y no tienen valor fiscal.",
                     readiness=self.timbro_readiness_message,
                 ),
             )
         return (
-            self.timbro_readiness_message or _("Revisa tu configuración en Timbro"),
-            _("Termínalo en Timbro y luego pulsa «Revisar ahora»."),
+            self.timbro_readiness_message or self.env._("Revisa tu configuración en Timbro"),
+            self.env._("Termínalo en Timbro y luego pulsa «Revisar ahora»."),
         )
 
     def _timbro_can_issue(self, document_code):
@@ -336,18 +337,17 @@ class ResCompany(models.Model):
     def _timbro_connection_blocker(self):
         """Return why this company cannot call Timbro at all, or False."""
         self.ensure_one()
-        _ = self.env._
         if self.timbro_conflict_message:
             return self.timbro_conflict_message
         if self.timbro_connection_state == "not_connected":
-            return _("Conecta Odoo con Timbro en Facturación › Configuración › Ajustes.")
+            return self.env._("Conecta Odoo con Timbro en Facturación › Configuración › Ajustes.")
         if self._timbro_is_database_copy():
-            return _(
+            return self.env._(
                 "Esta base de datos es una copia y no envía facturas. Conéctala en "
                 "Facturación › Configuración › Ajustes."
             )
         if self.timbro_connection_state == "key_rejected":
-            return _(
+            return self.env._(
                 "Timbro no acepta tu clave de facturación. Pega una nueva en Facturación › Configuración › Ajustes."
             )
         return False
@@ -539,17 +539,18 @@ class ResCompany(models.Model):
         """Connect this company with a pasted Clave de facturación."""
         self.ensure_one()
         self._timbro_assert_administrator()
-        _ = self.env._
         state = self._timbro_setup_state_value()
         if state == "unsupported":
             raise UserError(self._timbro_setup_copy(state)[0])
         if state == "conflict":
             raise UserError(self.timbro_conflict_message)
         if state == "rnc_missing":
-            raise UserError(_("Escribe el RNC de tu negocio antes de conectar Timbro."))
+            raise UserError(self.env._("Escribe el RNC de tu negocio antes de conectar Timbro."))
         key = (key or "").strip()
         if not is_billing_key(key):
-            raise UserError(_("Esa no es una clave de facturación completa. Cópiala otra vez completa desde Timbro."))
+            raise UserError(
+                self.env._("Esa no es una clave de facturación completa. Cópiala otra vez completa desde Timbro.")
+            )
         try:
             client = self._timbro_new_client(key)
             numbering = client.numbering_readiness()
@@ -565,7 +566,9 @@ class ResCompany(models.Model):
             raise UserError(self._timbro_call_error_message(error, connecting=True)) from error
         except (AttributeError, TypeError, ValueError) as error:
             raise UserError(
-                _("Timbro envió una respuesta que Odoo no reconoce. Inténtalo otra vez; si se repite, escríbenos.")
+                self.env._(
+                    "Timbro envió una respuesta que Odoo no reconoce. Inténtalo otra vez; si se repite, escríbenos."
+                )
             ) from error
         if projection["issuer_tax_id"] != self._timbro_company_tax_id():
             raise UserError(self._timbro_issuer_mismatch_message(projection["issuer_tax_id"]))
@@ -586,21 +589,22 @@ class ResCompany(models.Model):
         return True
 
     def _timbro_call_error_message(self, error, *, connecting=False):
-        _ = self.env._
         if error.status in (401, 403):
-            return _(
+            return self.env._(
                 "Timbro no acepta esta clave de facturación. Revisa que la copiaste completa "
                 "o crea una nueva en Timbro."
             )
         if error.code == "transport_error" or (error.status or 0) >= 500:
-            return _("No pudimos comunicarnos con Timbro. Revisa la conexión a Internet de Odoo e inténtalo otra vez.")
+            return self.env._(
+                "No pudimos comunicarnos con Timbro. Revisa la conexión a Internet de Odoo e inténtalo otra vez."
+            )
         if error.code == "invalid_readiness_response":
             if connecting:
-                return _("%(message)s. Escríbenos para revisarlo.", message=str(error))
-            return _("%(message)s. %(action)s", message=str(error), action=error.action)
+                return self.env._("%(message)s. Escríbenos para revisarlo.", message=str(error))
+            return self.env._("%(message)s. %(action)s", message=str(error), action=error.action)
         if error.code == CONNECTION_HOLD_CODE:
             return str(error)
-        return _(
+        return self.env._(
             "Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos minutos; "
             "si se repite, escríbenos."
         )
@@ -621,7 +625,6 @@ class ResCompany(models.Model):
 
     def _timbro_apply_readiness(self, projection):
         self.ensure_one()
-        _ = self.env._
         checked_at = fields.Datetime.now()
         Readiness = (
             self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(l10n_do_timbro_readiness_internal=True)
@@ -658,22 +661,22 @@ class ResCompany(models.Model):
             message = self._timbro_issuer_mismatch_message(projection["issuer_tax_id"])
         elif custody_status == "ready" and self.timbro_numbering_mode == "external":
             fiscal_state = "ready"
-            message = _("Puedes emitir con tu propia numeración; revisamos el rango en cada factura")
+            message = self.env._("Puedes emitir con tu propia numeración; revisamos el rango en cada factura")
         elif custody_status == "ready" and ready_codes:
             fiscal_state = "ready"
-            message = _(
+            message = self.env._(
                 "Puedes emitir: %(documents)s",
                 documents=", ".join(f"{DOCUMENT_TYPE_NAMES[code]} (E{code})" for code in ready_codes),
             )
         elif custody_status == "ready":
             fiscal_state = "action_required"
-            message = _("Falta el rango de numeración de la DGII")
+            message = self.env._("Falta el rango de numeración de la DGII")
         elif custody_status == "unavailable":
             fiscal_state = "action_required"
-            message = _("Timbro no puede usar tu certificado de firma")
+            message = self.env._("Timbro no puede usar tu certificado de firma")
         else:
             fiscal_state = "not_ready"
-            message = _("Falta tu certificado de firma")
+            message = self.env._("Falta tu certificado de firma")
         self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write(
             {
                 "timbro_legal_issuer_id": projection["legal_issuer_id"],

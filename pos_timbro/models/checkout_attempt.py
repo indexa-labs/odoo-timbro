@@ -12,7 +12,7 @@ import uuid
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.addons.l10n_do_timbro.models.client import TimbroHttpError
 from odoo.exceptions import UserError, ValidationError
 
@@ -115,6 +115,11 @@ class CheckoutAttempt(models.Model):
         "This order already has an active Checkout attempt",
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
+        return super().create(vals_list)
+
     @api.model
     def _safe_projection_fields(self):
         return (
@@ -146,8 +151,8 @@ class CheckoutAttempt(models.Model):
         }
 
     def _state_message(self):
-        waiting = _("Esperando el pago")
-        unknown = _("No sabemos si el pago se completó. No cobres otra vez. Presiona «Revisar ahora».")
+        waiting = self.env._("Esperando el pago")
+        unknown = self.env._("No sabemos si el pago se completó. No cobres otra vez. Presiona «Revisar ahora».")
         return {
             "reserved": waiting,
             "creating": waiting,
@@ -155,11 +160,11 @@ class CheckoutAttempt(models.Model):
             "reconciling": unknown,
             "releasing": unknown,
             "failed": unknown,
-            "succeeded": _("Pago aprobado. La factura se emite aparte."),
-            "declined": _("El pago fue rechazado. Pide otra forma de pago."),
-            "canceled": _("Cobro cancelado. Puedes cobrar otra vez."),
-            "expired": _("El enlace de pago venció. Puedes cobrar otra vez."),
-            "blocked": _("Este cobro quedó bloqueado. Avisa a quien administra Odoo."),
+            "succeeded": self.env._("Pago aprobado. La factura se emite aparte."),
+            "declined": self.env._("El pago fue rechazado. Pide otra forma de pago."),
+            "canceled": self.env._("Cobro cancelado. Puedes cobrar otra vez."),
+            "expired": self.env._("El enlace de pago venció. Puedes cobrar otra vez."),
+            "blocked": self.env._("Este cobro quedó bloqueado. Avisa a quien administra Odoo."),
         }[self.state]
 
     def _lock_row(self):
@@ -177,7 +182,9 @@ class CheckoutAttempt(models.Model):
                 "last_attempt_at": fields.Datetime.now(),
                 "last_error_code": getattr(error, "code", "checkout_error"),
                 "last_error_message": str(error),
-                "action": getattr(error, "action", _("Reconciliar el Payment en Checkout antes de continuar.")),
+                "action": getattr(
+                    error, "action", self.env._("Reconciliar el Payment en Checkout antes de continuar.")
+                ),
             }
         )
 
@@ -187,6 +194,8 @@ class CheckoutAttempt(models.Model):
     @api.model
     def _create_for_order(self, order):
         order.ensure_one()
+        if order.l10n_do_pos_fiscal_family != "e":
+            raise UserError(self.env._("Checkout fiscal capture is available only for E-series POS sales."))
         order._timbro_checkout_lock_order()
         active = self.search(
             [
@@ -200,14 +209,14 @@ class CheckoutAttempt(models.Model):
         if active:
             return active
         if order.state != "draft":
-            raise UserError(_("Solo se puede reservar un pedido POS en borrador."))
+            raise UserError(self.env._("Solo se puede reservar un pedido POS en borrador."))
         if order.payment_ids:
             raise UserError(
-                _("Esta cuenta ya tiene pagos de Odoo. Elimine esos pagos antes de reservarla para Checkout.")
+                self.env._("Esta cuenta ya tiene pagos de Odoo. Elimine esos pagos antes de reservarla para Checkout.")
             )
         config = order.config_id
         if not config.checkout_enabled:
-            raise UserError(_("Checkout Timbro no está activado para esta configuración POS."))
+            raise UserError(self.env._("Checkout Timbro no está activado para esta configuración POS."))
         source_version = f"checkout-{uuid.uuid4().hex}"
         snapshot = order._timbro_checkout_snapshot(source_version)
         request = build_checkout_payment_request(
@@ -216,8 +225,11 @@ class CheckoutAttempt(models.Model):
             allow_splits=config.checkout_allow_splits,
             allow_tips=config.checkout_allow_tips,
         )
-        config.check_timbro_sale_readiness(snapshot["document_type"])
-        if config.timbro_enabled:
+        config.check_timbro_sale_readiness(
+            snapshot["document_type"],
+            session_id=order.session_id.id,
+        )
+        if order.l10n_do_pos_fiscal_family == "e":
             company = config.company_id.sudo()
             request["invoicing"]["allowedTypes"] = sorted(
                 name for code, name in DOCUMENT_TYPES.items() if company._timbro_can_issue(code)
@@ -237,7 +249,7 @@ class CheckoutAttempt(models.Model):
                 "idempotency_key": key,
                 "state": "reserved",
                 "locked": True,
-                "action": _("Abra Checkout para continuar."),
+                "action": self.env._("Abra Checkout para continuar."),
             }
         )
 
@@ -335,11 +347,14 @@ class CheckoutAttempt(models.Model):
                     document_code = next(
                         code for code, name in DOCUMENT_TYPES.items() if name == self.request_json["invoicing"]["type"]
                     )
-                    self.order_id.config_id.check_timbro_sale_readiness(document_code)
+                    self.order_id.config_id.check_timbro_sale_readiness(
+                        document_code,
+                        session_id=self.order_id.session_id.id,
+                    )
                     resource = client.create_payment(self.request_json, self.idempotency_key)
                 payment_id = resource.get("id") if isinstance(resource, dict) else None
                 if not payment_id:
-                    raise ValidationError(_("Checkout no devolvió un identificador de Payment."))
+                    raise ValidationError(self.env._("Checkout no devolvió un identificador de Payment."))
                 self.write({"payment_id": payment_id})
             self.write({"state": "reconciling"})
             self._reconcile()

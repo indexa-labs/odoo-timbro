@@ -1,11 +1,13 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+import hashlib
 import json
 from copy import deepcopy
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.addons.l10n_do_timbro.models.client import TimbroArtifact
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -664,6 +666,8 @@ class PosFiscalOriginTests(CommonPosTest):
             ]
         )
         self.assertEqual(callback_count_before_projection, 0)
+        signed_xml = b"<signed/>"
+        signed_sha256 = hashlib.sha256(signed_xml).hexdigest()
         projection = {
             "id": "pos-source-accepted",
             "outcome": {
@@ -672,7 +676,10 @@ class PosFiscalOriginTests(CommonPosTest):
                 "fiscal_identity": {"document_type": "32", "fiscal_number": "E320000000987"},
             },
             "accepted_at": "2026-09-29T12:30:00Z",
-            "signed_document": {"status": "pending"},
+            "signed_document": {
+                "status": "ready",
+                "sha256": signed_sha256,
+            },
             "printed_representation": {"status": "pending", "stage": "rendering"},
             "diagnostics": [],
         }
@@ -686,6 +693,19 @@ class PosFiscalOriginTests(CommonPosTest):
         class AcceptedProjectionClient:
             def issue(self, _request):
                 return projection
+
+            def artifact(self, returned_operation_id, kind):
+                self_outer.assertEqual(returned_operation_id, projection["id"])
+                self_outer.assertEqual(kind, "signed_complete_document")
+                return TimbroArtifact(
+                    artifact_id="00000000-0000-4000-8000-000000000010",
+                    content=signed_xml,
+                    media_type="application/xml",
+                    sha256=signed_sha256,
+                    byte_length=len(signed_xml),
+                )
+
+        self_outer = self
 
         with patch.object(type(outbox), "_client", return_value=AcceptedProjectionClient()):
             outbox._process_claimed()
@@ -783,7 +803,23 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertFalse(self.env["l10n_do_timbro.outbox"].sudo().search_count([("pos_order_id", "=", order.id)]))
         self.assertFalse(order.account_move.timbro_pos_fiscal_origin_id)
         self.assertFalse(order.timbro_receipt_fiscal_number)
-        invoice_outbox._apply_projection(
+        signed_xml = b"<invoice-signed/>"
+        signed_sha256 = hashlib.sha256(signed_xml).hexdigest()
+
+        class InvoiceArtifactClient:
+            def artifact(self, returned_operation_id, kind):
+                self_outer.assertEqual(returned_operation_id, "operation-invoice-pos-e32")
+                self_outer.assertEqual(kind, "signed_complete_document")
+                return TimbroArtifact(
+                    artifact_id="00000000-0000-4000-8000-000000000011",
+                    content=signed_xml,
+                    media_type="application/xml",
+                    sha256=signed_sha256,
+                    byte_length=len(signed_xml),
+                )
+
+        self_outer = self
+        normalized = invoice_outbox._apply_projection(
             {
                 "id": "operation-invoice-pos-e32",
                 "outcome": {
@@ -792,10 +828,11 @@ class PosFiscalOriginTests(CommonPosTest):
                     "fiscal_identity": {"document_type": "32", "fiscal_number": "E320000000989"},
                 },
                 "accepted_at": "2026-09-29T12:35:00Z",
-                "signed_document": {"status": "not_applicable"},
+                "signed_document": {"status": "ready", "sha256": signed_sha256},
                 "printed_representation": {"status": "not_applicable"},
                 "diagnostics": [],
             }
         )
+        invoice_outbox._archive_artifacts(InvoiceArtifactClient(), "operation-invoice-pos-e32", normalized)
         self.assertEqual(order.timbro_fiscal_state, "fiscal_issued")
         self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000989")

@@ -5,4 +5,4 @@ from . import models
 
 
 def _uninstall_hook(env):
-    env["ir.module.module"]._timbro_assert_no_pos_retained_history(protect_writers=True)
+    env["ir.module.module"]._timbro_assert_no_pos_retained_history()

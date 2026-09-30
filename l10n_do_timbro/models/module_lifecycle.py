@@ -8,14 +8,6 @@ from odoo.fields import Domain
 from odoo.tools import SQL
 from psycopg2.errors import LockNotAvailable
 
-_BASE_HISTORY_MODELS = (
-    "account.move",
-    "ir.attachment",
-    "l10n_do_timbro.outbox",
-    "l10n_do_timbro.received_document",
-    "l10n_do_timbro.received_document_line",
-    "l10n_do_timbro.received_response_outbox",
-)
 _MOVE_HISTORY_FIELDS = (
     "timbro_source_id",
     "timbro_prepared_source_identity",
@@ -45,6 +37,30 @@ _ATTACHMENT_HISTORY_FIELDS = (
 class TimbroModuleLifecycle(models.Model):
     _inherit = "ir.module.module"
 
+    @api.model
+    def _timbro_lock_installed_modules(self, *module_names):
+        """Keep native removal scheduling behind participating fiscal writers."""
+        module_names = tuple(sorted(set(module_names)))
+        if not module_names:
+            return
+        try:
+            with self.env.cr.savepoint():
+                self.env.cr.execute("SELECT current_setting('lock_timeout')")
+                previous_timeout = self.env.cr.fetchone()[0]
+                self.env.cr.execute("SELECT set_config('lock_timeout', '5s', true)")
+                self.env.cr.execute(
+                    SQL(
+                        "SELECT name, state FROM ir_module_module WHERE name IN %s ORDER BY id FOR SHARE NOWAIT",
+                        module_names,
+                    )
+                )
+                states = dict(self.env.cr.fetchall())
+                self.env.cr.execute("SELECT set_config('lock_timeout', %s, true)", (previous_timeout,))
+        except LockNotAvailable as error:
+            raise UserError(self.env._("A module operation is in progress. Retry when it finishes.")) from error
+        if set(states) != set(module_names) or any(state != "installed" for state in states.values()):
+            raise UserError(self.env._("Finish or cancel the module operation before recording fiscal documents."))
+
     @assert_log_admin_access
     def button_uninstall(self):
         if not self.env.is_system():
@@ -57,19 +73,12 @@ class TimbroModuleLifecycle(models.Model):
         if "l10n_do_timbro" in module_names:
             self._timbro_assert_no_base_retained_history()
 
-    def _timbro_assert_no_base_retained_history(self, *, protect_writers=False):
+    def _timbro_assert_no_base_retained_history(self):
         if not self.env.is_system():
             raise AccessDenied()
-        if protect_writers:
-            self._timbro_lock_history_tables(_BASE_HISTORY_MODELS)
-
         current_env = self.sudo().env
         if self._timbro_has_base_retained_history(current_env):
             self._timbro_raise_history_retention_error(self.env)
-        with self.env.registry.cursor(readonly=False) as cr:
-            fresh_env = api.Environment(cr, api.SUPERUSER_ID, self.env.context)
-            if self._timbro_has_base_retained_history(fresh_env):
-                self._timbro_raise_history_retention_error(self.env)
 
     @classmethod
     def _timbro_has_base_retained_history(cls, env):
@@ -93,25 +102,6 @@ class TimbroModuleLifecycle(models.Model):
     @staticmethod
     def _timbro_raise_history_retention_error(env):
         raise UserError(env._("Modules with retained fiscal or payment history cannot be uninstalled."))
-
-    def _timbro_lock_history_tables(self, model_names):
-        self.env.flush_all()
-        tables = sorted({self.env[model_name]._table for model_name in model_names})
-        try:
-            with self.env.cr.savepoint():
-                self.env.cr.execute("SHOW lock_timeout")
-                previous_timeout = self.env.cr.fetchone()[0]
-                self.env.cr.execute("SELECT set_config('lock_timeout', %s, true)", ("5s",))
-                for table in tables:
-                    self.env.cr.execute(SQL("LOCK TABLE %s IN SHARE MODE", SQL.identifier(table)))
-                self.env.cr.execute(
-                    "SELECT set_config('lock_timeout', %s, true)",
-                    (previous_timeout,),
-                )
-        except LockNotAvailable as error:
-            raise UserError(
-                self.env._("Fiscal or payment history is being updated. Retry module removal shortly.")
-            ) from error
 
     @staticmethod
     def _timbro_model_has_rows(env, model_name):
