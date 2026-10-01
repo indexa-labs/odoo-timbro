@@ -43,8 +43,10 @@ class TimbroModuleLifecycle(models.Model):
         module_names = tuple(sorted(set(module_names)))
         if not module_names:
             return
+        self.flush_model(["name", "state"])
         try:
-            with self.env.cr.savepoint():
+            # Preserve native tracking until the protected write completes.
+            with self.env.cr.savepoint(flush=False):
                 self.env.cr.execute("SELECT current_setting('lock_timeout')")
                 previous_timeout = self.env.cr.fetchone()[0]
                 self.env.cr.execute("SELECT set_config('lock_timeout', '5s', true)")
