@@ -14,7 +14,7 @@ from odoo.addons.l10n_do_timbro.models.mapping import (
     check_fiscal_totals,
     reconcile_source_net_unit_price,
 )
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
 
 from .payment_projection import (
@@ -1310,7 +1310,7 @@ class PosOrder(models.Model):
             raise ValidationError(self.env._("La configuración POS enviada no coincide con la sesión POS."))
         client_company_id = order.get("company_id")
         if client_company_id and int(client_company_id) != session.company_id.id:
-            raise ValidationError(self.env._("La empresa enviada no coincide con la sesión POS."))
+            raise AccessError(self.env._("La empresa enviada no coincide con la sesión POS."))
         return session, session.config_id
 
     @api.model

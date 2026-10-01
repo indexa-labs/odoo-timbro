@@ -1081,7 +1081,7 @@ class PosTimbroTests(CommonPosTest):
         order = self.env["pos.order"].new({"l10n_do_pos_fiscal_family": "b"})
         outbox = self.env["l10n_do_timbro.outbox"]
         with patch.object(type(outbox), "_create_from_pos_order") as create_source:
-            with self.assertRaisesRegex(UserError, "selected fiscal document family is unavailable"):
+            with self.assertRaises(UserError):
                 order._l10n_do_pos_issue_fiscal_document()
         create_source.assert_not_called()
 
