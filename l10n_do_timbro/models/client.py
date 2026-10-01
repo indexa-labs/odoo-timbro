@@ -190,6 +190,9 @@ class TimbroClient:
     def certificate_custody_readiness(self) -> dict:
         return self._request("GET", "/v1/certificate-custody/readiness")
 
+    def register_webhook(self, url: str, idempotency_key: str) -> dict:
+        return self._request("POST", "/v1/webhook-endpoints", {"url": url}, {"Idempotency-Key": idempotency_key})
+
     def list_received_documents(
         self,
         *,

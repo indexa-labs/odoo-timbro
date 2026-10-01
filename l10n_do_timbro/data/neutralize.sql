@@ -3,6 +3,15 @@
 -- Delete the Clave de facturación and clear the connection while retaining fiscal records.
 DELETE FROM l10n_do_timbro_billing_key;
 
+UPDATE l10n_do_timbro_webhook_binding
+   SET secret = NULL, state = 'blocked', lease_token = NULL, lease_until = NULL,
+       next_attempt_at = NULL, last_error_code = 'database_neutralized';
+
+UPDATE l10n_do_timbro_webhook_receipt
+   SET state = 'blocked', lease_token = NULL, lease_until = NULL,
+       next_attempt_at = NULL, last_error_code = 'database_neutralized'
+ WHERE state IN ('pending', 'processing');
+
 UPDATE res_company
    SET timbro_source_connection_id = NULL,
        timbro_environment = NULL,

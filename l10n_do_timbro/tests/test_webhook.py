@@ -1,0 +1,344 @@
+import base64
+import hashlib
+import hmac
+import json
+import time
+import uuid
+from datetime import timedelta
+from unittest.mock import Mock, patch
+
+from odoo import Command, fields
+from odoo.exceptions import AccessError, UserError
+from odoo.tests.common import HttpCase, TransactionCase, tagged
+
+from ..models.client import TimbroArtifact, TimbroHttpError
+from ..models.outbox import LeaseLost
+from ..models.readiness_projection import DOCUMENT_TYPES
+from ..models.webhook_verification import InvalidWebhook
+from .common import connect_timbro, custody_readiness
+
+SECRET = "whsec_" + base64.b64encode(bytes(range(32))).decode()
+OPERATION_ID = "44444444-4444-4444-8444-444444444444"
+
+
+def signed_event(binding, *, event_id=None, event_type="fiscal_operation.authority_accepted", **changes):
+    event = {
+        "object": "event",
+        "id": event_id or str(uuid.uuid4()),
+        "organization_id": binding.organization_id,
+        "environment": binding.environment,
+        "occurred_at": "2026-10-01T12:00:00Z",
+        "sequence": "1",
+        "type": event_type,
+        "data": {"fiscal_operation_id": OPERATION_ID},
+        **changes,
+    }
+    body = json.dumps(event, separators=(",", ":")).encode()
+    timestamp = str(int(time.time()))
+    signature = base64.b64encode(
+        hmac.digest(bytes(range(32)), event["id"].encode() + b"." + timestamp.encode() + b"." + body, "sha256")
+    ).decode()
+    return body, {"webhook-id": event["id"], "webhook-timestamp": timestamp, "webhook-signature": f"v1,{signature}"}
+
+
+def active_binding(env):
+    company = env.company
+    company.vat = "131793916"
+    connect_timbro(company, timbro_fiscal_readiness_state="ready")
+    env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
+    binding = env["l10n_do_timbro.webhook_binding"]._ensure_for_company(company, custody_readiness())
+    binding.with_context(timbro_internal_webhook=True).write(
+        {"state": "active", "endpoint_id": str(uuid.uuid4()), "secret": SECRET}
+    )
+    return binding
+
+
+@tagged("post_install", "-at_install")
+class TimbroWebhookTests(TransactionCase):
+    def setUp(self):
+        super().setUp()
+        self.binding = active_binding(self.env)
+        self.company = self.env.company
+        self.env.ref("base.DOP").active = True
+        self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
+            l10n_do_timbro_readiness_internal=True
+        ).create([{"company_id": self.company.id, "document_type": code, "status": "ready"} for code in DOCUMENT_TYPES])
+
+    def _invoice(self):
+        journal = self.env["account.journal"].search(
+            [("type", "=", "sale"), ("company_id", "=", self.company.id)], limit=1
+        )
+        income = self.env["account.account"].search(
+            [("account_type", "=", "income"), ("company_ids", "in", self.company.ids)], limit=1
+        )
+        tax = self.env["account.tax"].create(
+            {"name": "Callback ITBIS", "amount": 18, "company_id": self.company.id, "timbro_tax_treatment": "itbis_18"}
+        )
+        partner = self.env["res.partner"].create(
+            {"name": "Callback buyer", "vat": "101850043", "country_id": self.env.ref("base.do").id}
+        )
+        move = self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "journal_id": journal.id,
+                "partner_id": partner.id,
+                "currency_id": self.env.ref("base.DOP").id,
+                "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("31").id,
+                "invoice_line_ids": [
+                    Command.create(
+                        {
+                            "name": "Service",
+                            "account_id": income.id,
+                            "price_unit": 100,
+                            "tax_ids": [Command.set(tax.ids)],
+                        }
+                    )
+                ],
+            }
+        )
+        move.action_post()
+        return move, self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)], limit=1)
+
+    def _operation(self, row, *, outcome="accepted", files="pending"):
+        return {
+            "id": OPERATION_ID,
+            "environment": "sandbox",
+            "source": {"id": row.source_id, "version": row.source_version},
+            "outcome": {
+                "outcome": outcome,
+                "fiscal_identity": {"document_type": "31", "fiscal_number": "E318000000099"},
+            },
+            "accepted_at": "2026-10-01T12:00:00Z" if outcome == "accepted" else None,
+            "signed_document": {"status": files},
+            "printed_representation": {"status": files, "stage": "rendering"},
+            "diagnostics": [],
+        }
+
+    def _receipt(self, **changes):
+        body, headers = signed_event(self.binding, **changes)
+        return self.binding._receive(body, headers)
+
+    def _process_receipt(self, receipt, client):
+        claimed = self.env["l10n_do_timbro.webhook_receipt"]._claim_next()
+        self.assertEqual(claimed, receipt)
+        with patch.object(type(self.binding), "_client", return_value=client):
+            receipt._process_claimed()
+        receipt.invalidate_recordset()
+
+    def test_signature_scope_dedup_and_unknown_event_retention(self):
+        body, headers = signed_event(self.binding)
+        receipt = self.binding._receive(body, headers)
+        self.assertEqual(self.binding._receive(body, headers), receipt)
+        self.assertEqual(receipt.payload_json, body.decode())
+        for changed_body, changed_headers in (
+            (body + b" ", headers),
+            (body, {**headers, "webhook-id": str(uuid.uuid4())}),
+            signed_event(self.binding, organization_id=str(uuid.uuid4())),
+            signed_event(self.binding, environment="production"),
+            signed_event(self.binding, event_id=receipt.event_id, sequence="2"),
+        ):
+            with self.assertRaises(InvalidWebhook):
+                self.binding._receive(changed_body, changed_headers)
+        unknown = self._receipt(event_type="fiscal_document.future_event")
+        self.assertEqual(unknown.state, "unsupported")
+        self.assertFalse(unknown.operation_id)
+        self.assertEqual(self.env["l10n_do_timbro.webhook_receipt"].search_count([]), 2)
+
+    def test_early_callback_fences_late_submission_and_updates_native_invoice(self):
+        move, row = self._invoice()
+        original_request = row.payload_json
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        old_token = row.lease_token
+        receipt = self._receipt()
+        client = Mock()
+        client.get.return_value = self._operation(row)
+        self._process_receipt(receipt, client)
+        row.invalidate_recordset()
+        self.assertEqual(row.operation_id, OPERATION_ID)
+        self.assertEqual(row.payload_json, original_request)
+        self.assertEqual(row.state, "retry")
+        with self.assertRaises(LeaseLost):
+            row._assert_lease(old_token)
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        with patch.object(type(row), "_client", return_value=client):
+            row._process_claimed()
+        client.issue.assert_not_called()
+        move.invalidate_recordset()
+        row.invalidate_recordset()
+        self.assertEqual(move.timbro_operation_status, "accepted")
+        self.assertEqual(move.timbro_operation_id, OPERATION_ID)
+        self.assertEqual(move.timbro_fiscal_number, "E318000000099")
+        self.assertEqual(move.timbro_artifact_archive_status, "pending")
+        self.assertEqual(row.state, "retry")
+        self.assertEqual(receipt.state, "processed")
+        self.env.flush_all()
+        history_count = len(move.message_ids)
+        duplicate = self._receipt(event_id=receipt.event_id)
+        self.assertEqual(duplicate, receipt)
+        self.env.flush_all()
+        self.assertEqual(len(move.message_ids), history_count)
+
+    def test_foreign_source_and_wrong_operation_never_schedule_an_invoice(self):
+        _move, row = self._invoice()
+        for modification, code in (
+            ({"source": {"id": "foreign-source", "version": "1"}}, "webhook_source_not_retained"),
+            ({"environment": "production"}, "webhook_operation_scope_mismatch"),
+            ({"id": str(uuid.uuid4())}, "webhook_operation_scope_mismatch"),
+        ):
+            receipt = self._receipt()
+            client = Mock()
+            client.get.return_value = {**self._operation(row), **modification}
+            self._process_receipt(receipt, client)
+            self.assertEqual(receipt.state, "blocked")
+            self.assertEqual(receipt.last_error_code, code)
+        row.invalidate_recordset()
+        self.assertFalse(row.operation_id)
+        self.assertEqual(row.state, "pending")
+
+    def test_outage_retains_receipt_then_recovers_by_authoritative_read(self):
+        _move, row = self._invoice()
+        receipt = self._receipt()
+        client = Mock()
+        client.get.side_effect = TimbroHttpError("transport_error", "Offline", retryable=True, action="Retry")
+        self._process_receipt(receipt, client)
+        self.assertEqual(receipt.state, "pending")
+        receipt.with_context(timbro_internal_webhook=True).write({"next_attempt_at": fields.Datetime.now()})
+        client.get.side_effect = None
+        client.get.return_value = self._operation(row)
+        self._process_receipt(receipt, client)
+        self.assertEqual(receipt.state, "processed")
+        self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", row.move_id.id)]), 1)
+
+    def test_registration_retry_retains_exact_setup_and_refuses_unrecoverable_secret(self):
+        key, url = self.binding.registration_key, self.binding.url
+        self.binding.with_context(timbro_internal_webhook=True).write({"state": "pending", "secret": False})
+        client = Mock()
+        client.register_webhook.side_effect = TimbroHttpError(
+            "transport_error", "Offline", retryable=True, action="Retry"
+        )
+        binding = self.env["l10n_do_timbro.webhook_binding"]._claim_registration()
+        with patch.object(type(binding), "_client", return_value=client):
+            binding._register_claimed()
+        binding.invalidate_recordset()
+        self.assertEqual(binding.state, "pending")
+        binding.with_context(timbro_internal_webhook=True).write({"next_attempt_at": fields.Datetime.now()})
+        client.register_webhook.side_effect = None
+        client.register_webhook.return_value = {
+            "webhook_endpoint": {
+                "id": str(uuid.uuid4()),
+                "source_connection_id": binding.source_connection_id,
+                "environment": binding.environment,
+                "url": url,
+                "status": "active",
+            },
+            "signing_secret": None,
+        }
+        binding = self.env["l10n_do_timbro.webhook_binding"]._claim_registration()
+        with patch.object(type(binding), "_client", return_value=client):
+            binding._register_claimed()
+        binding.invalidate_recordset()
+        self.assertEqual(binding.state, "blocked")
+        self.assertEqual(binding.last_error_code, "webhook_signing_secret_unavailable")
+        self.assertEqual(client.register_webhook.call_args_list[0], client.register_webhook.call_args_list[1])
+        client.register_webhook.assert_called_with(url, key)
+
+    def test_replaced_connection_and_private_records_are_refused(self):
+        public = self.env.ref("base.public_user")
+        for model in ("l10n_do_timbro.webhook_binding", "l10n_do_timbro.webhook_receipt"):
+            with self.assertRaises(AccessError):
+                self.env[model].with_user(public).search([])
+        self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
+            {"timbro_source_connection_id": str(uuid.uuid4())}
+        )
+        with self.assertRaises(InvalidWebhook):
+            self._receipt()
+        with self.assertRaises(UserError):
+            self.env["ir.module.module"]._timbro_assert_no_base_retained_history()
+
+    def test_healthy_waiting_does_not_accumulate_failure_backoff(self):
+        _move, row = self._invoice()
+        row.with_context(timbro_internal_outbox=True).write({"attempt_count": 20})
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        client = Mock()
+        client.issue.return_value = self._operation(row, outcome="processing")
+        now = fields.Datetime.now()
+        with patch.object(type(row), "_client", return_value=client):
+            row._process_claimed()
+        row.invalidate_recordset()
+        self.assertLessEqual(row.next_attempt_at, now + timedelta(minutes=6))
+        self.assertFalse(row.last_error_code)
+        self.assertEqual(row.failure_count, 0)
+        row.with_context(timbro_internal_outbox=True).write({"next_attempt_at": fields.Datetime.now()})
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        client.get.side_effect = TimbroHttpError("transport_error", "Offline", retryable=True, action="Retry")
+        with patch.object(type(row), "_client", return_value=client):
+            row._process_claimed()
+        row.invalidate_recordset()
+        self.assertEqual(row.failure_count, 1)
+        self.assertLessEqual(row.next_attempt_at, now + timedelta(minutes=3))
+
+    def test_artifact_network_precedes_fenced_application(self):
+        move, row = self._invoice()
+        operation = self._operation(row, files="ready")
+        xml = TimbroArtifact(str(uuid.uuid4()), b"<ECF/>", "application/xml", hashlib.sha256(b"<ECF/>").hexdigest(), 6)
+        pdf = TimbroArtifact(
+            str(uuid.uuid4()), b"%PDF-example", "application/pdf", hashlib.sha256(b"%PDF-example").hexdigest(), 12
+        )
+        operation["signed_document"].update({"sha256": xml.sha256})
+        operation["printed_representation"].update(
+            {"pdf_sha256": pdf.sha256, "profile_identity": {"profile": "a4", "profile_version": "a4.v1"}}
+        )
+        client = Mock()
+        client.issue.return_value = operation
+        stages = []
+
+        def download(_operation_id, kind):
+            stages.append(kind)
+            self.assertNotIn("apply", stages)
+            return xml if kind == "signed_complete_document" else pdf
+
+        client.artifact.side_effect = download
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        original_assert = type(row)._assert_lease
+
+        def assert_fence(record, token):
+            stages.append("apply")
+            return original_assert(record, token)
+
+        with (
+            patch.object(type(row), "_client", return_value=client),
+            patch.object(type(row), "_assert_lease", assert_fence),
+        ):
+            row._process_claimed()
+        move.invalidate_recordset()
+        self.assertEqual(stages, ["signed_complete_document", "printed_representation", "apply"])
+        self.assertEqual(move.timbro_artifact_archive_status, "ready")
+        self.assertEqual(
+            self.env["ir.attachment"].search_count(
+                [("res_model", "=", "account.move"), ("res_id", "=", move.id), ("timbro_artifact_id", "!=", False)]
+            ),
+            2,
+        )
+
+
+@tagged("post_install", "-at_install")
+class TimbroWebhookHttpTests(HttpCase):
+    def test_signed_http_receipt_wakes_native_work_and_refuses_tampering(self):
+        binding = active_binding(self.env)
+        body, headers = signed_event(binding)
+        path = f"/timbro/webhook/{binding.token}"
+        response = self.url_open(path, data=body, headers={**headers, "Content-Type": "application/json"})
+        self.assertEqual(response.status_code, 204)
+        receipt = self.env["l10n_do_timbro.webhook_receipt"].search([("event_id", "=", headers["webhook-id"])])
+        self.assertEqual(len(receipt), 1)
+        self.assertEqual(receipt.state, "pending")
+        self.assertTrue(
+            self.env["ir.cron.trigger"].search_count(
+                [("cron_id", "=", self.env.ref("l10n_do_timbro.ir_cron_timbro_webhook").id)]
+            )
+        )
+        self.assertEqual(self.url_open(path, data=body, headers=headers).status_code, 204)
+        self.assertEqual(self.url_open(path, data=body + b" ", headers=headers).status_code, 400)
+        self.assertEqual(
+            self.env["l10n_do_timbro.webhook_receipt"].search_count([("event_id", "=", headers["webhook-id"])]), 1
+        )

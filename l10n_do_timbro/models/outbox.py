@@ -79,6 +79,7 @@ class TimbroOutbox(models.Model):
         readonly=True,
     )
     attempt_count = fields.Integer(string="Intentos", default=0, readonly=True)
+    failure_count = fields.Integer(default=0, readonly=True)
     next_attempt_at = fields.Datetime(string="Próximo intento", default=fields.Datetime.now, readonly=True, index=True)
     lease_until = fields.Datetime(readonly=True)
     lease_token = fields.Char(readonly=True, copy=False)
@@ -183,6 +184,33 @@ class TimbroOutbox(models.Model):
             )
         self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
 
+    def _schedule_authoritative_operation(self, operation_id):
+        self.ensure_one()
+        if not self.try_lock_for_update():
+            return False
+        self.invalidate_recordset()
+        if self.operation_id and self.operation_id != operation_id:
+            raise TimbroHttpError(
+                "webhook_operation_conflict",
+                "El aviso identifica otra emisión para este comprobante",
+                retryable=False,
+                action="Revisa su estado en Timbro antes de continuar.",
+            )
+        # An early callback can supersede the worker still awaiting its POST response.
+        self.with_context(timbro_internal_outbox=True).write(
+            {
+                "operation_id": operation_id,
+                "submitted_at": self.submitted_at or fields.Datetime.now(),
+                "state": "retry",
+                "next_attempt_at": fields.Datetime.now(),
+                "lease_token": False,
+                "lease_until": False,
+                "completed_at": False,
+            }
+        )
+        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
+        return True
+
     def _client(self):
         self.ensure_one()
         if (
@@ -199,7 +227,7 @@ class TimbroOutbox(models.Model):
                 retryable=False,
                 action="Revisa su estado en la conexión original de Timbro antes de continuar.",
             )
-        return self.company_id._timbro_client()
+        return self.company_id._timbro_readiness_client() if self.operation_id else self.company_id._timbro_client()
 
     def _origin_record(self):
         """Return the native owner of this admitted fiscal source."""
@@ -231,7 +259,8 @@ class TimbroOutbox(models.Model):
         last_error_message = f"{error}. {error.action}"
         values = {
             "state": "blocked" if blocked else "retry",
-            "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
+            "next_attempt_at": fields.Datetime.now() + retry_delay(self.failure_count + 1),
+            "failure_count": self.failure_count + 1,
             "last_error_code": error.code,
             "last_error_message": last_error_message + (f" (solicitud {error.request_id})" if error.request_id else ""),
             "lease_until": False,
@@ -358,11 +387,46 @@ class TimbroOutbox(models.Model):
         origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
         return normalized
 
-    def _archive_artifacts(self, client, operation_id, normalized):
+    def _prepare_artifacts(self, client, operation_id, normalized):
+        prepared = {}
+        if normalized["status"] not in {"accepted", "accepted_with_findings"}:
+            return prepared
+        for kind, status_key, digest_key, media_type in (
+            ("signed_complete_document", "signed_status", "signed_sha256", "application/xml"),
+            ("printed_representation", "printed_status", "printed_sha256", "application/pdf"),
+        ):
+            if normalized[status_key] != "ready" or self._find_artifact_attachment(
+                kind, normalized[digest_key], operation_id
+            ):
+                continue
+            try:
+                artifact = client.artifact(operation_id, kind)
+                if artifact.sha256 != normalized[digest_key]:
+                    raise TimbroHttpError(
+                        "artifact_projection_mismatch",
+                        f"El {ARTIFACT_NAMES[kind]} no coincide con su huella",
+                        retryable=True,
+                        action="Lo intentaremos otra vez automáticamente.",
+                    )
+                if artifact.media_type.split(";", 1)[0].strip().lower() != media_type:
+                    raise TimbroHttpError(
+                        "artifact_media_type_mismatch",
+                        f"El {ARTIFACT_NAMES[kind]} llegó en un formato inesperado",
+                        retryable=True,
+                        action="Lo intentaremos otra vez automáticamente.",
+                    )
+                prepared[kind] = artifact
+            except TimbroHttpError as error:
+                prepared[kind] = error
+        return prepared
+
+    def _archive_artifacts(self, client, operation_id, normalized, *, prepared=None):
         """Retrieve and archive ready artifacts without changing fiscal authority state."""
         if normalized["status"] not in {"accepted", "accepted_with_findings"}:
             return []
         origin = self._origin_record()
+        if prepared is None:
+            prepared = self._prepare_artifacts(client, operation_id, normalized)
         specs = (
             (
                 "signed_status",
@@ -381,7 +445,7 @@ class TimbroOutbox(models.Model):
         )
         failures = []
         archived_count = 0
-        for status_key, digest_key, kind, media_type, origin_field in specs:
+        for status_key, digest_key, kind, _media_type, origin_field in specs:
             status = normalized[status_key]
             if status == "not_applicable":
                 continue
@@ -415,21 +479,9 @@ class TimbroOutbox(models.Model):
                     )
                 continue
             try:
-                artifact = client.artifact(operation_id, kind)
-                if artifact.sha256 != normalized[digest_key]:
-                    raise TimbroHttpError(
-                        "artifact_projection_mismatch",
-                        f"El {ARTIFACT_NAMES[kind]} no coincide con su huella",
-                        retryable=True,
-                        action="Lo intentaremos otra vez automáticamente.",
-                    )
-                if artifact.media_type.split(";", 1)[0].strip().lower() != media_type:
-                    raise TimbroHttpError(
-                        "artifact_media_type_mismatch",
-                        f"El {ARTIFACT_NAMES[kind]} llegó en un formato inesperado",
-                        retryable=True,
-                        action="Lo intentaremos otra vez automáticamente.",
-                    )
+                artifact = prepared[kind]
+                if isinstance(artifact, TimbroHttpError):
+                    raise artifact
                 attachment = self._create_artifact_attachment(artifact, operation_id, kind)
                 archived_count += 1
                 origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
@@ -566,14 +618,18 @@ class TimbroOutbox(models.Model):
                     else:
                         projection = client.issue(json.loads(self.payload_json))
                     operation_id = projection.get("operation_id") or projection.get("id")
-                    # Hold the row lock through projection and settlement so a
-                    # stale worker cannot mutate the origin after lease expiry.
+                    normalized = normalize_projection(projection)
+                    operation_id = operation_id or self.operation_id
+                    prepared = self._prepare_artifacts(client, operation_id, normalized) if operation_id else {}
+                    # Apply only after network work, under the current worker's fence.
                     self._assert_lease(lease_token)
                     normalized = self._apply_projection(projection)
                     status = normalized["status"]
                     operation_id = operation_id or self.operation_id
                     artifact_failures = (
-                        self._archive_artifacts(client, operation_id, normalized) if operation_id else []
+                        self._archive_artifacts(client, operation_id, normalized, prepared=prepared)
+                        if operation_id
+                        else []
                     )
                     fiscal_terminal = status in {
                         "accepted",
@@ -593,9 +649,15 @@ class TimbroOutbox(models.Model):
                     if any(code == "artifact_identity_conflict" for code, _message in artifact_failures):
                         blocked = True
                     terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures
+                    healthy_wait = not blocked and all(
+                        code == "artifact_pending" for code, _message in artifact_failures
+                    )
+                    failure_count = 0 if healthy_wait or terminal else self.failure_count + 1
                     settlement = {
                         "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
-                        "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
+                        "next_attempt_at": fields.Datetime.now()
+                        + (timedelta(minutes=5) if healthy_wait else retry_delay(failure_count)),
+                        "failure_count": failure_count,
                         "completed_at": fields.Datetime.now() if terminal else False,
                         "last_error_code": (
                             artifact_failures[0][0]
@@ -618,6 +680,7 @@ class TimbroOutbox(models.Model):
                         settlement.update({"operation_id": operation_id, "submitted_at": fields.Datetime.now()})
                     self._fenced_write(lease_token, settlement)
                 except TimbroHttpError as error:
+                    self._assert_lease(lease_token)
                     if error.status in (401, 403):
                         self.company_id._timbro_mark_key_rejected()
                         error = self.company_id._timbro_connection_hold(self.company_id._timbro_sending_blocker())
@@ -704,7 +767,8 @@ class TimbroOutbox(models.Model):
     @api.model
     def _cron_drain(self, limit=20):
         """Claim and commit before every HTTP call; posting never calls this."""
-        sendable = self.env["res.company"]._timbro_sendable_company_ids()
+        companies = self.env["res.company"].sudo().search([("timbro_connection_state", "=", "connected")])
+        sendable = [company.id for company in companies if not company._timbro_connection_blocker()]
         if not sendable:
             return True
         for _index in range(limit):

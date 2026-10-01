@@ -91,6 +91,8 @@ class TimbroModuleLifecycle(models.Model):
                 "l10n_do_timbro.received_document",
                 "l10n_do_timbro.received_document_line",
                 "l10n_do_timbro.received_response_outbox",
+                "l10n_do_timbro.webhook_binding",
+                "l10n_do_timbro.webhook_receipt",
             )
         )
         has_history = has_history or cls._timbro_model_has_fields(

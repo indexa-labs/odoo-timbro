@@ -586,6 +586,7 @@ class ResCompany(models.Model):
         )
         self._timbro_apply_readiness(projection)
         self._timbro_release_held_work()
+        self.env["l10n_do_timbro.webhook_binding"]._ensure_for_company(self, custody)
         return True
 
     def _timbro_call_error_message(self, error, *, connecting=False):
