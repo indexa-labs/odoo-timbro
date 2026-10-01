@@ -1631,6 +1631,8 @@ class PosOrder(models.Model):
         self.ensure_one()
         outbox = self._timbro_pos_source_outbox()
         if not outbox:
+            if self._timbro_checkout_source_attempt():
+                return outbox
             if self.timbro_source_id:
                 raise ValidationError(self.env._("La referencia fiscal POS no tiene un comprobante retenido."))
             return outbox
