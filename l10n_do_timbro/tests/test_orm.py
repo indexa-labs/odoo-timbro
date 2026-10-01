@@ -105,6 +105,16 @@ class OdooIntegrationTests(TransactionCase):
         values.update(extra)
         return self.env["account.move"].create(values)
 
+    def _fiscal_attachments(self, origin):
+        return self.env["ir.attachment"].search(
+            [
+                ("res_model", "=", origin._name),
+                ("res_id", "=", origin.id),
+                ("company_id", "=", origin.company_id.id),
+                ("timbro_artifact_id", "!=", False),
+            ]
+        )
+
     def _purchase_invoice(self, document_type, partner, line_values, **extra):
         values = {
             "move_type": "in_invoice",
@@ -1891,7 +1901,10 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(ready_row.state, "succeeded")
         self.assertEqual(ready_move.timbro_printed_representation_profile_version, "a4.v1")
         self.assertEqual(ready_move.timbro_artifact_archive_status, "ready")
-        self.assertEqual(ready_move.timbro_artifact_attachment_count, 2)
+        self.assertEqual(
+            set(self._fiscal_attachments(ready_move).mapped("timbro_artifact_kind")),
+            {"signed_complete_document", "printed_representation"},
+        )
 
         unavailable_move, unavailable_row = self._process_projection(
             self._projection("op-unavailable", "accepted", "ready", "unavailable")
@@ -1900,7 +1913,10 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(unavailable_row.last_error_code, "artifact_unavailable")
         self.assertEqual(unavailable_move.timbro_printed_representation_result_code, "renderer_failed")
         self.assertEqual(unavailable_move.timbro_artifact_archive_status, "action_required")
-        self.assertEqual(unavailable_move.timbro_artifact_attachment_count, 1)
+        self.assertEqual(
+            set(self._fiscal_attachments(unavailable_move).mapped("timbro_artifact_kind")),
+            {"signed_complete_document"},
+        )
 
     def test_accepted_projection_requires_stable_acceptance_identity(self):
         incomplete = self._projection("op-missing-time", "accepted", "ready", "ready")
@@ -1964,7 +1980,10 @@ class OdooIntegrationTests(TransactionCase):
     def test_partial_artifact_retry_reuses_archived_sibling(self):
         move, row = self._process_projection(self._projection("op-partial", "accepted", "ready", "pending"))
         self.assertEqual(row.state, "retry")
-        self.assertEqual(move.timbro_artifact_attachment_count, 1)
+        self.assertEqual(
+            set(self._fiscal_attachments(move).mapped("timbro_artifact_kind")),
+            {"signed_complete_document"},
+        )
         complete = self._projection("op-partial", "accepted", "ready", "ready")
         row.sudo().with_context(timbro_internal_outbox=True).write(
             {
@@ -1994,7 +2013,10 @@ class OdooIntegrationTests(TransactionCase):
         row.invalidate_recordset()
         self.assertEqual(calls, ["printed_representation"])
         self.assertEqual(row.state, "succeeded")
-        self.assertEqual(move.timbro_artifact_attachment_count, 2)
+        self.assertEqual(
+            set(self._fiscal_attachments(move).mapped("timbro_artifact_kind")),
+            {"signed_complete_document", "printed_representation"},
+        )
 
     def test_remote_artifact_identity_conflict_is_actionable_and_does_not_attach(self):
         first_move = self._invoice()
@@ -2037,7 +2059,7 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(second_row.state, "blocked")
         self.assertEqual(second_row.last_error_code, "artifact_identity_conflict")
         self.assertEqual(second_move.timbro_artifact_archive_status, "action_required")
-        self.assertEqual(second_move.timbro_artifact_attachment_count, 0)
+        self.assertFalse(self._fiscal_attachments(second_move))
         self.assertEqual(second_move.timbro_operation_id, "op-second")
 
     def test_ordinary_attachment_cannot_gain_timbro_provenance(self):
@@ -2173,7 +2195,7 @@ class OdooIntegrationTests(TransactionCase):
                 second_row._create_artifact_attachment(artifact, "op-second", "signed_complete_document")
         self.assertEqual(raised.exception.code, "artifact_identity_conflict")
         self.assertGreaterEqual(identity_searches, 2)
-        self.assertEqual(second_move.timbro_artifact_attachment_count, 0)
+        self.assertFalse(self._fiscal_attachments(second_move))
 
     def test_stale_projection_cannot_overwrite_newer_lease(self):
         move = self._invoice()

@@ -239,22 +239,74 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(move.timbro_prepared_source_identity, prepared_identity)
         self.assertNotEqual(move.timbro_prepared_database_uuid, "copied-database-uuid")
 
-    def test_invoice_name_is_internal_and_the_ncf_is_the_accepted_e_ncf(self):
+    def test_provider_number_becomes_native_invoice_identity_and_survives_replay(self):
         first = self._posted_invoice()
         second = self._posted_invoice()
         self.assertEqual(first.l10n_latam_document_type_id.code, "32")
         for move in (first, second):
-            self.assertNotRegex(move.name, r"^E\d{2}")
+            self.assertEqual(move.name, f"* {move.id}")
         self.assertNotEqual(first.name, second.name)
         self.assertEqual(first._l10n_do_get_ncf(), "")
+        row = self._row(first)
+        original_payload = row.payload_json
 
         self._drain()
         accepted = first.timbro_fiscal_number
         self.assertRegex(accepted, r"^E32\d{10}$")
         self.assertEqual(first._l10n_do_get_ncf(), accepted)
-        self.assertNotIn(accepted, first.name)
+        self.assertEqual(first.name, accepted)
+        self.assertEqual(first.l10n_latam_document_number, accepted)
+        row._apply_projection(accepted_projection(1))
+        self.assertEqual(first.name, accepted)
+        self.assertEqual(row.payload_json, original_payload)
+        self.assertEqual(self._row(first), row)
         html = self.env["ir.actions.report"]._render_qweb_html("account.account_invoices", first.ids)[0]
         self.assertIn(accepted, html.decode())
+
+    def test_fiscal_invoice_name_cannot_be_changed_after_number_assignment(self):
+        move = self._posted_invoice()
+        self._drain()
+        with self.assertRaisesRegex(UserError, "fiscal invoice number cannot be changed"):
+            move.write({"name": "E320000000099"})
+        self.assertEqual(move.name, move.timbro_fiscal_number)
+
+    def test_secured_journal_keeps_its_native_hash_and_accounting_name(self):
+        self.journal.restrict_mode_hash_table = True
+        move = self._posted_invoice()
+        accounting_name = move.name
+        original_hash = move.inalterable_hash
+        self.assertTrue(original_hash)
+
+        self._drain()
+        self.assertEqual(move.name, accounting_name)
+        self.assertEqual(move.inalterable_hash, original_hash)
+        self.assertEqual(move._l10n_do_get_ncf(), move.timbro_fiscal_number)
+        self.assertTrue(move.timbro_fiscal_number)
+
+    def test_manual_securing_while_pending_does_not_block_fiscal_acceptance(self):
+        move = self._posted_invoice()
+        accounting_name = move.name
+        move._hash_moves(force_hash=True)
+        original_hash = move.inalterable_hash
+        self.assertTrue(original_hash)
+        self.assertFalse(move.restrict_mode_hash_table)
+
+        self._drain()
+        self.assertEqual(move.name, accounting_name)
+        self.assertEqual(move.inalterable_hash, original_hash)
+        self.assertTrue(move.timbro_fiscal_number)
+        self.assertEqual(move._l10n_do_get_ncf(), move.timbro_fiscal_number)
+
+    def test_period_lock_while_pending_does_not_block_fiscal_acceptance(self):
+        move = self._posted_invoice()
+        accounting_name = move.name
+        self.company.fiscalyear_lock_date = move.date
+        self.assertTrue(move._get_violated_lock_dates(move.date, has_tax=True))
+
+        self._drain()
+        self.assertEqual(move.name, accounting_name)
+        self.assertTrue(move.timbro_fiscal_number)
+        self.assertEqual(move._l10n_do_get_ncf(), move.timbro_fiscal_number)
 
     def test_another_einvoice_module_stops_posting_and_sending(self):
         move = self._posted_invoice()

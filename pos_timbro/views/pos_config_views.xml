@@ -16,9 +16,6 @@
                     <group string="Timbro Checkout">
                         <field name="checkout_enabled"/>
                         <field name="checkout_readiness" widget="badge" invisible="not checkout_enabled"/>
-                        <field name="checkout_api_origin" invisible="not checkout_enabled" required="checkout_enabled"/>
-                        <field name="checkout_merchant_account_id" invisible="not checkout_enabled" required="checkout_enabled"/>
-                        <field name="checkout_api_credential_env" password="True" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_environment" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_payment_method_id" invisible="not checkout_enabled" required="checkout_enabled"/>
                         <field name="checkout_allow_splits" invisible="not checkout_enabled"/>
@@ -26,9 +23,11 @@
                         <field name="tip_product_id" string="Tip product"
                                invisible="not checkout_enabled or not checkout_allow_tips"/>
                     </group>
-                    <div class="alert alert-warning" role="alert" invisible="not checkout_enabled">
-                        The credential is read only from the server environment variable. It is never loaded into the browser or displayed in Odoo.
-                    </div>
+                    <group string="Technical details" groups="base.group_no_one" invisible="not checkout_enabled">
+                        <field name="checkout_api_origin" required="checkout_enabled"/>
+                        <field name="checkout_merchant_account_id" required="checkout_enabled"/>
+                        <field name="checkout_api_credential_env" password="True" required="checkout_enabled"/>
+                    </group>
                 </page>
             </xpath>
         </field>

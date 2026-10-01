@@ -8,21 +8,13 @@
             <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='quantity']" position="after">
                 <field name="timbro_measurement_unit" optional="hide"/>
             </xpath>
-            <xpath expr="//div[@name='button_box']" position="inside">
-                <button name="action_timbro_artifacts" type="object" class="oe_stat_button" icon="fa-file-text-o" invisible="timbro_artifact_attachment_count == 0">
-                    <field name="timbro_artifact_attachment_count" widget="statinfo" string="Fiscal files"/>
-                </button>
-            </xpath>
             <xpath expr="//sheet" position="inside">
                 <group string="Electronic invoicing"
-                    invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_operation_status == 'not_queued' and not timbro_fiscal_number and not timbro_accepted_at and not timbro_last_error_message and not timbro_external_fiscal_number">
+                    invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_operation_status == 'not_queued' and not timbro_last_error_message and not timbro_external_fiscal_number">
                     <group name="timbro_fiscal_status">
                         <field name="timbro_operation_status"/>
-                        <field name="timbro_fiscal_number"/>
-                        <field name="timbro_accepted_at"/>
-                        <field name="timbro_signed_document_status"/>
-                        <field name="timbro_printed_representation_status"/>
-                        <field name="timbro_artifact_archive_status"/>
+                        <field name="timbro_fiscal_number" readonly="1"
+                            invisible="not timbro_fiscal_number or name == timbro_fiscal_number"/>
                         <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
                     </group>
                     <group name="timbro_document_facts">
@@ -47,13 +39,6 @@
                         <field name="timbro_operation_id"/>
                         <field name="timbro_source_id"/>
                         <field name="timbro_source_version"/>
-                        <field name="timbro_signed_document_sha256"/>
-                        <field name="timbro_signed_document_artifact_id"/>
-                        <field name="timbro_printed_representation_sha256"/>
-                        <field name="timbro_printed_representation_artifact_id"/>
-                        <field name="timbro_printed_representation_profile"/>
-                        <field name="timbro_printed_representation_profile_version"/>
-                        <field name="timbro_printed_representation_result_code"/>
                         <field name="timbro_last_error_code"/>
                         <field name="timbro_last_attempt_at"/>
                     </group>

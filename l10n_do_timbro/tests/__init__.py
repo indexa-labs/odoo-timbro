@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from . import (
+    test_account_move_send,
     test_connection,
     test_dominican_invoicing,
     test_fiscal_projection,

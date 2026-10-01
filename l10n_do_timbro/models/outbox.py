@@ -426,10 +426,6 @@ class TimbroOutbox(models.Model):
                         origin_field: artifact.artifact_id,
                     }
                 )
-                # The computed count is cached on the origin during a worker
-                # transaction; invalidate it so native invoice controls reflect
-                # the newly archived artifact immediately.
-                origin.invalidate_recordset(["timbro_artifact_attachment_count"])
                 if not attachment:
                     failures.append(
                         (

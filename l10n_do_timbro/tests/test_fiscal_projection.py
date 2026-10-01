@@ -51,7 +51,7 @@ class FiscalProjectionTranslationTests(TransactionCase):
             )
         )
 
-    def test_projection_metadata_action_and_guard_are_translated(self):
+    def test_projection_metadata_and_guard_are_translated(self):
         move_model = self.env["account.move"]
         metadata = {
             language: move_model.with_context(lang=language).fields_get(
@@ -72,15 +72,6 @@ class FiscalProjectionTranslationTests(TransactionCase):
             }
         )
         self.assertEqual(self.move.timbro_accepted_at, accepted_at)
-
-        self.assertEqual(
-            self.move.with_context(lang="en_US").action_timbro_artifacts()["name"],
-            "Fiscal artifacts",
-        )
-        self.assertEqual(
-            self.move.with_context(lang="es_ES").action_timbro_artifacts()["name"],
-            "Archivos fiscales",
-        )
 
         for language, message in (
             ("en_US", "Only the Timbro connection can update these fiscal details."),

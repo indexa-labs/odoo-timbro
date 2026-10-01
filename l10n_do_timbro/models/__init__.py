@@ -5,6 +5,7 @@
 from . import fiscal_projection
 from . import (
     account_move,
+    account_move_send,
     account_tax,
     attachment,
     billing_key,

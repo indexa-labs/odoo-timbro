@@ -203,6 +203,33 @@ class AccountMove(models.Model):
         return moves
 
     def write(self, vals):
+        if "name" in vals:
+            for move in self.filtered(lambda record: record.state == "posted" and record.timbro_source_id):
+                if move.name == vals["name"]:
+                    continue
+                if not (
+                    self.env.su
+                    and self.env.context.get("l10n_do_timbro_internal_projection")
+                    and move.name == f"* {move.id}"
+                    and vals["name"] == move.timbro_fiscal_number
+                ):
+                    raise UserError(self.env._("The fiscal invoice number cannot be changed."))
+        numbered_moves = self.browse()
+        if vals.get("timbro_fiscal_number"):
+            numbered_moves = self.filtered(
+                lambda move: move._timbro_numbers_fiscal_document() and move.name == f"* {move.id}"
+            )
+            for move in numbered_moves:
+                if not re.fullmatch(rf"E{move._timbro_document_code()}[0-9]{{10}}", vals["timbro_fiscal_number"]):
+                    raise ValidationError(self.env._("The returned e-NCF does not match the invoice document type."))
+            # Fiscal acceptance must survive a native lock or manual securing
+            # while awaiting the provider; the accounting name stays protected.
+            numbered_moves = numbered_moves.filtered(
+                lambda move: (
+                    not move.inalterable_hash
+                    and not move._get_violated_lock_dates(move.date, move._affect_tax_report())
+                )
+            )
         if "timbro_external_fiscal_number" in vals:
             number = vals["timbro_external_fiscal_number"]
             if number and not re.fullmatch(_FISCAL_NUMBER_PATTERN, number):
@@ -235,12 +262,16 @@ class AccountMove(models.Model):
             if accepted:
                 raise UserError(self.env._("Una factura aceptada por Timbro no se puede cambiar."))
         result = super().write(vals)
+        for move in numbered_moves:
+            move.name = vals["timbro_fiscal_number"]
         if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
             self._timbro_capture_prepared_source_identity()
         return result
 
     def _must_check_constrains_date_sequence(self):
         self.ensure_one()
+        if self._timbro_numbers_fiscal_document() and not self.restrict_mode_hash_table:
+            return False
         # An incoming e-NCF is the supplier's fiscal identity, with no encoded
         # accounting period. Native journal-date parsing would read E31 as a year.
         if (
@@ -303,15 +334,29 @@ class AccountMove(models.Model):
 
     def _timbro_numbers_fiscal_document(self):
         self.ensure_one()
-        return (
-            self.country_code == "DO"
-            and self.l10n_latam_use_documents
-            and self.move_type in ("out_invoice", "out_refund")
-            and self._timbro_is_supported_document()
+        return self.country_code == "DO" and self.l10n_latam_use_documents and self._timbro_is_supported_document()
+
+    def _compute_name(self):
+        externally_numbered = self.filtered(
+            lambda move: (
+                move.state == "posted" and move._timbro_numbers_fiscal_document() and not move.restrict_mode_hash_table
+            )
         )
+        result = super(AccountMove, self - externally_numbered)._compute_name()
+        for move in externally_numbered:
+            if not move.name or move.name == "/":
+                move.name = f"* {move.id}"
+        return result
+
+    def _is_manual_document_number(self):
+        if self._timbro_numbers_fiscal_document() and not self.restrict_mode_hash_table:
+            return False
+        return super()._is_manual_document_number()
 
     def _get_starting_sequence(self):
-        if self._timbro_numbers_fiscal_document():
+        # Secured journals hash the accounting name on posting, before Timbro
+        # returns the legal number. Preserve that native inalterability contract.
+        if self._timbro_numbers_fiscal_document() and self.restrict_mode_hash_table:
             prefix = "R" if self.journal_id.refund_sequence and self.is_refund() else ""
             return f"{prefix}{self.journal_id.code}/00000"
         return super()._get_starting_sequence()
@@ -977,6 +1022,14 @@ class AccountMove(models.Model):
 
     def _post(self, soft=True):
         self._timbro_assert_posting_readiness()
+        self.filtered(
+            lambda move: (
+                move.state == "draft"
+                and not move.posted_before
+                and move._timbro_numbers_fiscal_document()
+                and not move.restrict_mode_hash_table
+            )
+        ).name = False
         moves = super()._post(soft=soft)
         moves._timbro_enqueue_issue()
         return moves

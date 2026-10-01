@@ -107,11 +107,6 @@ class FiscalProjection(models.AbstractModel):
     timbro_last_error_code = fields.Char(string="Last error code", readonly=True, copy=False)
     timbro_last_error_message = fields.Text(string="Last error", readonly=True, copy=False)
     timbro_last_attempt_at = fields.Datetime(string="Last attempt", readonly=True, copy=False)
-    timbro_artifact_attachment_count = fields.Integer(
-        string="Fiscal artifacts",
-        compute="_compute_timbro_artifact_attachment_count",
-        compute_sudo=True,
-    )
 
     @api.model
     def _timbro_projection_module_names(self):
@@ -137,41 +132,3 @@ class FiscalProjection(models.AbstractModel):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
             self.env["ir.module.module"]._timbro_lock_installed_modules(*self._timbro_projection_module_names())
         return super().write(vals)
-
-    @api.depends("timbro_operation_id")
-    def _compute_timbro_artifact_attachment_count(self):
-        counts = (
-            dict(
-                self.env["ir.attachment"]._read_group(
-                    [
-                        ("res_model", "=", self._name),
-                        ("res_id", "in", self.ids),
-                        ("company_id", "in", self.company_id.ids),
-                        ("timbro_artifact_id", "!=", False),
-                    ],
-                    ["res_id"],
-                    ["__count"],
-                )
-            )
-            if self
-            else {}
-        )
-        for origin in self:
-            origin.timbro_artifact_attachment_count = counts.get(origin.id, 0)
-
-    def action_timbro_artifacts(self):
-        self.ensure_one()
-        self.check_access("read")
-        return {
-            "type": "ir.actions.act_window",
-            "name": self.env._("Fiscal artifacts"),
-            "res_model": "ir.attachment",
-            "view_mode": "list,form",
-            "domain": [
-                ("res_model", "=", self._name),
-                ("res_id", "=", self.id),
-                ("company_id", "=", self.company_id.id),
-                ("timbro_artifact_id", "!=", False),
-            ],
-            "context": {"default_res_model": self._name, "default_res_id": self.id},
-        }

@@ -19,7 +19,6 @@
         "views/uom_uom_views.xml",
         "views/outbox_views.xml",
         "views/received_document_views.xml",
-        "views/report_invoice.xml",
     ],
     "post_init_hook": "_post_init_hook",
     "uninstall_hook": "_uninstall_hook",

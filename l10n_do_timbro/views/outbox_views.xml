@@ -7,12 +7,10 @@
             <list>
                 <field name="company_id"/>
                 <field name="move_id"/>
-                <field name="source_version"/>
-                <field name="operation_id"/>
                 <field name="state"/>
                 <field name="attempt_count"/>
                 <field name="next_attempt_at"/>
-                <field name="last_error_code"/>
+                <field name="last_error_message"/>
             </list>
         </field>
     </record>
@@ -25,16 +23,18 @@
                     <group>
                         <field name="company_id"/>
                         <field name="move_id"/>
-                        <field name="source_id"/>
-                        <field name="source_version"/>
-                        <field name="operation_id"/>
                         <field name="state"/>
                         <field name="attempt_count"/>
                         <field name="next_attempt_at"/>
-                        <field name="last_error_code"/>
                         <field name="last_error_message"/>
                     </group>
-                    <field name="payload_json" nolabel="1"/>
+                    <group string="Detalles técnicos" groups="base.group_no_one">
+                        <field name="source_id"/>
+                        <field name="source_version"/>
+                        <field name="operation_id"/>
+                        <field name="last_error_code"/>
+                        <field name="payload_json" nolabel="1"/>
+                    </group>
                 </sheet>
             </form>
         </field>

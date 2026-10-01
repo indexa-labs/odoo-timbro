@@ -45,11 +45,6 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.report_invoice_document
-msgid "<strong>e-NCF</strong>"
-msgstr ""
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid ""
@@ -1324,20 +1319,6 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status
 msgid "Fiscal artifact archive status"
 msgstr "Estado del archivo fiscal"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/fiscal_projection.py:0
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_artifact_attachment_count
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_artifact_attachment_count
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_artifact_attachment_count
-msgid "Fiscal artifacts"
-msgstr "Archivos fiscales"
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
-msgid "Fiscal files"
-msgstr "Archivos fiscales"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2775,10 +2756,23 @@ msgstr "La referencia de OC del cliente no puede estar vacía."
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "The fiscal invoice number cannot be changed."
+msgstr "El número fiscal de la factura no se puede cambiar."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "The product reference cannot be used in an e-CF item code."
 msgstr ""
 "La referencia del producto no se puede usar como código de artículo de un "
 "e-CF."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "The returned e-NCF does not match the invoice document type."
+msgstr ""
+"El e-NCF recibido no corresponde al tipo de comprobante de la factura."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2871,6 +2865,22 @@ msgid "Timbro Setup Help"
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_send.py:0
+msgid "Timbro accepted this e-CF, but its fiscal PDF is not archived yet."
+msgstr ""
+"Timbro aceptó este e-CF, pero su PDF fiscal aún no está disponible. "
+"Inténtalo de nuevo más tarde."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_send.py:0
+msgid "Timbro accepted this e-CF, but its signed XML is not archived yet."
+msgstr ""
+"Timbro aceptó este e-CF, pero su XML firmado aún no está disponible. "
+"Inténtalo de nuevo más tarde."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_numbering_mode
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_numbering_mode
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
@@ -2896,6 +2906,16 @@ msgstr ""
 #: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_fiscal_projection
 msgid "Timbro fiscal status and artifacts"
 msgstr "Estado fiscal y archivos de Timbro"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_send.py:0
+msgid ""
+"Timbro has not confirmed this e-CF. Check its status before sending the "
+"invoice."
+msgstr ""
+"Timbro aún no ha confirmado este e-CF. Revisa su estado antes de enviar la "
+"factura."
 
 #. module: l10n_do_timbro
 #. odoo-python
