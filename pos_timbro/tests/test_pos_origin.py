@@ -836,3 +836,99 @@ class PosFiscalOriginTests(CommonPosTest):
         invoice_outbox._archive_artifacts(InvoiceArtifactClient(), "operation-invoice-pos-e32", normalized)
         self.assertEqual(order.timbro_fiscal_state, "fiscal_issued")
         self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000989")
+
+    def test_pending_invoice_backed_e32_defers_pdf_until_native_fiscal_delivery_is_ready(self):
+        self.pos_session = self._open_session()
+        self.currency = self.pos_session.currency_id
+        self.pricelist = self.config.pricelist_id
+        order_data = self._ui_order_data("pos-origin-pending-invoice-0001", to_invoice=True)
+
+        result = self.env["pos.order"].sync_from_ui([order_data])
+        order = self.env["pos.order"].browse(result["pos.order"][0]["id"])
+        invoice = order.account_move
+        outbox = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", invoice.id)])
+
+        self.assertEqual(invoice.state, "posted")
+        self.assertTrue(order.defer_invoice_pdf)
+        self.assertFalse(invoice.invoice_pdf_report_id)
+        self.assertEqual(outbox.state, "pending")
+        with self.assertRaisesRegex(UserError, "has not confirmed this e-CF"):
+            order.action_invoice_download_pdf()
+        self.assertTrue(order.defer_invoice_pdf)
+        self.assertFalse(invoice.invoice_pdf_report_id)
+
+        signed_xml = b"<invoice-signed/>"
+        fiscal_pdf = b"%PDF-1.7 archived fiscal copy"
+        signed_sha256 = hashlib.sha256(signed_xml).hexdigest()
+        pdf_sha256 = hashlib.sha256(fiscal_pdf).hexdigest()
+        operation_id = "operation-pos-invoice-delivery"
+        artifact_values = {
+            "signed_complete_document": TimbroArtifact(
+                artifact_id="00000000-0000-4000-8000-000000000021",
+                content=signed_xml,
+                media_type="application/xml",
+                sha256=signed_sha256,
+                byte_length=len(signed_xml),
+            ),
+            "printed_representation": TimbroArtifact(
+                artifact_id="00000000-0000-4000-8000-000000000022",
+                content=fiscal_pdf,
+                media_type="application/pdf",
+                sha256=pdf_sha256,
+                byte_length=len(fiscal_pdf),
+            ),
+        }
+        projection = {
+            "id": operation_id,
+            "outcome": {
+                "outcome": "accepted",
+                "terminality": "terminal",
+                "fiscal_identity": {"document_type": "32", "fiscal_number": "E320000000991"},
+            },
+            "accepted_at": "2026-09-30T12:00:00Z",
+            "signed_document": {"status": "ready", "sha256": signed_sha256},
+            "printed_representation": {
+                "status": "ready",
+                "pdf_sha256": pdf_sha256,
+                "profile_identity": {"profile": "a4", "profile_version": "a4.v1"},
+            },
+            "diagnostics": [],
+        }
+
+        class AcceptedInvoiceArtifactClient:
+            issue_count = 0
+
+            def issue(self, _request):
+                self.issue_count += 1
+                return projection
+
+            def get(self, returned_operation_id):
+                self_outer.assertEqual(returned_operation_id, operation_id)
+                return projection
+
+            def artifact(self, returned_operation_id, kind):
+                self_outer.assertEqual(returned_operation_id, operation_id)
+                return artifact_values[kind]
+
+        self_outer = self
+        outbox.with_context(timbro_internal_outbox=True).write({"state": "processing", "lease_token": operation_id})
+        client = AcceptedInvoiceArtifactClient()
+        with patch.object(type(outbox), "_client", return_value=client):
+            outbox._process_claimed()
+        outbox.invalidate_recordset()
+        self.assertEqual(outbox.state, "succeeded")
+        self.assertEqual(outbox.operation_id, operation_id)
+
+        action = order.action_invoice_download_pdf()
+        self.assertEqual(action["type"], "ir.actions.act_url")
+        self.assertFalse(order.defer_invoice_pdf)
+        self.assertEqual(invoice.invoice_pdf_report_id.raw.content, fiscal_pdf)
+        self.assertEqual(invoice._get_invoice_legal_documents("pdf")[0]["content"].content, fiscal_pdf)
+        documents = invoice._get_invoice_legal_documents_all()
+        self.assertIn(signed_xml, [document["content"].content for document in documents])
+        self.assertEqual(
+            [document["content"].content for document in documents if document["filetype"] == "application/pdf"],
+            [fiscal_pdf],
+        )
+        self.assertEqual(outbox.operation_id, operation_id)
+        self.assertEqual(client.issue_count, 1)

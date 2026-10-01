@@ -2053,11 +2053,13 @@ class PosOrder(models.Model):
 
     def _generate_pos_order_invoice(self):
         carries_source = any(order._timbro_checkout_source_attempt() for order in self)
+        defer_fiscal_pdf = any(order.l10n_do_pos_fiscal_family == "e" for order in self)
         invoice = super(
             PosOrder,
             self.with_context(
                 l10n_do_timbro_internal_projection=carries_source,
                 l10n_do_timbro_hold_unreconciled_totals=True,
+                generate_pdf=(False if defer_fiscal_pdf else self.env.context.get("generate_pdf", True)),
             ),
         )._generate_pos_order_invoice()
         self._timbro_queue_checkout_refund()
