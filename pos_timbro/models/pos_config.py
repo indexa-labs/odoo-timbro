@@ -23,9 +23,7 @@ READY_SALE_PHRASES = {
 }
 BROWSER_CONFIG_FIELDS = frozenset(
     {
-        "timbro_enabled",
         "l10n_do_pos_fiscal_family",
-        "timbro_anonymous_partner_id",
         "checkout_enabled",
         "checkout_payment_method_id",
     }
@@ -41,22 +39,9 @@ def _spanish_list(items, conjunction):
 class PosConfig(models.Model):
     _inherit = "pos.config"
 
-    timbro_enabled = fields.Boolean(
-        compute="_compute_timbro_enabled",
-        inverse="_inverse_timbro_enabled",
-        search="_search_timbro_enabled",
-        copy=False,
-        string="Use Timbro invoicing",
-    )
     l10n_do_pos_fiscal_family = fields.Selection(
         selection_add=[("e", "E-series (e-CF)")],
         ondelete={"e": "set null"},
-    )
-    timbro_anonymous_partner_id = fields.Many2one(
-        "res.partner",
-        string="Consumidor final anónimo",
-        domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
-        help="Cliente anónimo de esta empresa. Debe quedar sin RNC ni otro identificador fiscal.",
     )
     checkout_enabled = fields.Boolean(
         string="Usar Checkout Timbro",
@@ -111,47 +96,6 @@ class PosConfig(models.Model):
         self.ensure_one()
         return self.sudo().with_context(active_test=False).tip_product_id
 
-    @api.depends("l10n_do_pos_fiscal_family")
-    def _compute_timbro_enabled(self):
-        for config in self:
-            config.timbro_enabled = config.l10n_do_pos_fiscal_family == "e"
-
-    def _inverse_timbro_enabled(self):
-        for config in self:
-            if config.timbro_enabled:
-                config.l10n_do_pos_fiscal_family = "e"
-            elif config.l10n_do_pos_fiscal_family == "e":
-                config.l10n_do_pos_fiscal_family = False
-
-    @api.model
-    def _search_timbro_enabled(self, operator, value):
-        if operator == "=?" and value in (False, None):
-            return []
-        if operator in {"=", "==", "=?", "!="}:
-            match_values = {bool(value)}
-            if operator == "!=":
-                match_values = {not bool(value)}
-        elif operator in {"in", "not in"}:
-            try:
-                values = {bool(item) for item in value}
-            except TypeError:
-                values = {bool(value)}
-            match_values = values if operator == "in" else {False, True} - values
-        else:
-            return NotImplemented
-
-        if match_values == {False, True}:
-            return []
-        if match_values == {True}:
-            return [("l10n_do_pos_fiscal_family", "=", "e")]
-        if match_values == {False}:
-            return [
-                "|",
-                ("l10n_do_pos_fiscal_family", "=", False),
-                ("l10n_do_pos_fiscal_family", "!=", "e"),
-            ]
-        return [("id", "=", False)]
-
     def _timbro_pos_route_is_e(self):
         self.ensure_one()
         session = self.current_session_id
@@ -159,66 +103,15 @@ class PosConfig(models.Model):
             return session.l10n_do_pos_fiscal_family == "e"
         return self.l10n_do_pos_fiscal_family == "e"
 
-    @api.model
-    def _normalize_timbro_route_values(self, vals, *, current_family=None, creating=False):
-        values = dict(vals)
-        sentinel = object()
-        legacy_value = values.pop("timbro_enabled", sentinel)
-        family_value = values.get("l10n_do_pos_fiscal_family", sentinel)
-        if legacy_value is sentinel:
-            return values
-
-        legacy_enabled = bool(legacy_value)
-        if family_value is not sentinel and legacy_enabled != (family_value == "e"):
-            raise ValidationError(
-                self.env._(
-                    "Choose the E-series route once; the legacy Timbro switch conflicts with the selected family."
-                )
-            )
-        if family_value is sentinel:
-            if legacy_enabled:
-                values["l10n_do_pos_fiscal_family"] = "e"
-            elif creating or current_family == "e":
-                values["l10n_do_pos_fiscal_family"] = False
-        return values
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        prepared_values = []
-        for vals in vals_list:
-            vals = self._normalize_timbro_route_values(vals, creating=True)
-            if "timbro_anonymous_partner_id" not in vals:
-                company = self.env["res.company"].browse(vals.get("company_id")) or self.env.company
-                vals["timbro_anonymous_partner_id"] = company.timbro_final_consumer_partner_id.id
-            prepared_values.append(vals)
-        return super().create(prepared_values)
-
-    def write(self, vals):
-        if "timbro_enabled" not in vals:
-            return super().write(vals)
-
-        result = True
-        for config in self:
-            values = self._normalize_timbro_route_values(vals, current_family=config.l10n_do_pos_fiscal_family)
-            result = super(PosConfig, config).write(values) and result
-        return result
-
-    @api.constrains("l10n_do_pos_fiscal_family", "timbro_anonymous_partner_id", "company_id")
+    @api.constrains("l10n_do_pos_fiscal_family", "company_id")
     def _check_timbro_anonymous_partner(self):
         for config in self.filtered(lambda record: record.l10n_do_pos_fiscal_family == "e"):
             if config.company_id.country_id.code != "DO":
                 raise ValidationError(
                     self.env._("Timbro POS solo puede activarse para una empresa de República Dominicana.")
                 )
-            partner = config.timbro_anonymous_partner_id
-            if not partner:
+            if not config.company_id.timbro_final_consumer_partner_id:
                 raise ValidationError(self.env._("Configure el consumidor final anónimo antes de activar Timbro."))
-            if partner.company_id and partner.company_id != config.company_id:
-                raise ValidationError(self.env._("El consumidor final debe pertenecer a la misma empresa del POS."))
-            if partner.vat:
-                raise ValidationError(
-                    self.env._("El consumidor final anónimo no puede tener RNC ni otro identificador fiscal.")
-                )
 
     @api.constrains("l10n_do_pos_fiscal_family", "set_tip_after_payment")
     def _check_timbro_tip_timing(self):
@@ -316,7 +209,7 @@ class PosConfig(models.Model):
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)
         for config in self.filtered(lambda record: record._timbro_pos_route_is_e()):
-            partner = config.timbro_anonymous_partner_id
+            partner = config.company_id.timbro_final_consumer_partner_id
             if partner and (partner.id,) not in partner_ids:
                 partner_ids.append((partner.id,))
         return partner_ids

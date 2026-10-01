@@ -29,20 +29,6 @@ msgid "Allow voluntary tips"
 msgstr "Permitir propinas voluntarias"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__timbro_anonymous_partner_id
-msgid "Anonymous customer"
-msgstr "Cliente anónimo"
-
-#. module: pos_timbro
-#: model:ir.model.fields,help:pos_timbro.field_pos_config__timbro_anonymous_partner_id
-msgid ""
-"Anonymous customer for this company. Do not assign an RNC or another tax "
-"identifier."
-msgstr ""
-"Cliente anónimo de esta empresa. No le asignes un RNC ni otro identificador "
-"fiscal."
-
-#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_api_origin
 msgid "Checkout API origin"
 msgstr "Origen de la API de Checkout"
@@ -115,11 +101,6 @@ msgstr "Factura electrónica aceptada"
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
 msgid "Electronic invoice pending"
 msgstr "Factura electrónica pendiente"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
-msgid "Electronic invoicing"
-msgstr "Facturación electrónica"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_enabled
@@ -256,8 +237,3 @@ msgstr "Checkout de Timbro"
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
 msgid "Tip product"
 msgstr "Producto de propina"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__timbro_enabled
-msgid "Use Timbro invoicing"
-msgstr "Usar facturación Timbro"

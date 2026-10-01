@@ -6,14 +6,8 @@
         <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//notebook" position="inside">
-                <page name="timbro_fiscal" string="Electronic invoicing">
+                <page name="timbro_fiscal" string="Timbro Checkout">
                     <group>
-                        <field name="timbro_anonymous_partner_id"
-                               invisible="l10n_do_pos_fiscal_family != 'e'"
-                               options="{'no_create': True}"
-                               required="l10n_do_pos_fiscal_family == 'e'"/>
-                    </group>
-                    <group string="Timbro Checkout">
                         <field name="checkout_enabled"/>
                         <field name="checkout_readiness" widget="badge" invisible="not checkout_enabled"/>
                         <field name="checkout_environment" invisible="not checkout_enabled" required="checkout_enabled"/>

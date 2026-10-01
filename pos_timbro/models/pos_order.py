@@ -1012,7 +1012,7 @@ class PosOrder(models.Model):
         self.ensure_one()
         buyer = fiscal.get("buyer")
         if fiscal.get("type") == "consumer" and not buyer:
-            return self.config_id.timbro_anonymous_partner_id
+            return self.config_id.company_id.timbro_final_consumer_partner_id
         if not isinstance(buyer, dict):
             raise UserError(self.env._("Checkout no devolvió el comprador requerido por el tipo fiscal."))
 
@@ -1330,15 +1330,16 @@ class PosOrder(models.Model):
             config,
             refund_candidate=refund_candidate,
         )
-        if not config.timbro_anonymous_partner_id:
+        anonymous_partner = config.company_id.timbro_final_consumer_partner_id
+        if not anonymous_partner:
             raise ValidationError(self.env._("Configure el consumidor final anónimo antes de usar este POS."))
-        partner_id = order.get("partner_id") or config.timbro_anonymous_partner_id.id
+        partner_id = order.get("partner_id") or anonymous_partner.id
         partner = self.env["res.partner"].browse(partner_id).exists()
         if not partner or (partner.company_id and partner.company_id != config.company_id):
             raise ValidationError(self.env._("El comprador de la orden POS no pertenece a la empresa del POS."))
         if not order.get("partner_id"):
-            order["partner_id"] = config.timbro_anonymous_partner_id.id
-        if config.timbro_anonymous_partner_id.vat:
+            order["partner_id"] = anonymous_partner.id
+        if anonymous_partner.vat:
             raise ValidationError(self.env._("El consumidor final anónimo no puede tener identificador fiscal."))
         if refund_candidate:
             order["is_refund"] = True
@@ -1508,7 +1509,8 @@ class PosOrder(models.Model):
                             )
                         )
                 continue
-            if not config.timbro_anonymous_partner_id or config.timbro_anonymous_partner_id.vat:
+            anonymous_partner = config.company_id.timbro_final_consumer_partner_id
+            if not anonymous_partner or anonymous_partner.vat:
                 raise ValidationError(
                     self.env._("El consumidor final anónimo debe existir y permanecer sin identificador fiscal.")
                 )

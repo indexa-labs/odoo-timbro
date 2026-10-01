@@ -18,4 +18,5 @@ from . import pos_payment_method as pos_payment_method
 from . import pos_session as pos_session
 from . import product_template as product_template
 from . import refund as refund
+from . import res_company as res_company
 from . import res_partner as res_partner

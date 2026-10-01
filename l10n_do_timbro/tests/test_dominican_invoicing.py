@@ -270,6 +270,23 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             move.write({"name": "E320000000099"})
         self.assertEqual(move.name, move.timbro_fiscal_number)
 
+    def test_existing_posted_name_survives_fiscal_acceptance_and_replay(self):
+        move = self._draft_invoice()
+        self.assertEqual(move.l10n_latam_document_type_id.code, "32")
+        move.write({"name": "INV/00042", "posted_before": True})
+        move.action_post()
+        self.assertEqual(move.name, "INV/00042")
+        accounting_name = move.name
+        row = self._row(move)
+
+        self._drain()
+        self.assertEqual(move.name, accounting_name)
+        self.assertEqual(move._l10n_do_get_ncf(), move.timbro_fiscal_number)
+        row._apply_projection(accepted_projection(1))
+        self.assertEqual(move.name, accounting_name)
+        self.assertEqual(self._row(move), row)
+        self.assertEqual(self.timbro.issued, [move.timbro_source_id])
+
     def test_secured_journal_keeps_its_native_hash_and_accounting_name(self):
         self.journal.restrict_mode_hash_table = True
         move = self._posted_invoice()

@@ -162,7 +162,8 @@ patch(PosStore.prototype, {
         return super.pay(...arguments);
     },
     getDefaultPartnerId() {
-        const partnerId = hasESeriesRoute(this.session) && this.config.timbro_anonymous_partner_id?.id;
+        const partnerId =
+            hasESeriesRoute(this.session) && this.config.company_id.timbro_final_consumer_partner_id?.id;
         return partnerId || super.getDefaultPartnerId(...arguments);
     },
     async afterProcessServerData() {

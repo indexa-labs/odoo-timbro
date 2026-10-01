@@ -214,22 +214,10 @@ class AccountMove(models.Model):
                     and vals["name"] == move.timbro_fiscal_number
                 ):
                     raise UserError(self.env._("The fiscal invoice number cannot be changed."))
-        numbered_moves = self.browse()
         if vals.get("timbro_fiscal_number"):
-            numbered_moves = self.filtered(
-                lambda move: move._timbro_numbers_fiscal_document() and move.name == f"* {move.id}"
-            )
-            for move in numbered_moves:
+            for move in self.filtered(lambda record: record._timbro_numbers_fiscal_document()):
                 if not re.fullmatch(rf"E{move._timbro_document_code()}[0-9]{{10}}", vals["timbro_fiscal_number"]):
                     raise ValidationError(self.env._("The returned e-NCF does not match the invoice document type."))
-            # Fiscal acceptance must survive a native lock or manual securing
-            # while awaiting the provider; the accounting name stays protected.
-            numbered_moves = numbered_moves.filtered(
-                lambda move: (
-                    not move.inalterable_hash
-                    and not move._get_violated_lock_dates(move.date, move._affect_tax_report())
-                )
-            )
         if "timbro_external_fiscal_number" in vals:
             number = vals["timbro_external_fiscal_number"]
             if number and not re.fullmatch(_FISCAL_NUMBER_PATTERN, number):
@@ -262,8 +250,6 @@ class AccountMove(models.Model):
             if accepted:
                 raise UserError(self.env._("Una factura aceptada por Timbro no se puede cambiar."))
         result = super().write(vals)
-        for move in numbered_moves:
-            move.name = vals["timbro_fiscal_number"]
         if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
             self._timbro_capture_prepared_source_identity()
         return result
@@ -336,6 +322,7 @@ class AccountMove(models.Model):
         self.ensure_one()
         return self.country_code == "DO" and self.l10n_latam_use_documents and self._timbro_is_supported_document()
 
+    @api.depends("timbro_fiscal_number")
     def _compute_name(self):
         externally_numbered = self.filtered(
             lambda move: (
@@ -346,6 +333,13 @@ class AccountMove(models.Model):
         for move in externally_numbered:
             if not move.name or move.name == "/":
                 move.name = f"* {move.id}"
+            if (
+                move.name == f"* {move.id}"
+                and move.timbro_fiscal_number
+                and not move.inalterable_hash
+                and not move._get_violated_lock_dates(move.date, move._affect_tax_report())
+            ):
+                move.name = move.timbro_fiscal_number
         return result
 
     def _is_manual_document_number(self):

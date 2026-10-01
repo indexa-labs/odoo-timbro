@@ -64,6 +64,7 @@ class PosTimbroTests(CommonPosTest):
                 "company_id": cls.company.id,
             }
         )
+        cls.company.timbro_final_consumer_partner_id = cls.anonymous
         cls.pricelist = cls.env["product.pricelist"].create(
             {
                 "name": "Timbro POS DOP",
@@ -111,8 +112,7 @@ class PosTimbroTests(CommonPosTest):
                 "use_pricelist": True,
                 "available_pricelist_ids": [(6, 0, cls.pricelist.ids)],
                 "pricelist_id": cls.pricelist.id,
-                "timbro_enabled": True,
-                "timbro_anonymous_partner_id": cls.anonymous.id,
+                "l10n_do_pos_fiscal_family": "e",
             }
         )
 
@@ -984,24 +984,26 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(
             timbro_keys,
             {
-                "timbro_enabled",
                 "l10n_do_pos_fiscal_family",
-                "timbro_anonymous_partner_id",
                 "checkout_enabled",
                 "checkout_payment_method_id",
             },
         )
+        company_fields = self.env["res.company"]._load_pos_data_fields(self.config)
+        self.assertIn("timbro_final_consumer_partner_id", company_fields)
+        company_values = self.company.read(company_fields, load=False)[0]
+        self.assertEqual(company_values["timbro_final_consumer_partner_id"], self.anonymous.id)
         self.assertEqual(values["_timbro_consumer_identity_threshold"], 250000)
         self.assertIn("Todavía no puedes emitir", values["_timbro_readiness_warning"])
 
-    def test_shared_fiscal_family_owns_the_legacy_timbro_alias(self):
+    def test_shared_fiscal_family_is_the_only_route_switch(self):
+        self.assertNotIn("timbro_enabled", self.env["pos.config"]._fields)
+        self.assertNotIn("timbro_anonymous_partner_id", self.env["pos.config"]._fields)
         self.assertEqual(self.config.l10n_do_pos_fiscal_family, "e")
-        self.assertTrue(self.config.timbro_enabled)
-        self.assertIn(self.config, self.env["pos.config"].search([("timbro_enabled", "=", True)]))
-
-        legacy_config = self.config.copy(default={"name": "POS legacy Timbro alias", "timbro_enabled": True})
-        self.assertEqual(legacy_config.l10n_do_pos_fiscal_family, "e")
-        self.assertTrue(legacy_config.timbro_enabled)
+        self.assertIn(
+            self.config,
+            self.env["pos.config"].search([("l10n_do_pos_fiscal_family", "=", "e")]),
+        )
 
         families = {
             value
@@ -1012,32 +1014,16 @@ class PosTimbroTests(CommonPosTest):
         b_config = self.env["pos.config"]
         if "b" in families:
             b_config = self.config.copy(default={"name": "POS B family", "l10n_do_pos_fiscal_family": "b"})
-            b_config.write({"timbro_enabled": False})
             self.assertEqual(b_config.l10n_do_pos_fiscal_family, "b")
-            self.assertFalse(b_config.timbro_enabled)
         commercial_config = self.config.copy(
             default={"name": "POS without fiscal route", "l10n_do_pos_fiscal_family": False}
         )
-        disabled_configs = self.env["pos.config"].search([("timbro_enabled", "=", False)])
+        disabled_configs = self.env["pos.config"].search(
+            ["|", ("l10n_do_pos_fiscal_family", "=", False), ("l10n_do_pos_fiscal_family", "!=", "e")]
+        )
         if b_config:
             self.assertIn(b_config, disabled_configs)
         self.assertIn(commercial_config, disabled_configs)
-
-        if b_config:
-            with self.assertRaises(ValidationError):
-                b_config.write({"timbro_enabled": False, "l10n_do_pos_fiscal_family": "e"})
-            b_config.write({"timbro_enabled": True})
-            self.assertEqual(b_config.l10n_do_pos_fiscal_family, "e")
-            with self.assertRaises(ValidationError):
-                self.env["pos.config"].create(
-                    {
-                        "name": "POS conflicting fiscal aliases",
-                        "company_id": self.company.id,
-                        "timbro_enabled": True,
-                        "l10n_do_pos_fiscal_family": "b",
-                        "payment_method_ids": [(6, 0, self.e2e_cash_payment_method.ids)],
-                    }
-                )
 
     def _close_order_session(self, order):
         session = order.session_id
@@ -1166,7 +1152,6 @@ class PosTimbroTests(CommonPosTest):
             default={
                 "name": "POS ordinary history before Timbro was enabled",
                 "l10n_do_pos_fiscal_family": False,
-                "timbro_anonymous_partner_id": self.anonymous.id,
                 "payment_method_ids": [(6, 0, ordinary_payment_method.ids)],
             }
         )
@@ -1352,27 +1337,31 @@ class PosTimbroTests(CommonPosTest):
                     self._run_legacy_route_migration()
 
     def test_anonymous_partner_is_company_scoped_and_tax_id_free(self):
-        self.assertEqual(self.config.timbro_anonymous_partner_id, self.anonymous)
+        self.assertEqual(self.config.company_id.timbro_final_consumer_partner_id, self.anonymous)
         with self.assertRaises(ValidationError):
             self.anonymous.vat = "101010101"
-
-    def test_new_register_takes_the_final_consumer_of_its_own_company(self):
-        self.company.timbro_final_consumer_partner_id = self.anonymous
-        other = self.env["res.company"].create({"name": "Otra empresa"})
-        self.env.user.company_ids |= other
-        config = (
-            self.env["pos.config"]
-            .with_company(other)
-            .create(
-                {
-                    "name": "Caja de la empresa dominicana",
-                    "company_id": self.company.id,
-                    "journal_id": self.sale_journal.id,
-                    "payment_method_ids": [(6, 0, self.bank_payment_method.ids)],
-                }
-            )
+        taxpayer = self.env["res.partner"].create(
+            {
+                "name": "Consumidor inválido con RNC",
+                "vat": "101010101",
+                "company_id": self.company.id,
+            }
         )
-        self.assertEqual(config.timbro_anonymous_partner_id, self.anonymous)
+        with self.assertRaises(ValidationError):
+            self.company.timbro_final_consumer_partner_id = taxpayer
+
+    def test_existing_order_keeps_its_partner_when_company_consumer_changes(self):
+        order = self._sync_sale("timbro-company-consumer-change")
+        replacement = self.env["res.partner"].create(
+            {
+                "name": "Consumidor final actualizado",
+                "company_id": self.company.id,
+            }
+        )
+        self.company.timbro_final_consumer_partner_id = replacement
+        order.invalidate_recordset(["partner_id"])
+        self.assertEqual(order.partner_id, self.anonymous)
+        self.assertEqual(self.config.company_id.timbro_final_consumer_partner_id, replacement)
 
     def test_checkout_durable_records_have_company_rules(self):
         for xmlid in (

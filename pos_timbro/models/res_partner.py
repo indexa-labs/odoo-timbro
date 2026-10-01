@@ -21,13 +21,8 @@ class ResPartner(models.Model):
 
     def write(self, vals):
         if vals.get("vat"):
-            configs = self.env["pos.config"].search(
-                [
-                    ("l10n_do_pos_fiscal_family", "=", "e"),
-                    ("timbro_anonymous_partner_id", "in", self.ids),
-                ]
-            )
-            if configs:
+            companies = self.env["res.company"].search([("timbro_final_consumer_partner_id", "in", self.ids)])
+            if companies:
                 raise ValidationError(
                     self.env._("El consumidor final anónimo de Timbro debe permanecer sin RNC ni identificador fiscal.")
                 )

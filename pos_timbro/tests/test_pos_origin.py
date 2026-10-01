@@ -68,6 +68,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "company_id": cls.company.id,
             }
         )
+        cls.company.timbro_final_consumer_partner_id = cls.anonymous
         cls.pricelist = cls.env["product.pricelist"].create(
             {
                 "name": "POS source DOP",
@@ -123,8 +124,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "use_pricelist": True,
                 "available_pricelist_ids": [(6, 0, cls.pricelist.ids)],
                 "pricelist_id": cls.pricelist.id,
-                "timbro_enabled": True,
-                "timbro_anonymous_partner_id": cls.anonymous.id,
+                "l10n_do_pos_fiscal_family": "e",
             }
         )
 

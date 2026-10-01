@@ -3,14 +3,12 @@
 `pos_timbro` is the Community Odoo 20.0 POS adapter for the existing
 `l10n_do_timbro` connector. It is intentionally small: a configured POS
 uses the standard customer selector, stores an ordinary Dominican sales
-document choice on the POS order, and sets the configured company-scoped
-anonymous customer when no buyer is selected.
+document choice on the POS order, and uses the company's final-consumer contact
+when no buyer is selected.
 
 The shared `l10n_do_pos_base` fiscal-family field is the route owner. This
 adapter handles orders and sessions saved with the E-series family; an
-independent B adapter can be installed without Timbro. The old
-`timbro_enabled` setting remains a computed compatibility alias, not a second
-route switch. Sessions and orders keep the family selected when they were
+independent B adapter can be installed without Timbro. Sessions and orders keep the family selected when they were
 opened or created, so later configuration changes do not move a saved E sale
 to another issuer.
 New Checkout captures require the E-series family; an existing saved E attempt
@@ -125,10 +123,11 @@ Voluntary-tip lines remain outside fiscal content and cannot be issued as E34.
 Restaurant/table behavior and purchasing remain in their optional bridge
 modules; provider-specific browser and refund execution stay in the Gateway.
 
-The anonymous partner must belong to the POS company (or be shared), have no
-RNC or other `vat` value, and be configured before the POS is enabled. A buyer
-selected with the ordinary Odoo partner selector may carry its own fiscal
-identity. The adapter never invents a taxpayer identifier.
+The company's final-consumer contact must have no RNC or other `vat` value. POS
+orders and invoices retain their selected partner as historical data if the
+company later changes its final-consumer contact. A buyer selected with the
+ordinary Odoo partner selector may carry its own fiscal identity. The adapter
+never invents a taxpayer identifier.
 
 Provider success does not mean that an E34 credit note was accepted. A refund
 can remain in `fiscal_pending` until the related Odoo move is accepted by the

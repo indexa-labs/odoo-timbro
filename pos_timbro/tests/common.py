@@ -38,6 +38,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 "company_id": company.id,
             }
         )
+        company.timbro_final_consumer_partner_id = cls.anonymous
         cls.rnc_customer = cls.env["res.partner"].create(
             {
                 "name": "Cliente Crédito Fiscal",
@@ -130,8 +131,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 "use_pricelist": True,
                 "available_pricelist_ids": [(6, 0, cls.timbro_pricelist.ids)],
                 "pricelist_id": cls.timbro_pricelist.id,
-                "timbro_enabled": True,
-                "timbro_anonymous_partner_id": cls.anonymous.id,
+                "l10n_do_pos_fiscal_family": "e",
                 **values,
             }
         )
