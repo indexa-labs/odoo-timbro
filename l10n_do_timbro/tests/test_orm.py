@@ -145,7 +145,7 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(DocumentType._timbro_for_code("47").code, "47")
         self.assertEqual(
             self.env.ref("l10n_do_timbro.menu_timbro_outbox").group_ids,
-            self.env.ref("account.group_account_manager"),
+            self.env.ref("base.group_no_one"),
         )
         self.assertIn("company_ids", self.env.ref("l10n_do_timbro.rule_timbro_outbox_company").domain)
 
@@ -1911,16 +1911,18 @@ class OdooIntegrationTests(TransactionCase):
     def test_native_fiscal_history_records_transition_once(self):
         move = self._invoice()
         move.action_post()
-        self.env.cr.precommit.run()
-        initial = move.message_ids.filtered(lambda message: message.message_type == "tracking")
+        self.env.cr.flush()
+        Messages = self.env["mail.message"].with_user(self.account_user)
+        domain = [("model", "=", "account.move"), ("res_id", "=", move.id), ("message_type", "=", "tracking")]
+        initial = Messages.search_count(domain)
         projection = self._projection("op-ready", "accepted", "ready", "ready")
         self._process_projection(projection, move)
-        self.env.cr.precommit.run()
-        accepted = move.message_ids.filtered(lambda message: message.message_type == "tracking")
-        self.assertGreater(len(accepted), len(initial))
+        self.env.cr.flush()
+        accepted = Messages.search_count(domain)
+        self.assertGreater(accepted, initial)
         self._process_projection(projection, move)
-        self.env.cr.precommit.run()
-        self.assertEqual(move.message_ids.filtered(lambda message: message.message_type == "tracking"), accepted)
+        self.env.cr.flush()
+        self.assertEqual(Messages.search_count(domain), accepted)
         self.assertEqual(move.timbro_operation_status, "accepted")
         self.assertEqual(move.timbro_artifact_archive_status, "ready")
 
