@@ -5,6 +5,10 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_timbro_check_status" type="object" string="Check fiscal status"
+                    invisible="state != 'posted' or not timbro_source_id"/>
+            </xpath>
             <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='quantity']" position="after">
                 <field name="timbro_measurement_unit" optional="hide"/>
             </xpath>
@@ -13,6 +17,9 @@
                     invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_operation_status == 'not_queued' and not timbro_last_error_message and not timbro_external_fiscal_number">
                     <group name="timbro_fiscal_status">
                         <field name="timbro_operation_status"/>
+                        <field name="timbro_signed_document_status"/>
+                        <field name="timbro_printed_representation_status"/>
+                        <field name="timbro_artifact_archive_status"/>
                         <field name="timbro_fiscal_number" readonly="1"
                             invisible="not timbro_fiscal_number or name == timbro_fiscal_number"/>
                         <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
@@ -43,6 +50,37 @@
                         <field name="timbro_last_attempt_at"/>
                     </group>
                 </group>
+            </xpath>
+        </field>
+    </record>
+    <record id="account_move_view_list" model="ir.ui.view">
+        <field name="name">account.move.list.inherit.l10n_do_timbro</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <field name="timbro_operation_status" optional="show"/>
+                <field name="timbro_signed_document_status" optional="hide"/>
+                <field name="timbro_printed_representation_status" optional="hide"/>
+                <field name="timbro_artifact_archive_status" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="account_move_view_search" model="ir.ui.view">
+        <field name="name">account.move.search.inherit.l10n_do_timbro</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="timbro_pending" string="Fiscal confirmation pending"
+                    domain="[('timbro_operation_status', 'in', ['queued', 'processing', 'outcome_unknown'])]"/>
+                <filter name="timbro_attention" string="Fiscal action required"
+                    domain="['|', ('timbro_operation_status', 'in', ['rejected', 'authority_rejected', 'intervention_required', 'blocked']), ('timbro_artifact_archive_status', '=', 'action_required')]"/>
+                <filter name="timbro_files_pending" string="Fiscal files pending"
+                    domain="[('timbro_operation_status', 'in', ['accepted', 'accepted_with_findings']), ('timbro_artifact_archive_status', 'in', ['not_ready', 'pending', 'partial'])]"/>
+                <filter name="timbro_fiscal_status_group" string="Fiscal status"
+                    context="{'group_by': 'timbro_operation_status'}"/>
             </xpath>
         </field>
     </record>

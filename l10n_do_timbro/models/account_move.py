@@ -75,6 +75,7 @@ class AccountMove(models.Model):
     timbro_prepared_service_origin = fields.Char(readonly=True, copy=False)
     timbro_source_version = fields.Char(string="Versión enviada a Timbro", readonly=True, copy=False, default="v1")
     timbro_operation_status = fields.Selection(tracking=True)
+    timbro_artifact_archive_status = fields.Selection(tracking=True)
     timbro_external_fiscal_number = fields.Char(
         string="e-NCF externo",
         copy=False,
@@ -1027,6 +1028,34 @@ class AccountMove(models.Model):
         moves = super()._post(soft=soft)
         moves._timbro_enqueue_issue()
         return moves
+
+    def action_timbro_check_status(self):
+        self.check_access("write")
+        Outbox = self.env["l10n_do_timbro.outbox"].sudo()
+        for move in self:
+            origin = self.env["account.move.send"]._timbro_fiscal_origin(move)
+            if move.state != "posted" or not origin or not origin.timbro_source_id:
+                raise UserError(self.env._("This invoice has no retained Timbro submission to check."))
+            source = Outbox.search(
+                [
+                    ("company_id", "=", move.company_id.id),
+                    ("source_id", "=", origin.timbro_source_id),
+                    ("source_version", "=", origin.timbro_source_version),
+                ],
+                limit=1,
+            )
+            if not source or source._origin_record() != origin:
+                raise UserError(self.env._("This invoice has no retained Timbro submission to check."))
+            source._request_reconciliation()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "message": self.env._("The fiscal status check is scheduled. Refresh the invoice shortly."),
+                "type": "info",
+                "sticky": False,
+            },
+        }
 
     def action_timbro_retry(self):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""

@@ -44,5 +44,5 @@
         <field name="res_model">l10n_do_timbro.outbox</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_timbro_outbox" name="Facturas por enviar a Timbro" parent="account.menu_finance_configuration" action="outbox_action" groups="account.group_account_manager"/>
+    <menuitem id="menu_timbro_outbox" name="Facturas por enviar a Timbro" parent="account.menu_finance_configuration" action="outbox_action" groups="base.group_no_one"/>
 </odoo>

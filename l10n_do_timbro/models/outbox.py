@@ -172,6 +172,17 @@ class TimbroOutbox(models.Model):
             return
         raise AccessError(self.env._("Los comprobantes por enviar no se pueden borrar."))
 
+    def _request_reconciliation(self):
+        self.ensure_one()
+        if not self.try_lock_for_update():
+            raise UserError(self.env._("This fiscal submission is being checked. Try again shortly."))
+        self.invalidate_recordset()
+        if self.state != "processing":
+            self.with_context(timbro_internal_outbox=True).write(
+                {"state": "retry", "next_attempt_at": fields.Datetime.now(), "completed_at": False}
+            )
+        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
+
     def _client(self):
         self.ensure_one()
         if (

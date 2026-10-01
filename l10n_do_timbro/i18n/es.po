@@ -259,6 +259,11 @@ msgid "Certificado de firma"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
+msgid "Check fiscal status"
+msgstr "Consultar estado fiscal"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_additional_tax
 msgid ""
 "Clasifica una propina legal por separado del tratamiento ITBIS base de la "
@@ -1314,11 +1319,26 @@ msgid "Firma rechazada"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_search
+msgid "Fiscal action required"
+msgstr "Acción fiscal requerida"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_artifact_archive_status
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_artifact_archive_status
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status
 msgid "Fiscal artifact archive status"
 msgstr "Estado del archivo fiscal"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_search
+msgid "Fiscal confirmation pending"
+msgstr "Confirmación fiscal pendiente"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_search
+msgid "Fiscal files pending"
+msgstr "Archivos fiscales pendientes"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1328,6 +1348,11 @@ msgid ""
 msgstr ""
 "Se está actualizando el historial fiscal o de pagos. Vuelva a intentar la "
 "eliminación del módulo en breve."
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_search
+msgid "Fiscal status"
+msgstr "Estado fiscal"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__central_government
@@ -2760,6 +2785,14 @@ msgid "The fiscal invoice number cannot be changed."
 msgstr "El número fiscal de la factura no se puede cambiar."
 
 #. module: l10n_do_timbro
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+#, python-format
+msgid "The fiscal status check is scheduled. Refresh the invoice shortly."
+msgstr ""
+"La consulta del estado fiscal está programada. Actualiza la factura en unos "
+"momentos."
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "The product reference cannot be used in an e-CF item code."
@@ -2799,6 +2832,19 @@ msgid ""
 "This draft has no saved Source connection. Review its original Timbro "
 "connection before posting"
 msgstr ""
+
+#. module: l10n_do_timbro
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+#, python-format
+msgid "This fiscal submission is being checked. Try again shortly."
+msgstr ""
+"Se está consultando este envío fiscal. Inténtalo de nuevo en unos momentos."
+
+#. module: l10n_do_timbro
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+#, python-format
+msgid "This invoice has no retained Timbro submission to check."
+msgstr "Esta factura no tiene un envío a Timbro registrado para consultar."
 
 #. module: l10n_do_timbro
 #. odoo-python

@@ -787,6 +787,12 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertAlmostEqual(final_tax, -18, places=2)
         self.assertAlmostEqual(final_settlement, 118, places=2)
 
+        retained = outbox.read(["source_id", "source_version", "operation_id", "payload_json", "attempt_count"])[0]
+        invoice.action_timbro_check_status()
+        self.assertEqual(outbox.read(list(retained))[0], retained)
+        self.assertEqual(Outbox.search_count([("pos_order_id", "=", order.id)]), 1)
+        self.assertFalse(Outbox.search_count([("move_id", "=", invoice.id)]))
+
     def test_explicit_invoice_backed_e32_keeps_the_account_move_origin(self):
         self.pos_session = self._open_session()
         self.currency = self.pos_session.currency_id

@@ -1819,6 +1819,111 @@ class OdooIntegrationTests(TransactionCase):
         move.invalidate_recordset()
         return move, row
 
+    def test_native_invoice_status_check_retains_accepted_source(self):
+        move, row = self._process_projection(self._projection("op-ready", "accepted", "ready", "ready"))
+        self.account_user.group_ids = self.env.ref("account.group_account_user")
+        retained = row.read(["payload_json", "source_id", "source_version", "operation_id", "attempt_count"])[0]
+        source_count = self.env["l10n_do_timbro.outbox"].search_count([])
+        cron = self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")
+        with patch.object(type(row), "_client", side_effect=AssertionError("No HTTP in invoice action")):
+            with patch.object(type(cron), "_trigger") as wake:
+                move.with_user(self.account_user).action_timbro_check_status()
+        wake.assert_called_once()
+        self.assertEqual(row.read(list(retained))[0], retained)
+        self.assertEqual(row.state, "retry")
+        self.assertEqual(move.timbro_operation_status, "accepted")
+        self.assertEqual(move.timbro_artifact_archive_status, "ready")
+        self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([]), source_count)
+
+    def test_native_invoice_status_check_recovers_unknown_submission_without_new_intent(self):
+        move = self._invoice()
+        move.action_post()
+        row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
+        row.sudo().with_context(timbro_internal_outbox=True).write({"state": "retry", "attempt_count": 3})
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {"timbro_operation_status": "outcome_unknown"}
+        )
+        retained = row.read(["payload_json", "source_id", "source_version", "operation_id", "attempt_count"])[0]
+        move.with_user(self.account_user).action_timbro_check_status()
+        self.assertEqual(row.read(list(retained))[0], retained)
+        self.assertEqual(move.timbro_operation_status, "outcome_unknown")
+        self.assertFalse(row.operation_id)
+        self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 1)
+
+    def test_native_invoice_status_check_preserves_active_worker(self):
+        move = self._invoice()
+        move.action_post()
+        row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
+        row.sudo().with_context(timbro_internal_outbox=True).write(
+            {"state": "processing", "lease_token": "active-owner", "attempt_count": 2}
+        )
+        retained = row.read(["state", "lease_token", "attempt_count", "next_attempt_at"])[0]
+        move.with_user(self.account_user).action_timbro_check_status()
+        self.assertEqual(row.read(list(retained))[0], retained)
+
+    def test_native_invoice_status_check_refuses_unsubmitted_and_foreign_company(self):
+        move = self._invoice()
+        with self.assertRaisesRegex(UserError, "no retained Timbro submission"), self.env.cr.savepoint():
+            move.with_user(self.account_user).action_timbro_check_status()
+        move.action_post()
+        other_company = self.env["res.company"].create({"name": "Other status company"})
+        other_user = (
+            self.env["res.users"]
+            .with_context(no_reset_password=True)
+            .create(
+                {
+                    "name": "Other company accountant",
+                    "login": "other-status-accountant",
+                    "company_id": other_company.id,
+                    "company_ids": [Command.set(other_company.ids)],
+                    "group_ids": [Command.set(self.env.ref("account.group_account_user").ids)],
+                }
+            )
+        )
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            move.with_user(other_user).with_context(allowed_company_ids=other_company.ids).action_timbro_check_status()
+
+    def test_native_invoice_views_expose_fiscal_workflow_in_both_languages(self):
+        Move = self.env["account.move"].with_user(self.account_user)
+        for language in ("en_US", "es_ES"):
+            with self.subTest(language=language):
+                model = Move.with_context(lang=language)
+                form = model.get_view(self.env.ref("account.view_move_form").id, "form")["arch"]
+                invoice_list = model.get_view(self.env.ref("account.view_out_invoice_tree").id, "list")["arch"]
+                search = model.get_view(self.env.ref("account.view_account_invoice_filter").id, "search")["arch"]
+                self.assertIn('name="action_timbro_check_status"', form)
+                for field in (
+                    "timbro_operation_status",
+                    "timbro_signed_document_status",
+                    "timbro_printed_representation_status",
+                    "timbro_artifact_archive_status",
+                ):
+                    self.assertIn(f'name="{field}"', form)
+                    self.assertIn(f'name="{field}"', invoice_list)
+                for name in ("timbro_pending", "timbro_attention", "timbro_files_pending"):
+                    self.assertIn(f'name="{name}"', search)
+                if language == "es_ES":
+                    self.assertIn("Consultar estado fiscal", form)
+                    self.assertIn("Confirmación fiscal pendiente", search)
+        visible = self.env["ir.ui.menu"].with_user(self.account_user)._visible_menu_ids(debug=False)
+        self.assertNotIn(self.env.ref("l10n_do_timbro.menu_timbro_outbox").id, visible)
+
+    def test_native_fiscal_history_records_transition_once(self):
+        move = self._invoice()
+        move.action_post()
+        self.env.cr.precommit.run()
+        initial = move.message_ids.filtered(lambda message: message.message_type == "tracking")
+        projection = self._projection("op-ready", "accepted", "ready", "ready")
+        self._process_projection(projection, move)
+        self.env.cr.precommit.run()
+        accepted = move.message_ids.filtered(lambda message: message.message_type == "tracking")
+        self.assertGreater(len(accepted), len(initial))
+        self._process_projection(projection, move)
+        self.env.cr.precommit.run()
+        self.assertEqual(move.message_ids.filtered(lambda message: message.message_type == "tracking"), accepted)
+        self.assertEqual(move.timbro_operation_status, "accepted")
+        self.assertEqual(move.timbro_artifact_archive_status, "ready")
+
     def test_nonretryable_poll_error_preserves_accepted_move_and_correction_eligibility(self):
         for number, outcome in enumerate(("accepted", "accepted_with_findings"), start=10):
             with self.subTest(outcome=outcome):
