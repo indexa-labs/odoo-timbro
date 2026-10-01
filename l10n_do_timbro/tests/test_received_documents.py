@@ -87,6 +87,7 @@ class ReceivedDocumentTests(TransactionCase):
                 "timbro_tax_treatment": "itbis_18",
             }
         )
+        cls.product = cls.env["product.product"].create({"name": "Producto para mapear comprobantes recibidos"})
         cls.manager = (
             cls.env["res.users"]
             .with_context(no_reset_password=True)
@@ -205,6 +206,16 @@ class ReceivedDocumentTests(TransactionCase):
                 "tax_ids": [Command.set(self.tax.ids)],
             }
         )
+
+    def _mapping_values(self, product=None):
+        product = product or self.product
+        return {
+            "product_id": product.id,
+            "product_uom_id": product.uom_id.id,
+            "account_id": self.expense.id,
+            "tax_ids": [Command.set(self.tax.ids)],
+            "include_in_bill": True,
+        }
 
     def _received_line(self, company, partner, item_code, fiscal_number, *, item_codes=None):
         document = (
@@ -654,6 +665,61 @@ class ReceivedDocumentTests(TransactionCase):
                 {"item_codes": [{"type_code": "Interna", "code": "USER-EDITED"}]}
             )
         document.with_user(self.manager).write({"partner_id": self.partner.id})
+
+    def test_received_line_mapping_is_editable_through_document_web_save(self):
+        document, _client = self._sync_and_hydrate()
+        line = document.line_ids
+        values = self._mapping_values()
+
+        document.with_user(self.manager).web_save(
+            {"line_ids": [Command.update(line.id, values)]},
+            {},
+        )
+
+        line = line.with_user(self.manager)
+        self.assertEqual(line.product_id, self.product)
+        self.assertEqual(line.product_uom_id, self.product.uom_id)
+        self.assertEqual(line.account_id, self.expense)
+        self.assertEqual(line.tax_ids, self.tax)
+        self.assertTrue(line.include_in_bill)
+        self.assertEqual(line.mapping_state, "ready")
+
+        document.with_user(self.manager).action_create_vendor_bill()
+        replacement = self.env["product.product"].create({"name": "Producto posterior a factura"})
+        with self.assertRaises(UserError):
+            document.with_user(self.manager).web_save(
+                {"line_ids": [Command.update(line.id, {"product_id": replacement.id})]},
+                {},
+            )
+        self.assertEqual(line.product_id, self.product)
+
+    def test_received_document_web_save_rejects_non_mapping_and_foreign_line_commands(self):
+        line = self._received_line(self.company, self.partner, "OWN", "E310000000128")
+        document = line.received_document_id
+        foreign_line = self._received_line(self.company, self.partner, "OTHER", "E310000000129")
+        values = self._mapping_values()
+
+        rejected_saves = [
+            {"fiscal_number": "E310000000777", "line_ids": [Command.update(line.id, values)]},
+            {"line_ids": [Command.update(line.id, {"amount_text": "1.00"})]},
+            {"line_ids": [Command.update(line.id, {"received_document_id": foreign_line.received_document_id.id})]},
+            {"line_ids": [Command.update(foreign_line.id, values)]},
+            {"line_ids": [Command.create({})]},
+            {"line_ids": [Command.delete(line.id)]},
+            {"line_ids": [Command.unlink(line.id)]},
+            {"line_ids": [Command.link(foreign_line.id)]},
+            {"line_ids": [Command.clear()]},
+            {"line_ids": [Command.set([line.id])]},
+            {"line_ids": []},
+        ]
+        for write_values in rejected_saves:
+            with self.subTest(values=write_values), self.assertRaises(AccessError):
+                document.with_user(self.manager).web_save(write_values, {})
+
+        self.assertEqual(document.fiscal_number, "E310000000128")
+        self.assertEqual(line.amount_text, "100")
+        self.assertFalse(line.product_id)
+        self.assertFalse(foreign_line.product_id)
 
     def test_sync_cursor_is_bound_to_source_connection_and_environment(self):
         self.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(

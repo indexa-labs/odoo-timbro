@@ -337,6 +337,7 @@ class TimbroReceivedDocument(models.Model):
         "line_ids",
         "response_outbox_id",
     }
+    _user_line_mapping_fields = frozenset({"product_id", "product_uom_id", "account_id", "tax_ids", "include_in_bill"})
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -345,11 +346,42 @@ class TimbroReceivedDocument(models.Model):
         self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
+    def _is_user_line_mapping_update(self, commands):
+        if len(self) != 1 or not isinstance(commands, list) or not commands:
+            return False
+
+        own_line_ids = set(self.line_ids.ids)
+        updated_line_ids = set()
+        for command in commands:
+            if (
+                not isinstance(command, (tuple, list))
+                or len(command) != 3
+                or not isinstance(command[0], int)
+                or isinstance(command[0], bool)
+                or command[0] != Command.UPDATE
+                or type(command[1]) is not int
+                or command[1] not in own_line_ids
+                or command[1] in updated_line_ids
+                or not isinstance(command[2], dict)
+                or not command[2]
+                or not set(command[2]).issubset(self._user_line_mapping_fields)
+            ):
+                return False
+            updated_line_ids.add(command[1])
+        return True
+
     def write(self, values):
-        if self._projected_fields.intersection(values) and (not self.env.su or not self.env.context.get(_INTERNAL)):
-            raise AccessError(
-                self.env._("Los datos del comprobante recibido los actualiza solo la conexión con Timbro.")
+        projected_fields = self._projected_fields.intersection(values)
+        if projected_fields and (not self.env.su or not self.env.context.get(_INTERNAL)):
+            # Odoo applies One2many UPDATE by child ID; validate that it belongs to
+            # this document before allowing the existing line-level mapping guards.
+            allowed_mapping_update = projected_fields == {"line_ids"} and self._is_user_line_mapping_update(
+                values["line_ids"]
             )
+            if not allowed_mapping_update:
+                raise AccessError(
+                    self.env._("Los datos del comprobante recibido los actualiza solo la conexión con Timbro.")
+                )
         if "partner_id" in values:
             locked = self.filtered("vendor_bill_id")
             if locked:
