@@ -13,7 +13,11 @@ from datetime import datetime
 
 FISCAL_EVENTS = frozenset(
     {
+        "fiscal_document.artifacts_updated",
+        "fiscal_document.ready",
         "fiscal_operation.processing",
+        "fiscal_operation.authority_accepted_with_findings",
+        "fiscal_operation.intervention_required",
         "fiscal_operation.authority_accepted",
         "fiscal_operation.authority_rejected",
         "fiscal_operation.rejected",

@@ -277,6 +277,49 @@ class TimbroWebhookTests(TransactionCase):
         self.assertEqual(row.failure_count, 1)
         self.assertLessEqual(row.next_attempt_at, now + timedelta(minutes=3))
 
+    def test_delayed_files_complete_from_ready_callback_before_reconciliation(self):
+        move, row = self._invoice()
+        client = Mock()
+        pending = self._operation(row)
+        client.issue.return_value = pending
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        with patch.object(type(row), "_client", return_value=client):
+            row._process_claimed()
+        row.invalidate_recordset()
+        move.invalidate_recordset()
+        sender = self.env["account.move.send"]
+        self.assertTrue(sender._timbro_fiscal_delivery_blocker(move))
+        self.assertGreater(row.next_attempt_at, fields.Datetime.now())
+        xml = TimbroArtifact(str(uuid.uuid4()), b"<ECF/>", "application/xml", hashlib.sha256(b"<ECF/>").hexdigest(), 6)
+        pdf = TimbroArtifact(
+            str(uuid.uuid4()), b"%PDF-example", "application/pdf", hashlib.sha256(b"%PDF-example").hexdigest(), 12
+        )
+        ready = self._operation(row, files="ready")
+        ready["signed_document"].update({"sha256": xml.sha256})
+        ready["printed_representation"].update(
+            {"pdf_sha256": pdf.sha256, "profile_identity": {"profile": "a4", "profile_version": "a4.v1"}}
+        )
+        client.get.return_value = ready
+        client.artifact.side_effect = lambda _operation, kind: xml if kind == "signed_complete_document" else pdf
+        receipt = self._receipt(event_type="fiscal_document.ready")
+        self._process_receipt(receipt, client)
+        row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
+        self.assertTrue(row)
+        with patch.object(type(row), "_client", return_value=client):
+            row._process_claimed()
+        move.invalidate_recordset()
+        self.assertFalse(sender._timbro_fiscal_delivery_blocker(move))
+        self.assertEqual(move.timbro_artifact_archive_status, "ready")
+        self.assertEqual(len(sender._get_invoice_extra_attachments(move)), 2)
+        self.assertEqual(bytes(move._get_invoice_legal_documents("pdf")[0]["content"]), pdf.content)
+        self.assertEqual(client.issue.call_count, 1)
+        self.assertEqual(
+            self.binding._receive(
+                *signed_event(self.binding, event_id=receipt.event_id, event_type="fiscal_document.ready")
+            ),
+            receipt,
+        )
+
     def test_artifact_network_precedes_fenced_application(self):
         move, row = self._invoice()
         operation = self._operation(row, files="ready")
