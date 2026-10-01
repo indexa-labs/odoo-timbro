@@ -1858,6 +1858,70 @@ class PosTimbroTests(CommonPosTest):
         with self.assertRaisesRegex(UserError, "Reserve esta cuenta"):
             order.action_timbro_checkout_process()
 
+    def test_retry_migrates_a_persisted_legacy_request_before_posting(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        flattened = dict(attempt.request_json)
+        sale = attempt.sale_json
+        old_request = {
+            "source": flattened["source"],
+            "sale": sale,
+            "invoicing": flattened["invoicing"],
+            "serviceLabel": flattened["serviceLabel"],
+            "checkoutDisplay": flattened["checkoutDisplay"],
+            "checkoutPreferences": flattened["checkoutPreferences"],
+        }
+        attempt.write({"request_json": old_request})
+        source_hash = attempt.source_hash
+        idempotency_key = attempt.idempotency_key
+        amount_value = format(Decimal(str(attempt.amount)), f".{self.dop.decimal_places}f")
+        payment = {
+            "id": "payment_after_legacy_command_migration",
+            "object": "payment",
+            "status": "requires_customer_action",
+            "source": flattened["source"],
+            "sale": sale,
+            "saleReference": flattened["saleReference"],
+            "amount": {"currency": self.dop.name, "value": amount_value},
+            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
+            "totalAmount": {"currency": self.dop.name, "value": amount_value},
+            "checkout": {
+                "url": "https://checkout.timbro.example/pay/legacy-command-migration",
+                "expiresAt": "2026-09-27T12:00:00Z",
+            },
+        }
+
+        class FakeClient:
+            def __init__(self):
+                self.created = None
+
+            def list_payments(self, **_kwargs):
+                return {"data": []}
+
+            def create_payment(self, request, key):
+                self.created = (request, key)
+                return payment
+
+            def get_payment(self, _payment_id):
+                return payment
+
+        client = FakeClient()
+        with (
+            patch.object(type(attempt), "_client", return_value=client),
+            patch.object(type(order.config_id), "check_timbro_sale_readiness", return_value=True),
+        ):
+            attempt.action_process()
+
+        request, key = client.created
+        self.assertEqual(key, idempotency_key)
+        self.assertEqual(request["reference"], flattened["reference"])
+        self.assertEqual(request["saleReference"], sale["reference"])
+        self.assertNotIn("sale", request)
+        self.assertEqual(attempt.sale_json, sale)
+        self.assertEqual(attempt.source_hash, source_hash)
+        self.assertEqual(attempt.request_json, request)
+        self.assertEqual(attempt.state, "collecting")
+
     def test_checkout_retry_recovers_the_same_payment_after_an_uncertain_create(self):
         order, _line = self._draft_checkout_order()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
@@ -1869,11 +1933,10 @@ class PosTimbroTests(CommonPosTest):
             "status": "requires_customer_action",
             "source": source,
             "sale": attempt.sale_json,
-            "amount": {"currency": self.dop.name, "minorUnits": amount_minor_units},
-            "voluntaryTip": None,
-            "totalAmount": {"currency": self.dop.name, "minorUnits": amount_minor_units},
-            "nextAction": {
-                "kind": "redirect_to_url",
+            "amount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
+            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
+            "totalAmount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
+            "checkout": {
                 "url": "https://checkout.timbro.example/pay/recovered-after-timeout",
                 "expiresAt": "2026-09-27T12:00:00Z",
             },
@@ -1936,10 +1999,10 @@ class PosTimbroTests(CommonPosTest):
         )
         self.assertEqual(client.get_calls, [payment["id"]])
         self.assertEqual(attempt.payment_id, payment["id"])
-        self.assertEqual(attempt.checkout_url, payment["nextAction"]["url"])
+        self.assertEqual(attempt.checkout_url, payment["checkout"]["url"])
         self.assertEqual(
             attempt.payment_projection["checkoutUrlExpiresAt"],
-            payment["nextAction"]["expiresAt"],
+            payment["checkout"]["expiresAt"],
         )
         self.assertEqual(attempt.state, "collecting")
         self.assertFalse(attempt.last_error_code)
@@ -1957,15 +2020,14 @@ class PosTimbroTests(CommonPosTest):
             "sale": attempt.sale_json,
             "amount": {
                 "currency": self.dop.name,
-                "minorUnits": int(Decimal(str(attempt.amount)) * (Decimal(10) ** self.dop.decimal_places)),
+                "value": format(Decimal(str(attempt.amount)), f".{self.dop.decimal_places}f"),
             },
-            "voluntaryTip": None,
+            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
             "totalAmount": {
                 "currency": self.dop.name,
-                "minorUnits": int(Decimal(str(attempt.amount)) * (Decimal(10) ** self.dop.decimal_places)),
+                "value": format(Decimal(str(attempt.amount)), f".{self.dop.decimal_places}f"),
             },
-            "nextAction": {
-                "kind": "redirect_to_url",
+            "checkout": {
                 "url": checkout_url,
                 "expiresAt": "2026-09-27T12:00:00Z",
             },
@@ -2032,9 +2094,9 @@ class PosTimbroTests(CommonPosTest):
             "status": "canceled",
             "source": {"id": attempt.source_id, "version": attempt.source_version},
             "sale": attempt.sale_json,
-            "amount": {"currency": self.dop.name, "minorUnits": amount_minor_units},
-            "voluntaryTip": None,
-            "totalAmount": {"currency": self.dop.name, "minorUnits": amount_minor_units},
+            "amount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
+            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
+            "totalAmount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
         }
         attempt.with_context(timbro_checkout_internal=True).write(
             {
@@ -2154,7 +2216,7 @@ class PosTimbroTests(CommonPosTest):
             "status": "succeeded",
             "source": {"id": attempt.source_id, "version": attempt.source_version},
             "sale": attempt.sale_json,
-            "amount": {"currency": self.dop.name, "minorUnits": int(attempt.amount * 100)},
+            "amount": {"currency": self.dop.name, "value": format(Decimal(str(attempt.amount)), ".2f")},
             "fiscalDocument": {
                 "revision": 1,
                 "status": "accepted",
@@ -2218,7 +2280,7 @@ class PosTimbroTests(CommonPosTest):
 
     def test_fiscal_reference_identity_mismatch_is_blocked_and_retry_safe(self):
         row, response = self._fiscal_reference_row()
-        response["amount"]["minorUnits"] += 1
+        response["amount"]["value"] = format(Decimal(response["amount"]["value"]) + Decimal("0.01"), ".2f")
 
         class FakeClient:
             def attach_fiscal_document(self, payment_id, request, idempotency_key):

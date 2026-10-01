@@ -325,6 +325,7 @@ class CheckoutFiscalReferenceOutbox(models.Model):
                         sale=self.sale_json,
                         currency=self.currency,
                         amount_minor_units=self.amount_minor_units,
+                        decimal_places=self.attempt_id.currency_id.decimal_places,
                         fiscal_document_revision=self.fiscal_document_revision,
                         operation_id=self.timbro_operation_id,
                         e_ncf=self.e_ncf,

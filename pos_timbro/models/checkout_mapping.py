@@ -312,6 +312,17 @@ def canonical_sale_sha256(sale: dict) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def payment_reference_for_source(source: dict) -> str:
+    """Return the Payments API identity for one immutable Odoo source coordinate."""
+    coordinate = _source(source)
+    encoded = json.dumps(
+        {"id": coordinate["id"], "version": coordinate["version"]},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return "source_" + hashlib.sha256(encoded).hexdigest()
+
+
 def build_checkout_payment_request(
     snapshot: dict,
     *,
@@ -392,8 +403,17 @@ def build_checkout_payment_request(
             "authorityReference": _bounded_text(authority, "government authority reference", 128),
         }
     request = {
+        "reference": payment_reference_for_source(source),
+        "saleReference": sale["reference"],
         "source": source,
-        "sale": sale,
+        "currency": currency,
+        "items": items,
+        "expectedTotals": {
+            "net": net,
+            "tax": tax,
+            "legalTip": legal_tip,
+            "total": total,
+        },
         "invoicing": invoicing,
         "serviceLabel": _bounded_text(snapshot.get("service_label"), "service label", 24),
         "checkoutDisplay": {"mode": "itemized"},
@@ -404,22 +424,74 @@ def build_checkout_payment_request(
     return request
 
 
-def _money(value, name: str, currency: str, *, required: bool = True) -> dict | None:
-    if value is None and not required:
-        return None
+def migrate_persisted_payment_request(request: dict, sale_snapshot: dict) -> dict:
+    """Convert a reserved pre-Payments command without changing its sale snapshot."""
+    if not isinstance(request, dict) or not isinstance(sale_snapshot, dict):
+        raise _error(
+            "checkout_request_migration_invalid",
+            "The reserved Checkout command cannot be migrated safely",
+            "Keep the POS check locked and reconcile its stored Payment command.",
+        )
+    source = _source(request.get("source"))
+    sale = sale_snapshot
+    if sale.get("kind") != "itemized" or not isinstance(sale.get("items"), list):
+        raise _error(
+            "checkout_request_migration_invalid",
+            "The stored Checkout sale is not an itemized POS snapshot",
+            "Keep the POS check locked and reconcile its stored sale snapshot.",
+        )
+    migrated = {
+        "reference": payment_reference_for_source(source),
+        "saleReference": _bounded_text(sale.get("reference"), "sale reference", 128),
+        "source": source,
+        "currency": _bounded_text(sale.get("currency"), "sale currency", 3),
+        "items": sale["items"],
+        "expectedTotals": sale.get("totals"),
+    }
+    for key in (
+        "invoicing",
+        "returnUrl",
+        "serviceLabel",
+        "description",
+        "checkoutDisplay",
+        "checkoutPreferences",
+        "merchantAccountId",
+        "metadata",
+    ):
+        value = request.get(key)
+        if value is not None:
+            migrated[key] = value
+    return migrated
+
+
+def _money(
+    value,
+    name: str,
+    currency: str,
+    *,
+    decimal_places: int = 2,
+) -> dict:
     if not isinstance(value, dict):
         raise _error(
             "checkout_payment_projection_invalid",
             f"The Payment is missing {name}",
             "Retrieve the authoritative Payment again before updating Odoo.",
         )
-    minor_units = value.get("minorUnits")
-    if value.get("currency") != currency or not isinstance(minor_units, int) or minor_units < 0:
+    raw = value.get("value")
+    if value.get("currency") != currency or not isinstance(raw, str) or not MONEY_PATTERN.fullmatch(raw):
         raise _error(
             "checkout_payment_projection_invalid",
             f"The Payment returned an invalid {name}",
             "Keep the check locked and reconcile the Payment in Timbro.",
         )
+    fraction = raw.partition(".")[2]
+    if len(fraction) > decimal_places:
+        raise _error(
+            "checkout_payment_projection_invalid",
+            f"The Payment returned an invalid {name}",
+            "Keep the check locked and reconcile the Payment in Timbro.",
+        )
+    minor_units = int((Decimal(raw) * (Decimal(10) ** decimal_places)).quantize(Decimal("1")))
     return {"currency": currency, "minorUnits": minor_units}
 
 
@@ -496,6 +568,7 @@ def normalize_checkout_payment(
     expected_sale_sha256: str,
     expected_currency: str,
     expected_amount_minor_units: int,
+    expected_decimal_places: int = 2,
 ) -> dict:
     """Validate an authoritative merchant Payment before applying it to Odoo."""
     if not isinstance(payment, dict) or payment.get("object") != "payment":
@@ -525,28 +598,35 @@ def normalize_checkout_payment(
             "The Payment sale does not match the reserved POS check",
             "Keep the check locked and reconcile the immutable sale snapshot.",
         )
-    amount = _money(payment.get("amount"), "payment amount", expected_currency)
+    amount = _money(payment.get("amount"), "payment amount", expected_currency, decimal_places=expected_decimal_places)
     if amount["minorUnits"] != expected_amount_minor_units:
         raise _error(
             "checkout_payment_amount_conflict",
             "The Payment amount does not match the reserved POS check",
             "Keep the check locked and reconcile the Payment amount.",
         )
-    voluntary_tip = _money(payment.get("voluntaryTip"), "voluntary tip", expected_currency, required=False) or {
-        "currency": expected_currency,
-        "minorUnits": 0,
-    }
-    total_amount = _money(payment.get("totalAmount"), "total captured amount", expected_currency)
+    voluntary_tip = _money(
+        payment.get("voluntaryTip"),
+        "voluntary tip",
+        expected_currency,
+        decimal_places=expected_decimal_places,
+    )
+    total_amount = _money(
+        payment.get("totalAmount"),
+        "total captured amount",
+        expected_currency,
+        decimal_places=expected_decimal_places,
+    )
     if total_amount["minorUnits"] != amount["minorUnits"] + voluntary_tip["minorUnits"]:
         raise _error(
             "checkout_payment_total_conflict",
             "The Payment total does not equal the sale amount plus voluntary tip",
             "Keep the check locked and reconcile the Payment totals.",
         )
-    next_action = payment.get("nextAction")
+    checkout = payment.get("checkout")
     checkout_url = None
     checkout_url_expires_at = None
-    if next_action is None:
+    if checkout is None:
         if status == "requires_customer_action":
             raise _error(
                 "checkout_next_action_missing",
@@ -554,26 +634,20 @@ def normalize_checkout_payment(
                 "Keep the check locked and retrieve the Payment again.",
             )
     else:
-        if not isinstance(next_action, dict) or next_action.get("kind") != "redirect_to_url":
+        if not isinstance(checkout, dict) or set(checkout) != {"url", "expiresAt"}:
             raise _error(
                 "checkout_next_action_unknown",
                 "Checkout returned an unsupported customer action",
                 "Update the connector before using this Checkout action.",
             )
-        if set(next_action) != {"kind", "url", "expiresAt"}:
-            raise _error(
-                "checkout_next_action_invalid",
-                "Checkout returned an incomplete or unexpected redirect action",
-                "Keep the check locked and retrieve the Payment again.",
-            )
-        checkout_url = _bounded_text(next_action.get("url"), "Checkout payer URL", 2048)
+        checkout_url = _bounded_text(checkout.get("url"), "Checkout payer URL", 2048)
         if not is_explicit_public_https_url(checkout_url):
             raise _error(
                 "checkout_url_invalid",
                 "Checkout returned a non-public HTTPS payer URL",
                 "Keep the check locked and inspect the configured Checkout origin.",
             )
-        checkout_url_expires_at = _bounded_text(next_action.get("expiresAt"), "Checkout payer URL expiry", 64)
+        checkout_url_expires_at = _bounded_text(checkout.get("expiresAt"), "Checkout payer URL expiry", 64)
         if not re.fullmatch(
             r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})",
             checkout_url_expires_at,
@@ -621,7 +695,12 @@ def normalize_checkout_payment(
                     "Keep the check locked and reconcile the Payment in Timbro.",
                 )
             seen.add(allocation_id)
-            allocation_amount = _money(raw.get("amount"), "captured allocation amount", expected_currency)
+            allocation_amount = _money(
+                raw.get("amount"),
+                "captured allocation amount",
+                expected_currency,
+                decimal_places=expected_decimal_places,
+            )
             if allocation_amount["minorUnits"] <= 0:
                 raise _error(
                     "checkout_allocation_invalid",

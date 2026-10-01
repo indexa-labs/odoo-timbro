@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from decimal import Decimal
 
 
 class FiscalReferenceContractError(ValueError):
@@ -37,6 +39,19 @@ def _fail(code, message):
     raise FiscalReferenceContractError(code, message)
 
 
+def _minor_units(value, currency, decimal_places):
+    if not isinstance(value, dict) or value.get("currency") != currency:
+        return None
+    raw = value.get("value")
+    if (
+        not isinstance(raw, str)
+        or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", raw)
+        or len(raw.partition(".")[2]) > decimal_places
+    ):
+        return None
+    return int(Decimal(raw) * (Decimal(10) ** decimal_places))
+
+
 def validate_attached_payment(
     payment: dict,
     *,
@@ -46,6 +61,7 @@ def validate_attached_payment(
     sale: dict,
     currency: str,
     amount_minor_units: int,
+    decimal_places: int = 2,
     fiscal_document_revision: int,
     operation_id: str,
     e_ncf: str,
@@ -65,12 +81,7 @@ def validate_attached_payment(
     if not isinstance(returned_sale, dict) or canonical_sale_sha256(returned_sale) != canonical_sale_sha256(sale):
         _fail("checkout_payment_sale_conflict", "The Payment sale differs from the retained POS sale snapshot.")
     amount = payment.get("amount")
-    if (
-        not isinstance(amount, dict)
-        or amount.get("currency") != currency
-        or not isinstance(amount.get("minorUnits"), int)
-        or amount.get("minorUnits") != amount_minor_units
-    ):
+    if _minor_units(amount, currency, decimal_places) != amount_minor_units:
         _fail("checkout_payment_amount_conflict", "The Payment amount differs from the retained POS amount.")
     fiscal_document = payment.get("fiscalDocument")
     if not isinstance(fiscal_document, dict) or fiscal_document.get("status") != "accepted":

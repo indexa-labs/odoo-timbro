@@ -1,6 +1,8 @@
 """Community Odoo tests for native POS refunds and durable Checkout recovery."""
 
 import json
+from decimal import Decimal
+from unittest.mock import patch
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
@@ -146,7 +148,8 @@ class PosTimbroRefundTests(PosTimbroTests):
             "timbro_accepted_at": "2026-09-11T07:01:00Z",
             "timbro_signed_document_artifact_id": "xml_artifact_checkout_tip_original_test",
         }
-        order.sudo().with_context(l10n_do_timbro_internal_projection=True).write(accepted_projection)
+        # This fixture represents the invoice-backed route, so the fiscal source
+        # belongs to the native account.move rather than a direct POS receipt.
         order.account_move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(accepted_projection)
         self.assertTrue(order._timbro_has_accepted_fiscal_identity())
         return order, attempt
@@ -160,7 +163,7 @@ class PosTimbroRefundTests(PosTimbroTests):
         return self._pay_and_invoice_refund(refund_order, tender=tender)
 
     def _refund_resource(self, refund, *, status="succeeded", provider=None, fiscal=None):
-        minor_units = refund.request_json["amount"]["minorUnits"]
+        refund_value = refund.request_json["amount"]["value"]
         allocation_id = refund.request_json["allocationIds"][0]
         return {
             "id": "refund_0123456789abcdefghjkmnpq",
@@ -168,12 +171,12 @@ class PosTimbroRefundTests(PosTimbroTests):
             "paymentId": refund.payment_id,
             "source": {"id": refund.source_id, "version": refund.source_version},
             "reference": refund.reference,
-            "amount": {"currency": refund.currency_id.name, "minorUnits": minor_units},
+            "amount": {"currency": refund.currency_id.name, "value": refund_value},
             "allocationIds": [allocation_id],
             "allocationAmounts": [
                 {
                     "id": allocation_id,
-                    "amount": {"currency": refund.currency_id.name, "minorUnits": minor_units},
+                    "amount": {"currency": refund.currency_id.name, "value": refund_value},
                 }
             ],
             "kind": refund.kind,
@@ -193,7 +196,7 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(partial.kind, "partial")
         self.assertEqual(partial.refund_order_id, partial_order)
         self.assertEqual(partial.refund_move_id, partial_order.account_move)
-        self.assertEqual(partial.request_json["amount"]["minorUnits"], int(abs(partial_order.amount_total) * 100))
+        self.assertEqual(partial.request_json["amount"]["value"], format(abs(partial_order.amount_total), ".2f"))
         self.assertEqual(partial.request_json["allocationIds"], ["allocation_refund_test"])
         self.assertEqual(
             self.env["pos_timbro.checkout_refund"].search_count(
@@ -215,6 +218,55 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(refund.refund_move_id.move_type, "out_refund")
         self.assertEqual(refund.refund_move_id.reversed_entry_id, original.account_move)
         self.assertEqual(refund.refund_move_id.timbro_adjustment_correction, "cancel")
+
+    def test_retry_migrates_a_persisted_minor_unit_refund_command_before_posting(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        request = dict(refund.request_json)
+        amount = request["amount"]
+        minor_units = int(Decimal(amount["value"]) * (Decimal(10) ** refund.currency_id.decimal_places))
+        legacy_reference = "POS-REFUND-LEGACY"
+        request["reference"] = legacy_reference
+        request["amount"] = {"currency": amount["currency"], "minorUnits": minor_units}
+        refund.write({"request_json": request, "reference": legacy_reference})
+
+        class FakeClient:
+            def __init__(self):
+                self.created = None
+
+            def list_refunds(self, **_kwargs):
+                return {"data": []}
+
+            def create_refund(self, command, idempotency_key):
+                self.created = (command, idempotency_key)
+                return {"id": "refund_after_minor_unit_migration"}
+
+            def get_refund(self, _refund_id):
+                return {"id": "refund_after_minor_unit_migration"}
+
+        client = FakeClient()
+        with (
+            patch.object(type(refund), "_client", return_value=client),
+            patch.object(type(refund), "_refresh_from_refund", return_value={}),
+        ):
+            refund.action_process()
+
+        command, key = client.created
+        self.assertEqual(key, refund.idempotency_key)
+        self.assertEqual(
+            command["amount"], {"currency": refund.currency_id.name, "value": format(refund.amount, ".2f")}
+        )
+        self.assertEqual(refund.request_json, command)
+        self.assertEqual(command["source"], {"id": refund.source_id, "version": refund.source_version})
+        self.assertEqual(
+            command["reference"],
+            "source_"
+            + __import__("hashlib")
+            .sha256(json.dumps(command["source"], ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            .hexdigest(),
+        )
+        self.assertEqual(refund.reference, legacy_reference)
 
     def test_original_not_issued_blocks_reservation(self):
         original, attempt = self._accepted_original()
@@ -244,7 +296,13 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(refund.payment_refund_status, "succeeded")
         self.assertEqual(refund.state, "payment_succeeded")
         self.assertNotEqual(refund.payment_refund_status, refund.fiscal_status)
-        self.assertEqual(refund.allocation_amounts, resource["allocationAmounts"])
+        self.assertEqual(
+            refund.allocation_amounts[0]["amount"],
+            {
+                "currency": refund.currency_id.name,
+                "minorUnits": int(Decimal(resource["allocationAmounts"][0]["amount"]["value"]) * 100),
+            },
+        )
         self.assertEqual(refund.provider_reason_code, "provider-settled")
         self.assertEqual(refund.provider_attempt_id, "refund_attempt_0123456789abcdefghjkmnpq")
 
@@ -310,7 +368,8 @@ class PosTimbroRefundTests(PosTimbroTests):
         refund_order = self._native_refund(original, partial=True)
         refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
         resource = self._refund_resource(refund)
-        resource["allocationAmounts"][0]["amount"]["minorUnits"] -= 1
+        value = Decimal(resource["allocationAmounts"][0]["amount"]["value"])
+        resource["allocationAmounts"][0]["amount"]["value"] = format(value - Decimal("0.01"), ".2f")
         with self.assertRaisesRegex(ValidationError, "no suman"):
             refund._refresh_from_refund(resource)
 

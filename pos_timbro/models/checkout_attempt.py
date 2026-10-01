@@ -21,6 +21,7 @@ from .checkout_mapping import (
     CheckoutMappingError,
     build_checkout_payment_request,
     canonical_sale_sha256,
+    migrate_persisted_payment_request,
     normalize_checkout_payment,
 )
 
@@ -234,7 +235,14 @@ class CheckoutAttempt(models.Model):
             request["invoicing"]["allowedTypes"] = sorted(
                 name for code, name in DOCUMENT_TYPES.items() if company._timbro_can_issue(code)
             )
-        source_hash = _digest({"source": snapshot["source"], "sale": request["sale"]})
+        sale = {
+            "kind": "itemized",
+            "reference": request["saleReference"],
+            "currency": request["currency"],
+            "items": request["items"],
+            "totals": request["expectedTotals"],
+        }
+        source_hash = _digest({"source": snapshot["source"], "sale": sale})
         key = f"odoo-pos-checkout-{order.company_id.id}-{order.id}-{snapshot['source']['version']}-{source_hash[:16]}"
         return self.create(
             {
@@ -244,8 +252,8 @@ class CheckoutAttempt(models.Model):
                 "source_version": snapshot["source"]["version"],
                 "source_hash": source_hash,
                 "request_json": request,
-                "sale_json": request["sale"],
-                "amount": Decimal(request["sale"]["totals"]["total"]),
+                "sale_json": sale,
+                "amount": Decimal(request["expectedTotals"]["total"]),
                 "idempotency_key": key,
                 "state": "reserved",
                 "locked": True,
@@ -266,6 +274,7 @@ class CheckoutAttempt(models.Model):
                     Decimal("1"), rounding=ROUND_HALF_UP
                 )
             ),
+            expected_decimal_places=self.currency_id.decimal_places,
         )
         values = {
             "payment_status": normalized["status"],
@@ -342,6 +351,9 @@ class CheckoutAttempt(models.Model):
             if not self.payment_id:
                 self.write({"state": "creating"})
                 client = self._client()
+                if "sale" in self.request_json:
+                    migrated_request = migrate_persisted_payment_request(self.request_json, self.sale_json)
+                    self.write({"request_json": migrated_request})
                 resource = self._find_existing_payment(client)
                 if not resource:
                     document_code = next(
