@@ -11,6 +11,7 @@ from datetime import timedelta
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from psycopg2 import IntegrityError
+from psycopg2.errors import SerializationFailure
 
 from .client import TimbroHttpError
 from .company import ENVIRONMENTS, timbro_origin
@@ -238,20 +239,31 @@ class TimbroOutbox(models.Model):
         if self._admitted_source_fields.intersection(values):
             raise AccessError(self.env._("The admitted document and its fiscal content cannot be changed"))
         values = {field: (None if value is False else value) for field, value in values.items()}
-        self.env.cr.execute(
-            f"UPDATE {self._table} SET {', '.join(f'{field} = %s' for field in values)} "
-            "WHERE id = %s AND lease_token = %s AND state = 'processing'",
-            (*values.values(), self.id, lease_token),
-        )
-        if self.env.cr.rowcount != 1:
+        try:
+            with self.env.cr.savepoint(flush=False):
+                self.env.cr.execute(
+                    f"UPDATE {self._table} SET {', '.join(f'{field} = %s' for field in values)} "
+                    "WHERE id = %s AND lease_token = %s AND state = 'processing'",
+                    (*values.values(), self.id, lease_token),
+                )
+                updated = self.env.cr.rowcount
+        except SerializationFailure as error:
+            raise LeaseLost("The outbox changed after this worker's snapshot.") from error
+        if updated != 1:
             raise LeaseLost("The outbox lease is no longer owned by this worker.")
 
     def _assert_lease(self, lease_token):
-        self.env.cr.execute(
-            f"SELECT id FROM {self._table} WHERE id = %s AND lease_token = %s AND state = 'processing' FOR UPDATE",
-            (self.id, lease_token),
-        )
-        if not self.env.cr.fetchone():
+        try:
+            with self.env.cr.savepoint(flush=False):
+                self.env.cr.execute(
+                    f"SELECT id FROM {self._table} "
+                    "WHERE id = %s AND lease_token = %s AND state = 'processing' FOR UPDATE",
+                    (self.id, lease_token),
+                )
+                owned = self.env.cr.fetchone()
+        except SerializationFailure as error:
+            raise LeaseLost("The outbox changed after this worker's snapshot.") from error
+        if not owned:
             raise LeaseLost("The outbox lease is no longer owned by this worker.")
 
     def _write_error(self, error, *, blocked=False, lease_token=None):
