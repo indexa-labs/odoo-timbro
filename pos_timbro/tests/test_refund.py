@@ -170,7 +170,7 @@ class PosTimbroRefundTests(PosTimbroTests):
             "object": "refund",
             "paymentId": refund.payment_id,
             "source": {"id": refund.source_id, "version": refund.source_version},
-            "reference": refund.reference,
+            "refundReference": refund.request_json["refundReference"],
             "amount": {"currency": refund.currency_id.name, "value": refund_value},
             "allocationIds": [allocation_id],
             "allocationAmounts": [
@@ -218,6 +218,37 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(refund.refund_move_id.move_type, "out_refund")
         self.assertEqual(refund.refund_move_id.reversed_entry_id, original.account_move)
         self.assertEqual(refund.refund_move_id.timbro_adjustment_correction, "cancel")
+        self.assertEqual(
+            refund.request_json["refundReference"],
+            "source_"
+            + __import__("hashlib")
+            .sha256(
+                json.dumps(
+                    {"id": refund.source_id, "version": refund.source_version},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+            )
+            .hexdigest(),
+        )
+        self.assertNotIn("merchantReference", refund.request_json)
+        self.assertNotIn("reference", refund.request_json)
+
+    def test_caller_refund_reference_is_the_request_identity_without_a_second_wire_label(self):
+        original, attempt = self._accepted_original()
+        refund_order = original._refund()
+        line = refund_order.lines.filtered("refunded_orderline_id")[:1]
+        line.with_context(timbro_checkout_internal=True).write({"qty": line.qty / 2})
+        refund_order._compute_prices()
+        with patch.object(type(refund_order), "_timbro_queue_checkout_refund", return_value=None):
+            self._pay_and_invoice_refund(refund_order, tender="checkout")
+        caller_reference = "MERCHANT-REFUND-42"
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(
+            attempt, refund_order, reference=caller_reference
+        )
+        self.assertEqual(refund.request_json["refundReference"], caller_reference)
+        self.assertEqual(refund.reference, caller_reference)
+        self.assertNotIn("merchantReference", refund.request_json)
 
     def test_retry_migrates_a_persisted_minor_unit_refund_command_before_posting(self):
         original, attempt = self._accepted_original()
@@ -227,6 +258,8 @@ class PosTimbroRefundTests(PosTimbroTests):
         amount = request["amount"]
         minor_units = int(Decimal(amount["value"]) * (Decimal(10) ** refund.currency_id.decimal_places))
         legacy_reference = "POS-REFUND-LEGACY"
+        request.pop("refundReference")
+        request.pop("merchantReference", None)
         request["reference"] = legacy_reference
         request["amount"] = {"currency": amount["currency"], "minorUnits": minor_units}
         refund.write({"request_json": request, "reference": legacy_reference})
@@ -260,13 +293,106 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(refund.request_json, command)
         self.assertEqual(command["source"], {"id": refund.source_id, "version": refund.source_version})
         self.assertEqual(
-            command["reference"],
+            command["refundReference"],
             "source_"
             + __import__("hashlib")
             .sha256(json.dumps(command["source"], ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             .hexdigest(),
         )
+        self.assertNotIn("merchantReference", command)
+        self.assertNotIn("reference", command)
         self.assertEqual(refund.reference, legacy_reference)
+
+    def test_retry_migrates_a_persisted_decimal_refund_identity_without_rewriting_it(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        request = dict(refund.request_json)
+        old_identity = "POS-REFUND-DECIMAL"
+        request.pop("refundReference")
+        request["reference"] = old_identity
+        refund.write({"request_json": request, "reference": old_identity})
+
+        migrated = refund._migrate_persisted_request()
+        self.assertEqual(migrated["refundReference"], old_identity)
+        self.assertEqual(migrated["amount"], request["amount"])
+        self.assertNotIn("reference", migrated)
+        self.assertNotIn("merchantReference", migrated)
+        self.assertEqual(refund.reference, old_identity)
+
+    def test_retrieving_a_known_refund_migrates_its_decimal_identity_before_validation(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        old_identity = "POS-REFUND-RECOVERY"
+        resource = self._refund_resource(refund, status="processing")
+        resource["providerOutcome"]["status"] = "pending"
+        resource["id"] = "refund_known_decimal_identity"
+        resource["refundReference"] = old_identity
+        request = dict(refund.request_json)
+        request.pop("refundReference")
+        request["reference"] = old_identity
+        refund.write(
+            {
+                "request_json": request,
+                "reference": old_identity,
+                "refund_id": resource["id"],
+            }
+        )
+
+        class FakeClient:
+            def __init__(self):
+                self.get_ids = []
+
+            def get_refund(self, refund_id):
+                self.get_ids.append(refund_id)
+                return resource
+
+            def list_refunds(self, **_kwargs):
+                raise AssertionError("an existing Refund must be retrieved by ID")
+
+            def create_refund(self, *_args):
+                raise AssertionError("an existing Refund must not be created again")
+
+        client = FakeClient()
+        with patch.object(type(refund), "_client", return_value=client):
+            refund.action_process()
+
+        self.assertEqual(client.get_ids, [resource["id"]])
+        self.assertEqual(refund.request_json["refundReference"], old_identity)
+        self.assertNotIn("reference", refund.request_json)
+        self.assertEqual(refund.payment_refund_status, "processing")
+
+    def test_historical_merchant_label_is_checked_only_when_distinct_from_request_identity(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        native_label = "POS-REFUND-HISTORICAL"
+        request = dict(refund.request_json)
+        request.pop("refundReference")
+        request["reference"] = native_label
+        amount = request["amount"]
+        minor_units = int(Decimal(amount["value"]) * (Decimal(10) ** refund.currency_id.decimal_places))
+        request["amount"] = {"currency": amount["currency"], "minorUnits": minor_units}
+        refund.write({"request_json": request, "reference": native_label})
+        refund._migrate_persisted_request()
+
+        resource = self._refund_resource(refund)
+        resource["merchantReference"] = native_label
+        refund._validate_refund_resource(resource)
+        resource["merchantReference"] = "DIFFERENT-HISTORICAL-LABEL"
+        with self.assertRaises(ValidationError):
+            refund._validate_refund_resource(resource)
+
+    def test_refund_resource_migration_accepts_an_already_created_legacy_resource(self):
+        original, attempt = self._accepted_original()
+        refund_order = self._native_refund(original, partial=True)
+        refund = self.env["pos_timbro.checkout_refund"]._create_for_attempt(attempt, refund_order)
+        resource = self._refund_resource(refund)
+        resource["reference"] = f"legacy_refund:{resource['id']}"
+        resource["legacyReference"] = refund.reference
+        resource.pop("refundReference")
+        refund._validate_refund_resource(resource)
 
     def test_original_not_issued_blocks_reservation(self):
         original, attempt = self._accepted_original()

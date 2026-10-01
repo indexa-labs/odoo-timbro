@@ -1914,7 +1914,7 @@ class PosTimbroTests(CommonPosTest):
 
         request, key = client.created
         self.assertEqual(key, idempotency_key)
-        self.assertEqual(request["reference"], flattened["reference"])
+        self.assertEqual(request["paymentReference"], flattened["paymentReference"])
         self.assertEqual(request["saleReference"], sale["reference"])
         self.assertNotIn("sale", request)
         self.assertEqual(attempt.sale_json, sale)
@@ -1925,6 +1925,9 @@ class PosTimbroTests(CommonPosTest):
     def test_checkout_retry_recovers_the_same_payment_after_an_uncertain_create(self):
         order, _line = self._draft_checkout_order()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        old_request = dict(attempt.request_json)
+        old_request["reference"] = old_request.pop("paymentReference")
+        attempt.with_context(timbro_checkout_internal=True).write({"request_json": old_request})
         source = {"id": attempt.source_id, "version": attempt.source_version}
         amount_minor_units = int(Decimal(str(attempt.amount)) * (Decimal(10) ** self.dop.decimal_places))
         payment = {
@@ -1990,6 +1993,9 @@ class PosTimbroTests(CommonPosTest):
 
         attempt.invalidate_recordset()
         self.assertEqual(len(client.create_calls), 1)
+        sent_request = client.create_calls[0][0]
+        self.assertEqual(sent_request["paymentReference"], old_request["reference"])
+        self.assertNotIn("reference", sent_request)
         self.assertEqual(
             client.list_calls,
             [
@@ -2005,6 +2011,8 @@ class PosTimbroTests(CommonPosTest):
             payment["checkout"]["expiresAt"],
         )
         self.assertEqual(attempt.state, "collecting")
+        self.assertIn("paymentReference", attempt.request_json)
+        self.assertNotIn("reference", attempt.request_json)
         self.assertFalse(attempt.last_error_code)
         self.assertEqual(attempt._safe_projection()["message"], attempt._state_message())
 

@@ -403,7 +403,7 @@ def build_checkout_payment_request(
             "authorityReference": _bounded_text(authority, "government authority reference", 128),
         }
     request = {
-        "reference": payment_reference_for_source(source),
+        "paymentReference": payment_reference_for_source(source),
         "saleReference": sale["reference"],
         "source": source,
         "currency": currency,
@@ -440,8 +440,15 @@ def migrate_persisted_payment_request(request: dict, sale_snapshot: dict) -> dic
             "The stored Checkout sale is not an itemized POS snapshot",
             "Keep the POS check locked and reconcile its stored sale snapshot.",
         )
+    # Keep a Payment identity that was already persisted with the old key.
+    # Older pre-Payments requests without one still get the source-derived ID.
+    payment_reference = request.get("paymentReference") or request.get("reference")
+    if payment_reference:
+        payment_reference = _bounded_text(payment_reference, "Payment reference", 128)
+    else:
+        payment_reference = payment_reference_for_source(source)
     migrated = {
-        "reference": payment_reference_for_source(source),
+        "paymentReference": payment_reference,
         "saleReference": _bounded_text(sale.get("reference"), "sale reference", 128),
         "source": source,
         "currency": _bounded_text(sale.get("currency"), "sale currency", 3),

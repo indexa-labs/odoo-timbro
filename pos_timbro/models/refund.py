@@ -530,11 +530,11 @@ class CheckoutRefund(models.Model):
         key = f"odoo-pos-refund-{attempt.company_id.id}-{attempt.id}-{sequence}-{fingerprint[:20]}"
         if reference and reference.startswith(("legacy_", "source_")):
             raise ValidationError(self.env._("Los prefijos de referencia reservados solo los genera el conector."))
-        reference = reference or _source_reference({"id": source_id, "version": source_version})
+        refund_reference = reference or _source_reference({"id": source_id, "version": source_version})
         request = {
             "paymentId": attempt.payment_id,
             "source": {"id": source_id, "version": source_version},
-            "reference": reference[:128],
+            "refundReference": refund_reference[:128],
             "amount": {"currency": currency.name, "value": format(amount, f".{currency.decimal_places}f")},
             "allocationIds": requested.mapped("allocation_id"),
         }
@@ -550,7 +550,7 @@ class CheckoutRefund(models.Model):
                 "amount": amount,
                 "kind": "full" if amount == captured and not reserved else "partial",
                 "fiscal_required": bool(fiscal_lines),
-                "reference": reference[:128],
+                "reference": refund_reference[:128],
                 "source_id": source_id,
                 "source_version": source_version,
                 "idempotency_key": key,
@@ -596,14 +596,25 @@ class CheckoutRefund(models.Model):
             raise ValidationError(self.env._("Checkout devolvió un Refund para otro Payment."))
         if resource.get("source") != {"id": self.source_id, "version": self.source_version}:
             raise ValidationError(self.env._("Checkout devolvió un Refund para otra coordenada de origen."))
-        expected_reference = (self.request_json or {}).get("reference") or self.reference
-        returned_reference = resource.get("reference")
-        legacy_reference_matches = (
-            isinstance(returned_reference, str)
-            and returned_reference == f"legacy_refund:{refund_id}"
+        request = self.request_json or {}
+        expected_refund_reference = request.get("refundReference") or _source_reference(
+            {"id": self.source_id, "version": self.source_version}
+        )
+        returned_refund_reference = resource.get("refundReference")
+        returned_merchant_reference = resource.get("merchantReference")
+        # Existing Gateway Refunds keep their original serialized response while
+        # an interrupted Odoo request is being recovered.
+        old_response_matches = (
+            resource.get("reference") == f"legacy_refund:{refund_id}"
             and resource.get("legacyReference") == self.reference
         )
-        if returned_reference != expected_reference and not legacy_reference_matches:
+        if returned_refund_reference is not None:
+            references_match = returned_refund_reference == expected_refund_reference
+            if self.reference != expected_refund_reference and returned_merchant_reference is not None:
+                references_match = references_match and returned_merchant_reference == self.reference
+        else:
+            references_match = old_response_matches
+        if not references_match:
             raise ValidationError(self.env._("Checkout devolvió una referencia de Refund distinta."))
 
         expected_minor_units = _minor_units(self.amount, self.currency_id)
@@ -667,25 +678,37 @@ class CheckoutRefund(models.Model):
         ), normalized_amounts
 
     def _migrate_persisted_request(self):
-        """Convert the old minor-unit command before any retry can reach the Gateway."""
+        """Convert a stored pre-rename command before any retry reaches the Gateway."""
         self.ensure_one()
         request = self.request_json
-        amount = request.get("amount") if isinstance(request, dict) else None
-        if not isinstance(amount, dict) or "minorUnits" not in amount:
+        if isinstance(request, dict) and "refundReference" in request:
             return request
-        minor_units = amount.get("minorUnits")
-        if isinstance(minor_units, bool) or not isinstance(minor_units, int) or minor_units < 0:
-            raise ValidationError(self.env._("La solicitud de Refund guardada no se puede migrar con seguridad."))
-        decimal_value = Decimal(minor_units) / (Decimal(10) ** self.currency_id.decimal_places)
-        migrated = {
-            **request,
-            "reference": _source_reference(request["source"]),
-            "amount": {
+        amount = request.get("amount") if isinstance(request, dict) else None
+        if not isinstance(request, dict) or not isinstance(amount, dict):
+            return request
+        old_minor_unit_command = "minorUnits" in amount
+        migrated_amount = amount
+        if old_minor_unit_command:
+            minor_units = amount.get("minorUnits")
+            if isinstance(minor_units, bool) or not isinstance(minor_units, int) or minor_units < 0:
+                raise ValidationError(self.env._("La solicitud de Refund guardada no se puede migrar con seguridad."))
+            decimal_value = Decimal(minor_units) / (Decimal(10) ** self.currency_id.decimal_places)
+            migrated_amount = {
                 "currency": self.currency_id.name,
                 "value": format(decimal_value, f".{self.currency_id.decimal_places}f"),
-            },
+            }
+        source = request.get("source") or {"id": self.source_id, "version": self.source_version}
+        source_reference = _source_reference(source)
+        old_reference = request.get("reference")
+        refund_reference = source_reference if old_minor_unit_command else old_reference or source_reference
+        migrated = {
+            **request,
+            "refundReference": refund_reference,
+            "amount": migrated_amount,
         }
-        self.write({"request_json": migrated})
+        migrated.pop("reference", None)
+        if migrated != request:
+            self.write({"request_json": migrated})
         return migrated
 
     def _refresh_from_refund(self, resource):
@@ -933,8 +956,7 @@ class CheckoutRefund(models.Model):
         )
         try:
             client = self._client()
-            if not self.refund_id:
-                self._migrate_persisted_request()
+            self._migrate_persisted_request()
             resource = None
             if self.refund_id:
                 resource = client.get_refund(self.refund_id)

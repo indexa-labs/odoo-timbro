@@ -351,7 +351,7 @@ class CheckoutAttempt(models.Model):
             if not self.payment_id:
                 self.write({"state": "creating"})
                 client = self._client()
-                if "sale" in self.request_json:
+                if "sale" in self.request_json or "reference" in self.request_json:
                     migrated_request = migrate_persisted_payment_request(self.request_json, self.sale_json)
                     self.write({"request_json": migrated_request})
                 resource = self._find_existing_payment(client)
