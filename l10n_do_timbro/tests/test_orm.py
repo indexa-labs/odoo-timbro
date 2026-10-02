@@ -55,7 +55,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": cls.company.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
             }
         )
         cls.account_user = (
@@ -200,16 +200,47 @@ class OdooIntegrationTests(TransactionCase):
 
     def test_post_maps_discounted_net_line_and_recovers_same_source_coordinate(self):
         move = self._invoice()
+        move.l10n_do_fiscal_income_type = "02"
+        self.company.l10n_do_fiscal_default_income_type = "04"
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
         self.assertEqual(len(row), 1)
         payload = __import__("json").loads(row.payload_json)
+        self.assertEqual(payload["document"]["snapshot"]["income_type"], "02")
         self.assertEqual(payload["document"]["snapshot"]["lines"][0]["unit_price"], "90.0000")
         self.assertNotIn("tax_inclusive_amounts", payload["document"]["snapshot"])
         self.assertEqual(payload["id"], move.timbro_source_id)
         self.assertEqual(payload["version"], move.timbro_source_version)
         move._timbro_enqueue_issue()
         self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 1)
+
+    def test_small_amount_rounding_reconciles_per_tax_and_refuses_different_per_line_totals(self):
+        for method, expected_tax in [("round_globally", 0.53), ("round_per_line", 0.54)]:
+            with self.subTest(rounding=method):
+                self.company.tax_calculation_rounding_method = method
+                move = self._invoice(
+                    invoice_date=fields.Date.today(),
+                    invoice_line_ids=[
+                        Command.create(
+                            {
+                                "name": f"Small sale {index}",
+                                "account_id": self.income.id,
+                                "quantity": 1,
+                                "price_unit": 0.99,
+                                "tax_ids": [Command.set(self.tax.ids)],
+                            }
+                        )
+                        for index in range(3)
+                    ],
+                )
+                self.assertAlmostEqual(move.amount_untaxed, 2.97, places=2)
+                self.assertAlmostEqual(move.amount_tax, expected_tax, places=2)
+                if method == "round_globally":
+                    self.assertEqual(len(move._timbro_issue_request()["document"]["snapshot"]["lines"]), 3)
+                else:
+                    with self.assertRaises(MappingError) as error:
+                        move._timbro_issue_request()
+                    self.assertEqual(error.exception.code, "fiscal_totals_mismatch")
 
     def test_default_code_is_retained_in_the_admitted_source_and_issue_replay(self):
         partner = self.env["res.partner"].create({"name": "E31 buyer", "vat": "101010101"})
@@ -434,7 +465,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         supplier = self.env["res.partner"].create(
@@ -483,7 +514,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
             }
         )
         withholding_tax = self.env["account.tax"].create(
@@ -559,7 +590,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         expense = self.env["account.account"].search(
@@ -623,7 +654,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         isr_tax = self._isr_remittance_tax()
@@ -689,7 +720,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         payee = self.env["res.partner"].create({"name": "Foreign payee, zero ISR", "vat": "US-PAYEE-47-ZERO"})
@@ -761,7 +792,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         additional_tax = self.env["account.tax"].create(
@@ -820,7 +851,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "zero_rated",
+                "l10n_do_fiscal_tax_treatment": "zero_rated",
             }
         )
         country = self.env["res.country"].search([("code", "=", "US")], limit=1)
@@ -864,7 +895,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         move = self._invoice(
@@ -914,7 +945,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         cases = (
@@ -932,7 +963,7 @@ class OdooIntegrationTests(TransactionCase):
                         "type_tax_use": "sale",
                         "price_include": False,
                         "company_id": self.company.id,
-                        "timbro_tax_treatment": treatment,
+                        "l10n_do_fiscal_tax_treatment": treatment,
                     }
                 )
                 move = self._invoice(
@@ -968,7 +999,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include_override": "tax_included",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
             }
         )
         legal_tip_tax = self.env["account.tax"].create(
@@ -979,7 +1010,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         move = self._invoice(
@@ -1022,7 +1053,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         usd = self.env["res.currency"].search([("name", "=", "USD")], limit=1)
@@ -1054,7 +1085,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         legal_tip_tax = self.env["account.tax"].create(
@@ -1065,7 +1096,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         move = self._invoice(
@@ -1147,7 +1178,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "non_billable",
+                "l10n_do_fiscal_tax_treatment": "non_billable",
             }
         )
         move = self._invoice(
@@ -1376,7 +1407,7 @@ class OdooIntegrationTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "purchase",
                 "company_id": self.company.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         expense = self.env["account.account"].search(
@@ -1463,7 +1494,7 @@ class OdooIntegrationTests(TransactionCase):
                     "type_tax_use": "sale",
                     "price_include": False,
                     "company_id": self.company.id,
-                    "timbro_tax_treatment": treatment,
+                    "l10n_do_fiscal_tax_treatment": treatment,
                 }
             )
             return [

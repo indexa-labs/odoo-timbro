@@ -42,7 +42,7 @@ class TimbroPostingReadinessTests(TransactionCase):
                 "amount_type": "percent",
                 "type_tax_use": "sale",
                 "company_id": cls.company.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
             }
         )
         cls.rnc_partner = cls.env["res.partner"].create({"name": "Cliente con RNC", "vat": "101850043"})

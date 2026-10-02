@@ -602,18 +602,9 @@ class CheckoutRefund(models.Model):
         )
         returned_refund_reference = resource.get("refundReference")
         returned_merchant_reference = resource.get("merchantReference")
-        # Existing Gateway Refunds keep their original serialized response while
-        # an interrupted Odoo request is being recovered.
-        old_response_matches = (
-            resource.get("reference") == f"legacy_refund:{refund_id}"
-            and resource.get("legacyReference") == self.reference
-        )
-        if returned_refund_reference is not None:
-            references_match = returned_refund_reference == expected_refund_reference
-            if self.reference != expected_refund_reference and returned_merchant_reference is not None:
-                references_match = references_match and returned_merchant_reference == self.reference
-        else:
-            references_match = old_response_matches
+        references_match = returned_refund_reference == expected_refund_reference
+        if self.reference != expected_refund_reference and returned_merchant_reference is not None:
+            references_match = references_match and returned_merchant_reference == self.reference
         if not references_match:
             raise ValidationError(self.env._("Checkout devolvió una referencia de Refund distinta."))
 
@@ -676,40 +667,6 @@ class CheckoutRefund(models.Model):
         return self.env["pos_timbro.checkout_allocation"].browse(
             [known[allocation_id].id for allocation_id in allocation_ids]
         ), normalized_amounts
-
-    def _migrate_persisted_request(self):
-        """Convert a stored pre-rename command before any retry reaches the Gateway."""
-        self.ensure_one()
-        request = self.request_json
-        if isinstance(request, dict) and "refundReference" in request:
-            return request
-        amount = request.get("amount") if isinstance(request, dict) else None
-        if not isinstance(request, dict) or not isinstance(amount, dict):
-            return request
-        old_minor_unit_command = "minorUnits" in amount
-        migrated_amount = amount
-        if old_minor_unit_command:
-            minor_units = amount.get("minorUnits")
-            if isinstance(minor_units, bool) or not isinstance(minor_units, int) or minor_units < 0:
-                raise ValidationError(self.env._("La solicitud de Refund guardada no se puede migrar con seguridad."))
-            decimal_value = Decimal(minor_units) / (Decimal(10) ** self.currency_id.decimal_places)
-            migrated_amount = {
-                "currency": self.currency_id.name,
-                "value": format(decimal_value, f".{self.currency_id.decimal_places}f"),
-            }
-        source = request.get("source") or {"id": self.source_id, "version": self.source_version}
-        source_reference = _source_reference(source)
-        old_reference = request.get("reference")
-        refund_reference = source_reference if old_minor_unit_command else old_reference or source_reference
-        migrated = {
-            **request,
-            "refundReference": refund_reference,
-            "amount": migrated_amount,
-        }
-        migrated.pop("reference", None)
-        if migrated != request:
-            self.write({"request_json": migrated})
-        return migrated
 
     def _refresh_from_refund(self, resource):
         self.ensure_one()
@@ -956,7 +913,6 @@ class CheckoutRefund(models.Model):
         )
         try:
             client = self._client()
-            self._migrate_persisted_request()
             resource = None
             if self.refund_id:
                 resource = client.get_refund(self.refund_id)

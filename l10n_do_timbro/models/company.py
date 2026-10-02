@@ -140,14 +140,6 @@ class ResCompany(models.Model):
         readonly=True,
         copy=False,
     )
-    timbro_default_income_type = fields.Selection(
-        [(code, code) for code in ("01", "02", "03", "04", "05", "06")],
-        string="Tipo de ingreso",
-        default="01",
-        required=True,
-        copy=False,
-    )
-
     timbro_conflict_message = fields.Char(compute="_compute_timbro_conflict_message")
     timbro_setup_state = fields.Selection(
         SETUP_STATES, string="Estado de la facturación electrónica", compute="_compute_timbro_setup"

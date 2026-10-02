@@ -11,7 +11,7 @@ class AccountTax(models.Model):
     def _load_pos_data_fields(self, config):
         return [
             *super()._load_pos_data_fields(config),
-            "timbro_tax_treatment",
-            "timbro_additional_tax",
+            "l10n_do_fiscal_tax_treatment",
+            "l10n_do_fiscal_additional_tax",
             "timbro_special_regime_additional_code",
         ]

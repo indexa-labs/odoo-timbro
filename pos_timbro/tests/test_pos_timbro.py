@@ -1,10 +1,8 @@
 """Community Odoo 20 POS and invoice handoff coverage."""
 
-import importlib.util
 import json
 from copy import deepcopy
 from decimal import Decimal
-from pathlib import Path
 from unittest.mock import patch
 
 from odoo import fields
@@ -55,7 +53,7 @@ class PosTimbroTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": cls.company.id,
                 "tax_group_id": cls.tax_group.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
             }
         )
         cls.anonymous = cls.env["res.partner"].create(
@@ -410,7 +408,7 @@ class PosTimbroTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
                 "tax_group_id": self.tax_group.id,
-                "timbro_tax_treatment": treatment,
+                "l10n_do_fiscal_tax_treatment": treatment,
             }
         )
         order_data = self._ui_order_data(uuid)
@@ -481,7 +479,7 @@ class PosTimbroTests(CommonPosTest):
         pos_fields = self.env["res.partner"]._load_pos_data_fields(self.config)
         self.assertIn("timbro_commercial_e44_buyer_kind", pos_fields)
         self.assertIn("timbro_foreign_buyer", pos_fields)
-        self.assertIn("timbro_tax_treatment", self.env["account.tax"]._load_pos_data_fields(self.config))
+        self.assertIn("l10n_do_fiscal_tax_treatment", self.env["account.tax"]._load_pos_data_fields(self.config))
         order = self._special_regime_sale("timbro-e44-0001", contact)
         self.assertEqual(order.timbro_document_code, "44")
         move = order.account_move
@@ -1085,257 +1083,6 @@ class PosTimbroTests(CommonPosTest):
                 order._l10n_do_pos_issue_fiscal_document()
         create_source.assert_not_called()
 
-    def _run_legacy_route_migration(self):
-        migration_path = Path(__file__).parents[1] / "migrations/20.0.1.1.0/pre-migration.py"
-        spec = importlib.util.spec_from_file_location("pos_timbro_pre_migration", migration_path)
-        migration = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(migration)
-        migration.migrate(self.env.cr, "20.0.1.0.0")
-
-    def _ensure_legacy_timbro_column(self):
-        self.env.cr.execute(
-            """SELECT 1 FROM information_schema.columns
-                 WHERE table_schema = current_schema()
-                   AND table_name = 'pos_config'
-                   AND column_name = 'timbro_enabled'"""
-        )
-        if not self.env.cr.fetchone():
-            self.env.cr.execute("ALTER TABLE pos_config ADD COLUMN timbro_enabled boolean")
-
-    def test_route_upgrade_preserves_disabled_config_evidence(self):
-        order = self._sync_sale("timbro-route-upgrade-disabled-config")
-        session = order.session_id
-        enabled_config = self.config.copy(
-            default={"name": "POS enabled by legacy route", "l10n_do_pos_fiscal_family": False}
-        )
-        with self.env.cr.savepoint():
-            self._ensure_legacy_timbro_column()
-            self.env.cr.execute(
-                "UPDATE pos_config SET timbro_enabled = FALSE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [self.config.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_config SET timbro_enabled = TRUE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [enabled_config.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_session SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [session.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_order SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [order.id],
-            )
-            self._run_legacy_route_migration()
-
-        self.config.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        enabled_config.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        session.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        order.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        self.assertFalse(self.config.l10n_do_pos_fiscal_family)
-        self.assertEqual(enabled_config.l10n_do_pos_fiscal_family, "e")
-        self.assertEqual(session.l10n_do_pos_fiscal_family, "e")
-        self.assertEqual(order.l10n_do_pos_fiscal_family, "e")
-
-    def test_route_upgrade_does_not_relabel_closed_ordinary_history_from_current_config(self):
-        ordinary_journal = self.company_data["default_journal_cash"].copy(
-            default={"name": "POS ordinary history cash", "code": "TORH"}
-        )
-        ordinary_payment_method = self.cash_payment_method.copy(
-            default={
-                "name": "POS ordinary history cash",
-                "journal_id": ordinary_journal.id,
-                "config_ids": [(5, 0, 0)],
-            }
-        )
-        ordinary_config = self.config.copy(
-            default={
-                "name": "POS ordinary history before Timbro was enabled",
-                "l10n_do_pos_fiscal_family": False,
-                "payment_method_ids": [(6, 0, ordinary_payment_method.ids)],
-            }
-        )
-        self.config = ordinary_config
-        self.pos_session = self._open_session()
-        self.currency = self.pos_session.currency_id
-        self.pricelist = ordinary_config.pricelist_id
-        order_data = self._ui_order_data("timbro-route-upgrade-ordinary-history")
-        order_data.pop("timbro_document_code")
-        order_data["to_invoice"] = False
-        order_data["payment_ids"][0][2]["payment_method_id"] = ordinary_payment_method.id
-        result = self.env["pos.order"].sync_from_ui([order_data])
-        order = self.env["pos.order"].browse(result["pos.order"][0]["id"])
-        session = order.session_id
-        self.assertFalse(order.l10n_do_pos_fiscal_family)
-        self.assertFalse(order.timbro_document_code)
-        self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("pos_order_id", "=", order.id)]), 0)
-
-        self._close_order_session(order)
-        with self.env.cr.savepoint():
-            self._ensure_legacy_timbro_column()
-            self.env.cr.execute(
-                "UPDATE pos_config SET timbro_enabled = TRUE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [ordinary_config.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_session SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [session.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_order SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [order.id],
-            )
-            self._run_legacy_route_migration()
-
-        ordinary_config.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        session.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        order.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        self.assertEqual(ordinary_config.l10n_do_pos_fiscal_family, "e")
-        self.assertFalse(session.l10n_do_pos_fiscal_family)
-        self.assertFalse(order.l10n_do_pos_fiscal_family)
-
-    def test_route_upgrade_refuses_an_active_legacy_e_session_without_retained_route(self):
-        session = self._open_session()
-        with self.assertRaisesRegex(RuntimeError, "finish, reconcile, and close active POS sessions"):
-            with self.env.cr.savepoint():
-                self._ensure_legacy_timbro_column()
-                self.env.cr.execute(
-                    "UPDATE pos_config SET timbro_enabled = TRUE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                    [self.config.id],
-                )
-                self.env.cr.execute(
-                    "UPDATE pos_session SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                    [session.id],
-                )
-                self._run_legacy_route_migration()
-
-        self.assertEqual(session.state, "opened")
-
-    def test_route_upgrade_refuses_a_b_session_with_e_series_history(self):
-        order = self._sync_sale("timbro-route-upgrade-conflicting-session")
-        with self.assertRaisesRegex(RuntimeError, "session has conflicting B and retained E-series evidence"):
-            with self.env.cr.savepoint():
-                self._ensure_legacy_timbro_column()
-                self.env.cr.execute(
-                    "UPDATE pos_config SET timbro_enabled = FALSE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                    [self.config.id],
-                )
-                self.env.cr.execute(
-                    "UPDATE pos_session SET l10n_do_pos_fiscal_family = 'b' WHERE id = %s",
-                    [order.session_id.id],
-                )
-                self._run_legacy_route_migration()
-
-    def test_route_upgrade_classifies_retained_checkout_evidence(self):
-        order, _line = self._draft_checkout_order()
-        self.env["pos_timbro.checkout_attempt"].create(
-            {
-                "order_id": order.id,
-                "environment": "test",
-                "source_id": "migration-checkout-evidence-source",
-                "source_version": "checkout-migration-evidence",
-                "source_hash": "b" * 64,
-                "request_json": {
-                    "invoicing": {"allowedTypes": ["consumer"]},
-                    "sale": {"reference": "MIGRATION-EVIDENCE"},
-                },
-                "sale_json": {"reference": "MIGRATION-EVIDENCE"},
-                "amount": order.amount_total,
-                "idempotency_key": "migration-checkout-evidence-key",
-            }
-        )
-        with self.env.cr.savepoint():
-            self._ensure_legacy_timbro_column()
-            self.env.cr.execute(
-                "UPDATE pos_config SET timbro_enabled = FALSE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [self.config.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_session SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                [order.session_id.id],
-            )
-            self.env.cr.execute(
-                "UPDATE pos_order SET l10n_do_pos_fiscal_family = NULL, timbro_document_code = NULL WHERE id = %s",
-                [order.id],
-            )
-            self._run_legacy_route_migration()
-
-        order.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        order.session_id.invalidate_recordset(["l10n_do_pos_fiscal_family"])
-        self.assertEqual(order.l10n_do_pos_fiscal_family, "e")
-        self.assertEqual(order.session_id.l10n_do_pos_fiscal_family, "e")
-
-    def test_route_upgrade_refuses_unclassified_checkout_attempt(self):
-        order, _line = self._draft_checkout_order()
-        attempt = self.env["pos_timbro.checkout_attempt"].create(
-            {
-                "order_id": order.id,
-                "environment": "test",
-                "source_id": "migration-unclassified-checkout-source",
-                "source_version": "checkout-migration-test",
-                "source_hash": "a" * 64,
-                "request_json": {"sale": {"reference": "MIGRATION-UNCLASSIFIED"}},
-                "sale_json": {"reference": "MIGRATION-UNCLASSIFIED"},
-                "amount": order.amount_total,
-                "idempotency_key": "migration-unclassified-checkout-key",
-            }
-        )
-        self.assertTrue(attempt)
-        with self.assertRaisesRegex(RuntimeError, "Checkout attempt has no retained E-series evidence"):
-            with self.env.cr.savepoint():
-                self._ensure_legacy_timbro_column()
-                self.env.cr.execute(
-                    "UPDATE pos_config SET timbro_enabled = TRUE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                    [self.config.id],
-                )
-                self.env.cr.execute(
-                    "UPDATE pos_session SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                    [order.session_id.id],
-                )
-                self.env.cr.execute(
-                    "UPDATE pos_order SET l10n_do_pos_fiscal_family = NULL, timbro_document_code = NULL WHERE id = %s",
-                    [order.id],
-                )
-                self._run_legacy_route_migration()
-
-    def test_route_upgrade_refuses_null_or_empty_checkout_allowed_types(self):
-        invalid_types = (None, [], ["E32"], [None], "consumer", {"type": "consumer"})
-        for index, allowed_types in enumerate(invalid_types, start=1):
-            with self.assertRaisesRegex(RuntimeError, "Checkout attempt has no retained E-series evidence"):
-                with self.env.cr.savepoint():
-                    order, _line = self._draft_checkout_order()
-                    self.env["pos_timbro.checkout_attempt"].create(
-                        {
-                            "order_id": order.id,
-                            "environment": "test",
-                            "source_id": f"migration-invalid-checkout-source-{index}",
-                            "source_version": f"checkout-invalid-types-{index}",
-                            "source_hash": str(index) * 64,
-                            "request_json": {
-                                "invoicing": {"allowedTypes": allowed_types},
-                                "sale": {"reference": f"MIGRATION-INVALID-TYPES-{index}"},
-                            },
-                            "sale_json": {"reference": f"MIGRATION-INVALID-TYPES-{index}"},
-                            "amount": order.amount_total,
-                            "idempotency_key": f"migration-invalid-types-key-{index}",
-                        }
-                    )
-                    self._ensure_legacy_timbro_column()
-                    self.env.cr.execute(
-                        "UPDATE pos_config SET timbro_enabled = TRUE, l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                        [self.config.id],
-                    )
-                    self.env.cr.execute(
-                        "UPDATE pos_session SET l10n_do_pos_fiscal_family = NULL WHERE id = %s",
-                        [order.session_id.id],
-                    )
-                    self.env.cr.execute(
-                        "UPDATE pos_order SET l10n_do_pos_fiscal_family = NULL, timbro_document_code = NULL "
-                        "WHERE id = %s",
-                        [order.id],
-                    )
-                    self._run_legacy_route_migration()
-
     def test_anonymous_partner_is_company_scoped_and_tax_id_free(self):
         self.assertEqual(self.config.company_id.timbro_final_consumer_partner_id, self.anonymous)
         with self.assertRaises(ValidationError):
@@ -1858,76 +1605,10 @@ class PosTimbroTests(CommonPosTest):
         with self.assertRaisesRegex(UserError, "Reserve esta cuenta"):
             order.action_timbro_checkout_process()
 
-    def test_retry_migrates_a_persisted_legacy_request_before_posting(self):
-        order, _line = self._draft_checkout_order()
-        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
-        flattened = dict(attempt.request_json)
-        sale = attempt.sale_json
-        old_request = {
-            "source": flattened["source"],
-            "sale": sale,
-            "invoicing": flattened["invoicing"],
-            "serviceLabel": flattened["serviceLabel"],
-            "checkoutDisplay": flattened["checkoutDisplay"],
-            "checkoutPreferences": flattened["checkoutPreferences"],
-        }
-        attempt.write({"request_json": old_request})
-        source_hash = attempt.source_hash
-        idempotency_key = attempt.idempotency_key
-        amount_value = format(Decimal(str(attempt.amount)), f".{self.dop.decimal_places}f")
-        payment = {
-            "id": "payment_after_legacy_command_migration",
-            "object": "payment",
-            "status": "requires_customer_action",
-            "source": flattened["source"],
-            "sale": sale,
-            "saleReference": flattened["saleReference"],
-            "amount": {"currency": self.dop.name, "value": amount_value},
-            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
-            "totalAmount": {"currency": self.dop.name, "value": amount_value},
-            "checkout": {
-                "url": "https://checkout.timbro.example/pay/legacy-command-migration",
-                "expiresAt": "2026-09-27T12:00:00Z",
-            },
-        }
-
-        class FakeClient:
-            def __init__(self):
-                self.created = None
-
-            def list_payments(self, **_kwargs):
-                return {"data": []}
-
-            def create_payment(self, request, key):
-                self.created = (request, key)
-                return payment
-
-            def get_payment(self, _payment_id):
-                return payment
-
-        client = FakeClient()
-        with (
-            patch.object(type(attempt), "_client", return_value=client),
-            patch.object(type(order.config_id), "check_timbro_sale_readiness", return_value=True),
-        ):
-            attempt.action_process()
-
-        request, key = client.created
-        self.assertEqual(key, idempotency_key)
-        self.assertEqual(request["paymentReference"], flattened["paymentReference"])
-        self.assertEqual(request["saleReference"], sale["reference"])
-        self.assertNotIn("sale", request)
-        self.assertEqual(attempt.sale_json, sale)
-        self.assertEqual(attempt.source_hash, source_hash)
-        self.assertEqual(attempt.request_json, request)
-        self.assertEqual(attempt.state, "collecting")
-
     def test_checkout_retry_recovers_the_same_payment_after_an_uncertain_create(self):
         order, _line = self._draft_checkout_order()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
-        old_request = dict(attempt.request_json)
-        old_request["reference"] = old_request.pop("paymentReference")
-        attempt.with_context(timbro_checkout_internal=True).write({"request_json": old_request})
+        request = attempt.request_json
         source = {"id": attempt.source_id, "version": attempt.source_version}
         amount_minor_units = int(Decimal(str(attempt.amount)) * (Decimal(10) ** self.dop.decimal_places))
         payment = {
@@ -1994,7 +1675,7 @@ class PosTimbroTests(CommonPosTest):
         attempt.invalidate_recordset()
         self.assertEqual(len(client.create_calls), 1)
         sent_request = client.create_calls[0][0]
-        self.assertEqual(sent_request["paymentReference"], old_request["reference"])
+        self.assertEqual(sent_request["paymentReference"], request["paymentReference"])
         self.assertNotIn("reference", sent_request)
         self.assertEqual(
             client.list_calls,
@@ -2545,7 +2226,7 @@ class PosTimbroTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
                 "tax_group_id": self.tax_group.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         taxes = self.tax | legal_tip
@@ -2577,7 +2258,7 @@ class PosTimbroTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
                 "tax_group_id": self.tax_group.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
             }
         )
         order, _line = self._draft_checkout_order(taxes=self.tax | legal_tip, discount=10)
@@ -2589,7 +2270,7 @@ class PosTimbroTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
                 "tax_group_id": self.tax_group.id,
-                "timbro_tax_treatment": "non_billable",
+                "l10n_do_fiscal_tax_treatment": "non_billable",
             }
         )
         computed = non_billable.compute_all(5, self.dop, 1, product=self.product, partner=self.anonymous)

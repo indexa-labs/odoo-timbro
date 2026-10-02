@@ -3,16 +3,6 @@
 
 from odoo import fields, models
 
-TAX_TREATMENT_PRESETS = {
-    "tax_18_sale": "itbis_18",
-    "tax_18_purch": "itbis_18",
-    "tax_16_sale": "itbis_16",
-    "tax_16_purch": "itbis_16",
-    "tax_0_sale": "exempt",
-    "tax_0_sale_itbis": "zero_rated",
-    "tax_0_purch": "exempt",
-}
-LEGAL_TIP_TAXES = ("tax_tip_sale",)
 WITHHOLDING_PRESETS = {
     "ret_100_tax_security": "itbis",
     "ret_100_tax_nonprofit": "itbis",
@@ -40,55 +30,17 @@ class ResCompany(models.Model):
         help="Contacto sin RNC para facturas de consumo y ventas del punto de venta.",
     )
 
-    def _localization_use_documents(self):
-        self.ensure_one()
-        return (
-            self.chart_template == "do"
-            or self.account_fiscal_country_id.code == "DO"
-            or super()._localization_use_documents()
-        )
-
     def _timbro_apply_presets(self):
         for company in self.filtered(lambda record: record.account_fiscal_country_id.code == "DO"):
-            company._timbro_enable_journal_documents()
-            company._timbro_preset_tax_treatments()
+            company._timbro_preset_withholdings()
             company._timbro_ensure_final_consumer()
 
-    def _timbro_enable_journal_documents(self):
-        self.ensure_one()
-        journals = self.env["account.journal"].search(
-            [
-                ("company_id", "=", self.id),
-                ("type", "in", ("sale", "purchase")),
-                ("l10n_latam_use_documents", "=", False),
-            ]
-        )
-        in_use = (
-            self.env["account.move"]
-            .search(
-                [
-                    ("journal_id", "in", journals.ids),
-                    ("posted_before", "=", True),
-                ]
-            )
-            .journal_id
-        )
-        (journals - in_use).write({"l10n_latam_use_documents": True})
-
-    def _timbro_preset_tax_treatments(self):
+    def _timbro_preset_withholdings(self):
         self.ensure_one()
         ChartTemplate = self.env["account.chart.template"].with_company(self)
-        for xmlid, treatment in TAX_TREATMENT_PRESETS.items():
-            tax = ChartTemplate.ref(xmlid, raise_if_not_found=False)
-            if tax and tax._timbro_is_unclassified():
-                tax.timbro_tax_treatment = treatment
-        for xmlid in LEGAL_TIP_TAXES:
-            tax = ChartTemplate.ref(xmlid, raise_if_not_found=False)
-            if tax and tax._timbro_is_unclassified():
-                tax.timbro_additional_tax = "legal_tip"
         for xmlid, withholding in WITHHOLDING_PRESETS.items():
             tax = ChartTemplate.ref(xmlid, raise_if_not_found=False)
-            if tax and tax._timbro_is_unclassified():
+            if tax and tax._l10n_do_fiscal_is_unclassified():
                 tax.timbro_withholding = withholding
 
     def _timbro_ensure_final_consumer(self):

@@ -84,7 +84,7 @@ class ReceivedDocumentTests(TransactionCase):
                 "type_tax_use": "purchase",
                 "price_include": False,
                 "company_id": cls.company.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
             }
         )
         cls.product = cls.env["product.product"].create({"name": "Producto para mapear comprobantes recibidos"})
@@ -152,6 +152,7 @@ class ReceivedDocumentTests(TransactionCase):
         fiscal_number="E310000000123",
         modified_fiscal_number=None,
         expect_matched_partner=True,
+        xml=None,
     ):
         summary = self.summary(
             fiscal_number=fiscal_number,
@@ -168,7 +169,7 @@ class ReceivedDocumentTests(TransactionCase):
             def received_document_artifact(inner_self, reception_id):
                 return TimbroReceivedDocumentArtifact(xml, "application/xml", digest, len(xml))
 
-        xml = signed_xml(fiscal_number, modified_fiscal_number=modified_fiscal_number)
+        xml = xml or signed_xml(fiscal_number, modified_fiscal_number=modified_fiscal_number)
         digest = hashlib.sha256(xml).hexdigest()
         model = self.env["l10n_do_timbro.received_document"]
         self.assertEqual(model._sync_company_page(self.company, client=FakeClient()), 1)
@@ -198,6 +199,52 @@ class ReceivedDocumentTests(TransactionCase):
         document._hydrate_claimed(client=FakeClient())
         self.assertEqual(document.hydration_state, "ready")
         return document, FakeClient()
+
+    def _mapped_supplier_xml(self):
+        self.product.with_company(self.company).property_account_expense_id = self.expense
+        self.env["product.supplierinfo"].create(
+            {
+                "partner_id": self.partner.id,
+                "product_tmpl_id": self.product.product_tmpl_id.id,
+                "product_code": "CONSULTORIA-1",
+                "company_id": self.company.id,
+            }
+        )
+        return signed_xml().replace(
+            b"<NombreItem>",
+            b"<TablaCodigosItem><CodigosItem><TipoCodigo>Interna</TipoCodigo>"
+            b"<CodigoItem>CONSULTORIA-1</CodigoItem></CodigosItem></TablaCodigosItem><NombreItem>",
+        )
+
+    def test_deterministic_reception_creates_one_native_draft_without_commercial_acceptance(self):
+        document, _client = self._sync_and_hydrate(xml=self._mapped_supplier_xml())
+        bill = document.vendor_bill_id
+        self.assertTrue(bill)
+        self.assertEqual(bill.state, "draft")
+        self.assertEqual(bill.amount_total, 118)
+        self.assertEqual(bill.invoice_line_ids.product_id, self.product)
+        self.assertEqual(document.response_status, "pending")
+        self.assertFalse(document.response_outbox_id)
+        self.assertEqual(document.with_user(self.manager).action_create_vendor_bill()["res_id"], bill.id)
+        self.assertEqual(len(document.vendor_bill_ids), 1)
+
+    def test_unmapped_reception_remains_available_for_manual_review(self):
+        document, _client = self._sync_and_hydrate()
+        self.assertFalse(document.vendor_bill_id)
+        self.assertEqual(document.hydration_state, "ready")
+        self.assertEqual(document.line_ids.mapping_state, "needs_mapping")
+        self.assertEqual(document.response_status, "pending")
+
+    def test_signed_total_mismatch_keeps_received_evidence_without_orphan_bill(self):
+        self.tax.amount = 17
+        xml = self._mapped_supplier_xml()
+        before = self.env["account.move"].search_count([])
+        document, _client = self._sync_and_hydrate(xml=xml)
+        self.assertEqual(document.hydration_state, "ready")
+        self.assertTrue(document.xml_attachment_id)
+        self.assertFalse(document.vendor_bill_id)
+        self.assertEqual(document.last_error_code, "vendor_bill_review_required")
+        self.assertEqual(self.env["account.move"].search_count([]), before)
 
     def _map_received_lines(self, document):
         document.line_ids.with_user(self.manager).write(

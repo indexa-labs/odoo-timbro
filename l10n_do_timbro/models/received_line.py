@@ -136,10 +136,10 @@ class TimbroReceivedDocumentLine(models.Model):
                 line.mapping_state = "ready"
                 continue
             treatment = {"1": "itbis_18", "2": "itbis_16", "3": "zero_rated", "4": "exempt"}.get(line.billing_indicator)
-            base_taxes = line.tax_ids.filtered("timbro_tax_treatment")
+            base_taxes = line.tax_ids.filtered("l10n_do_fiscal_tax_treatment")
             tax_matches = treatment == "exempt" and not base_taxes
             if treatment != "exempt":
-                tax_matches = len(base_taxes) == 1 and base_taxes.timbro_tax_treatment == treatment
+                tax_matches = len(base_taxes) == 1 and base_taxes.l10n_do_fiscal_tax_treatment == treatment
             inclusion_matches = all(tax.price_include == line.received_document_id.tax_included for tax in base_taxes)
             expected_uom_code = line.measurement_unit_code or "43"
             uom_matches = line.product_uom_id.timbro_dgii_unit_code == expected_uom_code and (
@@ -232,7 +232,7 @@ class TimbroReceivedDocumentLine(models.Model):
                     [
                         ("company_id", "=", scoped_line.company_id.id),
                         ("type_tax_use", "=", "purchase"),
-                        ("timbro_tax_treatment", "=", treatment),
+                        ("l10n_do_fiscal_tax_treatment", "=", treatment),
                         ("price_include", "=", scoped_line.received_document_id.tax_included),
                     ],
                     limit=2,

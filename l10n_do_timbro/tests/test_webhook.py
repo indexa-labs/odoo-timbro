@@ -72,7 +72,12 @@ class TimbroWebhookTests(TransactionCase):
             [("account_type", "=", "income"), ("company_ids", "in", self.company.ids)], limit=1
         )
         tax = self.env["account.tax"].create(
-            {"name": "Callback ITBIS", "amount": 18, "company_id": self.company.id, "timbro_tax_treatment": "itbis_18"}
+            {
+                "name": "Callback ITBIS",
+                "amount": 18,
+                "company_id": self.company.id,
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
+            }
         )
         partner = self.env["res.partner"].create(
             {"name": "Callback buyer", "vat": "101850043", "country_id": self.env.ref("base.do").id}

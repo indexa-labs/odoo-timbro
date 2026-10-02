@@ -108,13 +108,13 @@ def _export_issue(partner, exporter_kind, authority_reference):
 
 
 def _line_taxes_fit(taxes, code):
-    base_taxes = taxes.filtered("timbro_tax_treatment")
+    base_taxes = taxes.filtered("l10n_do_fiscal_tax_treatment")
     additional_taxes = taxes - base_taxes
-    if base_taxes.mapped("timbro_tax_treatment") != [REQUIRED_LINE_TREATMENTS[code]]:
+    if base_taxes.mapped("l10n_do_fiscal_tax_treatment") != [REQUIRED_LINE_TREATMENTS[code]]:
         return False
     if code == "44":
         return all(
-            tax.timbro_special_regime_additional_code and tax.timbro_additional_tax == "none"
+            tax.timbro_special_regime_additional_code and tax.l10n_do_fiscal_additional_tax == "none"
             for tax in additional_taxes
         )
     return not additional_taxes
@@ -497,7 +497,7 @@ class PosOrder(models.Model):
 
         taxes = line.tax_ids_after_fiscal_position
         additional_taxes = taxes.filtered(
-            lambda tax: tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code
+            lambda tax: tax.l10n_do_fiscal_additional_tax != "none" or tax.timbro_special_regime_additional_code
         )
         if any(tax.timbro_special_regime_additional_code for tax in additional_taxes):
             raise MappingError(
@@ -505,7 +505,7 @@ class PosOrder(models.Model):
                 "Los códigos adicionales de E44 no se admiten en esta venta E32",
                 "Quita el código adicional de la línea e inténtalo otra vez.",
             )
-        legal_taxes = additional_taxes.filtered(lambda tax: tax.timbro_additional_tax == "legal_tip")
+        legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
         if len(legal_taxes) > 1 or len(additional_taxes) != len(legal_taxes):
             raise MappingError(
                 "additional_tax_unsupported",
@@ -513,7 +513,7 @@ class PosOrder(models.Model):
                 "Deja una sola propina legal por línea o quita el impuesto adicional.",
             )
         base_taxes = taxes - additional_taxes
-        treatments = base_taxes.mapped("timbro_tax_treatment")
+        treatments = base_taxes.mapped("l10n_do_fiscal_tax_treatment")
         treatment = treatments[0] if len(treatments) == 1 else None
         if not base_taxes or not treatment:
             raise MappingError(
@@ -697,7 +697,7 @@ class PosOrder(models.Model):
             "amount_non_billable": currency.round(float(non_billable_total)),
             "issued_on": fields.Date.to_date(self.date_order),
             "signed_at": fields.Datetime.now(),
-            "income_type": self.company_id.timbro_default_income_type,
+            "income_type": self.l10n_do_fiscal_income_type,
             "payment_type": "1",
             "payment_allocations": payment_allocations,
             "lines": fiscal_lines,
@@ -759,24 +759,24 @@ class PosOrder(models.Model):
 
         taxes = line.tax_ids_after_fiscal_position
         additional_taxes = taxes.filtered(
-            lambda tax: tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code
+            lambda tax: tax.l10n_do_fiscal_additional_tax != "none" or tax.timbro_special_regime_additional_code
         )
         if any(tax.timbro_special_regime_additional_code for tax in additional_taxes):
             raise UserError(
                 self.env._("Checkout no representa impuestos adicionales E44. Use otro medio de cobro para esta venta.")
             )
-        legal_taxes = additional_taxes.filtered(lambda tax: tax.timbro_additional_tax == "legal_tip")
+        legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
         if len(legal_taxes) > 1 or len(additional_taxes) != len(legal_taxes):
             raise UserError(self.env._("Checkout solo admite un impuesto adicional de propina legal por línea."))
         base_taxes = taxes - additional_taxes
-        if len(base_taxes) != 1 or not base_taxes.timbro_tax_treatment:
+        if len(base_taxes) != 1 or not base_taxes.l10n_do_fiscal_tax_treatment:
             raise UserError(
                 self.env._(
                     "Cada línea necesita exactamente una clasificación fiscal Timbro después de la posición fiscal."
                 )
             )
         base_tax = base_taxes[0]
-        treatment = base_tax.timbro_tax_treatment
+        treatment = base_tax.l10n_do_fiscal_tax_treatment
         expected_rate = CHECKOUT_TAX_RATES.get(treatment)
         if (
             expected_rate is None
@@ -1568,6 +1568,7 @@ class PosOrder(models.Model):
         if not (self.env.su and self.env.context.get("timbro_checkout_internal")):
             active = self.filtered(lambda record: record._timbro_checkout_active_attempt())
             fenced = {
+                "l10n_do_fiscal_income_type",
                 "lines",
                 "payment_ids",
                 "partner_id",

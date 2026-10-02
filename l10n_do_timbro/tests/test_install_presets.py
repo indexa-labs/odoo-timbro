@@ -37,20 +37,20 @@ class TimbroInstallPresetsTests(TransactionCase):
         self.assertTrue(all(journals.mapped("l10n_latam_use_documents")))
 
     def test_chart_taxes_receive_dgii_treatments_and_uncertain_taxes_stay_unmapped(self):
-        self.assertEqual(self._tax("tax_18_sale").timbro_tax_treatment, "itbis_18")
-        self.assertEqual(self._tax("tax_18_purch").timbro_tax_treatment, "itbis_18")
-        self.assertEqual(self._tax("tax_16_sale").timbro_tax_treatment, "itbis_16")
-        self.assertEqual(self._tax("tax_16_purch").timbro_tax_treatment, "itbis_16")
-        self.assertEqual(self._tax("tax_0_sale").timbro_tax_treatment, "exempt")
-        self.assertEqual(self._tax("tax_0_purch").timbro_tax_treatment, "exempt")
-        self.assertEqual(self._tax("tax_0_sale_itbis").timbro_tax_treatment, "zero_rated")
+        self.assertEqual(self._tax("tax_18_sale").l10n_do_fiscal_tax_treatment, "itbis_18")
+        self.assertEqual(self._tax("tax_18_purch").l10n_do_fiscal_tax_treatment, "itbis_18")
+        self.assertEqual(self._tax("tax_16_sale").l10n_do_fiscal_tax_treatment, "itbis_16")
+        self.assertEqual(self._tax("tax_16_purch").l10n_do_fiscal_tax_treatment, "itbis_16")
+        self.assertEqual(self._tax("tax_0_sale").l10n_do_fiscal_tax_treatment, "exempt")
+        self.assertEqual(self._tax("tax_0_purch").l10n_do_fiscal_tax_treatment, "exempt")
+        self.assertEqual(self._tax("tax_0_sale_itbis").l10n_do_fiscal_tax_treatment, "zero_rated")
         tip = self._tax("tax_tip_sale")
-        self.assertEqual(tip.timbro_additional_tax, "legal_tip")
-        self.assertFalse(tip.timbro_tax_treatment)
+        self.assertEqual(tip.l10n_do_fiscal_additional_tax, "legal_tip")
+        self.assertFalse(tip.l10n_do_fiscal_tax_treatment)
         for xmlid in ("ret_5_income_gov", "ret_30_tax_moral_sale"):
             tax = self._tax(xmlid)
-            self.assertFalse(tax.timbro_tax_treatment, xmlid)
-            self.assertEqual(tax.timbro_additional_tax, "none", xmlid)
+            self.assertFalse(tax.l10n_do_fiscal_tax_treatment, xmlid)
+            self.assertEqual(tax.l10n_do_fiscal_additional_tax, "none", xmlid)
             self.assertFalse(tax.timbro_withholding, xmlid)
         self.assertEqual(self._tax("ret_100_tax_person").timbro_withholding, "itbis")
         self.assertEqual(self._tax("ret_10_income_person").timbro_withholding, "income_tax")
@@ -62,35 +62,22 @@ class TimbroInstallPresetsTests(TransactionCase):
         self.assertEqual(partner.name, "Consumidor final")
         self.assertEqual(partner.company_id, self.company)
         self.assertFalse(partner.vat)
-        self.assertEqual(self.company.timbro_default_income_type, "01")
+        self.assertEqual(self.company.l10n_do_fiscal_default_income_type, "01")
+
+    def test_provider_preset_preserves_country_classification_and_provider_metadata(self):
+        withholding = self._tax("ret_100_tax_person")
+        withholding.timbro_withholding = False
+        withholding.l10n_do_fiscal_additional_tax = "legal_tip"
+
+        self.company._timbro_preset_withholdings()
+
+        self.assertEqual(withholding.l10n_do_fiscal_additional_tax, "legal_tip")
+        self.assertFalse(withholding.timbro_withholding)
+        self.assertEqual(self._tax("tax_18_sale").l10n_do_fiscal_tax_treatment, "itbis_18")
 
     def test_presets_are_idempotent_and_keep_merchant_values(self):
         consumer = self.company.timbro_final_consumer_partner_id
-        self._tax("tax_18_sale").timbro_tax_treatment = "exempt"
-        in_use = (
-            self._journals()
-            .filtered(lambda journal: journal.type == "sale")[:1]
-            .copy(
-                {
-                    "name": "Ventas en uso",
-                    "code": "VUSO",
-                    "l10n_latam_use_documents": False,
-                }
-            )
-        )
-        move = self.env["account.move"].create(
-            {
-                "move_type": "entry",
-                "journal_id": in_use.id,
-                "line_ids": [
-                    (0, 0, {"account_id": self.company.income_account_id.id, "credit": 10}),
-                    (0, 0, {"account_id": self.company.account_default_pos_receivable_account_id.id, "debit": 10}),
-                ],
-            }
-        )
-        move.action_post()
-        fresh = in_use.copy({"name": "Ventas nuevas", "code": "VNUE", "l10n_latam_use_documents": False})
-
+        self._tax("tax_18_sale").l10n_do_fiscal_tax_treatment = "exempt"
         _post_init_hook(self.env)
         _post_init_hook(self.env)
 
@@ -104,15 +91,22 @@ class TimbroInstallPresetsTests(TransactionCase):
             ),
             1,
         )
-        self.assertEqual(self._tax("tax_18_sale").timbro_tax_treatment, "exempt")
-        self.assertFalse(in_use.l10n_latam_use_documents)
-        self.assertTrue(fresh.l10n_latam_use_documents)
+        self.assertEqual(self._tax("tax_18_sale").l10n_do_fiscal_tax_treatment, "exempt")
 
     def test_non_dominican_company_is_left_alone(self):
         other = self.env["res.company"].create({"name": "Otra empresa", "country_id": self.env.ref("base.us").id})
         other._timbro_apply_presets()
         self.assertFalse(other.timbro_final_consumer_partner_id)
         self.assertFalse(other._localization_use_documents())
+
+    def test_required_stack_has_one_country_catalog(self):
+        prefixes = ["B01", "B02", "E31", "E32", "E33", "E34", "E41", "E43", "E44", "E45", "E46", "E47"]
+        document_types = self.env["l10n_latam.document.type"].search(
+            [("country_id", "=", self.env.ref("base.do").id), ("doc_code_prefix", "in", prefixes)]
+        )
+        actual_prefixes = document_types.mapped("doc_code_prefix")
+        self.assertEqual(set(actual_prefixes), set(prefixes))
+        self.assertEqual(len(actual_prefixes), len(set(actual_prefixes)))
 
     def test_customer_invoice_defaults_to_e32_and_offers_e31_for_an_rnc(self):
         DocumentType = self.env["l10n_latam.document.type"]
@@ -129,6 +123,8 @@ class TimbroInstallPresetsTests(TransactionCase):
             )
         )
         self.assertEqual(consumer.l10n_latam_document_type_id, DocumentType._timbro_for_code("32"))
+        self.assertIn(self.env.ref("l10n_do_fiscal.b02_ncf"), consumer.l10n_latam_available_document_type_ids)
+        self.assertNotIn(self.env.ref("l10n_do_fiscal.b01_ncf"), consumer.l10n_latam_available_document_type_ids)
         self.assertEqual(
             consumer.l10n_latam_available_document_type_ids.filtered(
                 lambda document_type: document_type.doc_code_prefix.startswith("E")
@@ -151,6 +147,8 @@ class TimbroInstallPresetsTests(TransactionCase):
             )
         )
         self.assertEqual(credit.l10n_latam_document_type_id, DocumentType._timbro_for_code("31"))
+        self.assertIn(self.env.ref("l10n_do_fiscal.b01_ncf"), credit.l10n_latam_available_document_type_ids)
+        self.assertIn(self.env.ref("l10n_do_fiscal.b02_ncf"), credit.l10n_latam_available_document_type_ids)
         self.assertEqual(
             set(
                 credit.l10n_latam_available_document_type_ids.filtered(
@@ -188,6 +186,54 @@ class TimbroInstallPresetsTests(TransactionCase):
             ),
             {"32", "44", "46"},
         )
+
+    def test_unowned_e_type_is_refused_before_any_issuance_operation(self):
+        journal = self._journals().filtered(lambda record: record.type == "sale")[:1]
+        customer = self.env["res.partner"].create(
+            {"name": "Cliente de prueba", "vat": "101850043", "country_id": self.env.ref("base.do").id}
+        )
+        invoice = (
+            self.env["account.move"]
+            .with_company(self.company)
+            .create(
+                {
+                    "move_type": "out_invoice",
+                    "company_id": self.company.id,
+                    "journal_id": journal.id,
+                    "partner_id": customer.id,
+                    "invoice_date": "2026-09-01",
+                    "invoice_line_ids": [
+                        (
+                            0,
+                            0,
+                            {
+                                "name": "Servicio de prueba",
+                                "quantity": 1,
+                                "price_unit": 100,
+                                "account_id": self.company.income_account_id.id,
+                            },
+                        )
+                    ],
+                }
+            )
+        )
+        unsupported = self.env["l10n_latam.document.type"].create(
+            {
+                "name": "Tipo electrónico sin emisor",
+                "code": "99",
+                "doc_code_prefix": "E99",
+                "country_id": self.env.ref("base.do").id,
+                "internal_type": "invoice",
+            }
+        )
+        self.assertNotIn(unsupported, invoice.l10n_latam_available_document_type_ids)
+        invoice.l10n_latam_document_type_id = unsupported
+        with self.assertRaisesRegex(UserError, "has no issuer"):
+            invoice.action_post()
+        self.assertEqual(invoice.state, "draft")
+        self.assertFalse(invoice.l10n_do_fiscal_ncf_number_ids)
+        self.assertFalse(invoice.timbro_source_id)
+        self.assertFalse(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", invoice.id)]))
 
     def test_connecting_is_refused_while_another_einvoice_module_is_installed(self):
         self.env["ir.module.module"].create(

@@ -2,8 +2,9 @@ import json
 from decimal import Decimal
 from unittest.mock import patch
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.exceptions import UserError
+from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
 from ..models.client import TimbroArtifact, TimbroHttpError
@@ -99,6 +100,13 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
         cls.chart = cls.env["account.chart.template"].with_company(cls.company)
         cls.tax = cls.chart.ref("tax_18_sale")
+        cls.invoice_user = new_test_user(
+            cls.env,
+            login="timbro-do-invoice-user",
+            groups="account.group_account_invoice",
+            company_id=cls.company.id,
+            company_ids=[Command.set(cls.company.ids)],
+        )
 
     def setUp(self):
         super().setUp()
@@ -130,6 +138,30 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
     def _row(self, move):
         return self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
+
+    def test_income_type_stays_immutable_after_posted_invoice_returns_to_draft(self):
+        move = self._draft_invoice().with_user(self.invoice_user)
+        self.assertEqual(move.country_code, "DO")
+        move.write({"l10n_do_fiscal_income_type": "02"})
+        move.action_post()
+        self.assertTrue(move.posted_before)
+        source = self._row(move).ensure_one()
+        self.assertEqual(json.loads(source.payload_json)["document"]["snapshot"]["income_type"], "02")
+
+        move.button_draft()
+        self.assertEqual(move.state, "draft")
+        self.assertTrue(move.posted_before)
+        with self.assertRaises(UserError):
+            move.write({"l10n_do_fiscal_income_type": "04"})
+        self.assertEqual(move.l10n_do_fiscal_income_type, "02")
+        move.write({"l10n_do_fiscal_income_type": "02"})
+        self.assertEqual(json.loads(source.payload_json)["document"]["snapshot"]["income_type"], "02")
+
+        first_post_draft = self._draft_invoice().with_user(self.invoice_user)
+        self.assertEqual(first_post_draft.country_code, "DO")
+        self.assertFalse(first_post_draft.posted_before)
+        first_post_draft.write({"l10n_do_fiscal_income_type": "04"})
+        self.assertEqual(first_post_draft.l10n_do_fiscal_income_type, "04")
 
     def _drain(self):
         self.env["l10n_do_timbro.outbox"]._cron_drain()

@@ -1,19 +1,6 @@
-# Translation of Odoo Server.
-# This file contains the translation of the following modules:
-# 	* l10n_do_timbro
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 20.0\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-30 03:40+0000\n"
-"PO-Revision-Date: 2026-09-30 03:40+0000\n"
-"Last-Translator: \n"
-"Language-Team: \n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: \n"
-"Plural-Forms: \n"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -264,13 +251,6 @@ msgid "Check fiscal status"
 msgstr "Consultar estado fiscal"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_additional_tax
-msgid ""
-"Clasifica una propina legal por separado del tratamiento ITBIS base de la "
-"línea."
-msgstr ""
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_exporter_kind
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_exporter_kind
 msgid "Clasificación de exportador E46"
@@ -322,17 +302,17 @@ msgid "Comprador"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e41
+#: model:l10n_latam.document.type,name:l10n_do_fiscal.l10n_do_document_type_e41
 msgid "Comprobante Electrónico de Compras"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e43
+#: model:l10n_latam.document.type,name:l10n_do_fiscal.l10n_do_document_type_e43
 msgid "Comprobante Electrónico para Gastos Menores"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e47
+#: model:l10n_latam.document.type,name:l10n_do_fiscal.l10n_do_document_type_e47
 msgid "Comprobante Electrónico para Pagos al Exterior"
 msgstr ""
 
@@ -610,13 +590,6 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__additional_tax_codes
 msgid "Códigos de impuestos adicionales"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_tax_treatment
-msgid ""
-"Cómo declara la DGII este impuesto. Odoo no lo deduce del nombre del "
-"impuesto."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1165,7 +1138,6 @@ msgid "Este vínculo lo actualiza solo la conexión con Timbro."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__exempt
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__4
 msgid "Exento"
 msgstr ""
@@ -1197,7 +1169,7 @@ msgid "Factura Gubernamental (E45)"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e45
+#: model:l10n_latam.document.type,name:l10n_do_fiscal.l10n_do_document_type_e45
 msgid "Factura Gubernamental Electrónica"
 msgstr ""
 
@@ -1220,7 +1192,7 @@ msgid "Factura de Exportación (E46)"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e46
+#: model:l10n_latam.document.type,name:l10n_do_fiscal.l10n_do_document_type_e46
 msgid "Factura de Exportación Electrónica"
 msgstr ""
 
@@ -1452,13 +1424,11 @@ msgid "ITBIS 0%"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__itbis_16
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__2
 msgid "ITBIS 16%"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__itbis_18
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__1
 msgid "ITBIS 18%"
 msgstr ""
@@ -1511,16 +1481,6 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_artifact_id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_artifact_id
 msgid "Identificador del archivo fiscal"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_additional_tax
-msgid "Impuesto adicional"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_additional_tax__none
-msgid "Impuesto fiscal base"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1998,7 +1958,6 @@ msgid "No disponible"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__non_billable
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_received_document_line__billing_indicator__5
 msgid "No facturable"
 msgstr ""
@@ -2336,7 +2295,6 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__legal_tip_amount_text
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_additional_tax__legal_tip
 msgid "Propina legal"
 msgstr ""
 
@@ -2525,7 +2483,7 @@ msgid "Referencia legal explícita para la retención de pagos al exterior E47."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:l10n_latam.document.type,name:l10n_do_timbro.l10n_do_document_type_e44
+#: model:l10n_latam.document.type,name:l10n_do_fiscal.l10n_do_document_type_e44
 msgid "Regímenes Especiales Electrónico"
 msgstr ""
 
@@ -2728,11 +2686,6 @@ msgstr "Guardado"
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_numbering_readiness__authorization_state__suspended
 msgid "Suspendida"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_tax_treatment__zero_rated
-msgid "Tasa cero"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -3063,18 +3016,6 @@ msgid "Tipo de facturación"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_default_income_type
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_default_income_type
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
-msgid "Tipo de ingreso"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
-msgid "Tipo de ingreso que declaras a la DGII en cada factura"
-msgstr ""
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_payment_type
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_payment_type
 msgid "Tipo de pago Timbro"
@@ -3111,11 +3052,6 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_timbro_received_document_form
 msgid "Totales fiscales"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_tax_treatment
-msgid "Tratamiento para la DGII"
 msgstr ""
 
 #. module: l10n_do_timbro

@@ -271,37 +271,21 @@ class AccountMove(models.Model):
             return False
         return super()._must_check_constrains_date_sequence()
 
-    def _get_l10n_latam_documents_domain(self):
-        domain = super()._get_l10n_latam_documents_domain()
-        if (
-            self.country_code != "DO"
-            or not self.l10n_latam_use_documents
-            or self.move_type != "out_invoice"
-            or self.debit_origin_id
-        ):
-            return domain
-        # The country bridge contributes E choices through the country owner's hook.
-        if hasattr(self, "_l10n_do_fiscal_sale_document_types"):
-            return domain
-        extra = self._timbro_conditional_sale_document_types()
-        if not extra:
-            return domain
-        native_types = self.env.ref("l10n_do.ecf_32")
-        if self.partner_id._l10n_do_has_rnc():
-            native_types |= self.env.ref("l10n_do.ecf_31")
-        # Only the exact native DO buyer restriction is an expansion boundary.
-        native_leaves = [
-            index
-            for index, leaf in enumerate(domain)
-            if isinstance(leaf, (list, tuple))
-            and len(leaf) == 3
-            and tuple(leaf[:2]) == ("id", "in")
-            and set(leaf[2]) == set(native_types.ids)
-        ]
-        if len(native_leaves) == 1:
-            domain = list(domain)
-            domain[native_leaves[0]] = ("id", "in", (native_types | extra).ids)
-        return domain
+    def _l10n_do_fiscal_sale_document_types(self):
+        return super()._l10n_do_fiscal_sale_document_types() | self._timbro_conditional_sale_document_types()
+
+    def _l10n_do_fiscal_e_document_types(self):
+        document_types = (
+            self.env["l10n_latam.document.type"]
+            .search(
+                [
+                    ("country_id.code", "=", "DO"),
+                    ("code", "in", sorted(self._timbro_supported_document_codes)),
+                ]
+            )
+            .filtered(lambda document_type: document_type.doc_code_prefix == f"E{document_type.code}")
+        )
+        return super()._l10n_do_fiscal_e_document_types() | document_types
 
     def _timbro_conditional_sale_document_types(self):
         partner = self.partner_id.commercial_partner_id
@@ -470,7 +454,7 @@ class AccountMove(models.Model):
             taxes = line.tax_ids.flatten_taxes_hierarchy()
             withholding_taxes = taxes.filtered("timbro_withholding")
             base_taxes = taxes - withholding_taxes
-            if len(base_taxes) > 1 or (base_taxes and not base_taxes.timbro_tax_treatment):
+            if len(base_taxes) > 1 or (base_taxes and not base_taxes.l10n_do_fiscal_tax_treatment):
                 raise MappingError(
                     "tax_treatment_missing",
                     f"La línea «{line.name}» necesita un solo impuesto con tratamiento para la DGII, "
@@ -478,7 +462,7 @@ class AccountMove(models.Model):
                     "Ábrelo en Facturación › Configuración › Impuestos, elige su tratamiento o su retención "
                     "e inténtalo otra vez.",
                 )
-            treatment = base_taxes.timbro_tax_treatment or "exempt"
+            treatment = base_taxes.l10n_do_fiscal_tax_treatment or "exempt"
             computed = self._timbro_tax_totals(line)
             itbis_withheld = -self._timbro_tax_amount(
                 computed, withholding_taxes.filtered(lambda tax: tax.timbro_withholding == "itbis")
@@ -652,9 +636,12 @@ class AccountMove(models.Model):
         sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
         for line in invoice_lines:
             additional_taxes = line.tax_ids.filtered(
-                lambda tax: tax.timbro_additional_tax != "none" or tax.timbro_special_regime_additional_code
+                lambda tax: tax.l10n_do_fiscal_additional_tax != "none" or tax.timbro_special_regime_additional_code
             )
-            if any(tax.timbro_additional_tax == "legal_tip" for tax in additional_taxes) and document_type == "44":
+            if (
+                any(tax.l10n_do_fiscal_additional_tax == "legal_tip" for tax in additional_taxes)
+                and document_type == "44"
+            ):
                 raise MappingError(
                     "special_regime_additional_tax_ambiguous",
                     "En un Comprobante para Regímenes Especiales (E44) la propina legal debe llevar "
@@ -668,9 +655,9 @@ class AccountMove(models.Model):
                     "en el Comprobante para Regímenes Especiales (E44)",
                     "Quítale ese código a la línea e inténtalo otra vez.",
                 )
-            legal_taxes = additional_taxes.filtered(lambda tax: tax.timbro_additional_tax == "legal_tip")
+            legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
             if len(legal_taxes) > 1 or any(
-                tax.timbro_additional_tax != "legal_tip"
+                tax.l10n_do_fiscal_additional_tax != "legal_tip"
                 for tax in additional_taxes
                 if not tax.timbro_special_regime_additional_code
             ):
@@ -680,7 +667,7 @@ class AccountMove(models.Model):
                     "Deja una sola propina legal por línea e inténtalo otra vez.",
                 )
             base_taxes = line.tax_ids - additional_taxes
-            treatments = base_taxes.mapped("timbro_tax_treatment")
+            treatments = base_taxes.mapped("l10n_do_fiscal_tax_treatment")
             treatment = treatments[0] if len(treatments) == 1 else None
             legal_tip = legal_taxes[:1]
             if legal_tip:
@@ -846,7 +833,7 @@ class AccountMove(models.Model):
             "adjustment_reason": self.timbro_adjustment_reason,
             "issued_on": self.invoice_date,
             "signed_at": fields.Datetime.now(),
-            "income_type": self.company_id.timbro_default_income_type,
+            "income_type": self.l10n_do_fiscal_income_type,
             "payment_type": self.timbro_payment_type or ("2" if self.invoice_payment_term_id else "1"),
             "withholding_basis": {
                 "basis_kind": "dominican_source_income",
@@ -906,7 +893,7 @@ class AccountMove(models.Model):
             sum(
                 self.direction_sign * tax_line.amount_currency
                 for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax")
-                if tax_line.tax_line_id.timbro_tax_treatment in {"itbis_18", "itbis_16"}
+                if tax_line.tax_line_id.l10n_do_fiscal_tax_treatment in {"itbis_18", "itbis_16"}
             )
         )
 

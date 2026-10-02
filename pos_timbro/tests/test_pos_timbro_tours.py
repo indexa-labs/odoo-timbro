@@ -46,7 +46,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
                 "type_tax_use": "sale",
                 "company_id": company.id,
                 "tax_group_id": cls.timbro_tax.tax_group_id.id,
-                "timbro_tax_treatment": "exempt",
+                "l10n_do_fiscal_tax_treatment": "exempt",
             }
         )
         cls.env["product.product"].create(
@@ -66,7 +66,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
                 "type_tax_use": "sale",
                 "company_id": company.id,
                 "tax_group_id": cls.timbro_tax.tax_group_id.id,
-                "timbro_tax_treatment": "zero_rated",
+                "l10n_do_fiscal_tax_treatment": "zero_rated",
             }
         )
         cls.env["product.product"].create(

@@ -8,12 +8,12 @@ DOCUMENT_TYPE_XMLIDS = {
     "32": "l10n_do.ecf_32",
     "33": "l10n_do.ecf_33",
     "34": "l10n_do.ecf_34",
-    "41": "l10n_do_timbro.l10n_do_document_type_e41",
-    "43": "l10n_do_timbro.l10n_do_document_type_e43",
-    "44": "l10n_do_timbro.l10n_do_document_type_e44",
-    "45": "l10n_do_timbro.l10n_do_document_type_e45",
-    "46": "l10n_do_timbro.l10n_do_document_type_e46",
-    "47": "l10n_do_timbro.l10n_do_document_type_e47",
+    "41": "l10n_do_fiscal.l10n_do_document_type_e41",
+    "43": "l10n_do_fiscal.l10n_do_document_type_e43",
+    "44": "l10n_do_fiscal.l10n_do_document_type_e44",
+    "45": "l10n_do_fiscal.l10n_do_document_type_e45",
+    "46": "l10n_do_fiscal.l10n_do_document_type_e46",
+    "47": "l10n_do_fiscal.l10n_do_document_type_e47",
 }
 DOCUMENT_TYPE_NAMES = {
     "31": "Factura de Crédito Fiscal",

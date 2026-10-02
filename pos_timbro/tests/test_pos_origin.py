@@ -57,7 +57,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": cls.company.id,
                 "tax_group_id": tax_group.id,
-                "timbro_tax_treatment": "itbis_18",
+                "l10n_do_fiscal_tax_treatment": "itbis_18",
                 "invoice_repartition_line_ids": tax_repartition_lines,
                 "refund_repartition_line_ids": tax_repartition_lines,
             }
@@ -344,7 +344,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": self.company.id,
                 "tax_group_id": self.tax.tax_group_id.id,
-                "timbro_additional_tax": "legal_tip",
+                "l10n_do_fiscal_additional_tax": "legal_tip",
                 "invoice_repartition_line_ids": [
                     Command.create({"repartition_type": "base"}),
                     Command.create(
@@ -508,6 +508,11 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertFalse(order.account_move)
         self.assertEqual(order.amount_total, 118)
         self.assertEqual(order.amount_tax, 18)
+        self.assertEqual(order.l10n_do_fiscal_income_type, "01")
+        self.company.l10n_do_fiscal_default_income_type = "04"
+        self.assertEqual(order._timbro_pos_snapshot()["income_type"], "01")
+        with self.assertRaises(UserError):
+            order.l10n_do_fiscal_income_type = "04"
         self.assertFalse(order.timbro_receipt_fiscal_number)
 
         Outbox = self.env["l10n_do_timbro.outbox"].sudo()
@@ -737,6 +742,7 @@ class PosFiscalOriginTests(CommonPosTest):
         invoice = Move.browse(action["res_id"])
         self.assertEqual(order.account_move, invoice)
         self.assertEqual(invoice.timbro_pos_fiscal_origin_id, order)
+        self.assertEqual(invoice.l10n_do_fiscal_income_type, order.l10n_do_fiscal_income_type)
         self.assertTrue(order.is_singly_invoiced)
         self.assertFalse(order.is_globally_invoiced)
         self.assertEqual(invoice.move_type, "out_invoice")

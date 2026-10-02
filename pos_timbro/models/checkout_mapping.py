@@ -424,53 +424,6 @@ def build_checkout_payment_request(
     return request
 
 
-def migrate_persisted_payment_request(request: dict, sale_snapshot: dict) -> dict:
-    """Convert a reserved pre-Payments command without changing its sale snapshot."""
-    if not isinstance(request, dict) or not isinstance(sale_snapshot, dict):
-        raise _error(
-            "checkout_request_migration_invalid",
-            "The reserved Checkout command cannot be migrated safely",
-            "Keep the POS check locked and reconcile its stored Payment command.",
-        )
-    source = _source(request.get("source"))
-    sale = sale_snapshot
-    if sale.get("kind") != "itemized" or not isinstance(sale.get("items"), list):
-        raise _error(
-            "checkout_request_migration_invalid",
-            "The stored Checkout sale is not an itemized POS snapshot",
-            "Keep the POS check locked and reconcile its stored sale snapshot.",
-        )
-    # Keep a Payment identity that was already persisted with the old key.
-    # Older pre-Payments requests without one still get the source-derived ID.
-    payment_reference = request.get("paymentReference") or request.get("reference")
-    if payment_reference:
-        payment_reference = _bounded_text(payment_reference, "Payment reference", 128)
-    else:
-        payment_reference = payment_reference_for_source(source)
-    migrated = {
-        "paymentReference": payment_reference,
-        "saleReference": _bounded_text(sale.get("reference"), "sale reference", 128),
-        "source": source,
-        "currency": _bounded_text(sale.get("currency"), "sale currency", 3),
-        "items": sale["items"],
-        "expectedTotals": sale.get("totals"),
-    }
-    for key in (
-        "invoicing",
-        "returnUrl",
-        "serviceLabel",
-        "description",
-        "checkoutDisplay",
-        "checkoutPreferences",
-        "merchantAccountId",
-        "metadata",
-    ):
-        value = request.get(key)
-        if value is not None:
-            migrated[key] = value
-    return migrated
-
-
 def _money(
     value,
     name: str,

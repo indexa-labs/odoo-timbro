@@ -833,6 +833,20 @@ class TimbroReceivedDocument(models.Model):
                 self.invalidate_recordset()
                 self.line_ids._auto_match()
                 self._match_partner()
+                if (
+                    self.partner_id
+                    and self.line_ids
+                    and all(line.mapping_state == "ready" for line in self.line_ids.filtered("include_in_bill"))
+                ):
+                    try:
+                        self.action_create_vendor_bill()
+                    except UserError as error:
+                        self.sudo().with_context(**{_INTERNAL: True}).write(
+                            {
+                                "last_error_code": "vendor_bill_review_required",
+                                "last_error_message": str(error),
+                            }
+                        )
         except (TimbroHttpError, ReceivedXmlError) as error:
             retryable = isinstance(error, TimbroHttpError) and error.retryable
             error_message = str(error)
@@ -1331,13 +1345,16 @@ class TimbroReceivedDocument(models.Model):
             return self._open_vendor_bill()
         included = self.line_ids.filtered("include_in_bill")
         self._validate_vendor_bill_creation(included)
-        move = self.env["account.move"].with_company(self.company_id).create(self._prepare_vendor_bill_values(included))
-        try:
+        with self.env.cr.savepoint():
+            move = (
+                self.env["account.move"]
+                .with_company(self.company_id)
+                .create(self._prepare_vendor_bill_values(included))
+            )
             self._validate_and_link_vendor_bill(move, included)
-        except Exception:
-            move.unlink()
-            raise
         self.invalidate_recordset(["vendor_bill_ids", "vendor_bill_id"])
+        if self.last_error_code == "vendor_bill_review_required":
+            self.sudo().with_context(**{_INTERNAL: True}).write({"last_error_code": False, "last_error_message": False})
         return self._open_vendor_bill()
 
     def _open_vendor_bill(self):

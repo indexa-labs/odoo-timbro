@@ -6,10 +6,9 @@
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
-    "depends": ["account", "l10n_do", "l10n_latam_invoice_document"],
+    "depends": ["account", "l10n_do", "l10n_do_fiscal", "l10n_latam_invoice_document"],
     "data": [
         "security/ir.access.csv",
-        "data/l10n_latam_document_type.xml",
         "data/uom_uom_data.xml",
         "data/ir_cron_data.xml",
         "views/res_config_settings_views.xml",

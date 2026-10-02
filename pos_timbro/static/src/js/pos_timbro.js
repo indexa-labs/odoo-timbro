@@ -304,8 +304,8 @@ patch(PosOrder.prototype, {
             const taxes = fiscalPosition
                 ? fiscalPosition.getTaxesAfterFiscalPosition(line.tax_ids)
                 : line.tax_ids;
-            const baseTaxes = taxes.filter((tax) => tax.timbro_tax_treatment);
-            const treatment = baseTaxes.length === 1 && baseTaxes[0].timbro_tax_treatment;
+            const baseTaxes = taxes.filter((tax) => tax.l10n_do_fiscal_tax_treatment);
+            const treatment = baseTaxes.length === 1 && baseTaxes[0].l10n_do_fiscal_tax_treatment;
             if (treatment === "non_billable") {
                 nonBillable += line.priceIncl;
                 continue;
@@ -326,7 +326,7 @@ patch(PosOrder.prototype, {
                     .map(
                         (tax) =>
                             tax.timbro_special_regime_additional_code ||
-                            (tax.timbro_additional_tax === "legal_tip" && "001")
+                            (tax.l10n_do_fiscal_additional_tax === "legal_tip" && "001")
                     )
                     .filter(Boolean),
             });
@@ -358,16 +358,16 @@ patch(PosOrder.prototype, {
             const taxes = fiscalPosition
                 ? fiscalPosition.getTaxesAfterFiscalPosition(line.tax_ids)
                 : line.tax_ids;
-            const baseTaxes = taxes.filter((tax) => tax.timbro_tax_treatment);
-            const additionalTaxes = taxes.filter((tax) => !tax.timbro_tax_treatment);
-            if (baseTaxes.length !== 1 || baseTaxes[0].timbro_tax_treatment !== treatment) {
+            const baseTaxes = taxes.filter((tax) => tax.l10n_do_fiscal_tax_treatment);
+            const additionalTaxes = taxes.filter((tax) => !tax.l10n_do_fiscal_tax_treatment);
+            if (baseTaxes.length !== 1 || baseTaxes[0].l10n_do_fiscal_tax_treatment !== treatment) {
                 return false;
             }
             if (code === "44") {
                 return additionalTaxes.every(
                     (tax) =>
                         tax.timbro_special_regime_additional_code &&
-                        tax.timbro_additional_tax === "none"
+                        tax.l10n_do_fiscal_additional_tax === "none"
                 );
             }
             return additionalTaxes.length === 0;

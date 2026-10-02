@@ -63,11 +63,6 @@
                              invisible="timbro_setup_state in ('unsupported', 'conflict')">
                         <field name="timbro_numbering_mode" widget="radio"/>
                     </setting>
-                    <setting string="Tipo de ingreso"
-                             help="Tipo de ingreso que declaras a la DGII en cada factura"
-                             invisible="timbro_setup_state in ('unsupported', 'conflict')">
-                        <field name="timbro_default_income_type"/>
-                    </setting>
                 </block>
             </xpath>
         </field>
