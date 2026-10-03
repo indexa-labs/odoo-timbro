@@ -1,10 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Pure Odoo-to-Timbro Source mapping for the all-ten contract.
+"""Map Odoo commercial values to canonical Timbro Invoice requests.
 
-Odoo owns commercial calculation. This module projects those values into the
-Source fiscal-operation wire vocabulary; Timbro owns fiscal canonicalization.
+Odoo owns commercial calculation; Timbro owns fiscal canonicalization.
 """
 
 from __future__ import annotations
@@ -668,94 +667,6 @@ def _minor_expense_snapshot(snapshot: dict) -> dict:
     return result
 
 
-def _special_or_government_or_export(snapshot: dict, document_type: str) -> dict:
-    result = _sales_snapshot(snapshot, document_type, project_buyer=False)
-    if document_type == "44":
-        buyer = snapshot.get("buyer") or {}
-        kind = buyer.get("identity_kind") or "domestic"
-        if kind == "domestic":
-            result["buyer"] = {
-                "identity_kind": "domestic",
-                "tax_id": _tax_id(buyer.get("tax_id"), "RNC o cédula del cliente"),
-                "legal_name": _text(buyer.get("legal_name"), "razón social del cliente", 150),
-            }
-        elif kind == "foreign_diplomat":
-            result["buyer"] = {
-                "identity_kind": "foreign_diplomat",
-                "foreign_identifier": _text(buyer.get("foreign_identifier"), "identificación del diplomático", 20),
-                "legal_name": _text(buyer.get("legal_name"), "nombre del diplomático", 150),
-            }
-        else:
-            raise MappingError(
-                "special_regime_buyer_invalid",
-                "El Comprobante para Regímenes Especiales (E44) necesita un contribuyente dominicano "
-                "o un diplomático extranjero",
-                "Elige la identidad del comprador E44 en el contacto e inténtalo otra vez.",
-            )
-        for line in result["lines"]:
-            if line["billing_indicator"] != "4":
-                raise MappingError(
-                    "special_regime_tax_invalid",
-                    "Las líneas del Comprobante para Regímenes Especiales (E44) deben ser exentas",
-                    "Usa un impuesto exento en cada línea.",
-                )
-        eligibility = snapshot.get("special_regime_basis")
-        if (
-            not isinstance(eligibility, dict)
-            or eligibility.get("basis_kind") not in SPECIAL_REGIME_BASIS_KINDS
-            or not isinstance(eligibility.get("authority_reference"), str)
-            or not eligibility["authority_reference"].strip()
-        ):
-            raise MappingError(
-                "special_regime_eligibility_missing",
-                "Falta la base legal del Comprobante para Regímenes Especiales (E44)",
-                "Escribe la base legal y su referencia en la factura e inténtalo otra vez.",
-            )
-        result["caller_declared_eligibility"] = dict(eligibility)
-        result["caller_declared_eligibility"]["authority_reference"] = eligibility["authority_reference"].strip()
-    elif document_type == "45":
-        government_buyer = _buyer(snapshot, required=True)
-        result["government_customer"] = government_buyer.get("buyer", government_buyer)
-        entity_kind = snapshot.get("government_entity_kind")
-        authority = snapshot.get("government_authority_reference")
-        if entity_kind not in GOVERNMENT_KINDS or not isinstance(authority, str) or not authority.strip():
-            raise MappingError(
-                "government_eligibility_invalid",
-                "Falta la clasificación gubernamental de la Factura Gubernamental (E45)",
-                "Elige la entidad gubernamental y escribe su referencia en la factura e inténtalo otra vez.",
-            )
-        result["government_eligibility"] = {"entity_kind": entity_kind, "authority_reference": authority.strip()}
-    else:
-        buyer = snapshot.get("buyer") or {}
-        result["export_customer"] = {
-            "identity_kind": "foreign",
-            "foreign_identifier": _text(buyer.get("foreign_identifier"), "identificación del cliente del exterior", 20),
-            "legal_name": _text(buyer.get("legal_name"), "razón social del cliente del exterior", 150),
-        }
-        eligibility = snapshot.get("export_eligibility")
-        if (
-            not isinstance(eligibility, dict)
-            or eligibility.get("exporter_kind") not in {"national_exporter", "free_zone_business"}
-            or not isinstance(eligibility.get("authority_reference"), str)
-            or not eligibility["authority_reference"].strip()
-        ):
-            raise MappingError(
-                "export_eligibility_invalid",
-                "Falta la clasificación de exportador de la Factura de Exportación (E46)",
-                "Elige la clasificación de exportador y escribe su referencia en la factura e inténtalo otra vez.",
-            )
-        result["export_eligibility"] = dict(eligibility)
-        result["export_eligibility"]["authority_reference"] = eligibility["authority_reference"].strip()
-        for line in result["lines"]:
-            if line["billing_indicator"] != "3":
-                raise MappingError(
-                    "export_tax_invalid",
-                    "Las líneas de la Factura de Exportación (E46) deben llevar ITBIS tasa cero",
-                    "Usa un impuesto de tasa cero en cada línea.",
-                )
-    return result
-
-
 def _foreign_payment_snapshot(snapshot: dict) -> dict:
     currency, _foreign = _currency(snapshot)
     result = {"currency": currency, **_shared(snapshot, allow_discounts=False)}
@@ -909,12 +820,7 @@ def _invoice_request(snapshot: dict, document_type: str) -> dict:
     for line in snapshot.get("lines", []):
         identifier = _text(line.get("source_line_id"), "referencia de la línea", 80)
         description = _text(line.get("description"), "descripción de la línea", 80)
-        if line.get("item_codes"):
-            _invoice_error(
-                "invoice_item_codes_unsupported",
-                f"Los códigos adicionales del artículo {identifier} todavía no se admiten en la factura canónica",
-                "Quita los códigos adicionales del artículo antes de emitir esta factura.",
-            )
+        item_codes = _item_codes(line.get("item_codes", []))
         treatment = str(line.get("tax_treatment") or "")
         if treatment not in TAX_TREATMENTS:
             _invoice_error(
@@ -954,6 +860,8 @@ def _invoice_request(snapshot: dict, document_type: str) -> dict:
             "unitPrice": _decimal(price, 4, f"precio de la línea {identifier}"),
             "tax": tax,
         }
+        if item_codes:
+            item["itemCodes"] = [{"typeCode": code["type_code"], "code": code["code"]} for code in item_codes]
         additional = [
             (entry.get("kind") or entry.get("code")) if isinstance(entry, dict) else entry
             for entry in (line.get("additional_tax_codes") or [])
@@ -1743,45 +1651,6 @@ def check_fiscal_totals(snapshot: dict) -> None:
     document_type = _document_type(snapshot)
     body = {"lines": [_line(line, document_type=document_type) for line in snapshot.get("lines", [])]}
     _reconciled_body(snapshot, body, document_type, reconcile_totals=True)
-
-
-def _action(snapshot: dict, document_type: str) -> dict:
-    if document_type not in {"33", "34"}:
-        return {"kind": "issue"}
-    affected = snapshot.get("affected_operation_id")
-    if not affected or not UUID_RE.fullmatch(str(affected)):
-        raise MappingError(
-            "affected_operation_missing",
-            "La nota necesita la factura original aceptada por Timbro",
-            "Relaciona la nota con la factura original e inténtalo otra vez.",
-        )
-    original_id = snapshot.get("original_source_id")
-    original_version = snapshot.get("original_source_version")
-    if not original_id or original_version is None:
-        raise MappingError(
-            "original_source_missing",
-            "La nota no tiene la referencia de la factura original",
-            "Crea la nota desde la factura original e inténtalo otra vez.",
-        )
-    correction = str(
-        snapshot.get("adjustment_correction") or ("cancel" if document_type == "34" else "correct_amounts")
-    )
-    allowed = {"33": {"correct_text", "correct_amounts"}, "34": {"cancel", "correct_text", "correct_amounts"}}[
-        document_type
-    ]
-    if correction not in allowed:
-        raise MappingError(
-            "adjustment_correction_invalid",
-            "Ese tipo de corrección no se admite en este comprobante",
-            "Elige otro tipo de corrección e inténtalo otra vez.",
-        )
-    return {
-        "kind": "debit_note" if document_type == "33" else "credit_note",
-        "correction": correction,
-        "affected_fiscal_operation_id": str(affected),
-        "original_source": {"id": str(original_id), "version": str(original_version)},
-        "reason": _text(snapshot.get("adjustment_reason"), "motivo de la corrección", 90),
-    }
 
 
 def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reconcile_totals: bool = True) -> dict:

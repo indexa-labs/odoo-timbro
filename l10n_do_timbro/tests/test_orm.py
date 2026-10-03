@@ -3,6 +3,7 @@
 import base64
 import json
 from copy import deepcopy
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -1993,6 +1994,39 @@ class OdooIntegrationTests(TransactionCase):
         row.invalidate_recordset()
         move.invalidate_recordset()
         return move, row
+
+    def test_new_invoice_admission_triggers_native_worker_once(self):
+        move = self._invoice()
+        cron = self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")
+        triggers = self.env["ir.cron.trigger"].sudo()
+        domain = [("cron_id", "=", cron.id)]
+        before = triggers.search_count(domain)
+        move.action_post()
+        self.assertEqual(triggers.search_count(domain), before + 1)
+        row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
+        admitted = row._create_from_move(move, json.loads(row.payload_json))
+        self.assertEqual(admitted, row)
+        self.assertEqual(triggers.search_count(domain), before + 1)
+
+    def test_healthy_invoice_wait_schedules_native_poll_without_failure_backoff(self):
+        cron = self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")
+        for sequence, status in enumerate(("processing", "accepted", "accepted_with_findings"), start=20):
+            with self.subTest(status=status):
+                move = self._invoice()
+                move.action_post()
+                projection = self._projection(f"00000000-0000-4000-8000-{sequence:012d}", status, "pending", "pending")
+                projection["fiscalIdentity"]["eNcf"] = f"E32{sequence:010d}"
+                now = fields.Datetime.now()
+                with patch.object(fields.Datetime, "now", return_value=now):
+                    with patch.object(type(cron), "_trigger") as wake:
+                        move, row = self._process_projection(projection, move=move)
+                self.assertEqual(row.state, "retry")
+                self.assertEqual(row.failure_count, 0)
+                self.assertEqual(row.next_attempt_at, now + timedelta(seconds=5))
+                wake.assert_called_once_with(at=row.next_attempt_at)
+                self.assertFalse(row.lease_token)
+                self.assertFalse(row.lease_until)
+                self.assertEqual(move.timbro_operation_status, status)
 
     def test_native_invoice_status_check_retains_accepted_source(self):
         move, row = self._process_projection(self._projection("op-ready", "accepted", "ready", "ready"))

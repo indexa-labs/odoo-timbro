@@ -140,7 +140,7 @@ class TimbroOutbox(models.Model):
             return existing
         company = self.env["res.company"].browse(origin_values["company_id"])
         company.check_access("read")
-        return (
+        row = (
             self.sudo()
             .with_context(timbro_internal_outbox=True)
             .create(
@@ -153,6 +153,8 @@ class TimbroOutbox(models.Model):
                 }
             )
         )
+        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
+        return row
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -657,7 +659,7 @@ class TimbroOutbox(models.Model):
                     settlement = {
                         "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
                         "next_attempt_at": fields.Datetime.now()
-                        + (timedelta(minutes=5) if healthy_wait else retry_delay(failure_count)),
+                        + (timedelta(seconds=5) if healthy_wait else retry_delay(failure_count)),
                         "failure_count": failure_count,
                         "completed_at": fields.Datetime.now() if terminal else False,
                         "last_error_code": (
@@ -680,6 +682,10 @@ class TimbroOutbox(models.Model):
                     if operation_id and not self.operation_id:
                         settlement.update({"operation_id": operation_id, "submitted_at": fields.Datetime.now()})
                     self._fenced_write(lease_token, settlement)
+                    if healthy_wait and not terminal:
+                        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
+                            at=settlement["next_attempt_at"]
+                        )
                 except TimbroHttpError as error:
                     self._assert_lease(lease_token)
                     if error.status in (401, 403):

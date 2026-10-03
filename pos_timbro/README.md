@@ -40,11 +40,11 @@ because Checkout's payer flow issues only consumer, fiscal credit and
 government invoices. On a phone or small tablet, "Tipo de factura" and "Cobrar
 con QR" are in the actions menu.
 
-When an E-series POS order is paid, Odoo creates exactly one `account.move`
-invoice for the order. The invoice receives the selected document type and is
-posted through the existing connector seam. Posting creates or reuses the
-company-scoped Timbro outbox row; no browser callback calls Timbro and POS does
-not download an invoice PDF. On an E-series register, a paid ticket reads
+When an E-series POS order is paid, Odoo creates or reuses one company-scoped
+Timbro outbox row. An invoiced order uses its native `account.move`; a consumer
+sale without an individual accounting invoice uses the POS order directly.
+Both paths retain one fiscal origin; no browser callback calls Timbro and POS
+does not download an invoice PDF. On an E-series register, a paid ticket reads
 "Factura electrónica pendiente" until the connector accepts the invoice and
 retains its signed XML artifact, then "Factura electrónica emitida". A PDF
 alone is not a signed fiscal document. An unpaid bill and a refund ticket
