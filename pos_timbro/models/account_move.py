@@ -91,6 +91,8 @@ class AccountMove(models.Model):
                         source_request = json.loads(source.payload_json)
                     except (TypeError, ValueError):
                         source_request = {}
+                    if not isinstance(source_request, dict):
+                        source_request = {}
                 if (
                     origin.company_id.id != move_company_id
                     or origin.state not in {"paid", "done"}
@@ -106,8 +108,12 @@ class AccountMove(models.Model):
                             or source.move_id
                             or source.source_id != origin.timbro_source_id
                             or source.source_version != origin.timbro_source_version
-                            or source_request.get("document", {}).get("kind") != "type34"
-                            or source_request.get("action", {}).get("kind") != "credit_note"
+                            or source_request.get("type") != "E34"
+                            or source_request.get("modificationCode") != "3"
+                            or source_request.get("originalInvoiceId") != original_source.operation_id
+                            or source_request.get("invoiceReference") != source.source_id
+                            or source_request.get("source")
+                            != {"id": source.source_id, "version": source.source_version}
                         )
                     )
                     or vals.get("l10n_latam_document_type_id")

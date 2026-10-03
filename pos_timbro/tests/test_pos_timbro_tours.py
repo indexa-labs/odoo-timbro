@@ -120,11 +120,20 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.assertTrue(order.payment_ids.filtered("is_change"))
         source = order._timbro_pos_source_outbox()
         request = json.loads(source.payload_json)
-        self.assertEqual(request["document"]["kind"], "type32")
-        snapshot = request["document"]["snapshot"]
+        self.assertEqual(request["invoiceReference"], source.source_id)
+        self.assertEqual(request["source"], {"id": source.source_id, "version": source.source_version})
+        self.assertEqual(request["type"], "E32")
+        self.assertEqual(request["currency"], "DOP")
+        self.assertNotIn("buyer", request)
         self.assertEqual(
-            snapshot["payment_allocations"],
-            [{"method": "1", "amount": "118.00"}],
+            request["paymentTerms"],
+            {"type": "immediate", "allocations": [{"method": "cash", "amount": "118.00"}]},
+        )
+        self.assertEqual(request["items"][0]["unitPrice"], "100.0000")
+        self.assertEqual(request["items"][0]["tax"], {"kind": "itbis_18", "included": False})
+        self.assertEqual(
+            request["expectedTotals"],
+            {"net": "100.00", "tax": "18.00", "total": "118.00", "nonBillable": "0.00"},
         )
 
     def test_customer_with_rnc_pays_e31_with_cash_and_manual_card(self):
@@ -256,10 +265,28 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             source = order._timbro_pos_snapshot()
             self.assertEqual(source["amount_tax"], order.amount_tax)
             self.assertEqual(source["amount_total"], order.amount_total)
-            wire = json.loads(outbox.payload_json)["document"]["snapshot"]
-            self.assertEqual(wire["tax_inclusive_amounts"], "1")
-            self.assertEqual([line["unit_price"] for line in wire["lines"]], prices)
-            self.assertEqual(wire["payment_allocations"], [{"method": "1", "amount": f"{order.amount_total:.2f}"}])
+            request = json.loads(outbox.payload_json)
+            self.assertEqual(request["invoiceReference"], outbox.source_id)
+            self.assertEqual(request["type"], "E32")
+            self.assertEqual(request["currency"], "DOP")
+            self.assertEqual([line["unitPrice"] for line in request["items"]], prices)
+            self.assertEqual(
+                [line["tax"] for line in request["items"]],
+                [{"kind": "itbis_18", "included": True}] * len(prices),
+            )
+            self.assertEqual(
+                request["paymentTerms"],
+                {"type": "immediate", "allocations": [{"method": "cash", "amount": f"{order.amount_total:.2f}"}]},
+            )
+            self.assertEqual(
+                request["expectedTotals"],
+                {
+                    "net": f"{order.amount_total - order.amount_tax:.2f}",
+                    "tax": f"{order.amount_tax:.2f}",
+                    "total": f"{order.amount_total:.2f}",
+                    "nonBillable": "0.00",
+                },
+            )
 
     def test_missing_refund_range_warns_without_blocking_a_ready_sale(self):
         self._set_numbering_readiness({"34": "action_required"})
@@ -439,7 +466,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
                 "timbro_fiscal_number": "E320000000111",
                 "timbro_accepted_at": "2026-09-25T07:00:00Z",
                 "timbro_signed_document_status": "ready",
-                "timbro_signed_document_artifact_id": "xml_artifact_issued_sale_tour",
+                "timbro_signed_document_sha256": "b" * 64,
             }
         )
         self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
@@ -533,7 +560,7 @@ class PosTimbroBCompositionTourTests(PosTimbroTourTests):
                 "timbro_operation_status": "accepted",
                 "timbro_fiscal_number": "E320000000112",
                 "timbro_accepted_at": "2026-09-25T07:00:00Z",
-                "timbro_signed_document_artifact_id": "xml_artifact_refund_issued_112",
+                "timbro_signed_document_sha256": "c" * 64,
             }
         )
         self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")

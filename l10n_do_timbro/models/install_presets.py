@@ -10,10 +10,10 @@ WITHHOLDING_PRESETS = {
     "ret_30_tax_moral": "itbis",
     "ret_30_tax_freelance": "itbis",
     "ret_75_tax_nonformal": "itbis",
-    "ret_10_income_person": "income_tax",
-    "ret_10_income_rent": "income_tax",
+    "ret_15_income_person": "income_tax",
+    "ret_15_income_rent": "income_tax",
     "ret_10_income_dividend": "income_tax",
-    "ret_2_income_person": "income_tax",
+    "ret_3_income_person": "income_tax",
     "ret_2_income_transfer": "income_tax",
     "ret_27_income_remittance": "income_tax",
 }

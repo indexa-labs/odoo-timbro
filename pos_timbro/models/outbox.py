@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
+from odoo.addons.l10n_do_timbro.models.mapping import request_source_coordinate
 from odoo.addons.l10n_do_timbro.models.outbox import TimbroOutbox as BaseTimbroOutbox
 from odoo.exceptions import UserError
 
@@ -56,20 +57,22 @@ class TimbroPosOutbox(models.Model):
         if order.is_refund:
             original = order.refunded_order_id
             original_source = original._timbro_direct_e32_source_outbox() if original else False
-            action = request.get("action") or {}
-            document = request.get("document") or {}
+            request_source = request.get("source")
+            expected_source_id = order._timbro_pos_source_identity()
+            expected_source_version = str(order.timbro_source_version or "v1")
             if (
                 order.state not in {"paid", "done"}
                 or not order.to_invoice
                 or order.timbro_document_code != "34"
                 or not original_source
                 or not order._timbro_direct_refund_snapshot()
-                or action.get("kind") != "credit_note"
-                or action.get("correction") != "correct_amounts"
-                or action.get("affected_fiscal_operation_id") != original.timbro_operation_id
-                or action.get("original_source")
-                != {"id": original_source.source_id, "version": original_source.source_version}
-                or document.get("kind") != "type34"
+                or request.get("type") != "E34"
+                or request.get("modificationCode") != "3"
+                or request.get("originalInvoiceId") != original_source.operation_id
+                or request.get("invoiceReference") != expected_source_id
+                or not isinstance(request_source, dict)
+                or request_source.get("id") != expected_source_id
+                or str(request_source.get("version")) != expected_source_version
                 or order.payment_ids.filtered(lambda payment: payment.payment_method_id.type == "pay_later")
             ):
                 raise UserError(
@@ -83,7 +86,8 @@ class TimbroPosOutbox(models.Model):
             or order.payment_ids.filtered(lambda payment: payment.payment_method_id.type == "pay_later")
         ):
             raise UserError(self.env._("Solo una venta E32 pagada y sin factura puede ser origen directo de Timbro."))
-        if request.get("id") != order._timbro_pos_source_identity() or str(request.get("version")) != str(
+        source_id, source_version = request_source_coordinate(request)
+        if source_id != order._timbro_pos_source_identity() or source_version != str(
             order.timbro_source_version or "v1"
         ):
             raise UserError(self.env._("La referencia fiscal no corresponde a este pedido POS."))

@@ -10,27 +10,28 @@ from unittest.mock import Mock, patch
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests.common import HttpCase, TransactionCase, tagged
+from timbro_invoices import InvalidWebhook
 
-from ..models.client import TimbroArtifact, TimbroHttpError
+from ..models.client import TimbroHttpError, TimbroInvoiceFile
 from ..models.outbox import LeaseLost
 from ..models.readiness_projection import DOCUMENT_TYPES
-from ..models.webhook_verification import InvalidWebhook
 from .common import connect_timbro, custody_readiness
 
 SECRET = "whsec_" + base64.b64encode(bytes(range(32))).decode()
 OPERATION_ID = "44444444-4444-4444-8444-444444444444"
 
 
-def signed_event(binding, *, event_id=None, event_type="fiscal_operation.authority_accepted", **changes):
+def signed_event(binding, *, event_id=None, event_type="invoice.accepted", **changes):
     event = {
+        "apiVersion": "2026-09-08",
         "object": "event",
         "id": event_id or str(uuid.uuid4()),
-        "organization_id": binding.organization_id,
+        "organizationId": binding.organization_id,
         "environment": binding.environment,
-        "occurred_at": "2026-10-01T12:00:00Z",
+        "occurredAt": "2026-10-01T12:00:00Z",
         "sequence": "1",
         "type": event_type,
-        "data": {"fiscal_operation_id": OPERATION_ID},
+        "data": {"id": OPERATION_ID, "sourceConnectionId": binding.source_connection_id},
         **changes,
     }
     body = json.dumps(event, separators=(",", ":")).encode()
@@ -105,17 +106,17 @@ class TimbroWebhookTests(TransactionCase):
         return move, self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)], limit=1)
 
     def _operation(self, row, *, outcome="accepted", files="pending"):
+        request = json.loads(row.payload_json)
         return {
             "id": OPERATION_ID,
+            "invoiceReference": request["invoiceReference"],
+            "type": request["type"],
             "environment": "sandbox",
-            "source": {"id": row.source_id, "version": row.source_version},
-            "outcome": {
-                "outcome": outcome,
-                "fiscal_identity": {"document_type": "31", "fiscal_number": "E318000000099"},
-            },
-            "accepted_at": "2026-10-01T12:00:00Z" if outcome == "accepted" else None,
-            "signed_document": {"status": files},
-            "printed_representation": {"status": files, "stage": "rendering"},
+            "source": {"id": row.source_id, "version": row.source_version, "contentSha256": "a" * 64},
+            "status": outcome,
+            "fiscalIdentity": {"type": request["type"], "eNcf": "E318000000099"},
+            "acceptedAt": "2026-10-01T12:00:00Z" if outcome == "accepted" else None,
+            "files": {"xml": {"status": files}, "pdf": {"status": files}},
             "diagnostics": [],
         }
 
@@ -130,7 +131,7 @@ class TimbroWebhookTests(TransactionCase):
             receipt._process_claimed()
         receipt.invalidate_recordset()
 
-    def test_signature_scope_dedup_and_unknown_event_retention(self):
+    def test_signature_scope_dedup_and_unknown_invoice_event_rejection(self):
         body, headers = signed_event(self.binding)
         receipt = self.binding._receive(body, headers)
         self.assertEqual(self.binding._receive(body, headers), receipt)
@@ -138,16 +139,16 @@ class TimbroWebhookTests(TransactionCase):
         for changed_body, changed_headers in (
             (body + b" ", headers),
             (body, {**headers, "webhook-id": str(uuid.uuid4())}),
-            signed_event(self.binding, organization_id=str(uuid.uuid4())),
+            signed_event(self.binding, organizationId=str(uuid.uuid4())),
             signed_event(self.binding, environment="production"),
+            signed_event(self.binding, data={"id": OPERATION_ID, "sourceConnectionId": str(uuid.uuid4())}),
             signed_event(self.binding, event_id=receipt.event_id, sequence="2"),
         ):
             with self.assertRaises(InvalidWebhook):
                 self.binding._receive(changed_body, changed_headers)
-        unknown = self._receipt(event_type="fiscal_document.future_event")
-        self.assertEqual(unknown.state, "unsupported")
-        self.assertFalse(unknown.operation_id)
-        self.assertEqual(self.env["l10n_do_timbro.webhook_receipt"].search_count([]), 2)
+        with self.assertRaises(InvalidWebhook):
+            self._receipt(event_type="invoice.futureEvent")
+        self.assertEqual(self.env["l10n_do_timbro.webhook_receipt"].search_count([]), 1)
 
     def test_early_callback_fences_late_submission_and_updates_native_invoice(self):
         move, row = self._invoice()
@@ -156,7 +157,8 @@ class TimbroWebhookTests(TransactionCase):
         old_token = row.lease_token
         receipt = self._receipt()
         client = Mock()
-        client.get.return_value = self._operation(row)
+        client.find_invoice.return_value = None
+        client.retrieve_invoice.return_value = self._operation(row)
         self._process_receipt(receipt, client)
         row.invalidate_recordset()
         self.assertEqual(row.operation_id, OPERATION_ID)
@@ -167,7 +169,7 @@ class TimbroWebhookTests(TransactionCase):
         row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
         with patch.object(type(row), "_client", return_value=client):
             row._process_claimed()
-        client.issue.assert_not_called()
+        client.create_invoice.assert_not_called()
         move.invalidate_recordset()
         row.invalidate_recordset()
         self.assertEqual(move.timbro_operation_status, "accepted")
@@ -192,7 +194,8 @@ class TimbroWebhookTests(TransactionCase):
         ):
             receipt = self._receipt()
             client = Mock()
-            client.get.return_value = {**self._operation(row), **modification}
+            client.find_invoice.return_value = None
+            client.retrieve_invoice.return_value = {**self._operation(row), **modification}
             self._process_receipt(receipt, client)
             self.assertEqual(receipt.state, "blocked")
             self.assertEqual(receipt.last_error_code, code)
@@ -204,12 +207,15 @@ class TimbroWebhookTests(TransactionCase):
         _move, row = self._invoice()
         receipt = self._receipt()
         client = Mock()
-        client.get.side_effect = TimbroHttpError("transport_error", "Offline", retryable=True, action="Retry")
+        client.find_invoice.return_value = None
+        client.retrieve_invoice.side_effect = TimbroHttpError(
+            "transport_error", "Offline", retryable=True, action="Retry"
+        )
         self._process_receipt(receipt, client)
         self.assertEqual(receipt.state, "pending")
         receipt.with_context(timbro_internal_webhook=True).write({"next_attempt_at": fields.Datetime.now()})
-        client.get.side_effect = None
-        client.get.return_value = self._operation(row)
+        client.retrieve_invoice.side_effect = None
+        client.retrieve_invoice.return_value = self._operation(row)
         self._process_receipt(receipt, client)
         self.assertEqual(receipt.state, "processed")
         self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", row.move_id.id)]), 1)
@@ -218,6 +224,7 @@ class TimbroWebhookTests(TransactionCase):
         key, url = self.binding.registration_key, self.binding.url
         self.binding.with_context(timbro_internal_webhook=True).write({"state": "pending", "secret": False})
         client = Mock()
+        client.find_invoice.return_value = None
         client.register_webhook.side_effect = TimbroHttpError(
             "transport_error", "Offline", retryable=True, action="Retry"
         )
@@ -229,14 +236,14 @@ class TimbroWebhookTests(TransactionCase):
         binding.with_context(timbro_internal_webhook=True).write({"next_attempt_at": fields.Datetime.now()})
         client.register_webhook.side_effect = None
         client.register_webhook.return_value = {
-            "webhook_endpoint": {
+            "webhookEndpoint": {
                 "id": str(uuid.uuid4()),
-                "source_connection_id": binding.source_connection_id,
+                "sourceConnectionId": binding.source_connection_id,
                 "environment": binding.environment,
                 "url": url,
                 "status": "active",
             },
-            "signing_secret": None,
+            "signingSecret": None,
         }
         binding = self.env["l10n_do_timbro.webhook_binding"]._claim_registration()
         with patch.object(type(binding), "_client", return_value=client):
@@ -265,7 +272,8 @@ class TimbroWebhookTests(TransactionCase):
         row.with_context(timbro_internal_outbox=True).write({"attempt_count": 20})
         row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
         client = Mock()
-        client.issue.return_value = self._operation(row, outcome="processing")
+        client.find_invoice.return_value = None
+        client.create_invoice.return_value = self._operation(row, outcome="processing")
         now = fields.Datetime.now()
         with patch.object(type(row), "_client", return_value=client):
             row._process_claimed()
@@ -275,7 +283,9 @@ class TimbroWebhookTests(TransactionCase):
         self.assertEqual(row.failure_count, 0)
         row.with_context(timbro_internal_outbox=True).write({"next_attempt_at": fields.Datetime.now()})
         row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
-        client.get.side_effect = TimbroHttpError("transport_error", "Offline", retryable=True, action="Retry")
+        client.retrieve_invoice.side_effect = TimbroHttpError(
+            "transport_error", "Offline", retryable=True, action="Retry"
+        )
         with patch.object(type(row), "_client", return_value=client):
             row._process_claimed()
         row.invalidate_recordset()
@@ -285,8 +295,9 @@ class TimbroWebhookTests(TransactionCase):
     def test_delayed_files_complete_from_ready_callback_before_reconciliation(self):
         move, row = self._invoice()
         client = Mock()
+        client.find_invoice.return_value = None
         pending = self._operation(row)
-        client.issue.return_value = pending
+        client.create_invoice.return_value = pending
         row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
         with patch.object(type(row), "_client", return_value=client):
             row._process_claimed()
@@ -295,18 +306,16 @@ class TimbroWebhookTests(TransactionCase):
         sender = self.env["account.move.send"]
         self.assertTrue(sender._timbro_fiscal_delivery_blocker(move))
         self.assertGreater(row.next_attempt_at, fields.Datetime.now())
-        xml = TimbroArtifact(str(uuid.uuid4()), b"<ECF/>", "application/xml", hashlib.sha256(b"<ECF/>").hexdigest(), 6)
-        pdf = TimbroArtifact(
-            str(uuid.uuid4()), b"%PDF-example", "application/pdf", hashlib.sha256(b"%PDF-example").hexdigest(), 12
+        xml = TimbroInvoiceFile(OPERATION_ID, b"<ECF/>", "application/xml", hashlib.sha256(b"<ECF/>").hexdigest(), 6)
+        pdf = TimbroInvoiceFile(
+            OPERATION_ID, b"%PDF-example", "application/pdf", hashlib.sha256(b"%PDF-example").hexdigest(), 12
         )
         ready = self._operation(row, files="ready")
-        ready["signed_document"].update({"sha256": xml.sha256})
-        ready["printed_representation"].update(
-            {"pdf_sha256": pdf.sha256, "profile_identity": {"profile": "a4", "profile_version": "a4.v1"}}
-        )
-        client.get.return_value = ready
-        client.artifact.side_effect = lambda _operation, kind: xml if kind == "signed_complete_document" else pdf
-        receipt = self._receipt(event_type="fiscal_document.ready")
+        ready["files"]["xml"].update({"sha256": xml.sha256})
+        ready["files"]["pdf"].update({"pdfSha256": pdf.sha256})
+        client.retrieve_invoice.return_value = ready
+        client.download_invoice_file.side_effect = lambda _operation, kind: xml if kind == "xml" else pdf
+        receipt = self._receipt(event_type="invoice.ready")
         self._process_receipt(receipt, client)
         row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
         self.assertTrue(row)
@@ -317,35 +326,32 @@ class TimbroWebhookTests(TransactionCase):
         self.assertEqual(move.timbro_artifact_archive_status, "ready")
         self.assertEqual(len(sender._get_invoice_extra_attachments(move)), 2)
         self.assertEqual(bytes(move._get_invoice_legal_documents("pdf")[0]["content"]), pdf.content)
-        self.assertEqual(client.issue.call_count, 1)
+        self.assertEqual(client.create_invoice.call_count, 1)
         self.assertEqual(
-            self.binding._receive(
-                *signed_event(self.binding, event_id=receipt.event_id, event_type="fiscal_document.ready")
-            ),
+            self.binding._receive(*signed_event(self.binding, event_id=receipt.event_id, event_type="invoice.ready")),
             receipt,
         )
 
     def test_artifact_network_precedes_fenced_application(self):
         move, row = self._invoice()
         operation = self._operation(row, files="ready")
-        xml = TimbroArtifact(str(uuid.uuid4()), b"<ECF/>", "application/xml", hashlib.sha256(b"<ECF/>").hexdigest(), 6)
-        pdf = TimbroArtifact(
-            str(uuid.uuid4()), b"%PDF-example", "application/pdf", hashlib.sha256(b"%PDF-example").hexdigest(), 12
+        xml = TimbroInvoiceFile(OPERATION_ID, b"<ECF/>", "application/xml", hashlib.sha256(b"<ECF/>").hexdigest(), 6)
+        pdf = TimbroInvoiceFile(
+            OPERATION_ID, b"%PDF-example", "application/pdf", hashlib.sha256(b"%PDF-example").hexdigest(), 12
         )
-        operation["signed_document"].update({"sha256": xml.sha256})
-        operation["printed_representation"].update(
-            {"pdf_sha256": pdf.sha256, "profile_identity": {"profile": "a4", "profile_version": "a4.v1"}}
-        )
+        operation["files"]["xml"].update({"sha256": xml.sha256})
+        operation["files"]["pdf"].update({"pdfSha256": pdf.sha256})
         client = Mock()
-        client.issue.return_value = operation
+        client.find_invoice.return_value = None
+        client.create_invoice.return_value = operation
         stages = []
 
         def download(_operation_id, kind):
             stages.append(kind)
             self.assertNotIn("apply", stages)
-            return xml if kind == "signed_complete_document" else pdf
+            return xml if kind == "xml" else pdf
 
-        client.artifact.side_effect = download
+        client.download_invoice_file.side_effect = download
         row = self.env["l10n_do_timbro.outbox"]._claim_next(self.company.ids)
         original_assert = type(row)._assert_lease
 
@@ -359,11 +365,11 @@ class TimbroWebhookTests(TransactionCase):
         ):
             row._process_claimed()
         move.invalidate_recordset()
-        self.assertEqual(stages, ["signed_complete_document", "printed_representation", "apply"])
+        self.assertEqual(stages, ["xml", "pdf", "apply"])
         self.assertEqual(move.timbro_artifact_archive_status, "ready")
         self.assertEqual(
             self.env["ir.attachment"].search_count(
-                [("res_model", "=", "account.move"), ("res_id", "=", move.id), ("timbro_artifact_id", "!=", False)]
+                [("res_model", "=", "account.move"), ("res_id", "=", move.id), ("timbro_invoice_id", "=", OPERATION_ID)]
             ),
             2,
         )

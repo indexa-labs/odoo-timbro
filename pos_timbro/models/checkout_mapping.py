@@ -210,7 +210,7 @@ def _buyer(snapshot: dict) -> dict:
                 "The domestic buyer does not have a valid RNC or cedula",
                 "Correct the customer's fiscal identity or let the payer select it in Checkout.",
             )
-        return {"identityKind": "domestic", "taxId": tax_id}
+        return {"kind": "domestic", "taxId": tax_id}
     if buyer.get("identity_kind") == "foreign":
         foreign_id = _bounded_text(buyer.get("foreign_id"), "buyer foreign ID", 20)
         if not FOREIGN_ID_PATTERN.fullmatch(foreign_id):
@@ -220,7 +220,7 @@ def _buyer(snapshot: dict) -> dict:
                 "Use letters, numbers, dots, underscores, slashes, or hyphens.",
             )
         result = {
-            "identityKind": "foreign",
+            "kind": "foreign",
             "foreignId": foreign_id,
             "legalName": _bounded_text(buyer.get("legal_name"), "buyer legal name", 256),
         }
@@ -382,10 +382,10 @@ def build_checkout_payment_request(
             "Use E31, E32, or E45 for Checkout, or collect with an Odoo tender.",
         )
     invoicing = {
-        "type": document_type,
-        "mode": "externally_coordinated",
+        "type": f"E{code}",
+        "mode": "merchant",
         "buyer": _buyer(snapshot),
-        "allowedTypes": sorted(CHECKOUT_TYPES),
+        "allowedTypes": sorted(f"E{code}" for code in DOCUMENT_TYPES),
         "isTypeLocked": False,
         "isBuyerLocked": False,
     }
@@ -470,7 +470,9 @@ def _fiscal_recipient_buyer(value, document_type: str) -> dict | None:
             "Checkout returned an invalid fiscal buyer",
             "Keep the check locked and retrieve the payer's fiscal selection again.",
         )
-    identity_kind = value.get("identityKind")
+    identity_kind = value.get("kind")
+    if identity_kind == "anonymous" and document_type == "consumer":
+        return None
     legal_name = _bounded_text(value.get("legalName"), "fiscal buyer legal name", 256)
     if identity_kind == "domestic":
         tax_id = re.sub(r"[- ]", "", str(value.get("taxId") or ""))
@@ -683,16 +685,17 @@ def normalize_checkout_payment(
                 "Keep the check locked and reconcile the Payment in Timbro.",
             )
 
-    fiscal_document = payment.get("fiscalDocument")
+    invoicing = payment.get("invoicing")
     fiscal_recipient = None
     if status == "succeeded":
-        if not isinstance(fiscal_document, dict) or fiscal_document.get("issuanceMode") != "externally_coordinated":
+        if not isinstance(invoicing, dict) or invoicing.get("mode") != "merchant":
             raise _error(
                 "checkout_fiscal_recipient_missing",
-                "The succeeded Payment has no externally coordinated fiscal selection",
+                "The succeeded Payment has no retained merchant fiscal selection",
                 "Keep the check locked and reconcile the payer's fiscal selection.",
             )
-        kind = fiscal_document.get("kind")
+        canonical_type = invoicing.get("type")
+        kind = {"E31": "fiscal_credit", "E32": "consumer", "E45": "government"}.get(canonical_type)
         if kind not in CHECKOUT_TYPES:
             raise _error(
                 "checkout_fiscal_recipient_invalid",
@@ -700,19 +703,10 @@ def normalize_checkout_payment(
                 "Keep the check locked and inspect the payer's fiscal selection.",
             )
         fiscal_recipient = {
-            "revision": fiscal_document.get("revision"),
             "type": kind,
-            "buyer": _fiscal_recipient_buyer(fiscal_document.get("buyer"), kind),
-            "governmentEligibility": fiscal_document.get("governmentEligibility"),
-            "delivery": fiscal_document.get("delivery"),
-            "status": fiscal_document.get("status"),
+            "buyer": _fiscal_recipient_buyer(invoicing.get("buyer"), kind),
+            "governmentEligibility": invoicing.get("governmentEligibility"),
         }
-        if not isinstance(fiscal_recipient["revision"], int) or fiscal_recipient["revision"] < 1:
-            raise _error(
-                "checkout_fiscal_recipient_invalid",
-                "Checkout returned an invalid fiscal selection revision",
-                "Keep the check locked and retrieve the Payment again.",
-            )
 
     return {
         "id": payment_id,

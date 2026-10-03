@@ -15,6 +15,7 @@ from psycopg2.errors import SerializationFailure
 
 from .client import TimbroHttpError
 from .company import ENVIRONMENTS, timbro_origin
+from .mapping import request_source_coordinate
 from .projection import normalize_projection
 from .retry import retry_delay
 
@@ -114,8 +115,7 @@ class TimbroOutbox(models.Model):
     @api.model
     def _admit_request(self, request, origin_values, source_namespace):
         """Retain one typed origin and exact request for the source coordinate."""
-        source_id = request["id"]
-        version = str(request["version"])
+        source_id, version = request_source_coordinate(request)
         payload = json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         existing = self.search(
             [
@@ -269,6 +269,10 @@ class TimbroOutbox(models.Model):
     def _write_error(self, error, *, blocked=False, lease_token=None):
         attempted_at = fields.Datetime.now()
         last_error_message = f"{error}. {error.action}"
+        if error.problems:
+            last_error_message += " " + "; ".join(
+                f"{problem['path']}: {problem['message']}" for problem in error.problems
+            )
         values = {
             "state": "blocked" if blocked else "retry",
             "next_attempt_at": fields.Datetime.now() + retry_delay(self.failure_count + 1),
@@ -306,10 +310,11 @@ class TimbroOutbox(models.Model):
 
     def _apply_projection(self, projection):
         origin = self._origin_record()
-        normalized = normalize_projection(projection)
+        request = json.loads(self.payload_json)
+        normalized = normalize_projection(projection, request)
         status = normalized["status"]
         fiscal_number = normalized["fiscal_number"]
-        operation_id = projection.get("id") or projection.get("operation_id")
+        operation_id = projection.get("id")
         if status in {"accepted", "accepted_with_findings"}:
             missing = [
                 name
@@ -353,11 +358,10 @@ class TimbroOutbox(models.Model):
             values["timbro_accepted_at"] = normalized["accepted_at"]
         diagnostics = projection.get("diagnostics") or []
         if diagnostics:
-            first = diagnostics[0] if isinstance(diagnostics[0], dict) else {}
             values.update(
                 {
-                    "timbro_last_error_code": first.get("code"),
-                    "timbro_last_error_message": first.get("message"),
+                    "timbro_last_error_code": normalized["diagnostic_code"],
+                    "timbro_last_error_message": normalized["diagnostic_message"],
                 }
             )
         elif status in {"authority_rejected", "intervention_required", "blocked"}:
@@ -369,7 +373,7 @@ class TimbroOutbox(models.Model):
                     ),
                 }
             )
-        if projection.get("signed_document"):
+        if projection.get("files", {}).get("xml"):
             values.update(
                 {
                     "timbro_signed_document_status": {
@@ -380,7 +384,7 @@ class TimbroOutbox(models.Model):
                     "timbro_signed_document_sha256": normalized["signed_sha256"],
                 }
             )
-        if projection.get("printed_representation"):
+        if projection.get("files", {}).get("pdf"):
             values.update(
                 {
                     "timbro_printed_representation_status": {
@@ -403,16 +407,16 @@ class TimbroOutbox(models.Model):
         prepared = {}
         if normalized["status"] not in {"accepted", "accepted_with_findings"}:
             return prepared
-        for kind, status_key, digest_key, media_type in (
-            ("signed_complete_document", "signed_status", "signed_sha256", "application/xml"),
-            ("printed_representation", "printed_status", "printed_sha256", "application/pdf"),
+        for kind, file_kind, status_key, digest_key, media_type in (
+            ("signed_complete_document", "xml", "signed_status", "signed_sha256", "application/xml"),
+            ("printed_representation", "pdf", "printed_status", "printed_sha256", "application/pdf"),
         ):
             if normalized[status_key] != "ready" or self._find_artifact_attachment(
                 kind, normalized[digest_key], operation_id
             ):
                 continue
             try:
-                artifact = client.artifact(operation_id, kind)
+                artifact = client.download_invoice_file(operation_id, file_kind)
                 if artifact.sha256 != normalized[digest_key]:
                     raise TimbroHttpError(
                         "artifact_projection_mismatch",
@@ -445,19 +449,17 @@ class TimbroOutbox(models.Model):
                 "signed_sha256",
                 "signed_complete_document",
                 "application/xml",
-                "timbro_signed_document_artifact_id",
             ),
             (
                 "printed_status",
                 "printed_sha256",
                 "printed_representation",
                 "application/pdf",
-                "timbro_printed_representation_artifact_id",
             ),
         )
         failures = []
         archived_count = 0
-        for status_key, digest_key, kind, _media_type, origin_field in specs:
+        for status_key, digest_key, kind, _media_type in specs:
             status = normalized[status_key]
             if status == "not_applicable":
                 continue
@@ -483,12 +485,6 @@ class TimbroOutbox(models.Model):
             existing = self._find_artifact_attachment(kind, normalized[digest_key], operation_id)
             if existing:
                 archived_count += 1
-                if getattr(origin, origin_field) != existing.timbro_artifact_id:
-                    origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
-                        {
-                            origin_field: existing.timbro_artifact_id,
-                        }
-                    )
                 continue
             try:
                 artifact = prepared[kind]
@@ -496,11 +492,6 @@ class TimbroOutbox(models.Model):
                     raise artifact
                 attachment = self._create_artifact_attachment(artifact, operation_id, kind)
                 archived_count += 1
-                origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
-                    {
-                        origin_field: artifact.artifact_id,
-                    }
-                )
                 if not attachment:
                     failures.append(
                         (
@@ -536,14 +527,14 @@ class TimbroOutbox(models.Model):
         origin = self._origin_record()
         identity_domain = [
             ("company_id", "=", self.company_id.id),
-            ("timbro_artifact_id", "=", artifact.artifact_id),
+            ("timbro_invoice_id", "=", artifact.invoice_id),
+            ("timbro_artifact_kind", "=", kind),
         ]
         identity_existing = Attachment.search(identity_domain, limit=1)
         if identity_existing and (
             identity_existing.res_model != origin._name
             or identity_existing.res_id != origin.id
-            or identity_existing.timbro_operation_id != operation_id
-            or identity_existing.timbro_artifact_kind != kind
+            or identity_existing.timbro_invoice_id != operation_id
             or identity_existing.timbro_artifact_sha256 != artifact.sha256
         ):
             raise TimbroHttpError(
@@ -552,19 +543,19 @@ class TimbroOutbox(models.Model):
                 retryable=False,
                 action="Revisa el archivo adjunto y el comprobante en Timbro antes de intentarlo otra vez.",
             )
-        domain = self._artifact_attachment_domain(artifact.artifact_id, artifact.sha256, kind)
+        domain = self._artifact_attachment_domain(artifact.invoice_id, artifact.sha256, kind)
         existing = Attachment.search(domain, limit=1)
         if existing:
             return existing
         values = {
-            "name": Attachment._timbro_safe_artifact_name(artifact.artifact_id, kind, artifact.media_type),
+            "name": Attachment._timbro_safe_invoice_file_name(artifact.invoice_id, kind, artifact.media_type),
             "type": "binary",
             "raw": artifact.content,
             "mimetype": artifact.media_type,
             "res_model": origin._name,
             "res_id": origin.id,
             "company_id": self.company_id.id,
-            "timbro_artifact_id": artifact.artifact_id,
+            "timbro_invoice_id": artifact.invoice_id,
             "timbro_artifact_kind": kind,
             "timbro_artifact_sha256": artifact.sha256,
             "timbro_operation_id": operation_id,
@@ -580,8 +571,7 @@ class TimbroOutbox(models.Model):
             if identity_existing and (
                 identity_existing.res_model != origin._name
                 or identity_existing.res_id != origin.id
-                or identity_existing.timbro_operation_id != operation_id
-                or identity_existing.timbro_artifact_kind != kind
+                or identity_existing.timbro_invoice_id != operation_id
                 or identity_existing.timbro_artifact_sha256 != artifact.sha256
             ):
                 raise TimbroHttpError(
@@ -597,25 +587,21 @@ class TimbroOutbox(models.Model):
                 return existing
             raise
 
-    def _artifact_attachment_domain(self, artifact_id, sha256, kind):
+    def _artifact_attachment_domain(self, invoice_id, sha256, kind):
         origin = self._origin_record()
         domain = [
             ("company_id", "=", self.company_id.id),
+            ("timbro_invoice_id", "=", invoice_id),
             ("res_model", "=", origin._name),
             ("res_id", "=", origin.id),
             ("timbro_artifact_kind", "=", kind),
             ("timbro_artifact_sha256", "=", sha256),
         ]
-        if artifact_id:
-            domain.append(("timbro_artifact_id", "=", artifact_id))
-        else:
-            domain.append(("timbro_artifact_id", "!=", False))
         return domain
 
     def _find_artifact_attachment(self, kind, sha256, operation_id):
         Attachment = self.env["ir.attachment"].sudo()
-        domain = self._artifact_attachment_domain(None, sha256, kind)
-        domain.append(("timbro_operation_id", "=", operation_id))
+        domain = self._artifact_attachment_domain(operation_id, sha256, kind)
         return Attachment.search(domain, limit=1)
 
     def _process_claimed(self):
@@ -625,12 +611,15 @@ class TimbroOutbox(models.Model):
             with self.env.cr.savepoint():
                 try:
                     client = self._client()
+                    request = json.loads(self.payload_json)
                     if self.operation_id:
-                        projection = client.get(self.operation_id)
+                        projection = client.retrieve_invoice(self.operation_id)
                     else:
-                        projection = client.issue(json.loads(self.payload_json))
-                    operation_id = projection.get("operation_id") or projection.get("id")
-                    normalized = normalize_projection(projection)
+                        projection = client.find_invoice(request["invoiceReference"])
+                        if projection is None:
+                            projection = client.create_invoice(request)
+                    operation_id = projection.get("id")
+                    normalized = normalize_projection(projection, request)
                     operation_id = operation_id or self.operation_id
                     prepared = self._prepare_artifacts(client, operation_id, normalized) if operation_id else {}
                     # Apply only after network work, under the current worker's fence.

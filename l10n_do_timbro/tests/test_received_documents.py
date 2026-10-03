@@ -13,7 +13,7 @@ from odoo.tests.common import TransactionCase, tagged
 
 from ..models import received_response as received_response_model
 from ..models import received_xml as received_xml_model
-from ..models.client import TimbroReceivedDocumentArtifact
+from ..models.client import TimbroHttpError, TimbroReceivedDocumentArtifact
 from ..models.outbox import LeaseLost
 from .common import connect_timbro
 
@@ -131,17 +131,17 @@ class ReceivedDocumentTests(TransactionCase):
         reception_id="10000000-0000-4000-8000-000000000001",
     ):
         return {
-            "fiscal_reception_id": reception_id,
+            "id": reception_id,
             "environment": "sandbox",
-            "e_ncf": fiscal_number,
+            "eNcf": fiscal_number,
             "state": "received",
-            "rnc_emisor": "101010101",
-            "rnc_comprador": "131793916",
-            "received_at": "2026-09-10T12:13:15Z",
-            "commercial_response": {
+            "issuerTaxId": "101010101",
+            "buyerTaxId": "131793916",
+            "receivedAt": "2026-09-10T12:13:15Z",
+            "commercialResponse": {
                 "status": response_status,
-                "submission_state": "submitted" if response_status != "pending" else None,
-                "recorded_at": "2026-09-10T12:15:00Z" if response_status != "pending" else None,
+                "submissionState": "submitted" if response_status != "pending" else None,
+                "recordedAt": "2026-09-10T12:15:00Z" if response_status != "pending" else None,
                 "motive": None,
             },
         }
@@ -161,10 +161,10 @@ class ReceivedDocumentTests(TransactionCase):
 
         class FakeClient:
             def list_received_documents(inner_self, **kwargs):
-                return {"object": "list", "data": [summary], "has_more": False, "next_cursor": None}
+                return {"object": "list", "data": [summary], "hasMore": False, "nextCursor": None}
 
-            def get_received_document(inner_self, reception_id):
-                return {"summary": summary, "not_received_reason": None, "received_xml_sha256": digest}
+            def retrieve_received_document(inner_self, reception_id):
+                return {**summary, "notReceivedReason": None, "receivedXmlSha256": digest}
 
             def received_document_artifact(inner_self, reception_id):
                 return TimbroReceivedDocumentArtifact(xml, "application/xml", digest, len(xml))
@@ -215,6 +215,15 @@ class ReceivedDocumentTests(TransactionCase):
             b"<TablaCodigosItem><CodigosItem><TipoCodigo>Interna</TipoCodigo>"
             b"<CodigoItem>CONSULTORIA-1</CodigoItem></CodigosItem></TablaCodigosItem><NombreItem>",
         )
+
+    def test_unknown_submission_state_is_rejected_for_pending_response(self):
+        summary = self.summary()
+        summary["commercialResponse"]["submissionState"] = "futureState"
+
+        with self.assertRaises(TimbroHttpError) as error:
+            self.env["l10n_do_timbro.received_document"]._summary_values(self.company, summary)
+
+        self.assertEqual(error.exception.code, "received_document_response_invalid")
 
     def test_deterministic_reception_creates_one_native_draft_without_commercial_acceptance(self):
         document, _client = self._sync_and_hydrate(xml=self._mapped_supplier_xml())
@@ -782,7 +791,7 @@ class ReceivedDocumentTests(TransactionCase):
         class FakeClient:
             def list_received_documents(inner_self, **kwargs):
                 seen.append(kwargs)
-                return {"object": "list", "data": [], "has_more": False, "next_cursor": None}
+                return {"object": "list", "data": [], "hasMore": False, "nextCursor": None}
 
         self.env["l10n_do_timbro.received_document"]._sync_company_page(self.company, client=FakeClient())
         self.assertIsNone(seen[0]["cursor"])
@@ -1085,12 +1094,10 @@ class ReceivedDocumentTests(TransactionCase):
             def respond_to_received_document(inner_self, reception_id, decision, motive):
                 self.assertEqual(decision, "accepted")
                 self.assertIsNone(motive)
-                return {
-                    "summary": self.summary(
-                        response_status="accepted",
-                        reception_id=document.fiscal_reception_id,
-                    )
-                }
+                return self.summary(
+                    response_status="accepted",
+                    reception_id=document.fiscal_reception_id,
+                )
 
         outbox._process_claimed(client=FakeClient())
         self.assertEqual(outbox.state, "succeeded")
@@ -1135,11 +1142,11 @@ class ReceivedDocumentTests(TransactionCase):
         outbox.flush_recordset()
 
         changed = self.summary(response_status="accepted")
-        changed["e_ncf"] = "E310000000999"
+        changed["eNcf"] = "E310000000999"
 
         class ConflictingClient:
             def respond_to_received_document(inner_self, *args):
-                return {"summary": changed}
+                return changed
 
         outbox._process_claimed(client=ConflictingClient())
         document.invalidate_recordset()

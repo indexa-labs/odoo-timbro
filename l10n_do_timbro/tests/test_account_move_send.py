@@ -48,10 +48,8 @@ class TimbroAccountMoveSendTests(AccountTestInvoicingCommon):
                 "timbro_operation_id": "operation-32-1",
                 "timbro_operation_status": status,
                 "timbro_printed_representation_status": pdf_status,
-                "timbro_printed_representation_artifact_id": "artifact-pdf-1",
                 "timbro_printed_representation_sha256": "a" * 64,
                 "timbro_signed_document_status": xml_status,
-                "timbro_signed_document_artifact_id": "artifact-xml-1",
                 "timbro_signed_document_sha256": "b" * 64,
             }
         )
@@ -68,7 +66,7 @@ class TimbroAccountMoveSendTests(AccountTestInvoicingCommon):
                     "res_model": invoice._name,
                     "res_id": invoice.id,
                     "company_id": invoice.company_id.id,
-                    "timbro_artifact_id": "artifact-pdf-1",
+                    "timbro_invoice_id": "operation-32-1",
                     "timbro_artifact_kind": "printed_representation",
                     "timbro_artifact_sha256": "a" * 64,
                     "timbro_operation_id": "operation-32-1",
@@ -81,7 +79,7 @@ class TimbroAccountMoveSendTests(AccountTestInvoicingCommon):
                     "res_model": invoice._name,
                     "res_id": invoice.id,
                     "company_id": invoice.company_id.id,
-                    "timbro_artifact_id": "artifact-xml-1",
+                    "timbro_invoice_id": "operation-32-1",
                     "timbro_artifact_kind": "signed_complete_document",
                     "timbro_artifact_sha256": "b" * 64,
                     "timbro_operation_id": "operation-32-1",

@@ -15,9 +15,7 @@ _MOVE_HISTORY_FIELDS = (
     "timbro_fiscal_number",
     "timbro_accepted_at",
     "timbro_signed_document_sha256",
-    "timbro_signed_document_artifact_id",
     "timbro_printed_representation_sha256",
-    "timbro_printed_representation_artifact_id",
     "timbro_received_document_id",
     "timbro_external_fiscal_number",
 )
@@ -29,6 +27,7 @@ _MOVE_HISTORY_STATES = (
 )
 _ATTACHMENT_HISTORY_FIELDS = (
     "timbro_artifact_id",
+    "timbro_invoice_id",
     "timbro_artifact_sha256",
     "timbro_operation_id",
 )

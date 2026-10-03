@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Durable delivery of an accepted Timbro fiscal reference to Checkout."""
+"""Durable association of a canonical Timbro Invoice with its Checkout Payment."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ from psycopg2 import IntegrityError
 
 from .fiscal_reference_contract import (
     FiscalReferenceContractError,
-    build_fiscal_reference_request,
+    build_invoice_association_request,
     canonical_sale_sha256,
-    validate_attached_payment,
+    validate_invoice_association,
 )
 
 _logger = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ _logger = logging.getLogger(__name__)
 
 class CheckoutFiscalReferenceOutbox(models.Model):
     _name = "pos_timbro.fiscal_reference_outbox"
-    _description = "Bandeja de salida de referencias fiscales de Timbro Checkout"
+    _description = "Bandeja de salida de asociaciones de facturas de Timbro Checkout"
     _order = "next_attempt_at, id"
     _check_company_auto = True
 
@@ -58,7 +58,7 @@ class CheckoutFiscalReferenceOutbox(models.Model):
     sale_hash = fields.Char(required=True, readonly=True, copy=False, index=True)
     currency = fields.Char(required=True, readonly=True, copy=False, size=3)
     amount_minor_units = fields.Integer(required=True, readonly=True, copy=False)
-    fiscal_document_revision = fields.Integer(required=True, readonly=True, copy=False)
+    fiscal_document_revision = fields.Integer(readonly=True, copy=False)
     timbro_operation_id = fields.Char(required=True, readonly=True, copy=False, index=True)
     e_ncf = fields.Char(required=True, readonly=True, copy=False, index=True)
     accepted_at = fields.Char(required=True, readonly=True, copy=False)
@@ -115,11 +115,9 @@ class CheckoutFiscalReferenceOutbox(models.Model):
             "sale_hash",
             "currency",
             "amount_minor_units",
-            "fiscal_document_revision",
             "timbro_operation_id",
             "e_ncf",
             "accepted_at",
-            "request_json",
             "idempotency_key",
         }
     )
@@ -130,13 +128,8 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         if normalized.get("status") not in {"accepted", "accepted_with_findings"}:
             return self.browse()
         operation_id = projection.get("operation_id") or projection.get("id")
-        outcome = projection.get("outcome") or {}
-        outcome_name = outcome.get("outcome") if isinstance(outcome, dict) else outcome
-        terminality = outcome.get("terminality") if isinstance(outcome, dict) else None
-        if outcome_name not in {"accepted", "accepted_with_findings"} or terminality != "terminal":
-            return self.browse()
         fiscal_number = normalized.get("fiscal_number")
-        accepted_at = projection.get("accepted_at")
+        accepted_at = projection.get("acceptedAt")
         if not operation_id or not fiscal_number or not accepted_at:
             return self.browse()
 
@@ -154,10 +147,6 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         if len(attempts) != 1:
             return self.browse()
         attempt = attempts[0]
-        fiscal_recipient = (attempt.payment_projection or {}).get("fiscalRecipient") or {}
-        revision = fiscal_recipient.get("revision")
-        if not isinstance(revision, int) or revision < 1:
-            return self.browse()
         currency = attempt.currency_id.name
         amount_minor_units = int(
             (Decimal(str(attempt.amount)) * (Decimal(10) ** attempt.currency_id.decimal_places)).quantize(
@@ -165,13 +154,8 @@ class CheckoutFiscalReferenceOutbox(models.Model):
                 rounding=ROUND_HALF_UP,
             )
         )
-        request = build_fiscal_reference_request(
-            revision=revision,
-            operation_id=operation_id,
-            e_ncf=fiscal_number,
-            accepted_at=accepted_at,
-        )
-        idempotency_key = f"odoo-pos-fiscal-reference-{origin.company_id.id}-{attempt.id}-{operation_id}"
+        request = build_invoice_association_request(operation_id)
+        idempotency_key = f"odoo-pos-invoice-association-{origin.company_id.id}-{attempt.id}-{operation_id}"
         values = {
             "company_id": origin.company_id.id,
             "config_id": attempt.config_id.id,
@@ -185,7 +169,6 @@ class CheckoutFiscalReferenceOutbox(models.Model):
             "sale_hash": canonical_sale_sha256(attempt.sale_json),
             "currency": currency,
             "amount_minor_units": amount_minor_units,
-            "fiscal_document_revision": revision,
             "timbro_operation_id": operation_id,
             "e_ncf": fiscal_number,
             "accepted_at": accepted_at,
@@ -231,12 +214,9 @@ class CheckoutFiscalReferenceOutbox(models.Model):
             "sale_hash",
             "currency",
             "amount_minor_units",
-            "fiscal_document_revision",
             "timbro_operation_id",
             "e_ncf",
             "accepted_at",
-            "request_json",
-            "idempotency_key",
         )
         for field in immutable:
             actual = self[field]
@@ -244,8 +224,8 @@ class CheckoutFiscalReferenceOutbox(models.Model):
                 actual = actual.id
             if actual != values[field]:
                 raise FiscalReferenceContractError(
-                    "checkout_fiscal_reference_identity_conflict",
-                    "The accepted Timbro operation is already bound to different Checkout evidence.",
+                    "checkout_invoice_association_identity_conflict",
+                    "The accepted Invoice is already bound to different Checkout evidence.",
                 )
 
     @api.model_create_multi
@@ -269,6 +249,10 @@ class CheckoutFiscalReferenceOutbox(models.Model):
     def _client(self):
         self.ensure_one()
         return self.config_id._checkout_client()
+
+    def _invoice_source_client(self):
+        self.ensure_one()
+        return self.attempt_id.order_id.company_id._timbro_client()
 
     def _fenced_write(self, lease_token, values):
         values = {field: (None if value is False else value) for field, value in values.items()}
@@ -311,25 +295,31 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         try:
             with self.env.cr.savepoint():
                 try:
-                    response = self._client().attach_fiscal_document(
+                    receipt = self._invoice_source_client().share_receipt(self.timbro_operation_id)
+                    if not isinstance(receipt, dict) or receipt.get("invoiceId") != self.timbro_operation_id:
+                        raise FiscalReferenceContractError(
+                            "checkout_invoice_receipt_identity_conflict",
+                            "Timbro returned a receipt for a different Invoice.",
+                        )
+                    response = self._client().attach_invoice(
                         self.payment_id,
-                        self.request_json,
+                        {
+                            "invoiceId": self.timbro_operation_id,
+                            "receipt": {"id": receipt["id"], "accessToken": receipt["accessToken"]},
+                        },
                         self.idempotency_key,
                     )
                     self._assert_lease(lease_token)
-                    validate_attached_payment(
+                    validate_invoice_association(
                         response,
                         payment_id=self.payment_id,
+                        invoice_id=self.timbro_operation_id,
                         source_id=self.source_id,
                         source_version=self.source_version,
                         sale=self.sale_json,
                         currency=self.currency,
                         amount_minor_units=self.amount_minor_units,
                         decimal_places=self.attempt_id.currency_id.decimal_places,
-                        fiscal_document_revision=self.fiscal_document_revision,
-                        operation_id=self.timbro_operation_id,
-                        e_ncf=self.e_ncf,
-                        accepted_at=self.accepted_at,
                     )
                     response_hash = hashlib.sha256(
                         json.dumps(response, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()

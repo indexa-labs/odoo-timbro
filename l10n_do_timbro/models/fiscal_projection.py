@@ -19,10 +19,8 @@ class FiscalProjection(models.AbstractModel):
             "timbro_accepted_at",
             "timbro_signed_document_status",
             "timbro_signed_document_sha256",
-            "timbro_signed_document_artifact_id",
             "timbro_printed_representation_status",
             "timbro_printed_representation_sha256",
-            "timbro_printed_representation_artifact_id",
             "timbro_printed_representation_profile",
             "timbro_printed_representation_profile_version",
             "timbro_printed_representation_result_code",
@@ -70,7 +68,6 @@ class FiscalProjection(models.AbstractModel):
         copy=False,
     )
     timbro_signed_document_sha256 = fields.Char(string="Signed XML SHA-256", readonly=True, copy=False)
-    timbro_signed_document_artifact_id = fields.Char(string="Signed XML artifact ID", readonly=True, copy=False)
     timbro_printed_representation_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
@@ -85,7 +82,6 @@ class FiscalProjection(models.AbstractModel):
         copy=False,
     )
     timbro_printed_representation_sha256 = fields.Char(string="PDF SHA-256", readonly=True, copy=False)
-    timbro_printed_representation_artifact_id = fields.Char(string="PDF artifact ID", readonly=True, copy=False)
     timbro_printed_representation_profile = fields.Char(string="PDF profile", readonly=True, copy=False)
     timbro_printed_representation_profile_version = fields.Char(string="PDF profile version", readonly=True, copy=False)
     timbro_printed_representation_result_code = fields.Char(string="PDF result code", readonly=True, copy=False)

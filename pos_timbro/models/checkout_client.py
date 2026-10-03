@@ -86,16 +86,16 @@ class TimbroPaymentsClient:
         """Read the authoritative refund projection after an uncertain request."""
         return self._request("GET", f"/v1/refunds/{quote(refund_id, safe='')}")
 
-    def attach_refund_fiscal_coordination(
+    def attach_refund_invoice(
         self,
         refund_id: str,
         request: dict,
         idempotency_key: str,
     ) -> dict:
-        """Record an externally accepted fiscal note without asserting payment success."""
+        """Associate an accepted E34 Invoice without asserting payment success."""
         return self._request(
-            "POST",
-            f"/v1/refunds/{quote(refund_id, safe='')}/fiscal-coordination",
+            "PUT",
+            f"/v1/refunds/{quote(refund_id, safe='')}/invoice",
             body=request,
             idempotency_key=idempotency_key,
         )
@@ -128,15 +128,15 @@ class TimbroPaymentsClient:
             idempotency_key=idempotency_key,
         )
 
-    def attach_fiscal_document(
+    def attach_invoice(
         self,
         payment_id: str,
         request: dict,
         idempotency_key: str,
     ) -> dict:
         return self._request(
-            "POST",
-            f"/v1/payments/{quote(payment_id, safe='')}/fiscal-document-reference",
+            "PUT",
+            f"/v1/payments/{quote(payment_id, safe='')}/invoice",
             body=request,
             idempotency_key=idempotency_key,
         )

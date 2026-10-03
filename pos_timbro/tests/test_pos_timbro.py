@@ -335,11 +335,18 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(move.amount_total, 295.0)
         self.assertEqual(snapshot["payment_allocations"], [{"method": "1", "amount": "295.00"}])
 
-        wire = move._timbro_issue_request()["document"]["snapshot"]
-        self.assertNotIn("tax_inclusive_amounts", wire)
-        self.assertEqual(wire["lines"][0]["billing_indicator"], "1")
-        self.assertEqual(wire["lines"][0]["unit_price"], "250.0000")
-        self.assertEqual(wire["payment_allocations"], [{"method": "1", "amount": "295.00"}])
+        request = move._timbro_issue_request()
+        self.assertEqual(request["type"], "E32")
+        self.assertEqual(request["items"][0]["unitPrice"], "250.0000")
+        self.assertEqual(request["items"][0]["tax"], {"kind": "itbis_18", "included": False})
+        self.assertEqual(
+            request["paymentTerms"]["allocations"],
+            [{"method": "cash", "amount": "295.00"}],
+        )
+        self.assertEqual(
+            request["expectedTotals"],
+            {"net": "250.00", "tax": "45.00", "total": "295.00", "nonBillable": "0.00"},
+        )
 
     def test_cash_change_is_netted_and_mixed_tenders_keep_one_allocation_each(self):
         card = self._add_manual_card_method()
@@ -759,24 +766,39 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(snapshot["payment_allocations"], [{"method": "1", "amount": "118.59"}])
         row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)])
         self.assertEqual(row.state, "pending")
-        wire = json.loads(row.payload_json)["document"]["snapshot"]
-        self.assertEqual(wire["lines"][0]["unit_price"], "100.5000")
-        self.assertEqual(wire["payment_allocations"], [{"method": "1", "amount": "118.59"}])
+        request = json.loads(row.payload_json)
+        self.assertEqual(request["type"], "E32")
+        self.assertEqual(request["items"][0]["unitPrice"], "100.5000")
+        self.assertEqual(request["items"][0]["tax"], {"kind": "itbis_18", "included": False})
+        self.assertEqual(
+            request["paymentTerms"],
+            {"type": "immediate", "allocations": [{"method": "cash", "amount": "118.59"}]},
+        )
+        self.assertEqual(
+            request["expectedTotals"],
+            {"net": "100.50", "tax": "18.09", "total": "118.59", "nonBillable": "0.00"},
+        )
 
-    def test_paid_sale_whose_totals_timbro_would_compute_differently_is_held_not_refused(self):
+    def test_paid_sale_with_included_itbis_uses_native_totals_and_is_queued(self):
         included = self.tax.copy({"name": "POS Timbro ITBIS 18 incluido", "price_include_override": "tax_included"})
         self.tax = included
-        order = self._sync_sale("timbro-unreconcilable-0001", price_unit=100.0)
+        order = self._sync_sale("timbro-included-itbis-0001", price_unit=100.0)
         self.assertEqual(order.state, "paid")
         move = order.account_move
         self.assertEqual(move.state, "posted")
-        self.assertEqual(move.timbro_operation_status, "blocked")
-        self.assertEqual(move.timbro_last_error_code, "fiscal_totals_mismatch")
+        self.assertEqual(move.timbro_operation_status, "queued")
         row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)])
-        self.assertEqual(row.state, "blocked")
-        self.assertEqual(row.last_error_code, "fiscal_totals_mismatch")
-        self.assertIn("100.01", row.last_error_message)
-        self.assertEqual(order.timbro_fiscal_state, "action_required")
+        self.assertEqual(row.state, "pending")
+        self.assertFalse(row.last_error_code)
+        request = json.loads(row.payload_json)
+        self.assertEqual(request["type"], "E32")
+        self.assertEqual(request["items"][0]["unitPrice"], "100.0000")
+        self.assertEqual(request["items"][0]["tax"], {"kind": "itbis_18", "included": True})
+        self.assertEqual(
+            request["expectedTotals"],
+            {"net": "84.75", "tax": "15.25", "total": "100.00", "nonBillable": "0.00"},
+        )
+        self.assertEqual(order.timbro_fiscal_state, "fiscal_pending")
 
     def test_a_paid_sale_waits_in_the_outbox_until_its_type_is_ready(self):
         readiness = (
@@ -800,13 +822,20 @@ class PosTimbroTests(CommonPosTest):
         class FakeClient:
             issued = []
 
-            def issue(self, payload):
+            def find_invoice(self, _invoice_reference):
+                return None
+
+            def create_invoice(self, payload):
                 self.issued.append(payload)
                 return {
                     "id": "123e4567-e89b-12d3-a456-426614174222",
-                    "outcome": {"outcome": "processing"},
-                    "signed_document": {"status": "pending"},
-                    "printed_representation": {"status": "pending", "stage": "rendering"},
+                    "invoiceReference": payload["invoiceReference"],
+                    "type": payload["type"],
+                    "source": {**payload["source"], "contentSha256": "d" * 64},
+                    "status": "processing",
+                    "fiscalIdentity": {"type": payload["type"]},
+                    "files": {"xml": {"status": "pending"}, "pdf": {"status": "pending"}},
+                    "diagnostics": [],
                 }
 
         with patch.object(type(Outbox), "_client", return_value=FakeClient()):
@@ -834,6 +863,7 @@ class PosTimbroTests(CommonPosTest):
             self.assertFalse(Outbox._claim_next(self.company.ids))
         row.invalidate_recordset()
         self.assertEqual(len(FakeClient.issued), 1)
+        self.assertEqual(FakeClient.issued[0]["type"], "E32")
         self.assertEqual(row.state, "retry")
         self.assertEqual(row.operation_id, "123e4567-e89b-12d3-a456-426614174222")
 
@@ -886,12 +916,12 @@ class PosTimbroTests(CommonPosTest):
                 "timbro_source_id": "source_pos_artifact_projection_test",
                 "timbro_source_version": "v1",
                 "timbro_accepted_at": "2026-09-11T07:00:00Z",
-                "timbro_printed_representation_artifact_id": "pdf_artifact_pos_projection_test",
+                "timbro_printed_representation_sha256": "a" * 64,
             }
         )
         self.assertEqual(order.timbro_fiscal_state, "fiscal_pending")
         self.assertFalse(order.timbro_receipt_fiscal_number)
-        move.write({"timbro_signed_document_artifact_id": "xml_artifact_pos_projection_test"})
+        move.write({"timbro_signed_document_sha256": "b" * 64})
         self.assertEqual(order.timbro_fiscal_state, "fiscal_issued")
         self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000112")
         self.assertIn("E320000000112", str(order.order_receipt_generate_html()))
@@ -1041,7 +1071,7 @@ class PosTimbroTests(CommonPosTest):
                 "timbro_operation_status": "accepted",
                 "timbro_fiscal_number": "E320000000301",
                 "timbro_accepted_at": "2026-09-30T09:00:00Z",
-                "timbro_signed_document_artifact_id": "xml_artifact_route_resolved_paid",
+                "timbro_signed_document_sha256": "b" * 64,
             }
         )
         self._close_order_session(order)
@@ -1505,7 +1535,7 @@ class PosTimbroTests(CommonPosTest):
     def test_checkout_only_offers_ready_invoice_types(self):
         order, _line = self._draft_checkout_order()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
-        self.assertEqual(attempt.request_json["invoicing"]["allowedTypes"], ["consumer"])
+        self.assertEqual(attempt.request_json["invoicing"]["allowedTypes"], ["E32"])
 
     def test_existing_checkout_attempt_resumes_after_readiness_is_lost(self):
         order, _line = self._draft_checkout_order()
@@ -1858,17 +1888,12 @@ class PosTimbroTests(CommonPosTest):
                 "l10n_latam_document_type_id": self.env.ref("l10n_do.ecf_32").id,
             }
         )
-        from ..models.fiscal_reference_contract import build_fiscal_reference_request, canonical_sale_sha256
+        from ..models.fiscal_reference_contract import build_invoice_association_request, canonical_sale_sha256
 
         accepted_at = "2026-09-11T15:30:00Z"
         operation_id = f"operation-{move.id}"
         e_ncf = f"E3200000{move.id:04d}"
-        request = build_fiscal_reference_request(
-            revision=1,
-            operation_id=operation_id,
-            e_ncf=e_ncf,
-            accepted_at=accepted_at,
-        )
+        request = build_invoice_association_request(operation_id)
         row = (
             self.env["pos_timbro.fiscal_reference_outbox"]
             .sudo()
@@ -1903,19 +1928,10 @@ class PosTimbroTests(CommonPosTest):
             "object": "payment",
             "id": "payment_test_1",
             "status": "succeeded",
+            "invoiceId": operation_id,
             "source": {"id": attempt.source_id, "version": attempt.source_version},
             "sale": attempt.sale_json,
             "amount": {"currency": self.dop.name, "value": format(Decimal(str(attempt.amount)), ".2f")},
-            "fiscalDocument": {
-                "revision": 1,
-                "status": "accepted",
-                "externalReference": {
-                    "provider": "timbro",
-                    "fiscalDocumentId": operation_id,
-                    "eNcf": e_ncf,
-                    "acceptedAt": accepted_at,
-                },
-            },
         }
 
     def test_fiscal_callback_worker_reports_progress_before_and_after_delivery(self):
@@ -1948,34 +1964,50 @@ class PosTimbroTests(CommonPosTest):
             self.env["pos_timbro.fiscal_reference_outbox"].cron_drain(2)
         self.assertEqual(events, [0, "delivery", 1])
 
-    def test_fiscal_reference_delivery_is_leased_and_identity_checked(self):
+    def test_invoice_association_delivery_is_leased_and_identity_checked(self):
         row, response = self._fiscal_reference_row()
 
         class FakeClient:
             def __init__(self):
                 self.calls = []
 
-            def attach_fiscal_document(self, payment_id, request, idempotency_key):
+            def attach_invoice(self, payment_id, request, idempotency_key):
                 self.calls.append((payment_id, request, idempotency_key))
                 return response
 
+        class FakeInvoiceSourceClient:
+            def share_receipt(self, invoice_id):
+                return {"id": "receipt-grant-test", "invoiceId": invoice_id, "accessToken": "R" * 43}
+
         client = FakeClient()
-        with patch.object(type(row), "_client", autospec=True, return_value=client):
+        with (
+            patch.object(type(row), "_client", autospec=True, return_value=client),
+            patch.object(type(row), "_invoice_source_client", autospec=True, return_value=FakeInvoiceSourceClient()),
+        ):
             row._process_claimed()
         row.invalidate_recordset()
         self.assertEqual(row.state, "succeeded")
         self.assertEqual(len(client.calls), 1)
-        self.assertEqual(client.calls[0][1]["timbroFiscalDocumentId"], row.timbro_operation_id)
+        self.assertEqual(client.calls[0][1]["invoiceId"], row.timbro_operation_id)
+        self.assertEqual(client.calls[0][1]["receipt"]["accessToken"], "R" * 43)
+        self.assertEqual(row.request_json, {"invoiceId": row.timbro_operation_id})
 
-    def test_fiscal_reference_identity_mismatch_is_blocked_and_retry_safe(self):
+    def test_invoice_association_identity_mismatch_is_blocked_and_retry_safe(self):
         row, response = self._fiscal_reference_row()
         response["amount"]["value"] = format(Decimal(response["amount"]["value"]) + Decimal("0.01"), ".2f")
 
         class FakeClient:
-            def attach_fiscal_document(self, payment_id, request, idempotency_key):
+            def attach_invoice(self, payment_id, request, idempotency_key):
                 return response
 
-        with patch.object(type(row), "_client", autospec=True, return_value=FakeClient()):
+        class FakeInvoiceSourceClient:
+            def share_receipt(self, invoice_id):
+                return {"id": "receipt-grant-test", "invoiceId": invoice_id, "accessToken": "R" * 43}
+
+        with (
+            patch.object(type(row), "_client", autospec=True, return_value=FakeClient()),
+            patch.object(type(row), "_invoice_source_client", autospec=True, return_value=FakeInvoiceSourceClient()),
+        ):
             row._process_claimed()
         row.invalidate_recordset()
         self.assertEqual(row.state, "blocked")
@@ -2055,26 +2087,22 @@ class PosTimbroTests(CommonPosTest):
         fiscal_row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", move.id)], limit=1)
         self.assertTrue(fiscal_row)
 
+        request = json.loads(fiscal_row.payload_json)
         projection = {
             "id": "operation-checkout-e2e",
-            "accepted_at": "2026-09-11T15:30:00Z",
-            "outcome": {
-                "outcome": "accepted",
-                "terminality": "terminal",
-                "fiscal_identity": {"fiscal_number": "E320000000004"},
-            },
-            "latest_event": {
-                "event_id": "00000000-0000-0000-0000-000000000004",
-                "sequence": "7",
-                "occurred_at": "2026-09-11T15:30:00Z",
-            },
-            "signed_document": {"status": "not_applicable"},
-            "printed_representation": {"status": "not_applicable"},
+            "invoiceReference": request["invoiceReference"],
+            "type": request["type"],
+            "environment": "sandbox",
+            "source": {**request["source"], "contentSha256": "d" * 64},
+            "status": "accepted",
+            "fiscalIdentity": {"type": request["type"], "eNcf": "E320000000004"},
+            "acceptedAt": "2026-09-11T15:30:00Z",
+            "files": {"xml": {"status": "notApplicable"}, "pdf": {"status": "notApplicable"}},
             "diagnostics": [],
         }
 
         pending_projection = deepcopy(projection)
-        pending_projection["outcome"]["terminality"] = "pending"
+        pending_projection["status"] = "processing"
         fiscal_row.with_context(timbro_internal_outbox=True)._apply_projection(pending_projection)
         self.assertEqual(
             self.env["pos_timbro.fiscal_reference_outbox"]
@@ -2088,13 +2116,16 @@ class PosTimbroTests(CommonPosTest):
         )
 
         class FakeClient:
-            def issue(self, payload):
+            def create_invoice(self, payload):
                 return projection
 
-            def get(self, operation_id):
+            def retrieve_invoice(self, operation_id):
                 if operation_id != "operation-checkout-e2e":
                     raise AssertionError(operation_id)
                 return projection
+
+            def find_invoice(self, invoice_reference):
+                return None
 
         fiscal_row.sudo().with_context(timbro_internal_outbox=True).write(
             {
@@ -2114,9 +2145,9 @@ class PosTimbroTests(CommonPosTest):
             )
         )
         self.assertEqual(len(callback), 1)
-        self.assertEqual(callback.fiscal_document_revision, 4)
-        self.assertEqual(callback.accepted_at, projection["accepted_at"])
-        self.assertEqual(move.timbro_accepted_at, projection["accepted_at"])
+        self.assertFalse(callback.fiscal_document_revision)
+        self.assertEqual(callback.accepted_at, projection["acceptedAt"])
+        self.assertEqual(move.timbro_accepted_at, projection["acceptedAt"])
 
         # A repeated accepted projection is harmless and cannot create a
         # second durable callback for the same immutable operation.
@@ -2150,7 +2181,7 @@ class PosTimbroTests(CommonPosTest):
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
         normalized = {
             "status": "succeeded",
-            "fiscalRecipient": {"revision": 1, "type": "consumer", "buyer": None, "governmentEligibility": None},
+            "fiscalRecipient": {"type": "consumer", "buyer": None, "governmentEligibility": None},
             "voluntaryTip": {"minorUnits": 1033},
             "allocations": [
                 {
@@ -2393,7 +2424,7 @@ class PosTimbroTests(CommonPosTest):
                 "timbro_operation_status": "accepted",
                 "timbro_fiscal_number": fiscal_number,
                 "timbro_accepted_at": accepted_at,
-                "timbro_signed_document_artifact_id": "signed_xml_pos_original",
+                "timbro_signed_document_sha256": "b" * 64,
             }
         )
         return outbox
@@ -2490,21 +2521,36 @@ class PosTimbroTests(CommonPosTest):
             outbox.search_count([("move_id", "=", refund.account_move.id)]),
             0,
         )
-        request = json.loads(refund_sources.payload_json)
-        self.assertEqual(request["document"]["kind"], "type34")
-        self.assertEqual(request["action"]["kind"], "credit_note")
-        self.assertEqual(request["action"]["correction"], "correct_amounts")
-        self.assertEqual(request["action"]["affected_fiscal_operation_id"], original.timbro_operation_id)
+        original_request = json.loads(original_source.payload_json)
+        original_line = original.lines.filtered(lambda line: not line.timbro_checkout_tip)[:1]
+        self.assertEqual(original_request["invoiceReference"], original_source.source_id)
         self.assertEqual(
-            request["action"]["original_source"],
+            original_request["source"],
             {"id": original_source.source_id, "version": original_source.source_version},
         )
-        self.assertEqual(request["action"]["reason"], refund.name)
+        self.assertEqual(original_request["type"], "E32")
+        self.assertNotIn("buyer", original_request)
+        self.assertEqual(original_request["items"][0]["id"], original_line.uuid or str(original_line.id))
+        self.assertEqual(original_request["items"][0]["tax"], {"kind": "itbis_18", "included": False})
+        request = json.loads(refund_sources.payload_json)
+        self.assertEqual(request["invoiceReference"], refund_sources.source_id)
+        self.assertEqual(request["source"], {"id": refund_sources.source_id, "version": refund_sources.source_version})
+        self.assertEqual(request["type"], "E34")
+        self.assertEqual(request["originalInvoiceId"], original.timbro_operation_id)
+        self.assertEqual(request["modificationCode"], "3")
+        self.assertEqual(request["reason"], refund.name)
         self.assertEqual(refund.amount_total, -118.0)
-        self.assertEqual(request["document"]["snapshot"]["currency"], "DOP")
-        self.assertEqual(request["document"]["snapshot"]["lines"][0]["quantity"], "1.00")
-        self.assertEqual(request["document"]["snapshot"]["lines"][0]["unit_price"], "100.0000")
-        self.assertEqual(request["document"]["snapshot"]["lines"][0]["billing_indicator"], "1")
+        self.assertEqual(request["currency"], "DOP")
+        self.assertNotIn("buyer", request)
+        self.assertEqual(request["items"][0]["id"], original_request["items"][0]["id"])
+        self.assertEqual(request["items"][0]["quantity"], "1.00")
+        self.assertEqual(request["items"][0]["unitPrice"], "100.0000")
+        self.assertEqual(request["items"][0]["tax"], {"kind": "itbis_18", "included": False})
+        self.assertEqual(request["paymentTerms"], {"type": "immediate"})
+        self.assertEqual(
+            request["expectedTotals"],
+            {"net": "100.00", "tax": "18.00", "total": "118.00", "nonBillable": "0.00"},
+        )
 
         settled_result = self.env["pos.order"].sync_from_ui([deepcopy(refund_data)])
         refund.invalidate_recordset()
@@ -2520,7 +2566,7 @@ class PosTimbroTests(CommonPosTest):
                 "timbro_operation_status": "accepted",
                 "timbro_fiscal_number": "E340000000001",
                 "timbro_accepted_at": "2026-09-30T10:05:00Z",
-                "timbro_signed_document_artifact_id": "signed_xml_pos_credit_note",
+                "timbro_signed_document_sha256": "b" * 64,
             }
         )
         self.assertEqual(refund.timbro_fiscal_state, "fiscal_issued")

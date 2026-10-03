@@ -3,8 +3,9 @@
 
 from odoo import http
 from odoo.http import request
+from timbro_invoices import InvalidWebhook
 
-from ..models.webhook_verification import MAX_WEBHOOK_BYTES, InvalidWebhook
+from ..models.webhook_verification import MAX_WEBHOOK_BYTES
 
 
 class TimbroWebhookController(http.Controller):

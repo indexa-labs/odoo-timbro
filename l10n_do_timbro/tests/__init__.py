@@ -7,6 +7,7 @@ from . import (
     test_dominican_invoicing,
     test_fiscal_projection,
     test_install_presets,
+    test_invoice_cutover,
     test_orm,
     test_posting_readiness,
     test_readiness,

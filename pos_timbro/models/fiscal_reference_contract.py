@@ -52,22 +52,19 @@ def _minor_units(value, currency, decimal_places):
     return int(Decimal(raw) * (Decimal(10) ** decimal_places))
 
 
-def validate_attached_payment(
+def validate_invoice_association(
     payment: dict,
     *,
     payment_id: str,
+    invoice_id: str,
     source_id: str,
     source_version: str,
     sale: dict,
     currency: str,
     amount_minor_units: int,
     decimal_places: int = 2,
-    fiscal_document_revision: int,
-    operation_id: str,
-    e_ncf: str,
-    accepted_at: str,
 ) -> dict:
-    """Validate the complete response before acknowledging callback delivery."""
+    """Validate the canonical Payment association before acknowledging delivery."""
     if not isinstance(payment, dict) or payment.get("object") != "payment":
         _fail("checkout_payment_response_invalid", "Checkout did not return a Payment resource.")
     if payment.get("id") != payment_id:
@@ -83,32 +80,10 @@ def validate_attached_payment(
     amount = payment.get("amount")
     if _minor_units(amount, currency, decimal_places) != amount_minor_units:
         _fail("checkout_payment_amount_conflict", "The Payment amount differs from the retained POS amount.")
-    fiscal_document = payment.get("fiscalDocument")
-    if not isinstance(fiscal_document, dict) or fiscal_document.get("status") != "accepted":
-        _fail("checkout_fiscal_reference_not_accepted", "Checkout did not return an accepted fiscal document.")
-    if type(fiscal_document.get("revision")) is not int or fiscal_document.get("revision") != fiscal_document_revision:
-        _fail(
-            "checkout_fiscal_document_revision_conflict",
-            "Checkout returned the accepted reference for a different fiscal-document revision.",
-        )
-    external = fiscal_document.get("externalReference")
-    if not isinstance(external, dict):
-        _fail("checkout_fiscal_reference_missing", "Checkout returned no external fiscal reference.")
-    expected = {
-        "provider": "timbro",
-        "fiscalDocumentId": operation_id,
-        "eNcf": e_ncf,
-        "acceptedAt": accepted_at,
-    }
-    if external != expected:
-        _fail("checkout_fiscal_reference_conflict", "Checkout returned a different accepted Timbro reference.")
+    if payment.get("invoiceId") != invoice_id:
+        _fail("checkout_invoice_association_conflict", "Checkout returned a different Invoice association.")
     return payment
 
 
-def build_fiscal_reference_request(*, revision, operation_id, e_ncf, accepted_at):
-    return {
-        "fiscalDocumentRevision": revision,
-        "timbroFiscalDocumentId": operation_id,
-        "eNcf": e_ncf,
-        "acceptedAt": accepted_at,
-    }
+def build_invoice_association_request(invoice_id):
+    return {"invoiceId": invoice_id}

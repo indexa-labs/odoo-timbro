@@ -15,6 +15,7 @@ from .mapping import (
     allocate_cumulatively,
     build_issue_request,
     reconcile_source_net_unit_price,
+    request_source_coordinate,
 )
 
 _FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
@@ -499,6 +500,11 @@ class AccountMove(models.Model):
                 {
                     "source_line_id": str(line.id),
                     "description": line.name or line.product_id.display_name,
+                    "item_codes": (
+                        [{"type_code": "Interna", "code": line.product_id.default_code}]
+                        if line.product_id and line.product_id.default_code
+                        else []
+                    ),
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "measurement_unit": getattr(line, "timbro_measurement_unit", False) or "31",
                     "quantity": line.quantity,
@@ -560,16 +566,17 @@ class AccountMove(models.Model):
                 self.amount_total - rounding["untaxed"] - rounding["tax"] + withheld["itbis"] + withheld["income_tax"]
             ),
             "lines": lines,
-            "payment_type": self.timbro_payment_type,
+            "payment_type": self.timbro_payment_type
+            or ("2" if document_type == "47" and self.invoice_payment_term_id else None),
+            "payment_due": self.invoice_date_due if document_type == "47" and self.invoice_payment_term_id else None,
             "supplier": {
                 "identity_number": self.partner_id.vat,
                 "legal_name": self.partner_id.name,
-                "contact_name": self.partner_id.name,
                 "email": self.partner_id.email,
                 "address": self.partner_id.contact_address or self.partner_id.street,
                 "municipality_code": self.partner_id.timbro_municipality_code,
                 "province_code": self.partner_id.timbro_province_code,
-                "internal_code": str(self.partner_id.id),
+                "internal_code": self.partner_id.ref,
             },
             "foreign_payee": {"foreign_identifier": self.partner_id.vat, "legal_name": self.partner_id.name},
             "withholding_basis": {
@@ -956,9 +963,10 @@ class AccountMove(models.Model):
                 held = error
                 request = move._timbro_issue_request(reconcile_totals=False)
             outbox = Outbox.sudo()._create_from_move(move, request)
+            source_id, _source_version = request_source_coordinate(request)
             move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
                 {
-                    "timbro_source_id": request["id"],
+                    "timbro_source_id": source_id,
                     "timbro_source_version": outbox.source_version,
                     "timbro_operation_status": "queued",
                 }
@@ -1107,13 +1115,13 @@ class ResPartner(models.Model):
         string="Municipio (código DGII)",
         size=6,
         copy=False,
-        help="Código de seis dígitos de la Tabla III de la DGII, requerido para Comprobantes de Compras (E41).",
+        help="Código de seis dígitos de la Tabla III de la DGII del proveedor, si está disponible.",
     )
     timbro_province_code = fields.Char(
         string="Provincia (código DGII)",
         size=6,
         copy=False,
-        help="Código de seis dígitos de la Tabla III de la DGII, requerido para Comprobantes de Compras (E41).",
+        help="Código de seis dígitos de la Tabla III de la DGII del proveedor, si está disponible.",
     )
 
     timbro_fiscal_identity_kind = fields.Selection(

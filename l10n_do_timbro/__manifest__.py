@@ -1,12 +1,13 @@
 {
     "name": "Timbro: facturación electrónica dominicana",
     "summary": "Emite y recibe los diez tipos de e-CF dominicanos con Timbro",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["account", "l10n_do", "l10n_do_fiscal", "l10n_latam_invoice_document"],
+    "external_dependencies": {"python": ["timbro_invoices"]},
     "data": [
         "security/ir.access.csv",
         "data/uom_uom_data.xml",

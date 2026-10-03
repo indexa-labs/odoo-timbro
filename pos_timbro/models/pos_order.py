@@ -13,6 +13,7 @@ from odoo.addons.l10n_do_timbro.models.mapping import (
     build_issue_request,
     check_fiscal_totals,
     reconcile_source_net_unit_price,
+    request_source_coordinate,
 )
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
@@ -360,14 +361,14 @@ class PosOrder(models.Model):
         "account_move.timbro_operation_status",
         "account_move.timbro_fiscal_number",
         "account_move.timbro_accepted_at",
-        "account_move.timbro_signed_document_artifact_id",
+        "account_move.timbro_signed_document_sha256",
         "timbro_source_version",
         "timbro_operation_id",
         "timbro_operation_status",
         "timbro_fiscal_number",
         "timbro_accepted_at",
-        "timbro_signed_document_artifact_id",
         "timbro_source_id",
+        "timbro_signed_document_sha256",
     )
     def _compute_timbro_fiscal_state(self):
         for order in self:
@@ -402,7 +403,7 @@ class PosOrder(models.Model):
             and projection.timbro_operation_id
             and projection.timbro_fiscal_number
             and projection.timbro_accepted_at
-            and projection.timbro_signed_document_artifact_id
+            and projection.timbro_signed_document_sha256
         )
 
     def _l10n_do_pos_fiscal_route_is_unresolved(self):
@@ -590,7 +591,7 @@ class PosOrder(models.Model):
             "source_line_id": line.uuid or line.id,
             "description": line.full_product_name or line.product_id.display_name,
             "item_kind": "service" if line.product_id.type == "service" else "good",
-            "measurement_unit": "31",
+            "measurement_unit": "unit",
             "quantity": line.qty,
             "unit_price": reconcile_source_net_unit_price(
                 base_computed["total_excluded"],
@@ -741,8 +742,9 @@ class PosOrder(models.Model):
                 request = order._timbro_pos_issue_request(reconcile_totals=False)
 
             outbox = Outbox._create_from_pos_order(order, request)
+            source_id, _source_version = request_source_coordinate(request)
             projection = {
-                "timbro_source_id": request["id"],
+                "timbro_source_id": source_id,
                 "timbro_source_version": outbox.source_version,
             }
             if order.timbro_operation_status in {False, "not_queued", "queued"}:
@@ -1099,14 +1101,14 @@ class PosOrder(models.Model):
             raise UserError(self.env._("Este pedido no tiene una devolución Checkout reservada."))
         return refund.action_process()
 
-    def action_timbro_checkout_refund_attach_fiscal(self):
+    def action_timbro_checkout_refund_attach_invoice(self):
         self.ensure_one()
         refund = self.checkout_refund_id
         if not refund and self.is_refund:
             refund = self.refunded_order_id.checkout_refund_ids.filtered(lambda row: row.refund_order_id == self)[:1]
         if not refund:
             raise UserError(self.env._("Este pedido no tiene una devolución Checkout."))
-        return refund.action_attach_fiscal_coordination()
+        return refund.action_attach_refund_invoice()
 
     def _timbro_preserve_checkout_pos_source(self, attempt):
         """Bind direct POS fiscal issuance to the captured Checkout source."""
@@ -1640,8 +1642,11 @@ class PosOrder(models.Model):
         namespace = self.company_id._timbro_source_namespace()
         try:
             request = json.loads(outbox.payload_json)
-            document = request["document"]
-            document_snapshot = document["snapshot"]
+            if not isinstance(request, dict):
+                raise TypeError("The retained Invoice request is not an object")
+            source = request.get("source")
+            invoice_items = request.get("items")
+            payment_terms = request.get("paymentTerms")
         except (TypeError, ValueError, KeyError) as error:
             raise ValidationError(
                 self.env._("El comprobante original POS no conserva su solicitud fiscal completa.")
@@ -1656,12 +1661,17 @@ class PosOrder(models.Model):
             or outbox.move_id
             or outbox.source_id != self.timbro_source_id
             or outbox.source_version != self.timbro_source_version
-            or request.get("id") != outbox.source_id
-            or str(request.get("version")) != str(outbox.source_version)
-            or document.get("kind") != "type32"
-            or request.get("action", {}).get("kind") != "issue"
-            or document_snapshot.get("currency") != "DOP"
-            or document_snapshot.get("foreign_currency")
+            or request.get("invoiceReference") != outbox.source_id
+            or not isinstance(source, dict)
+            or source.get("id") != outbox.source_id
+            or str(source.get("version")) != str(outbox.source_version)
+            or request.get("type") != "E32"
+            or request.get("currency") != "DOP"
+            or request.get("foreignCurrency")
+            or not isinstance(invoice_items, list)
+            or not invoice_items
+            or not isinstance(payment_terms, dict)
+            or payment_terms.get("type") != "immediate"
             or any(getattr(outbox, field_name) != value for field_name, value in namespace.items())
         ):
             raise ValidationError(self.env._("La venta original no es una fuente E32 directa de esta empresa."))
@@ -1703,26 +1713,33 @@ class PosOrder(models.Model):
             )
         try:
             original_request = json.loads(original_outbox.payload_json)
-            original_document = original_request["document"]["snapshot"]
-            original_lines = original_document["lines"]
+            if not isinstance(original_request, dict):
+                raise TypeError("The retained Invoice request is not an object")
+            original_items = original_request.get("items")
+            if not isinstance(original_items, list):
+                raise TypeError("The retained Invoice items are not a list")
         except (TypeError, ValueError, KeyError) as error:
             raise ValidationError(self.env._("La venta original no conserva las líneas fiscales firmadas.")) from error
-        wire_buyer = original_document.get("buyer") or {}
-        identity_kind = wire_buyer.get("identity_kind")
+        wire_buyer = original_request.get("buyer") or {}
+        identity_kind = wire_buyer.get("kind", "anonymous")
         if identity_kind not in {"anonymous", "domestic"}:
             raise ValidationError(self.env._("No se admite una devolución E34 para una identidad extranjera en POS."))
-        buyer = {key: value for key, value in wire_buyer.items() if key != "identity_kind"}
-        buyer["identity_kind"] = identity_kind
+        buyer = {"identity_kind": identity_kind}
+        if identity_kind == "domestic":
+            buyer.update({"tax_id": wire_buyer.get("taxId"), "legal_name": wire_buyer.get("legalName")})
 
-        tax_treatments = {"1": "itbis_18", "2": "itbis_16", "3": "zero_rated", "4": "exempt", "0": "non_billable"}
         originals_by_id = {}
-        for source_line in original_lines:
-            source_id = source_line.get("source_line_id")
+        for source_item in original_items:
+            if not isinstance(source_item, dict):
+                raise ValidationError(
+                    self.env._("Las líneas fiscales de la venta original no tienen referencias únicas.")
+                )
+            source_id = source_item.get("id")
             if not isinstance(source_id, str) or source_id in originals_by_id:
                 raise ValidationError(
                     self.env._("Las líneas fiscales de la venta original no tienen referencias únicas.")
                 )
-            originals_by_id[source_id] = source_line
+            originals_by_id[source_id] = source_item
 
         source_lines_by_id = {}
         returned_quantity_by_source = {}
@@ -1748,35 +1765,36 @@ class PosOrder(models.Model):
                 checkout_tip_total += Decimal(str(line.price_subtotal_incl))
                 continue
             source_id = original_line.uuid or str(original_line.id)
-            source_line = originals_by_id.get(str(source_id))
-            if not source_line or source_line.get("goods_or_service_indicator") not in {"1", "2"}:
+            source_item = originals_by_id.get(str(source_id))
+            if not source_item or source_item.get("kind") not in {"good", "service"}:
                 raise ValidationError(
                     self.env._("Cada línea de la devolución debe corresponder a una línea de la venta E32.")
                 )
-            treatment = tax_treatments.get(str(source_line.get("billing_indicator")))
+            source_tax = source_item.get("tax") or {}
+            treatment = source_tax.get("kind")
+            if treatment not in {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}:
+                treatment = None
             if not treatment:
                 raise ValidationError(
                     self.env._("La venta original tiene una clasificación de línea no compatible con E34.")
                 )
             quantity = Decimal(str(abs(line.qty)))
-            source_quantity = Decimal(str(source_line.get("quantity") or "0"))
-            returned_quantity = returned_quantity_by_source.get(str(source_line["source_line_id"]), Decimal("0"))
+            source_quantity = Decimal(str(source_item.get("quantity") or "0"))
+            returned_quantity = returned_quantity_by_source.get(str(source_item["id"]), Decimal("0"))
             returned_quantity += quantity
-            returned_quantity_by_source[str(source_line["source_line_id"])] = returned_quantity
+            returned_quantity_by_source[str(source_item["id"])] = returned_quantity
             if quantity <= 0 or returned_quantity > source_quantity:
                 raise ValidationError(self.env._("La cantidad devuelta no puede superar la cantidad fiscal original."))
             fiscal_line = {
-                "source_line_id": str(source_line["source_line_id"]),
-                "description": source_line.get("name"),
-                "item_kind": "service" if source_line["goods_or_service_indicator"] == "2" else "good",
-                "measurement_unit": str(source_line.get("measurement_unit") or "31"),
+                "source_line_id": str(source_item["id"]),
+                "description": source_item.get("description"),
+                "item_kind": source_item["kind"],
+                "measurement_unit": str(source_item.get("unit") or "unit"),
                 "quantity": quantity,
-                "unit_price": source_line.get("unit_price"),
-                "gross_unit_price": (
-                    source_line.get("unit_price") if original_document.get("tax_inclusive_amounts") == "1" else None
-                ),
+                "unit_price": source_item.get("unitPrice"),
+                "gross_unit_price": source_item.get("unitPrice") if source_tax.get("included") is True else None,
                 "tax_treatment": treatment,
-                "additional_tax_codes": source_line.get("additional_tax_codes") or [],
+                "additional_tax_codes": ["001"] if source_item.get("legalTip") is True else [],
             }
             source_id = fiscal_line["source_line_id"]
             if source_id in source_lines_by_id:
@@ -1811,8 +1829,8 @@ class PosOrder(models.Model):
             "amount_non_billable": currency.round(float(abs(non_billable_total))),
             "issued_on": fields.Date.to_date(self.date_order),
             "signed_at": fields.Datetime.now(),
-            "income_type": original_document.get("income_type") or "01",
-            "payment_type": original_document.get("payment_type") or "1",
+            "income_type": original_request.get("incomeType") or "01",
+            "payment_type": "1",
             "affected_operation_id": original.timbro_operation_id,
             "original_source_id": original_outbox.source_id,
             "original_source_version": original_outbox.source_version,

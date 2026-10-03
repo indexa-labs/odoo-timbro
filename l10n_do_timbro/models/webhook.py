@@ -10,11 +10,12 @@ from urllib.parse import urlparse
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from psycopg2.errors import UniqueViolation
+from timbro_invoices import InvalidWebhook, decode_signing_secret
 
 from .client import TimbroHttpError
 from .company import ENVIRONMENTS, timbro_origin
 from .retry import retry_delay
-from .webhook_verification import InvalidWebhook, body_digest, decode_signing_secret, parse_event, verify_signature
+from .webhook_verification import body_digest, parse_event, verify_signature
 
 
 def _callback_error(code, *, retryable=False):
@@ -138,16 +139,16 @@ class TimbroWebhookBinding(models.Model):
         token = self.lease_token
         try:
             result = self._client().register_webhook(self.url, self.registration_key)
-            endpoint = result["webhook_endpoint"]
+            endpoint = result["webhookEndpoint"]
             if (
-                endpoint["source_connection_id"] != self.source_connection_id
+                endpoint["sourceConnectionId"] != self.source_connection_id
                 or endpoint["environment"] != self.environment
                 or endpoint["url"] != self.url
                 or endpoint["status"] != "active"
             ):
                 raise _callback_error("webhook_registration_scope_mismatch")
             endpoint_id = str(uuid.UUID(endpoint["id"]))
-            secret = result.get("signing_secret") or self.secret
+            secret = result.get("signingSecret") or self.secret
             if not secret:
                 raise _callback_error("webhook_signing_secret_unavailable")
             decode_signing_secret(secret)
@@ -173,7 +174,9 @@ class TimbroWebhookBinding(models.Model):
         if self.state != "active" or not self._is_current():
             raise InvalidWebhook("Inactive webhook connection")
         verify_signature(body, headers, self.secret)
-        event = parse_event(body, headers["webhook-id"], self.organization_id, self.environment)
+        event = parse_event(
+            body, headers["webhook-id"], self.organization_id, self.environment, self.source_connection_id
+        )
         Receipt = self.env["l10n_do_timbro.webhook_receipt"].sudo()
         domain = [("binding_id", "=", self.id), ("event_id", "=", event["id"])]
         digest = body_digest(body)
@@ -293,7 +296,7 @@ class TimbroWebhookReceipt(models.Model):
         self.ensure_one()
         token = self.lease_token
         try:
-            projection = self.binding_id._client().get(self.operation_id)
+            projection = self.binding_id._client().retrieve_invoice(self.operation_id)
             source = projection["source"]
             if projection["id"] != self.operation_id or projection["environment"] != self.binding_id.environment:
                 raise _callback_error("webhook_operation_scope_mismatch")

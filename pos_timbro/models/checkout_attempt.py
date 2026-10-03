@@ -232,7 +232,7 @@ class CheckoutAttempt(models.Model):
         if order.l10n_do_pos_fiscal_family == "e":
             company = config.company_id.sudo()
             request["invoicing"]["allowedTypes"] = sorted(
-                name for code, name in DOCUMENT_TYPES.items() if company._timbro_can_issue(code)
+                f"E{code}" for code in DOCUMENT_TYPES if company._timbro_can_issue(code)
             )
         sale = {
             "kind": "itemized",
@@ -352,9 +352,17 @@ class CheckoutAttempt(models.Model):
                 client = self._client()
                 resource = self._find_existing_payment(client)
                 if not resource:
+                    document_type = self.request_json["invoicing"]["type"]
                     document_code = next(
-                        code for code, name in DOCUMENT_TYPES.items() if name == self.request_json["invoicing"]["type"]
+                        (code for code in DOCUMENT_TYPES if f"E{code}" == document_type),
+                        None,
                     )
+                    if not document_code:
+                        raise CheckoutMappingError(
+                            "checkout_document_type_invalid",
+                            "Checkout no conservó un tipo de factura E-series válido",
+                            "Reserva la cuenta otra vez antes de intentar el cobro.",
+                        )
                     self.order_id.config_id.check_timbro_sale_readiness(
                         document_code,
                         session_id=self.order_id.session_id.id,

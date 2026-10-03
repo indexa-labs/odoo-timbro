@@ -10,6 +10,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
+from timbro_invoices import TimbroHttpError as InvoiceSdkHttpError
+from timbro_invoices import TimbroInvoices
+
 try:
     from .retry import is_retryable_http
 except ImportError:  # direct import for the dependency-free transport tests
@@ -28,8 +31,8 @@ class TimbroResponse:
 
 
 @dataclass(frozen=True)
-class TimbroArtifact:
-    artifact_id: str
+class TimbroInvoiceFile:
+    invoice_id: str
     content: bytes
     media_type: str
     sha256: str
@@ -134,12 +137,36 @@ class UrllibTransport:
 
 
 class TimbroClient:
-    """Small reviewed boundary around the source fiscal-operations API."""
+    """HTTPS boundary for issuing, retrieving, and sharing invoices."""
 
     def __init__(self, origin: str, credential: str, transport=None):
         self.origin = _validated_origin(origin, transport)
         self.credential = credential
         self.transport = transport or UrllibTransport()
+        self.invoice_client = TimbroInvoices(
+            credential,
+            base_url=self.origin,
+            transport=_InvoiceSdkTransport(transport) if transport is not None else None,
+        )
+
+    def _invoice_call(self, method, *args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        except InvoiceSdkHttpError as error:
+            raise TimbroHttpError(
+                error.code,
+                "No pudimos completar la solicitud de factura en Timbro",
+                status=error.status or None,
+                request_id=error.request_id,
+                path=error.path,
+                problems=error.problems,
+                retryable=error.retryable,
+                action=(
+                    "Inténtalo otra vez; si se repite, revisa la factura en Timbro."
+                    if error.retryable
+                    else "Corrige los datos indicados y vuelve a enviar la factura."
+                ),
+            ) from error
 
     def _request(
         self, method: str, path: str, body: dict | None = None, extra_headers: dict[str, str] | None = None
@@ -167,22 +194,39 @@ class TimbroClient:
             )
         return response.body
 
-    def issue(self, request: dict) -> dict:
-        """Submit one immutable all-ten Source command.
+    def create_invoice(self, request: dict) -> dict:
+        return self._invoice_call(self.invoice_client.create_invoice, request)
 
-        Source identity is part of the JSON body. The fiscal route has no
-        caller idempotency header; retries recover by the same ``id``/``version``.
-        """
-        return self._request("POST", "/v1/fiscal-operations", request)
+    def preview_invoice(self, request: dict) -> dict:
+        return self._invoice_call(self.invoice_client.preview_invoice, request)
 
-    def get(self, operation_id: str) -> dict:
-        return self._request("GET", f"/v1/fiscal-operations/{quote(operation_id, safe='')}")
+    def retrieve_invoice(self, invoice_id: str) -> dict:
+        return self._invoice_call(self.invoice_client.retrieve_invoice, invoice_id)
 
-    def find_by_source(self, source_id: str, version: str) -> dict:
-        return self._request(
-            "GET",
-            f"/v1/fiscal-operations/by-source/{quote(source_id, safe='')}/versions/{quote(str(version), safe='')}",
-        )
+    def share_receipt(self, invoice_id: str) -> dict:
+        return self._invoice_call(self.invoice_client.share_receipt, invoice_id)
+
+    def find_invoice(self, invoice_reference: str) -> dict | None:
+        page = self._invoice_call(self.invoice_client.list_invoices, invoice_reference=invoice_reference)
+        invoices = page.get("data")
+        if not isinstance(invoices, list) or len(invoices) > 1:
+            raise TimbroHttpError(
+                "invoice_reference_response_invalid",
+                "Timbro envió una búsqueda de factura que Odoo no reconoce",
+                retryable=True,
+                action="Inténtalo otra vez; si se repite, escríbenos.",
+            )
+        if not invoices:
+            return None
+        invoice = invoices[0]
+        if not isinstance(invoice, dict) or invoice.get("invoiceReference") != invoice_reference:
+            raise TimbroHttpError(
+                "invoice_reference_response_invalid",
+                "La factura recibida no corresponde a la referencia solicitada",
+                retryable=False,
+                action="Revísalo en Timbro antes de intentarlo otra vez.",
+            )
+        return invoice
 
     def numbering_readiness(self) -> dict:
         return self._request("GET", "/v1/fiscal-number-authorizations/readiness")
@@ -217,15 +261,15 @@ class TimbroClient:
         )
         return self._request("GET", f"/v1/received-documents{'?' + query if query else ''}")
 
-    def get_received_document(self, fiscal_reception_id: str) -> dict:
+    def retrieve_received_document(self, received_document_id: str) -> dict:
         return self._request(
             "GET",
-            f"/v1/received-documents/{quote(fiscal_reception_id, safe='')}",
+            f"/v1/received-documents/{quote(received_document_id, safe='')}",
         )
 
     def respond_to_received_document(
         self,
-        fiscal_reception_id: str,
+        received_document_id: str,
         decision: str,
         motive: str | None = None,
     ) -> dict:
@@ -234,15 +278,15 @@ class TimbroClient:
             body["motive"] = motive
         return self._request(
             "POST",
-            f"/v1/received-documents/{quote(fiscal_reception_id, safe='')}/commercial-response",
+            f"/v1/received-documents/{quote(received_document_id, safe='')}/commercial-response",
             body,
         )
 
     def received_document_artifact(
         self,
-        fiscal_reception_id: str,
+        received_document_id: str,
     ) -> TimbroReceivedDocumentArtifact:
-        path = f"/v1/received-documents/{quote(fiscal_reception_id, safe='')}/signed-document"
+        path = f"/v1/received-documents/{quote(received_document_id, safe='')}/signed-document"
         response = self.transport.request(
             "GET",
             f"{self.origin}{path}",
@@ -310,64 +354,36 @@ class TimbroClient:
             )
         return TimbroReceivedDocumentArtifact(content, media_type, digest, len(content))
 
-    def artifact(self, operation_id: str, artifact_kind: str) -> TimbroArtifact:
-        path = f"/v1/fiscal-operations/{quote(operation_id, safe='')}/artifacts/{quote(artifact_kind, safe='')}"
-        response = self.transport.request(
-            "GET",
-            f"{self.origin}{path}",
-            {
-                "Accept": "application/pdf, application/xml, application/octet-stream",
-                "Authorization": f"Bearer {self.credential}",
-            },
-            None,
+    def download_invoice_file(self, invoice_id: str, file_kind: str) -> TimbroInvoiceFile:
+        if file_kind == "xml":
+            artifact = self._invoice_call(self.invoice_client.download_xml, invoice_id)
+        elif file_kind == "pdf":
+            artifact = self._invoice_call(self.invoice_client.download_pdf, invoice_id)
+        else:
+            raise ValueError("file_kind must be xml or pdf")
+        return TimbroInvoiceFile(
+            artifact.invoice_id, artifact.content, artifact.media_type, artifact.sha256, len(artifact.content)
         )
-        if response.status < 200 or response.status >= 300:
-            if isinstance(response.body, dict):
-                raise _problem_error(response.body, response.status)
-            raise TimbroHttpError(
-                "artifact_http_error",
-                f"Timbro respondió con el error HTTP {response.status}",
-                status=response.status,
-                path=path,
-                retryable=is_retryable_http(response.status),
-                action="Inténtalo otra vez.",
-            )
-        if not isinstance(response.body, bytes):
-            raise TimbroHttpError(
-                "artifact_not_binary",
-                "Timbro envió el archivo fiscal en un formato inesperado",
-                path=path,
-                retryable=True,
-                action="Inténtalo otra vez cuando el archivo esté listo.",
-            )
+
+
+class _InvoiceSdkTransport:
+    """Adapts the existing Odoo transport injection for its isolated protocol tests."""
+
+    def __init__(self, transport):
+        self.transport = transport
+        self.allow_http_for_tests = bool(getattr(transport, "allow_http_for_tests", False))
+
+    def request(self, method, url, headers, body):
+        response = self.transport.request(method, url, headers, body)
         content = response.body
-        headers = {key.lower(): value for key, value in (response.headers or {}).items()}
-        expected_digest = headers.get("timbro-artifact-sha256")
-        artifact_id = headers.get("timbro-artifact-id")
-        if not expected_digest or not artifact_id:
-            raise TimbroHttpError(
-                "artifact_integrity_missing",
-                "Al archivo fiscal le falta su identificador o su huella de integridad",
-                path=path,
-                retryable=True,
-                action="Inténtalo otra vez; si se repite, escríbenos.",
+        response_headers = response.headers or {}
+        if isinstance(content, dict):
+            content = json.dumps(content).encode("utf-8")
+            response_headers = dict(response_headers)
+            response_headers.setdefault(
+                "Content-Type", "application/json" if response.status < 400 else "application/problem+json"
             )
-        digest = hashlib.sha256(content).hexdigest()
-        if expected_digest != digest:
-            raise TimbroHttpError(
-                "artifact_digest_mismatch",
-                "El archivo fiscal no coincide con su huella de integridad",
-                path=path,
-                retryable=True,
-                action="Inténtalo otra vez; si se repite, escríbenos.",
-            )
-        return TimbroArtifact(
-            artifact_id,
-            content,
-            headers.get("content-type", "application/octet-stream"),
-            digest,
-            len(content),
-        )
+        return response.status, content, response_headers
 
 
 def _problem_error(problem: dict, status: int) -> TimbroHttpError:
@@ -379,7 +395,7 @@ def _problem_error(problem: dict, status: int) -> TimbroHttpError:
         if isinstance(item, dict)
     )
     first = problems[0] if problems else {}
-    blockers = problem.get("issuance_blockers") if isinstance(problem.get("issuance_blockers"), list) else []
+    blockers = problem.get("issuanceBlockers") if isinstance(problem.get("issuanceBlockers"), list) else []
     blocker_codes = [str(item.get("code")) for item in blockers if isinstance(item, dict) and item.get("code")]
     details = first.get("message") or problem.get("title") or f"Timbro respondió con el error HTTP {status}"
     if blocker_codes:
@@ -389,7 +405,7 @@ def _problem_error(problem: dict, status: int) -> TimbroHttpError:
         details,
         status=status,
         path=first.get("path"),
-        request_id=problem.get("request_id"),
+        request_id=problem.get("requestId"),
         problems=problems,
         retryable=is_retryable_http(status),
         action="Corrige lo que indica Timbro e inténtalo otra vez.",

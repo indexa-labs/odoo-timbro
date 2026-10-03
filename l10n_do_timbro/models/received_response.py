@@ -183,7 +183,7 @@ class TimbroReceivedResponseOutbox(models.Model):
                 resource = client.respond_to_received_document(
                     document.fiscal_reception_id, self.decision, self.motive or None
                 )
-                values = document._summary_values(self.company_id, resource.get("summary") or {})
+                values = document._summary_values(self.company_id, resource)
                 document._assert_summary_identity(values)
                 if values["response_status"] != self.decision:
                     raise TimbroHttpError(

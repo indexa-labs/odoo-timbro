@@ -53,9 +53,9 @@ class TimbroInstallPresetsTests(TransactionCase):
             self.assertEqual(tax.l10n_do_fiscal_additional_tax, "none", xmlid)
             self.assertFalse(tax.timbro_withholding, xmlid)
         self.assertEqual(self._tax("ret_100_tax_person").timbro_withholding, "itbis")
-        self.assertEqual(self._tax("ret_10_income_person").timbro_withholding, "income_tax")
+        self.assertEqual(self._tax("ret_15_income_person").timbro_withholding, "income_tax")
         self.assertEqual(self._tax("ret_27_income_remittance").timbro_withholding, "income_tax")
-        self.assertFalse(self._tax("tax_group_person_services").timbro_withholding)
+        self.assertFalse(self._tax("tax_group_person_services_15").timbro_withholding)
 
     def test_final_consumer_contact_and_default_income_type(self):
         partner = self.company.timbro_final_consumer_partner_id

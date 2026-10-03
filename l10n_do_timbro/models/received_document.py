@@ -433,15 +433,20 @@ class TimbroReceivedDocument(models.Model):
     def _summary_values(self, company, summary: dict) -> dict:
         try:
             source_connection_id = str(uuid.UUID(str(company.timbro_source_connection_id)))
-            reception_id = str(uuid.UUID(str(summary["fiscal_reception_id"])))
+            reception_id = str(uuid.UUID(str(summary["id"])))
             environment = str(summary["environment"])
-            fiscal_number = str(summary["e_ncf"])
-            state = str(summary["state"])
-            issuer_tax_id = _digits(summary["rnc_emisor"])
-            buyer_tax_id = _digits(summary["rnc_comprador"])
-            received_at = _utc_naive(summary["received_at"])
-            response = summary["commercial_response"]
-            response_status = str(response["status"])
+            fiscal_number = str(summary["eNcf"])
+            state = {"received": "received", "notReceived": "not_received"}[str(summary["state"])]
+            issuer_tax_id = _digits(summary["issuerTaxId"])
+            buyer_tax_id = _digits(summary["buyerTaxId"])
+            received_at = _utc_naive(summary["receivedAt"])
+            response = summary["commercialResponse"]
+            response_status = {
+                "notReviewable": "not_reviewable",
+                "pending": "pending",
+                "accepted": "accepted",
+                "rejected": "rejected",
+            }[str(response["status"])]
         except (KeyError, TypeError, ValueError) as exc:
             raise TimbroHttpError(
                 "received_document_response_invalid",
@@ -463,8 +468,24 @@ class TimbroReceivedDocument(models.Model):
                 retryable=False,
                 action="Revisa el RNC de tu negocio y tu conexión con Timbro.",
             )
-        submission_state = response.get("submission_state")
-        recorded_at = response.get("recorded_at")
+        submission_state_value = response.get("submissionState")
+        submission_states = {
+            "pending": "pending",
+            "inFlight": "in_flight",
+            "submitted": "submitted",
+            "dgiiRejected": "dgii_rejected",
+            "submissionRefused": "submission_refused",
+            "signingRefused": "signing_refused",
+            "constructionRefused": "construction_refused",
+            "authenticationFailed": "authentication_failed",
+            "unavailable": "unavailable",
+            "outcomeUnknown": "outcome_unknown",
+        }
+        submission_state = (
+            submission_states.get(submission_state_value) if isinstance(submission_state_value, str) else None
+        )
+        submission_state_valid = submission_state_value is None or submission_state is not None
+        recorded_at = response.get("recordedAt")
         motive = response.get("motive")
         response_shape_valid = (
             (
@@ -489,7 +510,8 @@ class TimbroReceivedDocument(models.Model):
             )
         )
         if (
-            not response_shape_valid
+            not submission_state_valid
+            or not response_shape_valid
             or (state == "received" and response_status == "not_reviewable")
             or (state == "not_received" and response_status != "not_reviewable")
         ):
@@ -600,7 +622,7 @@ class TimbroReceivedDocument(models.Model):
         cursor = company.timbro_received_sync_cursor if binding_matches else None
         page = client.list_received_documents(cursor=cursor or None, limit=50)
         data = page.get("data")
-        if page.get("object") != "list" or not isinstance(data, list) or not isinstance(page.get("has_more"), bool):
+        if page.get("object") != "list" or not isinstance(data, list) or not isinstance(page.get("hasMore"), bool):
             raise TimbroHttpError(
                 "received_document_page_invalid",
                 "Timbro envió una lista de comprobantes que Odoo no reconoce",
@@ -616,8 +638,8 @@ class TimbroReceivedDocument(models.Model):
                     action="Lo intentaremos otra vez automáticamente.",
                 )
             self._upsert_summary(company, summary)
-        next_cursor = page.get("next_cursor") if page["has_more"] else False
-        if page["has_more"] and not next_cursor:
+        next_cursor = page.get("nextCursor") if page["hasMore"] else False
+        if page["hasMore"] and not next_cursor:
             raise TimbroHttpError(
                 "received_document_cursor_missing",
                 "Timbro no indicó cómo seguir con la lista de comprobantes",
@@ -732,9 +754,9 @@ class TimbroReceivedDocument(models.Model):
                 self._lock_current_source_connection()
                 client = client or self._client_for_company(self.company_id)
                 if stage == "metadata_pending":
-                    resource = client.get_received_document(self.fiscal_reception_id)
-                    values = self._summary_values(self.company_id, resource.get("summary") or {})
-                    expected_digest = str(resource.get("received_xml_sha256") or "")
+                    resource = client.retrieve_received_document(self.fiscal_reception_id)
+                    values = self._summary_values(self.company_id, resource)
+                    expected_digest = str(resource.get("receivedXmlSha256") or "")
                     if not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
                         raise TimbroHttpError(
                             "received_document_digest_invalid",
@@ -747,7 +769,7 @@ class TimbroReceivedDocument(models.Model):
                         token,
                         "artifact_pending",
                         expected_xml_sha256=expected_digest,
-                        not_received_reason=resource.get("not_received_reason") or False,
+                        not_received_reason=resource.get("notReceivedReason") or False,
                         next_attempt_at=fields.Datetime.now(),
                         **{
                             key: value

@@ -22,14 +22,12 @@ class AccountMoveSend(models.AbstractModel):
         if not origin:
             return self.env["ir.attachment"]
         if kind == "printed_representation":
-            artifact_id = origin.timbro_printed_representation_artifact_id
             digest = origin.timbro_printed_representation_sha256
             status = origin.timbro_printed_representation_status
         else:
-            artifact_id = origin.timbro_signed_document_artifact_id
             digest = origin.timbro_signed_document_sha256
             status = origin.timbro_signed_document_status
-        if status != "ready" or not artifact_id or not digest or not origin.timbro_operation_id:
+        if status != "ready" or not digest or not origin.timbro_operation_id:
             return self.env["ir.attachment"]
         return self.env["ir.attachment"].search(
             [
@@ -37,7 +35,7 @@ class AccountMoveSend(models.AbstractModel):
                 ("res_id", "=", origin.id),
                 ("company_id", "=", origin.company_id.id),
                 ("timbro_operation_id", "=", origin.timbro_operation_id),
-                ("timbro_artifact_id", "=", artifact_id),
+                ("timbro_invoice_id", "=", origin.timbro_operation_id),
                 ("timbro_artifact_kind", "=", kind),
                 ("timbro_artifact_sha256", "=", digest),
             ],
