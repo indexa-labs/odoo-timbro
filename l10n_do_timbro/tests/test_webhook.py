@@ -146,9 +146,10 @@ class TimbroWebhookTests(TransactionCase):
         ):
             with self.assertRaises(InvalidWebhook):
                 self.binding._receive(changed_body, changed_headers)
-        with self.assertRaises(InvalidWebhook):
-            self._receipt(event_type="invoice.futureEvent")
-        self.assertEqual(self.env["l10n_do_timbro.webhook_receipt"].search_count([]), 1)
+        future = self._receipt(event_type="invoice.futureEvent")
+        self.assertEqual(future.state, "unsupported")
+        self.assertFalse(future.operation_id)
+        self.assertEqual(self.env["l10n_do_timbro.webhook_receipt"].search_count([]), 2)
 
     def test_early_callback_fences_late_submission_and_updates_native_invoice(self):
         move, row = self._invoice()

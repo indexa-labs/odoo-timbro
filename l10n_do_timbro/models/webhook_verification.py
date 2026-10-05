@@ -8,6 +8,7 @@ from timbro_invoices import (
 )
 
 MAX_WEBHOOK_BYTES = 1024 * 1024
+OPERATION_EVENT_TYPES = frozenset({"invoice.accepted", "invoice.operatorRequired", "invoice.ready", "invoice.rejected"})
 
 
 def verify_signature(body: bytes, headers, secret: str, *, now=None):
@@ -22,11 +23,14 @@ def parse_event(body: bytes, message_id: str, organization_id: str, environment:
         environment=environment,
         source_connection_id=source_connection_id,
     )
+    # The SDK passes unknown event types through after the signature check; only
+    # the types Odoo handles identify an invoice operation.
+    handled = event["type"] in OPERATION_EVENT_TYPES
     return {
         "id": event["id"],
         "type": event["type"],
-        "sequence": event["sequence"],
-        "operation_id": event["data"]["id"],
+        "sequence": event["sequence"] if handled else (event.get("sequence") or "0"),
+        "operation_id": event["data"]["id"] if handled else None,
     }
 
 

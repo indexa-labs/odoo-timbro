@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from timbro_invoices import TimbroHttpError as InvoiceSdkHttpError
 from timbro_invoices import TimbroInvoices
@@ -99,13 +99,23 @@ def _validated_origin(origin: str, transport=None) -> str:
     return origin.rstrip("/")
 
 
+class _RejectRedirects(HTTPRedirectHandler):
+    """Never follow a redirect: it would forward the Authorization header to another host."""
+
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
 class UrllibTransport:
     """Production HTTPS transport. Credentials never enter exception text."""
+
+    def __init__(self, opener=None):
+        self.opener = opener or build_opener(_RejectRedirects())
 
     def request(self, method: str, url: str, headers: dict[str, str], body: bytes | None) -> TimbroResponse:
         request = Request(url, data=body, headers=headers, method=method)
         try:
-            with urlopen(request, timeout=30) as response:  # noqa: S310 - HTTPS is enforced by client
+            with self.opener.open(request, timeout=30) as response:
                 raw = response.read(MAX_HTTP_RESPONSE_BYTES + 1)
                 if len(raw) > MAX_HTTP_RESPONSE_BYTES:
                     raise TimbroHttpError(
@@ -118,6 +128,14 @@ class UrllibTransport:
                 decoded = json.loads(raw.decode("utf-8")) if raw and "json" in content_type else raw
                 return TimbroResponse(response.status, decoded, dict(response.headers.items()))
         except HTTPError as exc:
+            if 300 <= exc.code < 400:
+                raise TimbroHttpError(
+                    "redirect_rejected",
+                    "Timbro respondió con una redirección, que Odoo no sigue",
+                    status=exc.code,
+                    retryable=False,
+                    action="Revisa que l10n_do_timbro_origin apunte directamente al servicio de Timbro.",
+                ) from exc
             # Do not include the provider body: it can contain credentials or
             # personally identifying invoice data.
             body = exc.read(MAX_ERROR_RESPONSE_BYTES + 1)
@@ -152,6 +170,23 @@ class TimbroClient:
     def _invoice_call(self, method, *args, **kwargs):
         try:
             return method(*args, **kwargs)
+        except ValueError as error:
+            # The SDK refuses a request that fails its schema before sending it;
+            # resending the same payload can never succeed.
+            path = getattr(error, "path", None)
+            problems = (
+                ({"path": str(path), "code": "invalid", "message": "no cumple el contrato de facturas de Timbro"},)
+                if path
+                else ()
+            )
+            raise TimbroHttpError(
+                "invoice_request_invalid",
+                "Timbro no aceptó los datos de la factura",
+                path=str(path) if path else None,
+                problems=problems,
+                retryable=False,
+                action="Corrige los datos de la factura en Odoo y vuelve a enviarla.",
+            ) from error
         except InvoiceSdkHttpError as error:
             raise TimbroHttpError(
                 error.code,
@@ -286,7 +321,7 @@ class TimbroClient:
         self,
         received_document_id: str,
     ) -> TimbroReceivedDocumentArtifact:
-        path = f"/v1/received-documents/{quote(received_document_id, safe='')}/signed-document"
+        path = f"/v1/received-documents/{quote(received_document_id, safe='')}/files/xml"
         response = self.transport.request(
             "GET",
             f"{self.origin}{path}",

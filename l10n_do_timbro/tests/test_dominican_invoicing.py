@@ -1,13 +1,14 @@
 import json
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import timbro_invoices
 from odoo import Command, fields
 from odoo.exceptions import UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
-from ..models.client import TimbroHttpError, TimbroInvoiceFile
+from ..models.client import TimbroClient, TimbroHttpError, TimbroInvoiceFile
 from .common import BILLING_KEY, SOURCE_ID, custody_readiness, numbering_readiness
 
 
@@ -87,6 +88,7 @@ def accepted_projection(sequence, request, *, buyer=None):
 class FakeTimbro:
     def __init__(self):
         self.rejects_key = False
+        self.rejects_request = False
         self.issued = []
         self.requests = []
         self.source_connection_id = SOURCE_ID
@@ -106,6 +108,13 @@ class FakeTimbro:
     def create_invoice(self, payload):
         if self.rejects_key:
             raise TimbroHttpError("unauthorized", "Unauthorized", status=401, action="-")
+        if self.rejects_request:
+            refused = getattr(timbro_invoices, "InvalidInvoiceRequest", ValueError)("Invoice request is invalid at $.x")
+
+            def refuse():
+                raise refused
+
+            TimbroClient("https://timbro.test", "key", transport=Mock())._invoice_call(refuse)
         self.issued.append(payload["invoiceReference"])
         self.requests.append(payload)
         buyer = None
@@ -228,6 +237,19 @@ class TimbroDominicanInvoicingTests(TransactionCase):
     def _drain(self):
         self.env["l10n_do_timbro.outbox"]._cron_drain()
         self.env.invalidate_all()
+
+    def test_request_refused_before_sending_is_blocked_and_never_retried(self):
+        self.timbro.rejects_request = True
+        move = self._posted_invoice()
+        self._drain()
+        row = self._row(move)
+        self.assertEqual(row.state, "blocked")
+        self.assertEqual(row.last_error_code, "invoice_request_invalid")
+        self.assertEqual(move.timbro_operation_status, "blocked")
+        attempts = row.attempt_count
+        self._drain()
+        self.assertEqual(row.attempt_count, attempts)
+        self.assertEqual(self.timbro.issued, [])
 
     def test_rejected_key_holds_invoices_until_the_business_reconnects(self):
         move = self._posted_invoice()

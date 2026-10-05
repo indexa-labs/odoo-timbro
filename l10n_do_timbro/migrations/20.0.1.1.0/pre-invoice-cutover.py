@@ -6,7 +6,7 @@ import json
 from odoo import _
 from odoo.exceptions import UserError
 from odoo.tools import SQL
-from timbro_invoices.schema import validate_contract_schema
+from timbro_invoices import validate_contract_schema
 
 
 def migrate(cr, version):

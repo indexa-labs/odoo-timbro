@@ -251,7 +251,7 @@ class OdooIntegrationTests(TransactionCase):
                     request = move._timbro_issue_request()
                     self.assertEqual(request["expectedTotals"]["tax"], "0.54")
 
-    def test_default_code_is_not_silently_dropped_from_canonical_invoice(self):
+    def test_default_code_is_sent_as_an_internal_item_code(self):
         partner = self.env["res.partner"].create({"name": "E31 buyer", "vat": "101010101"})
         product = self.env["product.product"].create(
             {
@@ -262,10 +262,8 @@ class OdooIntegrationTests(TransactionCase):
         )
         move = self._invoice(document_type="31", partner=partner)
         move.invoice_line_ids.write({"product_id": product.id})
-        with self.assertRaises(MappingError) as raised:
-            move._timbro_issue_request()
-        self.assertEqual(raised.exception.code, "invoice_item_codes_unsupported")
-        self.assertFalse(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]))
+        request = move._timbro_issue_request()
+        self.assertEqual(request["items"][0]["itemCodes"], [{"typeCode": "Interna", "code": "SELLER-SKU-01"}])
 
     def test_overlength_product_default_code_refuses_issue_before_admission(self):
         partner = self.env["res.partner"].create({"name": "E31 buyer", "vat": "101010101"})
@@ -274,10 +272,7 @@ class OdooIntegrationTests(TransactionCase):
         )
         move = self._invoice(document_type="31", partner=partner)
         move.invoice_line_ids.write({"product_id": product.id})
-        with self.assertRaisesRegex(
-            UserError,
-            "códigos adicionales del artículo",
-        ):
+        with self.assertRaisesRegex(UserError, "referencia del producto no se puede usar"):
             move.with_context(lang="es_ES").action_post()
         self.assertFalse(self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)]))
 
@@ -288,7 +283,7 @@ class OdooIntegrationTests(TransactionCase):
         )
         move = self._invoice(document_type="31", partner=partner)
         move.invoice_line_ids.write({"product_id": product.id})
-        with self.assertRaisesRegex(UserError, "códigos adicionales del artículo"):
+        with self.assertRaisesRegex(UserError, "product reference cannot be used"):
             move.action_post()
         self.assertFalse(self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)]))
 

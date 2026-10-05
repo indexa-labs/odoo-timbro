@@ -9,6 +9,8 @@ from odoo.tests.common import tagged
 
 from .test_pos_timbro import PosTimbroTests
 
+ALLOCATION_ID = "payment_allocation_0123456789abcdefghjkmnpq"
+
 
 @tagged("post_install", "-at_install")
 class PosTimbroRefundTests(PosTimbroTests):
@@ -76,7 +78,7 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.env["pos_timbro.checkout_allocation"].sudo().create(
             {
                 "attempt_id": attempt.id,
-                "allocation_id": "allocation_refund_test",
+                "allocation_id": ALLOCATION_ID,
                 "amount": order.amount_total,
                 "payment_method_summary": {"type": "card", "brand": "visa"},
             }
@@ -219,7 +221,8 @@ class PosTimbroRefundTests(PosTimbroTests):
         self.assertEqual(partial.refund_move_id, partial_order.account_move)
         self.assertEqual(partial.request_json["amount"]["value"], format(abs(partial_order.amount_total), ".2f"))
         self.assertEqual(partial.request_json["voluntaryTipAmount"], {"currency": self.dop.name, "value": "0.00"})
-        self.assertEqual(partial.request_json["allocationIds"], ["allocation_refund_test"])
+        self.assertEqual(partial.request_json["allocationIds"], [ALLOCATION_ID])
+        self.assertRegex(ALLOCATION_ID, r"^payment_allocation_[0-9a-hjkmnp-tv-z]{24,}$")
         self.assertEqual(
             self.env["pos_timbro.checkout_refund"].search_count(
                 [
