@@ -57,6 +57,11 @@ registry.category("web_tour.tours").add("pos_timbro_checkout_cancel", {
                 trigger: ".o_qr_popup img.qr-code",
             },
             Dialog.confirm("Close", ".btn-secondary"),
+            PaymentScreen.clickForceDoneButton(),
+            {
+                content: "force done does not mark an unconfirmed Checkout payment as paid",
+                trigger: ".paymentline_status_actions .paymentline_status_actions_button_cancel",
+            },
             PaymentScreen.clickCancelButton(),
             {
                 content: "the canceled payment can be retried",

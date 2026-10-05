@@ -3,6 +3,7 @@ import { PaymentInterface } from "@point_of_sale/app/utils/payment/payment_inter
 import { PosPayment } from "@point_of_sale/app/models/pos_payment";
 import { PosPaymentMethod } from "@point_of_sale/app/models/pos_payment_method";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
+import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { generateQRCodeDataUrl } from "@point_of_sale/utils";
 import { registry } from "@web/core/registry";
@@ -195,3 +196,17 @@ patch(PosStore.prototype, {
         await this.autoValidateOrder({ order });
     },
 });
+
+patch(PaymentScreen.prototype, {
+    async sendForceDone(line) {
+        if (line.payment_method_id?.payment_provider !== PROVIDER) {
+            return super.sendForceDone(...arguments);
+        }
+        // Only Checkout can say a payment succeeded; ask it now instead of marking the line paid.
+        await this.pos.settleTimbroCheckoutLine(line);
+        if (line.payment_status === "waitingScan") {
+            this.notification.add(_t("Checkout todavía no confirma este pago."), { type: "warning" });
+        }
+    },
+});
+
