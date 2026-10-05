@@ -221,7 +221,7 @@ class PosFiscalOriginTests(CommonPosTest):
         checkout = self.enterContext(fake_checkout())
         self.pos_session = self._open_session()
         line_uuid = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
-        created = self.checkout_method.timbro_checkout_create(line_uuid, 118.0)
+        created = self.checkout_method.timbro_checkout_create(line_uuid, 118.0, 18.0)
         order_data = self._ui_order_data(
             "pos-origin-checkout-0001",
             payment={"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": line_uuid},
@@ -237,3 +237,4 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertEqual(order.state, "paid")
         self.assertEqual(order.payment_ids.transaction_id, created["id"])
         self.assertEqual(checkout.payments[created["id"]]["amount"], {"currency": "DOP", "value": "118.00"})
+        self.assertEqual(checkout.payments[created["id"]]["tax"], {"includedAmount": "18.00"})

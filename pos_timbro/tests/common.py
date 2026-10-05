@@ -141,6 +141,8 @@ class FakeCheckout:
         path, method = request.url.path, request.method
         if method == "POST" and path == "/v1/payments":
             body = json.loads(request.content)
+            if "tax" not in body:
+                return httpx.Response(400, json={"code": "payment_tax_required", "title": "Tax required"})
             payment_id = f"payment_{len(self.payments) + 1:026d}"
             self.payments[payment_id] = body
             return httpx.Response(201, json=self._payment(payment_id, "requires_customer_action"))

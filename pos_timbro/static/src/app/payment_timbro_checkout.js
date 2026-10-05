@@ -16,7 +16,10 @@ export class PaymentTimbroCheckout extends PaymentInterface {
         }
         line.setPaymentStatus("waitingCard");
         try {
-            const payment = await this._call("timbro_checkout_create", line.uuid, line.amount);
+            const order = line.pos_order_id;
+            // The line's share of the order's ITBIS; Checkout needs the tax inside an amount-only payment.
+            const taxIncluded = order.priceIncl ? (order.amountTaxes * line.amount) / order.priceIncl : 0;
+            const payment = await this._call("timbro_checkout_create", line.uuid, line.amount, taxIncluded);
             line.transaction_id = payment.id;
             if (payment.url) {
                 line.qr_code = generateQRCodeDataUrl(payment.url);

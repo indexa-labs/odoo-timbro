@@ -43,13 +43,17 @@ class PosPaymentMethod(models.Model):
     def _get_terminal_provider_selection(self):
         return [*super()._get_terminal_provider_selection(), ("timbro_checkout", "Timbro Checkout")]
 
-    def timbro_checkout_create(self, payment_uuid, amount):
-        """Create the Checkout payment for one POS payment line; repeating it returns the same payment."""
+    def timbro_checkout_create(self, payment_uuid, amount, tax_included):
+        """Create the Checkout payment for one POS payment line; repeating it returns the same payment.
+
+        `tax_included` is the ITBIS inside `amount`; Checkout requires it on an amount-only payment.
+        """
         self._timbro_checkout_check_access()
         currency = self.company_id.currency_id
         request = {
             "paymentReference": checkout_payment_reference(payment_uuid),
             "amount": {"currency": currency.name, "value": checkout_amount(currency, amount)},
+            "tax": {"includedAmount": checkout_amount(currency, tax_included)},
             "description": self.name,
             "checkoutPreferences": {"splits": False, "tips": False},
         }

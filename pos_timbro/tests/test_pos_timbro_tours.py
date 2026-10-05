@@ -60,3 +60,4 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.assertEqual(payment.amount, 118)
         self.assertEqual(checkout.payments[payment.transaction_id]["paymentReference"], f"odoo-pos-{payment.uuid}")
         self.assertEqual(checkout.payments[payment.transaction_id]["amount"], {"currency": "DOP", "value": "118.00"})
+        self.assertEqual(checkout.payments[payment.transaction_id]["tax"], {"includedAmount": "18.00"})
