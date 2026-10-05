@@ -1,12 +1,15 @@
 """Community Odoo tests for native POS refunds and durable Checkout recovery."""
 
+import hashlib
 import json
 from decimal import Decimal
 from unittest.mock import patch
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import tagged
+from timbro_payments import testing
 
+from .payments import mock_client, routes
 from .test_pos_timbro import PosTimbroTests
 
 ALLOCATION_ID = "payment_allocation_0123456789abcdefghjkmnpq"
@@ -71,7 +74,6 @@ class PosTimbroRefundTests(PosTimbroTests):
                 "request_json": {"sale": {"reference": "ORDER-REFUND-1"}},
                 "sale_json": {"reference": "ORDER-REFUND-1"},
                 "amount": order.amount_total,
-                "idempotency_key": "checkout-refund-test-key",
                 "locked": False,
             }
         )
@@ -176,29 +178,21 @@ class PosTimbroRefundTests(PosTimbroTests):
     def _refund_resource(self, refund, *, status="succeeded", provider=None, invoice_id=None):
         refund_value = refund.request_json["amount"]["value"]
         allocation_id = refund.request_json["allocationIds"][0]
-        return {
-            "id": "refund_0123456789abcdefghjkmnpq",
-            "object": "refund",
-            "paymentId": refund.payment_id,
-            "source": {"id": refund.source_id, "version": refund.source_version},
-            "refundReference": refund.request_json["refundReference"],
-            "amount": {"currency": refund.currency_id.name, "value": refund_value},
-            "voluntaryTipAmount": refund.request_json.get("voluntaryTipAmount"),
-            "allocationIds": [allocation_id],
-            "allocationAmounts": [
-                {
-                    "id": allocation_id,
-                    "amount": {"currency": refund.currency_id.name, "value": refund_value},
-                }
+        return testing.refund(
+            paymentId=refund.payment_id,
+            source={"id": refund.source_id, "version": refund.source_version},
+            refundReference=refund.request_json["refundReference"],
+            amount={"currency": refund.currency_id.name, "value": refund_value},
+            voluntaryTipAmount=refund.request_json.get("voluntaryTipAmount"),
+            allocationIds=[allocation_id],
+            allocationAmounts=[
+                {"id": allocation_id, "amount": {"currency": refund.currency_id.name, "value": refund_value}}
             ],
-            "kind": refund.kind,
-            "status": status,
-            "providerOutcome": provider or {"status": status},
-            "invoiceId": invoice_id,
-            "webhookEvents": [],
-            "createdAt": "2026-09-11T07:01:00Z",
-            "updatedAt": "2026-09-11T07:01:00Z",
-        }
+            kind=refund.kind,
+            status=status,
+            providerOutcome=provider or {"status": status},
+            invoiceId=invoice_id,
+        )
 
     def _accept_refund_invoice(self, refund, invoice_id="323e4567-e89b-12d3-a456-426614174000"):
         refund.refund_move_id.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
@@ -284,25 +278,11 @@ class PosTimbroRefundTests(PosTimbroTests):
         resource["id"] = "refund_known_current_identity"
         refund.write({"refund_id": resource["id"]})
 
-        class FakeClient:
-            def __init__(self):
-                self.get_ids = []
-
-            def get_refund(self, refund_id):
-                self.get_ids.append(refund_id)
-                return resource
-
-            def list_refunds(self, **_kwargs):
-                raise AssertionError("an existing Refund must be retrieved by ID")
-
-            def create_refund(self, *_args):
-                raise AssertionError("an existing Refund must not be created again")
-
-        client = FakeClient()
-        with patch.object(type(refund), "_client", return_value=client):
+        handler = routes(**{f"GET /v1/refunds/{resource['id']}": resource})
+        with patch.object(type(refund), "_client", side_effect=mock_client(handler)):
             refund.action_process()
 
-        self.assertEqual(client.get_ids, [resource["id"]])
+        self.assertEqual([key for key, _request in handler.calls], [f"GET /v1/refunds/{resource['id']}"])
         self.assertEqual(refund.request_json["refundReference"], resource["refundReference"])
         self.assertEqual(refund.payment_refund_status, "processing")
 
@@ -439,6 +419,8 @@ class PosTimbroRefundTests(PosTimbroTests):
         resource = self._refund_resource(refund, invoice_id=invoice_id)
 
         class SourceClient:
+            invoices = property(lambda client: client)
+
             def __init__(self):
                 self.shared_invoice_ids = []
 
@@ -446,36 +428,26 @@ class PosTimbroRefundTests(PosTimbroTests):
                 self.shared_invoice_ids.append(requested_invoice_id)
                 return receipt_access
 
-        class GatewayClient:
-            def __init__(self):
-                self.calls = []
-
-            def attach_refund_invoice(self, refund_id, body, idempotency_key):
-                self.calls.append((refund_id, body, idempotency_key))
-                return resource
-
+        handler = routes(**{f"PUT /v1/refunds/{refund.refund_id}/invoice": resource})
         source_client = SourceClient()
-        gateway_client = GatewayClient()
         with (
             patch.object(type(refund.refund_move_id.company_id), "_timbro_client", return_value=source_client),
-            patch.object(type(refund), "_client", return_value=gateway_client),
+            patch.object(type(refund), "_client", side_effect=mock_client(handler)),
         ):
             refund._auto_attach_refund_invoice()
 
         self.assertEqual(source_client.shared_invoice_ids, [invoice_id])
+        self.assertEqual(len(handler.calls), 1)
+        attach = handler.calls[0][1]
         self.assertEqual(
-            gateway_client.calls,
-            [
-                (
-                    refund.refund_id,
-                    {
-                        "invoiceId": invoice_id,
-                        "receipt": {"id": receipt_access["id"], "accessToken": receipt_access["accessToken"]},
-                    },
-                    f"{refund.idempotency_key}-invoice",
-                )
-            ],
+            json.loads(attach.content),
+            {
+                "invoiceId": invoice_id,
+                "receipt": {"id": receipt_access["id"], "accessToken": receipt_access["accessToken"]},
+            },
         )
+        derived = hashlib.sha256(f"refund.attachInvoice\0{refund.refund_id}:{invoice_id}".encode()).hexdigest()
+        self.assertEqual(attach.headers["Idempotency-Key"], f"refund.attachInvoice_{derived}")
         self.assertEqual(refund.fiscal_status, "accepted")
         self.assertEqual(refund.provider_status, "succeeded")
 

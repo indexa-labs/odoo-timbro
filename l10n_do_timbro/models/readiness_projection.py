@@ -7,9 +7,9 @@ import re
 from datetime import datetime
 
 try:
-    from .client import TimbroHttpError
+    from .client import TimbroRefusal
 except ImportError:  # direct import for dependency-free contract tests
-    from client import TimbroHttpError
+    from client import TimbroRefusal
 
 
 DOCUMENT_TYPES = ("31", "32", "33", "34", "41", "43", "44", "45", "46", "47")
@@ -28,8 +28,8 @@ SEQUENCE_PATTERN = re.compile(r"^[0-9]{1,10}$")
 ISSUER_TAX_ID_PATTERN = re.compile(r"^[0-9]{9}([0-9]{2})?$")
 
 
-def _invalid(message: str) -> TimbroHttpError:
-    return TimbroHttpError(
+def _invalid(message: str) -> TimbroRefusal:
+    return TimbroRefusal(
         "invalid_readiness_response",
         message,
         retryable=True,

@@ -13,11 +13,13 @@ from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from odoo import api, fields, models
-from odoo.addons.l10n_do_timbro.models.client import TimbroHttpError
 from odoo.exceptions import UserError, ValidationError
+from timbro_payments import TimbroError
 
+from .checkout_client import describe_error, is_refused
 from .checkout_mapping import (
     DOCUMENT_TYPES,
+    PAYMENT_STATUSES,
     CheckoutMappingError,
     build_checkout_payment_request,
     canonical_sale_sha256,
@@ -29,8 +31,9 @@ _logger = logging.getLogger(__name__)
 ACTIVE_STATES = ("reserved", "creating", "collecting", "releasing", "reconciling")
 # A failed coordination step is recoverable: the durable row may have been
 # committed before a process or network failure. Reconcile it after restart
-# instead of treating the local error as a remote terminal outcome.
-TERMINAL_STATES = ("succeeded", "canceled", "expired", "declined", "blocked")
+# instead of treating the local error as a remote terminal outcome. A refused
+# create never took effect, so it is terminal and distinct from a decline.
+TERMINAL_STATES = ("succeeded", "canceled", "expired", "declined", "refused", "blocked")
 LEASE_MINUTES = 5
 
 
@@ -73,6 +76,7 @@ class CheckoutAttempt(models.Model):
             ("canceled", "Cancelado"),
             ("expired", "Expirado"),
             ("declined", "Rechazado"),
+            ("refused", "Solicitud no aceptada"),
             ("failed", "Requiere acción"),
             ("blocked", "Bloqueado"),
         ],
@@ -93,8 +97,6 @@ class CheckoutAttempt(models.Model):
     currency_id = fields.Many2one(related="order_id.currency_id", store=True, readonly=True)
     amount = fields.Monetary(currency_field="currency_id", readonly=True, copy=False)
     tip_amount = fields.Monetary(currency_field="currency_id", readonly=True, copy=False, default=0)
-    idempotency_key = fields.Char(required=True, readonly=True, copy=False, index=True)
-    cancel_idempotency_key = fields.Char(readonly=True, copy=False, index=True)
     lease_until = fields.Datetime(readonly=True, copy=False, index=True)
     retry_count = fields.Integer(default=0, readonly=True, copy=False)
     last_attempt_at = fields.Datetime(readonly=True, copy=False)
@@ -144,7 +146,7 @@ class CheckoutAttempt(models.Model):
             "checkoutUrl": self.checkout_url,
             "source": {"id": self.source_id, "version": self.source_version},
             "canCancel": self.state in ACTIVE_STATES,
-            "canRetry": self.state in ("failed", "declined", "expired", "canceled"),
+            "canRetry": self.state in ("failed", "declined", "refused", "expired", "canceled"),
             "isLocked": bool(self.locked),
             "message": self.last_error_message or self._state_message(),
             "action": self.action or False,
@@ -162,6 +164,7 @@ class CheckoutAttempt(models.Model):
             "failed": unknown,
             "succeeded": self.env._("Pago aprobado. La factura se emite aparte."),
             "declined": self.env._("El pago fue rechazado. Pide otra forma de pago."),
+            "refused": self.env._("Timbro no aceptó este cobro. Corrige la cuenta y cobra otra vez."),
             "canceled": self.env._("Cobro cancelado. Puedes cobrar otra vez."),
             "expired": self.env._("El enlace de pago venció. Puedes cobrar otra vez."),
             "blocked": self.env._("Este cobro quedó bloqueado. Avisa a quien administra Odoo."),
@@ -173,18 +176,23 @@ class CheckoutAttempt(models.Model):
         self.invalidate_recordset()
         return self
 
-    def _set_error(self, error, *, retryable=True):
+    def _set_error(self, error):
+        if isinstance(error, TimbroError):
+            message, action = describe_error(error, self.env)
+        else:
+            message = str(error)
+            action = getattr(error, "action", self.env._("Reconciliar el Payment en Checkout antes de continuar."))
+        refused = is_refused(error) and not self.payment_id
         self.write(
             {
-                "state": "failed" if retryable else "declined",
-                "locked": True,
+                "state": "refused" if refused else "failed",
+                "locked": not refused,
+                "completed_at": fields.Datetime.now() if refused else False,
                 "retry_count": self.retry_count + 1,
                 "last_attempt_at": fields.Datetime.now(),
                 "last_error_code": getattr(error, "code", "checkout_error"),
-                "last_error_message": str(error),
-                "action": getattr(
-                    error, "action", self.env._("Reconciliar el Payment en Checkout antes de continuar.")
-                ),
+                "last_error_message": message,
+                "action": action,
             }
         )
 
@@ -217,6 +225,9 @@ class CheckoutAttempt(models.Model):
         config = order.config_id
         if not config.checkout_enabled:
             raise UserError(self.env._("Checkout Timbro no está activado para esta configuración POS."))
+        environment = config.company_id._timbro_payments_environment()
+        if not environment:
+            raise UserError(self.env._("Un administrador debe pegar la clave de pagos de Timbro en Ajustes."))
         source_version = f"checkout-{uuid.uuid4().hex}"
         snapshot = order._timbro_checkout_snapshot(source_version)
         request = build_checkout_payment_request(
@@ -242,27 +253,30 @@ class CheckoutAttempt(models.Model):
             "totals": request["expectedTotals"],
         }
         source_hash = _digest({"source": snapshot["source"], "sale": sale})
-        key = f"odoo-pos-checkout-{order.company_id.id}-{order.id}-{snapshot['source']['version']}-{source_hash[:16]}"
         return self.create(
             {
                 "order_id": order.id,
-                "environment": config.checkout_environment,
+                "environment": environment,
                 "source_id": snapshot["source"]["id"],
                 "source_version": snapshot["source"]["version"],
                 "source_hash": source_hash,
                 "request_json": request,
                 "sale_json": sale,
                 "amount": Decimal(request["expectedTotals"]["total"]),
-                "idempotency_key": key,
                 "state": "reserved",
                 "locked": True,
                 "action": self.env._("Abra Checkout para continuar."),
             }
         )
 
-    def _reconcile(self, payment=None):
+    def _reconcile(self, payment):
         self.ensure_one()
-        payment = payment or self._client().get_payment(self.payment_id)
+        if payment.get("isLiveMode") is not (self.environment == "live"):
+            raise CheckoutMappingError(
+                "checkout_payment_mode_conflict",
+                self.env._("El pago no corresponde al modo de la clave de pagos de este cobro."),
+                self.env._("Pide a quien administra Odoo que revise la clave de pagos de Timbro en Ajustes."),
+            )
         normalized = normalize_checkout_payment(
             payment,
             expected_source={"id": self.source_id, "version": self.source_version},
@@ -313,6 +327,10 @@ class CheckoutAttempt(models.Model):
                 }
             )
             return normalized
+        if normalized["status"] not in PAYMENT_STATUSES:
+            _logger.warning("Checkout attempt %s has an unrecognized Payment status; reconciling again", self.id)
+            self.write({**values, "state": "reconciling", "locked": True})
+            return normalized
         self.write({**values, "state": "collecting", "locked": True})
         return normalized
 
@@ -322,20 +340,9 @@ class CheckoutAttempt(models.Model):
         order._timbro_checkout_apply_projection(self, normalized)
 
     def _find_existing_payment(self, client):
-        """Recover a committed create after an Odoo/browser restart using the list cursor."""
-        cursor = None
-        reference = self.sale_json.get("reference")
-        for _page in range(10):
-            page = client.list_payments(cursor=cursor, sale_reference=reference, limit=50)
-            for resource in page.get("data") or []:
-                source = resource.get("source") or {}
-                if source.get("id") == self.source_id and source.get("version") == self.source_version:
-                    return resource
-            next_cursor = page.get("nextCursor")
-            if not next_cursor or next_cursor == cursor:
-                break
-            cursor = next_cursor
-        return None
+        """Find a create that reached Timbro before Odoo recorded its answer."""
+        page = client.payments.list(payment_reference=self.request_json["paymentReference"], limit=1)
+        return next(iter(page["data"]), None)
 
     def action_process(self):
         self.ensure_one()
@@ -347,44 +354,47 @@ class CheckoutAttempt(models.Model):
             return self._safe_projection()
         self.write({"lease_until": now + timedelta(minutes=LEASE_MINUTES), "last_attempt_at": now, "locked": True})
         try:
-            if not self.payment_id:
-                self.write({"state": "creating"})
-                client = self._client()
-                resource = self._find_existing_payment(client)
-                if not resource:
-                    document_type = self.request_json["invoicing"]["type"]
-                    document_code = next(
-                        (code for code in DOCUMENT_TYPES if f"E{code}" == document_type),
-                        None,
-                    )
-                    if not document_code:
-                        raise CheckoutMappingError(
-                            "checkout_document_type_invalid",
-                            "Checkout no conservó un tipo de factura E-series válido",
-                            "Reserva la cuenta otra vez antes de intentar el cobro.",
-                        )
-                    self.order_id.config_id.check_timbro_sale_readiness(
-                        document_code,
-                        session_id=self.order_id.session_id.id,
-                    )
-                    resource = client.create_payment(self.request_json, self.idempotency_key)
-                payment_id = resource.get("id") if isinstance(resource, dict) else None
-                if not payment_id:
-                    raise ValidationError(self.env._("Checkout no devolvió un identificador de Payment."))
-                self.write({"payment_id": payment_id})
-            self.write({"state": "reconciling"})
-            self._reconcile()
-        except (TimbroHttpError, CheckoutMappingError, UserError, TimeoutError) as error:
+            with self._client() as client:
+                self._process(client)
+        except (TimbroError, CheckoutMappingError, UserError) as error:
             # Keep the durable row actionable. Do not expose remote response bodies or credentials.
             _logger.warning(
                 "Checkout attempt %s needs recovery: %s",
                 self.id,
                 getattr(error, "code", type(error).__name__),
             )
-            self._set_error(error, retryable=getattr(error, "retryable", True))
+            self._set_error(error)
         finally:
             self.write({"lease_until": False})
         return self._safe_projection()
+
+    def _process(self, client):
+        if not self.payment_id:
+            self.write({"state": "creating"})
+            resource = self._find_existing_payment(client)
+            if not resource:
+                document_type = self.request_json["invoicing"]["type"]
+                document_code = next(
+                    (code for code in DOCUMENT_TYPES if f"E{code}" == document_type),
+                    None,
+                )
+                if not document_code:
+                    raise CheckoutMappingError(
+                        "checkout_document_type_invalid",
+                        "Checkout no conservó un tipo de factura E-series válido",
+                        "Reserva la cuenta otra vez antes de intentar el cobro.",
+                    )
+                self.order_id.config_id.check_timbro_sale_readiness(
+                    document_code,
+                    session_id=self.order_id.session_id.id,
+                )
+                resource = client.payments.create(self.request_json)
+            payment_id = resource.get("id") if isinstance(resource, dict) else None
+            if not payment_id:
+                raise ValidationError(self.env._("Checkout no devolvió un identificador de Payment."))
+            self.write({"payment_id": payment_id})
+        self.write({"state": "reconciling"})
+        self._reconcile(client.payments.retrieve(self.payment_id))
 
     def action_cancel(self):
         self.ensure_one()
@@ -397,14 +407,14 @@ class CheckoutAttempt(models.Model):
         if not self.payment_id:
             self.write({"state": "canceled", "locked": False, "completed_at": fields.Datetime.now()})
             return self._safe_projection()
-        key = self.cancel_idempotency_key or f"{self.idempotency_key}-cancel"
-        self.write({"state": "releasing", "locked": True, "cancel_idempotency_key": key})
+        self.write({"state": "releasing", "locked": True})
         try:
-            self._client().cancel_payment(self.payment_id, key)
-            # POST is only a request. A fresh authenticated GET is the release proof.
-            self._reconcile(self._client().get_payment(self.payment_id))
-        except (TimbroHttpError, CheckoutMappingError, UserError, TimeoutError) as error:
-            self._set_error(error, retryable=True)
+            with self._client() as client:
+                client.payments.cancel(self.payment_id)
+                # POST is only a request. A fresh authenticated GET is the release proof.
+                self._reconcile(client.payments.retrieve(self.payment_id))
+        except (TimbroError, CheckoutMappingError, UserError) as error:
+            self._set_error(error)
         return self._safe_projection()
 
     @api.private

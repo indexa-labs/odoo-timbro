@@ -10,10 +10,12 @@ from xml.etree import ElementTree
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from timbro_invoices import testing
 
+from ..models import client as client_model
 from ..models import received_response as received_response_model
 from ..models import received_xml as received_xml_model
-from ..models.client import TimbroHttpError, TimbroReceivedDocumentArtifact
+from ..models.client import TimbroRefusal
 from ..models.outbox import LeaseLost
 from .common import connect_timbro
 
@@ -160,14 +162,18 @@ class ReceivedDocumentTests(TransactionCase):
         )
 
         class FakeClient:
-            def list_received_documents(inner_self, **kwargs):
+            @property
+            def received_documents(inner_self):
+                return inner_self
+
+            def list(inner_self, **kwargs):
                 return {"object": "list", "data": [summary], "hasMore": False, "nextCursor": None}
 
-            def retrieve_received_document(inner_self, reception_id):
+            def retrieve(inner_self, reception_id):
                 return {**summary, "notReceivedReason": None, "receivedXmlSha256": digest}
 
-            def received_document_artifact(inner_self, reception_id):
-                return TimbroReceivedDocumentArtifact(xml, "application/xml", digest, len(xml))
+            def download_xml(inner_self, reception_id):
+                return testing.received_document_download(xml)
 
         xml = xml or signed_xml(fiscal_number, modified_fiscal_number=modified_fiscal_number)
         digest = hashlib.sha256(xml).hexdigest()
@@ -220,7 +226,7 @@ class ReceivedDocumentTests(TransactionCase):
         summary = self.summary()
         summary["commercialResponse"]["submissionState"] = "futureState"
 
-        with self.assertRaises(TimbroHttpError) as error:
+        with self.assertRaises(TimbroRefusal) as error:
             self.env["l10n_do_timbro.received_document"]._summary_values(self.company, summary)
 
         self.assertEqual(error.exception.code, "received_document_response_invalid")
@@ -789,7 +795,11 @@ class ReceivedDocumentTests(TransactionCase):
         seen = []
 
         class FakeClient:
-            def list_received_documents(inner_self, **kwargs):
+            @property
+            def received_documents(inner_self):
+                return inner_self
+
+            def list(inner_self, **kwargs):
                 seen.append(kwargs)
                 return {"object": "list", "data": [], "hasMore": False, "nextCursor": None}
 
@@ -1091,9 +1101,12 @@ class ReceivedDocumentTests(TransactionCase):
         outbox.flush_recordset()
 
         class FakeClient:
-            def respond_to_received_document(inner_self, reception_id, decision, motive):
-                self.assertEqual(decision, "accepted")
-                self.assertIsNone(motive)
+            @property
+            def received_documents(inner_self):
+                return inner_self
+
+            def respond(inner_self, reception_id, response):
+                self.assertEqual(response, {"decision": "accepted"})
                 return self.summary(
                     response_status="accepted",
                     reception_id=document.fiscal_reception_id,
@@ -1119,7 +1132,11 @@ class ReceivedDocumentTests(TransactionCase):
         outbox.flush_recordset()
 
         class BrokenClient:
-            def respond_to_received_document(inner_self, *args):
+            @property
+            def received_documents(inner_self):
+                return inner_self
+
+            def respond(inner_self, *args):
                 raise RuntimeError("sensitive remote detail")
 
         with patch.object(received_response_model._logger, "exception"):
@@ -1127,6 +1144,40 @@ class ReceivedDocumentTests(TransactionCase):
         self.assertEqual(outbox.state, "retry")
         self.assertEqual(outbox.decision, "accepted")
         self.assertNotIn("sensitive remote detail", outbox.last_error_message)
+
+    def test_sdk_failure_shows_spanish_copy_and_logs_the_english_detail(self):
+        document, _client = self._sync_and_hydrate()
+        document.with_user(self.manager).action_accept()
+        outbox = document.response_outbox_id
+        outbox.sudo().with_context(l10n_do_timbro_received_internal=True).write(
+            {
+                "state": "processing",
+                "lease_token": "response-lease",
+                "lease_until": fields.Datetime.now() + timedelta(minutes=5),
+            }
+        )
+        outbox.flush_recordset()
+
+        class RefusingClient:
+            @property
+            def received_documents(inner_self):
+                return inner_self
+
+            def respond(inner_self, *args):
+                raise testing.api_error(
+                    409, "response_already_recorded", request_id="req-response", message="Response already recorded"
+                )
+
+        with self.assertLogs(client_model._logger, level="WARNING") as logged:
+            outbox._process_claimed(client=RefusingClient())
+        self.assertEqual(outbox.state, "blocked")
+        self.assertEqual(outbox.last_error_code, "response_already_recorded")
+        self.assertEqual(
+            outbox.last_error_message,
+            "Timbro rechazó la solicitud (response_already_recorded). Revísala en Timbro antes de intentarlo "
+            "otra vez; si se repite, escríbenos. Referencia para soporte: req-response.",
+        )
+        self.assertIn("Response already recorded", logged.output[0])
 
     def test_response_cannot_change_received_document_identity(self):
         document, _client = self._sync_and_hydrate()
@@ -1145,7 +1196,11 @@ class ReceivedDocumentTests(TransactionCase):
         changed["eNcf"] = "E310000000999"
 
         class ConflictingClient:
-            def respond_to_received_document(inner_self, *args):
+            @property
+            def received_documents(inner_self):
+                return inner_self
+
+            def respond(inner_self, *args):
                 return changed
 
         outbox._process_claimed(client=ConflictingClient())

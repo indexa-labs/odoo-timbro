@@ -10,16 +10,16 @@ from urllib.parse import urlparse
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from psycopg2.errors import UniqueViolation
-from timbro_invoices import InvalidWebhook, decode_signing_secret
+from timbro_invoices import TimbroError, WebhookVerificationError
 
-from .client import TimbroHttpError
+from .client import TimbroRefusal, recoverable
 from .company import ENVIRONMENTS, timbro_origin
 from .retry import retry_delay
-from .webhook_verification import body_digest, parse_event, verify_signature
+from .webhook_verification import body_digest, verify_event
 
 
 def _callback_error(code, *, retryable=False):
-    return TimbroHttpError(
+    return TimbroRefusal(
         code,
         "No pudimos configurar o aplicar los avisos de Timbro",
         retryable=retryable,
@@ -151,11 +151,10 @@ class TimbroWebhookBinding(models.Model):
             secret = result.get("signingSecret") or self.secret
             if not secret:
                 raise _callback_error("webhook_signing_secret_unavailable")
-            decode_signing_secret(secret)
             values = {"endpoint_id": endpoint_id, "secret": secret, "state": "active", "last_error_code": False}
-        except TimbroHttpError as error:
+        except TimbroError as error:
             values = {
-                "state": "pending" if error.retryable else "blocked",
+                "state": "pending" if recoverable(error) else "blocked",
                 "last_error_code": error.code,
                 "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
             }
@@ -172,10 +171,14 @@ class TimbroWebhookBinding(models.Model):
     def _receive(self, body, headers):
         self.ensure_one()
         if self.state != "active" or not self._is_current():
-            raise InvalidWebhook("Inactive webhook connection")
-        verify_signature(body, headers, self.secret)
-        event = parse_event(
-            body, headers["webhook-id"], self.organization_id, self.environment, self.source_connection_id
+            raise WebhookVerificationError("the webhook connection is no longer current", reason="scope_mismatch")
+        event = verify_event(
+            body,
+            headers,
+            secret=self.secret,
+            organization_id=self.organization_id,
+            environment=self.environment,
+            source_connection_id=self.source_connection_id,
         )
         Receipt = self.env["l10n_do_timbro.webhook_receipt"].sudo()
         domain = [("binding_id", "=", self.id), ("event_id", "=", event["id"])]
@@ -199,7 +202,7 @@ class TimbroWebhookBinding(models.Model):
             except UniqueViolation:
                 existing = Receipt.search(domain, limit=1)
         if existing.body_sha256 != digest:
-            raise InvalidWebhook("Conflicting delivery identity")
+            raise WebhookVerificationError("another delivery already used this event id", reason="id_mismatch")
         self.env.ref("l10n_do_timbro.ir_cron_timbro_webhook").sudo()._trigger()
         return existing
 
@@ -296,7 +299,7 @@ class TimbroWebhookReceipt(models.Model):
         self.ensure_one()
         token = self.lease_token
         try:
-            projection = self.binding_id._client().retrieve_invoice(self.operation_id)
+            projection = self.binding_id._client().invoices.retrieve(self.operation_id)
             source = projection["source"]
             if projection["id"] != self.operation_id or projection["environment"] != self.binding_id.environment:
                 raise _callback_error("webhook_operation_scope_mismatch")
@@ -318,10 +321,10 @@ class TimbroWebhookReceipt(models.Model):
             if not outbox:
                 raise _callback_error("webhook_source_not_retained")
             values = {"state": "processed", "last_error_code": False}
-        except TimbroHttpError as error:
+        except TimbroError as error:
             outbox = self.env["l10n_do_timbro.outbox"]
             values = {
-                "state": "pending" if error.retryable else "blocked",
+                "state": "pending" if recoverable(error) else "blocked",
                 "next_attempt_at": fields.Datetime.now() + retry_delay(self.attempt_count),
                 "last_error_code": error.code,
             }
@@ -339,7 +342,7 @@ class TimbroWebhookReceipt(models.Model):
                     raise _callback_error("webhook_connection_changed")
                 if not outbox._schedule_authoritative_operation(self.operation_id):
                     values = {"state": "pending", "next_attempt_at": fields.Datetime.now() + timedelta(minutes=1)}
-            except TimbroHttpError as error:
+            except TimbroError as error:
                 values = {"state": "blocked", "last_error_code": error.code}
         self.with_context(timbro_internal_webhook=True).write({**values, "lease_token": False, "lease_until": False})
 

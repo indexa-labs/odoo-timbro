@@ -7,8 +7,9 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from timbro_invoices import TimbroError
 
-from .client import TimbroHttpError
+from .client import TimbroRefusal, error_text, recoverable
 from .outbox import LeaseLost
 from .retry import retry_delay
 
@@ -94,8 +95,8 @@ class TimbroReceivedResponseOutbox(models.Model):
             )
         try:
             self.received_document_id._lock_current_source_connection()
-        except TimbroHttpError as error:
-            raise UserError(self.env._("%(message)s. %(action)s", message=str(error), action=error.action)) from error
+        except TimbroError as error:
+            raise UserError(error_text(error, self.env)) from error
         self.sudo().with_context(**{_INTERNAL: True}).write(
             {
                 "state": "pending",
@@ -180,13 +181,14 @@ class TimbroReceivedResponseOutbox(models.Model):
                 document = self.received_document_id
                 document._lock_current_source_connection()
                 client = client or document._client_for_company(self.company_id)
-                resource = client.respond_to_received_document(
-                    document.fiscal_reception_id, self.decision, self.motive or None
+                response = (
+                    {"decision": self.decision, "motive": self.motive} if self.motive else {"decision": self.decision}
                 )
+                resource = client.received_documents.respond(document.fiscal_reception_id, response)
                 values = document._summary_values(self.company_id, resource)
                 document._assert_summary_identity(values)
                 if values["response_status"] != self.decision:
-                    raise TimbroHttpError(
+                    raise TimbroRefusal(
                         "commercial_response_projection_mismatch",
                         "Timbro no confirmó la decisión enviada",
                         retryable=True,
@@ -214,19 +216,19 @@ class TimbroReceivedResponseOutbox(models.Model):
                         "completed_at": fields.Datetime.now(),
                     },
                 )
-        except TimbroHttpError as error:
+        except TimbroError as error:
             try:
                 self._fenced_write(
                     token,
                     {
-                        "state": "retry" if error.retryable else "blocked",
+                        "state": "retry" if recoverable(error) else "blocked",
                         "next_attempt_at": (
-                            fields.Datetime.now() + retry_delay(self.attempt_count) if error.retryable else False
+                            fields.Datetime.now() + retry_delay(self.attempt_count) if recoverable(error) else False
                         ),
                         "lease_token": False,
                         "lease_until": False,
                         "last_error_code": error.code,
-                        "last_error_message": str(error),
+                        "last_error_message": error_text(error, self.env),
                     },
                 )
             except LeaseLost:

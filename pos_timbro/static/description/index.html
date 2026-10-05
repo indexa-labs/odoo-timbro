@@ -51,7 +51,7 @@
     <section class="grid" aria-label="Funciones principales">
       <article class="card"><h3>Factura por venta pagada</h3><p>Crea una factura de Odoo y muestra por separado pago comercial, fiscal pendiente, emitido o requiere acción.</p></article>
       <article class="card"><h3>Tipos dominicanos</h3><p>Permite E31, E32, E44, E45 y E46 con consumidor anónimo validado o comprador identificado antes de cobrar.</p></article>
-      <article class="card"><h3>Checkout opcional</h3><p>Reserva y reconcilia el cobro con una credencial de servidor; ningún secreto ni origen de API llega al navegador.</p></article>
+      <article class="card"><h3>Checkout opcional</h3><p>Reserva y reconcilia el cobro con la clave de pagos de la empresa, que solo un administrador guarda; ningún secreto llega al navegador.</p></article>
       <article class="card"><h3>Devoluciones trazables</h3><p>Conserva por separado la atribución de cada asignación capturada, el resultado del proveedor y la nota fiscal E34.</p></article>
     </section>
 
@@ -65,7 +65,7 @@
     <section class="steps" aria-label="Pasos de instalación">
       <article class="step"><h3>Instala el conector</h3><p>Instala primero <code>l10n_do_timbro</code> y sus dependencias en Odoo Community 20.0.</p></article>
       <article class="step"><h3>Instala el POS</h3><p>Copia <code>pos_timbro</code>, actualiza la lista de aplicaciones e instálalo desde Aplicaciones.</p></article>
-      <article class="step"><h3>Configura una posición</h3><p>Activa Fiscal Timbro, define consumidor anónimo y tipo inicial. Para Checkout, añade cuenta, método dedicado y variable de credencial.</p></article>
+      <article class="step"><h3>Configura una posición</h3><p>Activa Fiscal Timbro, define consumidor anónimo y tipo inicial. Para Checkout, un administrador pega la clave de pagos en Ajustes; añade cuenta y método dedicado.</p></article>
     </section>
 
     <section class="notice">

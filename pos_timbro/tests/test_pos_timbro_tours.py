@@ -29,10 +29,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             {
                 "payment_method_ids": [(4, checkout_method.id)],
                 "checkout_enabled": True,
-                "checkout_api_origin": "https://api.timbro.example",
                 "checkout_merchant_account_id": "merchant_account_test",
-                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
-                "checkout_environment": "test",
                 "checkout_payment_method_id": checkout_method.id,
                 "checkout_allow_tips": False,
             }
@@ -504,10 +501,7 @@ class PosTimbroPhoneTourTests(TimbroPosTourCommon):
             {
                 "payment_method_ids": [(4, checkout_method.id)],
                 "checkout_enabled": True,
-                "checkout_api_origin": "https://api.timbro.example",
                 "checkout_merchant_account_id": "merchant_account_test",
-                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
-                "checkout_environment": "test",
                 "checkout_payment_method_id": checkout_method.id,
                 "checkout_allow_tips": False,
             }

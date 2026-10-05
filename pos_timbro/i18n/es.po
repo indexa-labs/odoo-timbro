@@ -29,19 +29,9 @@ msgid "Allow voluntary tips"
 msgstr "Permitir propinas voluntarias"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_api_origin
-msgid "Checkout API origin"
-msgstr "Origen de la API de Checkout"
-
-#. module: pos_timbro
 #: code:addons/pos_timbro/models/pos_payment.py:0
 msgid "Checkout allocations are recorded by payment reconciliation."
 msgstr "Las asignaciones Checkout se registran al conciliar el pago."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_environment
-msgid "Checkout environment"
-msgstr "Entorno de Checkout"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_merchant_account_id
@@ -128,37 +118,9 @@ msgid "Fiscal status unconfirmed"
 msgstr "Estado fiscal sin confirmar"
 
 #. module: pos_timbro
-#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_api_origin
-msgid ""
-"HTTPS origin for the Timbro API, such as https://api.timbro.do. Do not "
-"include paths or credentials."
-msgstr ""
-"Origen HTTPS de la API de Timbro, por ejemplo https://api.timbro.do. No "
-"incluyas rutas ni credenciales."
-
-#. module: pos_timbro
-#: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_api_credential_env
-msgid ""
-"Name of the server environment variable that contains the merchant "
-"credential."
-msgstr ""
-"Nombre de la variable de entorno del servidor que contiene la credencial "
-"mercantil."
-
-#. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_readiness__not_configured
 msgid "Not configured"
 msgstr "Sin configurar"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_config__checkout_api_credential_env
-msgid "Payment credential environment variable"
-msgstr "Variable de entorno para la credencial de pago"
-
-#. module: pos_timbro
-#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_environment__live
-msgid "Production"
-msgstr "Producción"
 
 #. module: pos_timbro
 #: model:ir.model.fields,help:pos_timbro.field_pos_config__checkout_merchant_account_id
@@ -207,20 +169,6 @@ msgstr ""
 msgid "Single bank payment method used for allocations captured by Checkout."
 msgstr ""
 "Único método de pago bancario para las asignaciones capturadas por Checkout."
-
-#. module: pos_timbro
-#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__checkout_environment__test
-msgid "Test"
-msgstr "Pruebas"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_timbro
-msgid ""
-"The credential is read only from the server environment variable. It is "
-"never loaded into the browser or displayed in Odoo."
-msgstr ""
-"La credencial se lee solo desde la variable de entorno del servidor. Nunca "
-"se carga en el navegador ni se muestra en Odoo."
 
 #. module: pos_timbro
 #. odoo-python

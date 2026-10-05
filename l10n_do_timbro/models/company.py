@@ -8,9 +8,10 @@ import uuid
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
+from timbro_invoices import APIConnectionError, AuthenticationError, PermissionDeniedError, ServerError, TimbroError
 
 from .billing_key_format import is_billing_key
-from .client import TimbroClient, TimbroHttpError
+from .client import TimbroClient, TimbroRefusal, error_text
 from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .readiness_projection import normalize_readiness
 
@@ -375,7 +376,7 @@ class ResCompany(models.Model):
         return self._timbro_new_client(key)
 
     def _timbro_connection_hold(self, reason):
-        return TimbroHttpError(
+        return TimbroRefusal(
             CONNECTION_HOLD_CODE,
             reason,
             retryable=True,
@@ -554,7 +555,7 @@ class ResCompany(models.Model):
                 source_connection_id=source_connection_id,
                 environment="sandbox",
             )
-        except TimbroHttpError as error:
+        except TimbroError as error:
             raise UserError(self._timbro_call_error_message(error, connecting=True)) from error
         except (AttributeError, TypeError, ValueError) as error:
             raise UserError(
@@ -582,25 +583,33 @@ class ResCompany(models.Model):
         return True
 
     def _timbro_call_error_message(self, error, *, connecting=False):
-        if error.status in (401, 403):
+        if not isinstance(error, TimbroRefusal):
+            _logger.warning("Timbro readiness call failed for company %s: %s", self.id, error)
+        if isinstance(error, (AuthenticationError, PermissionDeniedError)):
             return self.env._(
                 "Timbro no acepta esta clave de facturación. Revisa que la copiaste completa "
                 "o crea una nueva en Timbro."
             )
-        if error.code == "transport_error" or (error.status or 0) >= 500:
+        if isinstance(error, (APIConnectionError, ServerError)):
             return self.env._(
                 "No pudimos comunicarnos con Timbro. Revisa la conexión a Internet de Odoo e inténtalo otra vez."
             )
         if error.code == "invalid_readiness_response":
             if connecting:
-                return self.env._("%(message)s. Escríbenos para revisarlo.", message=str(error))
-            return self.env._("%(message)s. %(action)s", message=str(error), action=error.action)
+                return self.env._("%(message)s. Escríbenos para revisarlo.", message=error.message)
+            return error_text(error, self.env)
         if error.code == CONNECTION_HOLD_CODE:
-            return str(error)
-        return self.env._(
-            "Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos minutos; "
-            "si se repite, escríbenos."
+            return error.message
+        message = self.env._(
+            "Timbro no pudo revisar tu clave de facturación (%(code)s). Inténtalo otra vez en unos minutos; "
+            "si se repite, escríbenos.",
+            code=error.code,
         )
+        if error.request_id:
+            message = self.env._(
+                "%(message)s Referencia para soporte: %(request_id)s.", message=message, request_id=error.request_id
+            )
+        return message
 
     def _timbro_disconnect(self):
         self.ensure_one()
@@ -692,8 +701,8 @@ class ResCompany(models.Model):
                 source_connection_id=self.timbro_source_connection_id,
                 environment=self.timbro_environment,
             )
-        except TimbroHttpError as error:
-            if error.status in (401, 403):
+        except TimbroError as error:
+            if isinstance(error, AuthenticationError):
                 self._timbro_mark_key_rejected()
             if raise_on_error:
                 raise UserError(self._timbro_call_error_message(error)) from error

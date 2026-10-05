@@ -3,6 +3,8 @@
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 
+from .payments import set_payments_key
+
 
 class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
     @classmethod
@@ -14,6 +16,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
         dop = cls.env.ref("base.DOP")
         dop.active = True
         company.currency_id = dop
+        set_payments_key(company)
         tax_group = cls.env["account.tax.group"].create(
             {
                 "name": "POS Timbro ITBIS",

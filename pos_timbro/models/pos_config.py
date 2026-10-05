@@ -1,12 +1,8 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-import os
-
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
-
-from .checkout_client import TimbroPaymentsClient
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
 CONSUMER_IDENTITY_THRESHOLD_DOP = 250000
@@ -48,26 +44,9 @@ class PosConfig(models.Model):
         help="Reserva y reconcilia el cobro de esta orden POS en el Checkout de Timbro.",
         copy=False,
     )
-    checkout_api_origin = fields.Char(
-        string="Origen de la API de pagos",
-        help="Origen HTTPS de la API de Timbro, por ejemplo https://api.timbro.do. No incluya rutas ni credenciales.",
-        copy=False,
-    )
     checkout_merchant_account_id = fields.Char(
         string="Cuenta mercantil Checkout",
         help="Identificador público de la cuenta mercantil en Checkout.",
-        copy=False,
-    )
-    checkout_api_credential_env = fields.Char(
-        string="Variable de credencial de pagos",
-        help="Nombre de la variable de entorno del servidor que contiene la credencial mercantil.",
-        copy=False,
-    )
-    checkout_environment = fields.Selection(
-        [("test", "Pruebas"), ("live", "Producción")],
-        string="Entorno Checkout",
-        default="test",
-        required=True,
         copy=False,
     )
     checkout_payment_method_id = fields.Many2one(
@@ -121,9 +100,7 @@ class PosConfig(models.Model):
     @api.depends(
         "l10n_do_pos_fiscal_family",
         "checkout_enabled",
-        "checkout_api_origin",
         "checkout_merchant_account_id",
-        "checkout_api_credential_env",
         "checkout_payment_method_id",
         "checkout_payment_method_id.type",
         "checkout_payment_method_id.timbro_checkout_dedicated",
@@ -136,9 +113,8 @@ class PosConfig(models.Model):
             tip_product = config._checkout_tip_product()
             configured = all(
                 (
-                    config.checkout_api_origin,
+                    config.company_id._timbro_payments_environment(),
                     config.checkout_merchant_account_id,
-                    config.checkout_api_credential_env,
                     config.checkout_payment_method_id,
                     config.checkout_payment_method_id in config.payment_method_ids,
                     config.checkout_payment_method_id.type == "bank",
@@ -154,9 +130,7 @@ class PosConfig(models.Model):
 
     @api.constrains(
         "checkout_enabled",
-        "checkout_api_origin",
         "checkout_merchant_account_id",
-        "checkout_api_credential_env",
         "checkout_payment_method_id",
         "payment_method_ids",
         "checkout_allow_tips",
@@ -169,14 +143,8 @@ class PosConfig(models.Model):
                 raise ValidationError(
                     self.env._("Checkout Timbro solo puede activarse para una empresa de República Dominicana.")
                 )
-            if not config.checkout_api_origin or not config.checkout_api_origin.startswith("https://"):
-                raise ValidationError(
-                    self.env._("Configure el origen HTTPS de la API de pagos antes de activar Checkout.")
-                )
-            if not config.checkout_merchant_account_id or not config.checkout_api_credential_env:
-                raise ValidationError(
-                    self.env._("Configure la cuenta mercantil y la variable de credencial de Checkout.")
-                )
+            if not config.checkout_merchant_account_id:
+                raise ValidationError(self.env._("Configure la cuenta mercantil de Checkout."))
             if not config.checkout_payment_method_id:
                 raise ValidationError(self.env._("Configure un método bancario dedicado para Checkout."))
             method = config.checkout_payment_method_id
@@ -203,8 +171,7 @@ class PosConfig(models.Model):
         self.ensure_one()
         if not self.checkout_enabled:
             raise ValidationError(self.env._("Checkout Timbro no está activado para este POS."))
-        credential = os.environ.get(self.checkout_api_credential_env or "")
-        return TimbroPaymentsClient(self.checkout_api_origin, credential)
+        return self.company_id._timbro_payments_client()
 
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)

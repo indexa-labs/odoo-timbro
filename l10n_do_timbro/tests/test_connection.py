@@ -5,9 +5,17 @@ from odoo import Command
 from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import config
+from timbro_invoices import APIConnectionError, testing
 
-from ..models.client import TimbroHttpError
-from .common import BILLING_KEY, ISSUER_ID, ISSUER_TAX_ID, SOURCE_ID, custody_readiness, numbering_readiness
+from ..models.client import TimbroRefusal
+from .common import (
+    BILLING_KEY,
+    ISSUER_ID,
+    ISSUER_TAX_ID,
+    SOURCE_ID,
+    custody_readiness,
+    numbering_readiness,
+)
 
 ANOTHER_BUSINESS_MESSAGE = (
     "La clave es del negocio con RNC 101850043 y tu compañía tiene el RNC 131793916. "
@@ -136,13 +144,13 @@ class TimbroConnectionTests(TransactionCase):
         self.assertEqual(self.company.timbro_setup_state, "not_connected")
 
     def test_rejected_key_is_refused(self):
-        fake = FakeTimbro(error=TimbroHttpError("unauthorized", "Unauthorized", status=401, action="-"))
+        fake = FakeTimbro(error=testing.api_error(401, "api_key_invalid"))
         self.assertIn("Timbro no acepta esta clave de facturación", self._refused(fake))
         self.assertFalse(self._stored_key())
         self.assertEqual(self.company.timbro_connection_state, "not_connected")
 
     def test_unreachable_service_is_refused(self):
-        fake = FakeTimbro(error=TimbroHttpError("transport_error", "down", retryable=True, action="-"))
+        fake = FakeTimbro(error=APIConnectionError("Timbro could not be reached"))
         self.assertIn("No pudimos comunicarnos con Timbro", self._refused(fake))
         self.assertFalse(self._stored_key())
 
@@ -183,7 +191,7 @@ class TimbroConnectionTests(TransactionCase):
         self.assertEqual(self.company.timbro_fiscal_readiness_state, "action_required")
         self.assertFalse(self.company._timbro_can_issue("32"))
         self.assertNotIn(self.company.id, self.env["res.company"]._timbro_sendable_company_ids())
-        with self.assertRaisesRegex(TimbroHttpError, "La clave es del negocio con RNC 101850043"):
+        with self.assertRaisesRegex(TimbroRefusal, "La clave es del negocio con RNC 101850043"):
             self.company._timbro_client()
 
         self._connect(FakeTimbro())
@@ -236,13 +244,19 @@ class TimbroConnectionTests(TransactionCase):
         self.assertFalse(self.company._timbro_sending_blocker())
 
     def test_other_refusals_are_explained_in_spanish(self):
+        fake = FakeTimbro(error=testing.api_error(429, "rate_limited", request_id="req-429", message="Slow down"))
+        self.assertEqual(
+            self._refused(fake),
+            "Timbro no pudo revisar tu clave de facturación (rate_limited). Inténtalo otra vez en unos minutos; "
+            "si se repite, escríbenos. Referencia para soporte: req-429.",
+        )
         fake = FakeTimbro(
-            error=TimbroHttpError("rate_limited", "Too Many Requests", status=429, retryable=True, action="-")
+            error=testing.api_error(409, "source_connection_conflict", request_id="req-409", message="Boom")
         )
         self.assertEqual(
             self._refused(fake),
-            "Timbro no pudo revisar tu clave de facturación. Inténtalo otra vez en unos minutos; "
-            "si se repite, escríbenos.",
+            "Timbro no pudo revisar tu clave de facturación (source_connection_conflict). Inténtalo otra vez en "
+            "unos minutos; si se repite, escríbenos. Referencia para soporte: req-409.",
         )
 
     def test_saving_settings_does_not_keep_a_pasted_key(self):
@@ -268,7 +282,7 @@ class TimbroConnectionTests(TransactionCase):
         with patch.object(type(self.company), "_timbro_current_database_uuid", return_value="copia"):
             self.assertEqual(self.company.timbro_setup_state, "database_copy")
             self.assertEqual(self.company.timbro_setup_heading, "Esta base de datos es una copia")
-            with self.assertRaisesRegex(TimbroHttpError, "Esta base de datos es una copia"):
+            with self.assertRaisesRegex(TimbroRefusal, "Esta base de datos es una copia"):
                 self.company._timbro_client()
             fake = FakeTimbro()
             self._connect(fake)
@@ -289,11 +303,18 @@ class TimbroConnectionTests(TransactionCase):
 
     def test_rejected_key_on_refresh_asks_for_a_new_key(self):
         self._connect(FakeTimbro())
-        fake = FakeTimbro(error=TimbroHttpError("unauthorized", "Unauthorized", status=401, action="-"))
+        fake = FakeTimbro(error=testing.api_error(401, "api_key_invalid"))
         with patch.object(type(self.company), "_timbro_new_client", side_effect=fake.client):
             self.assertFalse(self.company._timbro_refresh_readiness())
         self.assertEqual(self.company.timbro_setup_state, "key_rejected")
         self.assertEqual(self.company.timbro_setup_heading, "Timbro no acepta tu clave de facturación")
+
+    def test_a_missing_grant_on_refresh_keeps_the_key(self):
+        self._connect(FakeTimbro())
+        fake = FakeTimbro(error=testing.api_error(403, "capability_missing"))
+        with patch.object(type(self.company), "_timbro_new_client", side_effect=fake.client):
+            self.assertFalse(self.company._timbro_refresh_readiness())
+        self.assertEqual(self.company.timbro_connection_state, "connected")
 
     def test_neutralization_deletes_the_key(self):
         self._connect(FakeTimbro())

@@ -13,8 +13,9 @@ from decimal import Decimal
 from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import IntegrityError
+from timbro_invoices import TimbroError
 
-from .client import TimbroHttpError
+from .client import TimbroRefusal, error_text, recoverable
 from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .outbox import LeaseLost
 from .received_xml import ReceivedXmlError, parse_received_ecf
@@ -55,7 +56,7 @@ def _digits(value: object) -> str:
 def _utc_naive(value: object) -> datetime:
     raw = str(value or "")
     if "T" not in raw or not (raw.endswith("Z") or re.search(r"[+-][0-9]{2}:[0-9]{2}$", raw)):
-        raise TimbroHttpError(
+        raise TimbroRefusal(
             "received_document_response_invalid",
             "Timbro envió la fecha de un comprobante recibido sin zona horaria",
             retryable=True,
@@ -64,7 +65,7 @@ def _utc_naive(value: object) -> datetime:
     try:
         parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
     except (TypeError, ValueError) as exc:
-        raise TimbroHttpError(
+        raise TimbroRefusal(
             "received_document_response_invalid",
             "Timbro envió una fecha de comprobante recibido que Odoo no reconoce",
             retryable=True,
@@ -422,7 +423,7 @@ class TimbroReceivedDocument(models.Model):
         )
         row = self.env.cr.fetchone()
         if not row or row != (self.source_connection_id, self.environment, "connected"):
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "received_document_source_connection_changed",
                 "Este comprobante pertenece a una conexión con Timbro que ya no está activa",
                 retryable=False,
@@ -448,7 +449,7 @@ class TimbroReceivedDocument(models.Model):
                 "rejected": "rejected",
             }[str(response["status"])]
         except (KeyError, TypeError, ValueError) as exc:
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "received_document_response_invalid",
                 "Timbro envió incompleto un comprobante recibido",
                 retryable=True,
@@ -462,7 +463,7 @@ class TimbroReceivedDocument(models.Model):
             or len(issuer_tax_id) not in (9, 11)
             or buyer_tax_id != _digits(company.vat)
         ):
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "received_document_scope_invalid",
                 "Timbro envió un comprobante que no es para tu negocio",
                 retryable=False,
@@ -515,7 +516,7 @@ class TimbroReceivedDocument(models.Model):
             or (state == "received" and response_status == "not_reviewable")
             or (state == "not_received" and response_status != "not_reviewable")
         ):
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "received_document_response_invalid",
                 "Timbro envió una respuesta comercial que Odoo no reconoce",
                 retryable=True,
@@ -576,7 +577,7 @@ class TimbroReceivedDocument(models.Model):
             (self[field_name].id if field_name == "company_id" else self[field_name]) != values[field_name]
             for field_name in immutable_fields
         ):
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "received_document_identity_conflict",
                 "Timbro cambió datos que no pueden cambiar en un comprobante recibido",
                 retryable=False,
@@ -608,7 +609,7 @@ class TimbroReceivedDocument(models.Model):
             ]
         )
         if company.timbro_connection_state != "connected" or not company.timbro_source_connection_id:
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "received_document_connection_unavailable",
                 "Conecta Odoo con Timbro para recibir comprobantes",
                 retryable=False,
@@ -620,32 +621,10 @@ class TimbroReceivedDocument(models.Model):
             and company.timbro_received_sync_environment == company.timbro_environment
         )
         cursor = company.timbro_received_sync_cursor if binding_matches else None
-        page = client.list_received_documents(cursor=cursor or None, limit=50)
-        data = page.get("data")
-        if page.get("object") != "list" or not isinstance(data, list) or not isinstance(page.get("hasMore"), bool):
-            raise TimbroHttpError(
-                "received_document_page_invalid",
-                "Timbro envió una lista de comprobantes que Odoo no reconoce",
-                retryable=True,
-                action="Lo intentaremos otra vez automáticamente.",
-            )
-        for summary in data:
-            if not isinstance(summary, dict):
-                raise TimbroHttpError(
-                    "received_document_page_invalid",
-                    "Timbro envió un comprobante recibido que Odoo no reconoce",
-                    retryable=True,
-                    action="Lo intentaremos otra vez automáticamente.",
-                )
+        page = client.received_documents.list(cursor=cursor or None, limit=50)
+        for summary in page["data"]:
             self._upsert_summary(company, summary)
-        next_cursor = page.get("nextCursor") if page["hasMore"] else False
-        if page["hasMore"] and not next_cursor:
-            raise TimbroHttpError(
-                "received_document_cursor_missing",
-                "Timbro no indicó cómo seguir con la lista de comprobantes",
-                retryable=True,
-                action="Lo intentaremos otra vez automáticamente.",
-            )
+        next_cursor = page["nextCursor"] if page["hasMore"] else False
         company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
             {
                 "timbro_received_sync_cursor": next_cursor,
@@ -656,7 +635,7 @@ class TimbroReceivedDocument(models.Model):
                 "timbro_received_sync_error": False,
             }
         )
-        return len(data)
+        return len(page["data"])
 
     def _match_partner(self):
         for record in self.filtered(lambda candidate: not candidate.partner_id):
@@ -754,11 +733,11 @@ class TimbroReceivedDocument(models.Model):
                 self._lock_current_source_connection()
                 client = client or self._client_for_company(self.company_id)
                 if stage == "metadata_pending":
-                    resource = client.retrieve_received_document(self.fiscal_reception_id)
+                    resource = client.received_documents.retrieve(self.fiscal_reception_id)
                     values = self._summary_values(self.company_id, resource)
                     expected_digest = str(resource.get("receivedXmlSha256") or "")
                     if not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
-                        raise TimbroHttpError(
+                        raise TimbroRefusal(
                             "received_document_digest_invalid",
                             "Timbro envió una huella de comprobante que Odoo no reconoce",
                             retryable=True,
@@ -779,7 +758,7 @@ class TimbroReceivedDocument(models.Model):
                     )
                     return
                 if stage != "artifact_pending":
-                    raise TimbroHttpError(
+                    raise TimbroRefusal(
                         "received_document_state_invalid",
                         "El comprobante quedó en un paso desconocido",
                         retryable=False,
@@ -789,9 +768,9 @@ class TimbroReceivedDocument(models.Model):
                     self._assert_lease(token)
                     self._finish_hydration(token, "ready")
                     return
-                artifact = client.received_document_artifact(self.fiscal_reception_id)
-                if artifact.sha256 != self.expected_xml_sha256:
-                    raise TimbroHttpError(
+                artifact = client.received_documents.download_xml(self.fiscal_reception_id)
+                if artifact.headers.artifact_sha256 != self.expected_xml_sha256:
+                    raise TimbroRefusal(
                         "received_document_projection_mismatch",
                         "El XML recibido no coincide con su huella",
                         retryable=True,
@@ -819,7 +798,7 @@ class TimbroReceivedDocument(models.Model):
                     "next_attempt_at": False,
                     "issuer_name": snapshot["issuer_name"] or False,
                     "buyer_name": snapshot["buyer_name"] or False,
-                    "xml_sha256": artifact.sha256,
+                    "xml_sha256": artifact.headers.artifact_sha256,
                     "xml_attachment_id": attachment.id,
                     "parsed_snapshot_json": json.dumps(
                         snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -869,9 +848,9 @@ class TimbroReceivedDocument(models.Model):
                                 "last_error_message": str(error),
                             }
                         )
-        except (TimbroHttpError, ReceivedXmlError) as error:
-            retryable = isinstance(error, TimbroHttpError) and error.retryable
-            error_message = str(error)
+        except (TimbroError, ReceivedXmlError) as error:
+            retryable = isinstance(error, TimbroError) and recoverable(error)
+            error_message = error_text(error, self.env) if isinstance(error, TimbroError) else str(error)
             if isinstance(error, ReceivedXmlError) and error.code == "item_codes_invalid":
                 error_message = self.env._("The signed e-CF item-code table is invalid.")
             try:
@@ -943,9 +922,9 @@ class TimbroReceivedDocument(models.Model):
                 existing.res_model != self._name
                 or existing.res_id != self.id
                 or existing.timbro_artifact_kind != "received_signed_document"
-                or existing.timbro_artifact_sha256 != artifact.sha256
+                or existing.timbro_artifact_sha256 != artifact.headers.artifact_sha256
             ):
-                raise TimbroHttpError(
+                raise TimbroRefusal(
                     "received_document_artifact_identity_conflict",
                     "El XML guardado de este comprobante no coincide con el que envió Timbro",
                     retryable=False,
@@ -964,7 +943,7 @@ class TimbroReceivedDocument(models.Model):
             "company_id": self.company_id.id,
             "timbro_artifact_id": artifact_id,
             "timbro_artifact_kind": "received_signed_document",
-            "timbro_artifact_sha256": artifact.sha256,
+            "timbro_artifact_sha256": artifact.headers.artifact_sha256,
         }
         try:
             with self.env.cr.savepoint():
@@ -988,10 +967,10 @@ class TimbroReceivedDocument(models.Model):
                     existing.res_model == self._name
                     and existing.res_id == self.id
                     and existing.timbro_artifact_kind == "received_signed_document"
-                    and existing.timbro_artifact_sha256 == artifact.sha256
+                    and existing.timbro_artifact_sha256 == artifact.headers.artifact_sha256
                 ):
                     return existing
-                raise TimbroHttpError(
+                raise TimbroRefusal(
                     "received_document_artifact_identity_conflict",
                     "El XML guardado de este comprobante no coincide con el que envió Timbro",
                     retryable=False,
@@ -1043,11 +1022,11 @@ class TimbroReceivedDocument(models.Model):
             try:
                 with self.env.cr.savepoint():
                     self._sync_company_page(company)
-            except TimbroHttpError as error:
+            except TimbroError as error:
                 company.with_context(l10n_do_timbro_connection_internal=True).write(
                     {
-                        "timbro_received_sync_state": "action_required" if not error.retryable else "retry",
-                        "timbro_received_sync_error": str(error),
+                        "timbro_received_sync_state": "retry" if recoverable(error) else "action_required",
+                        "timbro_received_sync_error": error_text(error, self.env),
                     }
                 )
             except Exception:
@@ -1120,8 +1099,8 @@ class TimbroReceivedDocument(models.Model):
         self.ensure_one()
         try:
             self._lock_current_source_connection()
-        except TimbroHttpError as error:
-            raise UserError(self.env._("%(message)s. %(action)s", message=str(error), action=error.action)) from error
+        except TimbroError as error:
+            raise UserError(error_text(error, self.env)) from error
         self.env.cr.execute(f"SELECT id FROM {self._table} WHERE id = %s FOR UPDATE", (self.id,))
         self.invalidate_recordset(["response_status", "response_outbox_id"])
         if self.reception_state != "received" or self.hydration_state != "ready":

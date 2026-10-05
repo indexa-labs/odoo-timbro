@@ -12,8 +12,9 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from psycopg2 import IntegrityError
 from psycopg2.errors import SerializationFailure
+from timbro_invoices import AuthenticationError, TimbroError
 
-from .client import TimbroHttpError
+from .client import TimbroRefusal, error_text, recoverable
 from .company import ENVIRONMENTS, timbro_origin
 from .mapping import request_source_coordinate
 from .projection import normalize_projection
@@ -193,7 +194,7 @@ class TimbroOutbox(models.Model):
             return False
         self.invalidate_recordset()
         if self.operation_id and self.operation_id != operation_id:
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "webhook_operation_conflict",
                 "El aviso identifica otra emisión para este comprobante",
                 retryable=False,
@@ -224,7 +225,7 @@ class TimbroOutbox(models.Model):
             or self.environment != self.company_id.timbro_environment
             or self.service_origin != timbro_origin().rstrip("/")
         ):
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "source_connection_changed",
                 "La conexión cambió desde que se guardó el comprobante",
                 retryable=False,
@@ -270,17 +271,13 @@ class TimbroOutbox(models.Model):
 
     def _write_error(self, error, *, blocked=False, lease_token=None):
         attempted_at = fields.Datetime.now()
-        last_error_message = f"{error}. {error.action}"
-        if error.problems:
-            last_error_message += " " + "; ".join(
-                f"{problem['path']}: {problem['message']}" for problem in error.problems
-            )
+        last_error_message = error_text(error, self.env)
         values = {
             "state": "blocked" if blocked else "retry",
             "next_attempt_at": fields.Datetime.now() + retry_delay(self.failure_count + 1),
             "failure_count": self.failure_count + 1,
             "last_error_code": error.code,
-            "last_error_message": last_error_message + (f" (solicitud {error.request_id})" if error.request_id else ""),
+            "last_error_message": last_error_message,
             "lease_until": False,
             "lease_token": False,
         }
@@ -306,7 +303,7 @@ class TimbroOutbox(models.Model):
     def _hold_for_review(self, error):
         """Block a row that must not be sent as built, recording why on the row and its native origin."""
         self._write_error(
-            TimbroHttpError(error.code, str(error), retryable=False, action=error.action),
+            TimbroRefusal(error.code, str(error), action=error.action),
             blocked=True,
         )
 
@@ -328,7 +325,7 @@ class TimbroOutbox(models.Model):
                 if not value
             ]
             if missing:
-                raise TimbroHttpError(
+                raise TimbroRefusal(
                     "fiscal_identity_missing",
                     f"Timbro aceptó el comprobante sin enviar: {', '.join(missing)}",
                     retryable=False,
@@ -340,7 +337,7 @@ class TimbroOutbox(models.Model):
             (origin.timbro_accepted_at, normalized["accepted_at"], "fecha de aceptación"),
         ):
             if stored and returned and str(stored) != str(returned):
-                raise TimbroHttpError(
+                raise TimbroRefusal(
                     "fiscal_identity_conflict",
                     f"Timbro cambió el dato «{name}» que ya tenía el comprobante",
                     retryable=False,
@@ -409,32 +406,26 @@ class TimbroOutbox(models.Model):
         prepared = {}
         if normalized["status"] not in {"accepted", "accepted_with_findings"}:
             return prepared
-        for kind, file_kind, status_key, digest_key, media_type in (
-            ("signed_complete_document", "xml", "signed_status", "signed_sha256", "application/xml"),
-            ("printed_representation", "pdf", "printed_status", "printed_sha256", "application/pdf"),
+        for kind, file_kind, status_key, digest_key in (
+            ("signed_complete_document", "xml", "signed_status", "signed_sha256"),
+            ("printed_representation", "pdf", "printed_status", "printed_sha256"),
         ):
             if normalized[status_key] != "ready" or self._find_artifact_attachment(
                 kind, normalized[digest_key], operation_id
             ):
                 continue
             try:
-                artifact = client.download_invoice_file(operation_id, file_kind)
-                if artifact.sha256 != normalized[digest_key]:
-                    raise TimbroHttpError(
+                download = client.invoices.download_xml if file_kind == "xml" else client.invoices.download_pdf
+                artifact = download(operation_id)
+                if artifact.headers.file_sha256 != normalized[digest_key]:
+                    raise TimbroRefusal(
                         "artifact_projection_mismatch",
                         f"El {ARTIFACT_NAMES[kind]} no coincide con su huella",
                         retryable=True,
                         action="Lo intentaremos otra vez automáticamente.",
                     )
-                if artifact.media_type.split(";", 1)[0].strip().lower() != media_type:
-                    raise TimbroHttpError(
-                        "artifact_media_type_mismatch",
-                        f"El {ARTIFACT_NAMES[kind]} llegó en un formato inesperado",
-                        retryable=True,
-                        action="Lo intentaremos otra vez automáticamente.",
-                    )
                 prepared[kind] = artifact
-            except TimbroHttpError as error:
+            except TimbroError as error:
                 prepared[kind] = error
         return prepared
 
@@ -490,7 +481,7 @@ class TimbroOutbox(models.Model):
                 continue
             try:
                 artifact = prepared[kind]
-                if isinstance(artifact, TimbroHttpError):
+                if isinstance(artifact, TimbroError):
                     raise artifact
                 attachment = self._create_artifact_attachment(artifact, operation_id, kind)
                 archived_count += 1
@@ -501,11 +492,11 @@ class TimbroOutbox(models.Model):
                             f"No pudimos guardar el {ARTIFACT_NAMES[kind]} en el comprobante.",
                         )
                     )
-            except TimbroHttpError as error:
+            except TimbroError as error:
                 # Artifact delivery remains retryable even when the operation
                 # itself is already accepted. The operation ID is retained and
                 # the next drain only polls and retrieves; it never reissues.
-                failures.append((error.code, str(error)))
+                failures.append((error.code, error_text(error, self.env)))
         source_statuses = (normalized["signed_status"], normalized["printed_status"])
         if any(status == "unavailable" for status in source_statuses) or any(
             code != "artifact_pending" for code, _message in failures
@@ -529,7 +520,7 @@ class TimbroOutbox(models.Model):
         origin = self._origin_record()
         identity_domain = [
             ("company_id", "=", self.company_id.id),
-            ("timbro_invoice_id", "=", artifact.invoice_id),
+            ("timbro_invoice_id", "=", artifact.headers.invoice_id),
             ("timbro_artifact_kind", "=", kind),
         ]
         identity_existing = Attachment.search(identity_domain, limit=1)
@@ -537,29 +528,29 @@ class TimbroOutbox(models.Model):
             identity_existing.res_model != origin._name
             or identity_existing.res_id != origin.id
             or identity_existing.timbro_invoice_id != operation_id
-            or identity_existing.timbro_artifact_sha256 != artifact.sha256
+            or identity_existing.timbro_artifact_sha256 != artifact.headers.file_sha256
         ):
-            raise TimbroHttpError(
+            raise TimbroRefusal(
                 "artifact_identity_conflict",
                 "Este archivo fiscal ya está guardado en otro comprobante",
                 retryable=False,
                 action="Revisa el archivo adjunto y el comprobante en Timbro antes de intentarlo otra vez.",
             )
-        domain = self._artifact_attachment_domain(artifact.invoice_id, artifact.sha256, kind)
+        domain = self._artifact_attachment_domain(artifact.headers.invoice_id, artifact.headers.file_sha256, kind)
         existing = Attachment.search(domain, limit=1)
         if existing:
             return existing
         values = {
-            "name": Attachment._timbro_safe_invoice_file_name(artifact.invoice_id, kind, artifact.media_type),
+            "name": Attachment._timbro_safe_invoice_file_name(artifact.headers.invoice_id, kind, artifact.media_type),
             "type": "binary",
             "raw": artifact.content,
             "mimetype": artifact.media_type,
             "res_model": origin._name,
             "res_id": origin.id,
             "company_id": self.company_id.id,
-            "timbro_invoice_id": artifact.invoice_id,
+            "timbro_invoice_id": artifact.headers.invoice_id,
             "timbro_artifact_kind": kind,
-            "timbro_artifact_sha256": artifact.sha256,
+            "timbro_artifact_sha256": artifact.headers.file_sha256,
             "timbro_operation_id": operation_id,
         }
         try:
@@ -574,9 +565,9 @@ class TimbroOutbox(models.Model):
                 identity_existing.res_model != origin._name
                 or identity_existing.res_id != origin.id
                 or identity_existing.timbro_invoice_id != operation_id
-                or identity_existing.timbro_artifact_sha256 != artifact.sha256
+                or identity_existing.timbro_artifact_sha256 != artifact.headers.file_sha256
             ):
-                raise TimbroHttpError(
+                raise TimbroRefusal(
                     "artifact_identity_conflict",
                     "Este archivo fiscal ya está guardado en otro comprobante",
                     retryable=False,
@@ -615,11 +606,11 @@ class TimbroOutbox(models.Model):
                     client = self._client()
                     request = json.loads(self.payload_json)
                     if self.operation_id:
-                        projection = client.retrieve_invoice(self.operation_id)
+                        projection = client.invoices.retrieve(self.operation_id)
                     else:
                         projection = client.find_invoice(request["invoiceReference"])
                         if projection is None:
-                            projection = client.create_invoice(request)
+                            projection = client.invoices.create(request)
                     operation_id = projection.get("id")
                     normalized = normalize_projection(projection, request)
                     operation_id = operation_id or self.operation_id
@@ -686,17 +677,17 @@ class TimbroOutbox(models.Model):
                         self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
                             at=settlement["next_attempt_at"]
                         )
-                except TimbroHttpError as error:
+                except TimbroError as error:
                     self._assert_lease(lease_token)
-                    if error.status in (401, 403):
+                    if isinstance(error, AuthenticationError):
                         self.company_id._timbro_mark_key_rejected()
                         error = self.company_id._timbro_connection_hold(self.company_id._timbro_sending_blocker())
-                    self._write_error(error, blocked=not error.retryable, lease_token=lease_token)
+                    self._write_error(error, blocked=not recoverable(error), lease_token=lease_token)
                 except LeaseLost:
                     raise
                 except Exception:
                     _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
-                    internal = TimbroHttpError(
+                    internal = TimbroRefusal(
                         "worker_failure",
                         "Algo falló al enviar el comprobante a Timbro",
                         retryable=True,

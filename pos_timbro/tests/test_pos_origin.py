@@ -7,11 +7,13 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.addons.l10n_do_timbro.models.client import TimbroInvoiceFile
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
+from timbro_invoices import testing
+
+from .payments import set_payments_key
 
 
 def invoice_projection(row, invoice_id, status, fiscal_number, xml=None, pdf=None, accepted_at=None):
@@ -43,6 +45,7 @@ class PosFiscalOriginTests(CommonPosTest):
         cls.currency = cls.env.ref("base.DOP")
         cls.currency.active = True
         cls.company.currency_id = cls.currency
+        set_payments_key(cls.company)
         tax_group = cls.env["account.tax.group"].search(
             [
                 ("company_id", "=", cls.company.id),
@@ -166,10 +169,7 @@ class PosFiscalOriginTests(CommonPosTest):
             {
                 "payment_method_ids": [(4, checkout_method.id)],
                 "checkout_enabled": True,
-                "checkout_api_origin": "https://api.timbro.example",
                 "checkout_merchant_account_id": "merchant_account_test",
-                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
-                "checkout_environment": "test",
                 "checkout_payment_method_id": checkout_method.id,
                 "checkout_allow_tips": allow_tips,
             }
@@ -708,21 +708,29 @@ class PosFiscalOriginTests(CommonPosTest):
         )
 
         class AcceptedProjectionClient:
-            def create_invoice(self, _request):
+            invoices = property(lambda client: client)
+
+            def issue(self, _request):
                 return projection
+
+            create = issue
 
             def find_invoice(self, _invoice_reference):
                 return None
 
-            def download_invoice_file(self, returned_operation_id, kind):
+            def download_xml(self, returned_operation_id):
+
+                return self.download(returned_operation_id, "xml")
+
+            def download_pdf(self, returned_operation_id):
+
+                return self.download(returned_operation_id, "pdf")
+
+            def download(self, returned_operation_id, kind):
                 self_outer.assertEqual(returned_operation_id, projection["id"])
                 self_outer.assertEqual(kind, "xml")
-                return TimbroInvoiceFile(
-                    invoice_id=returned_operation_id,
-                    content=signed_xml,
-                    media_type="application/xml",
-                    sha256=signed_sha256,
-                    byte_length=len(signed_xml),
+                return testing.invoice_xml_download(
+                    signed_xml, invoice_id=returned_operation_id, file_sha256=signed_sha256
                 )
 
         self_outer = self
@@ -834,15 +842,21 @@ class PosFiscalOriginTests(CommonPosTest):
         signed_sha256 = hashlib.sha256(signed_xml).hexdigest()
 
         class InvoiceArtifactClient:
-            def download_invoice_file(self, returned_operation_id, kind):
+            invoices = property(lambda client: client)
+
+            def download_xml(self, returned_operation_id):
+
+                return self.download(returned_operation_id, "xml")
+
+            def download_pdf(self, returned_operation_id):
+
+                return self.download(returned_operation_id, "pdf")
+
+            def download(self, returned_operation_id, kind):
                 self_outer.assertEqual(returned_operation_id, "operation-invoice-pos-e32")
                 self_outer.assertEqual(kind, "xml")
-                return TimbroInvoiceFile(
-                    invoice_id=returned_operation_id,
-                    content=signed_xml,
-                    media_type="application/xml",
-                    sha256=signed_sha256,
-                    byte_length=len(signed_xml),
+                return testing.invoice_xml_download(
+                    signed_xml, invoice_id=returned_operation_id, file_sha256=signed_sha256
                 )
 
         self_outer = self
@@ -890,19 +904,9 @@ class PosFiscalOriginTests(CommonPosTest):
         pdf_sha256 = hashlib.sha256(fiscal_pdf).hexdigest()
         operation_id = "operation-pos-invoice-delivery"
         artifact_values = {
-            "xml": TimbroInvoiceFile(
-                invoice_id=operation_id,
-                content=signed_xml,
-                media_type="application/xml",
-                sha256=signed_sha256,
-                byte_length=len(signed_xml),
-            ),
-            "pdf": TimbroInvoiceFile(
-                invoice_id=operation_id,
-                content=fiscal_pdf,
-                media_type="application/pdf",
-                sha256=pdf_sha256,
-                byte_length=len(fiscal_pdf),
+            "xml": testing.invoice_xml_download(signed_xml, invoice_id=operation_id, file_sha256=signed_sha256),
+            "pdf": testing.invoice_pdf_download(
+                fiscal_pdf, invoice_id=operation_id, file_sha256=pdf_sha256, pdf_sha256=pdf_sha256
             ),
         }
         projection = invoice_projection(
@@ -921,20 +925,32 @@ class PosFiscalOriginTests(CommonPosTest):
         )
 
         class AcceptedInvoiceArtifactClient:
+            invoices = property(lambda client: client)
+
             issue_count = 0
 
-            def create_invoice(self, _request):
+            def issue(self, _request):
                 self.issue_count += 1
                 return projection
 
-            def retrieve_invoice(self, returned_operation_id):
+            create = issue
+
+            def retrieve(self, returned_operation_id):
                 self_outer.assertEqual(returned_operation_id, operation_id)
                 return projection
 
             def find_invoice(self, _invoice_reference):
                 return None
 
-            def download_invoice_file(self, returned_operation_id, kind):
+            def download_xml(self, returned_operation_id):
+
+                return self.download(returned_operation_id, "xml")
+
+            def download_pdf(self, returned_operation_id):
+
+                return self.download(returned_operation_id, "pdf")
+
+            def download(self, returned_operation_id, kind):
                 self_outer.assertEqual(returned_operation_id, operation_id)
                 return artifact_values[kind]
 

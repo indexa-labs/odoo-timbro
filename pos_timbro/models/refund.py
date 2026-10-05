@@ -15,10 +15,13 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
+from timbro_payments import TimbroError
+
+from .checkout_client import describe_error, is_refused
 
 _logger = logging.getLogger(__name__)
 REFUND_LEASE_MINUTES = 5
-REFUND_TERMINAL_STATES = ("completed", "payment_declined", "blocked")
+REFUND_TERMINAL_STATES = ("completed", "payment_declined", "refused", "blocked")
 
 
 def _canonical_uuid(value):
@@ -222,6 +225,7 @@ class CheckoutRefund(models.Model):
             ("payment_pending", "Devolución pendiente"),
             ("payment_succeeded", "Dinero devuelto"),
             ("payment_declined", "Devolución rechazada"),
+            ("refused", "Solicitud no aceptada"),
             ("payment_unknown", "Resultado de dinero desconocido"),
             ("operator_required", "Requiere acción"),
             ("fiscal_pending", "Nota fiscal pendiente"),
@@ -278,6 +282,7 @@ class CheckoutRefund(models.Model):
             "payment_pending": self.env._("El resultado del dinero devuelto aún no es final."),
             "payment_succeeded": self.env._("El dinero fue devuelto; la nota fiscal sigue pendiente."),
             "payment_declined": self.env._("El proveedor rechazó la devolución; puede revisar y corregirla."),
+            "refused": self.env._("Timbro no aceptó esta devolución; no se devolvió dinero."),
             "payment_unknown": self.env._(
                 "No se puede confirmar el dinero devuelto; consulte el Refund en el Gateway."
             ),
@@ -516,7 +521,7 @@ class CheckoutRefund(models.Model):
                         ("payment_id", "=", attempt.payment_id),
                         # A locally failed create can still have reached the Gateway. Keep its
                         # amount reserved until the same durable row is reconciled or declined.
-                        ("state", "!=", "payment_declined"),
+                        ("state", "not in", ("payment_declined", "refused")),
                     ]
                 )
             ),
@@ -586,18 +591,11 @@ class CheckoutRefund(models.Model):
         return self.order_id.config_id._checkout_client()
 
     def _find_existing_refund(self, client):
-        cursor = None
-        for _index in range(10):
-            page = client.list_refunds(payment_id=self.payment_id, cursor=cursor, limit=50)
-            for resource in page.get("data") or []:
-                source = resource.get("source") or {}
-                if source.get("id") == self.source_id and source.get("version") == self.source_version:
-                    return resource
-            next_cursor = page.get("nextCursor")
-            if not next_cursor or next_cursor == cursor:
-                break
-            cursor = next_cursor
-        return None
+        """Find a create that reached Timbro before Odoo recorded its answer."""
+        page = client.refunds.list(
+            payment_id=self.payment_id, refund_reference=self.request_json["refundReference"], limit=1
+        )
+        return next(iter(page["data"]), None)
 
     def _validate_refund_resource(self, resource):
         """Validate the authoritative Refund identity and allocation ledger."""
@@ -613,7 +611,11 @@ class CheckoutRefund(models.Model):
             raise ValidationError(self.env._("Checkout devolvió una identidad de Invoice inválida para el Refund."))
         if resource.get("paymentId") != self.payment_id:
             raise ValidationError(self.env._("Checkout devolvió un Refund para otro Payment."))
-        if resource.get("source") != {"id": self.source_id, "version": self.source_version}:
+        source = resource.get("source")
+        if not isinstance(source, dict) or (source.get("id"), source.get("version")) != (
+            self.source_id,
+            self.source_version,
+        ):
             raise ValidationError(self.env._("Checkout devolvió un Refund para otra coordenada de origen."))
         request = self.request_json or {}
         expected_refund_reference = request.get("refundReference") or _source_reference(
@@ -722,26 +724,12 @@ class CheckoutRefund(models.Model):
         invoice_id = resource["invoiceId"]
         if invoice_id is not None and not _canonical_uuid(invoice_id):
             raise ValidationError(self.env._("Checkout devolvió una identidad de Invoice inválida para el Refund."))
-        if payment_status not in {
-            "pending",
-            "processing",
-            "verifying",
-            "succeeded",
-            "declined",
-            "unknown",
-            "operator_required",
-        }:
-            raise ValidationError(self.env._("Checkout devolvió un estado de Refund desconocido."))
         provider_status = provider.get("status") or payment_status
-        if provider_status not in {
-            "not_attempted",
-            "pending",
-            "succeeded",
-            "declined",
-            "unknown",
-            "operator_required",
-        }:
-            raise ValidationError(self.env._("Checkout devolvió un estado de proveedor desconocido."))
+        if payment_status not in dict(self._fields["payment_refund_status"].selection):
+            _logger.warning("Checkout refund %s has an unrecognized Refund status; reconciling again", self.id)
+            payment_status = "unknown"
+        if provider_status not in dict(self._fields["provider_status"].selection):
+            provider_status = "unknown"
         native_invoice = self._accepted_native_invoice() if invoice_id else None
         if invoice_id and not native_invoice:
             raise ValidationError(self.env._("Checkout asoció un Invoice que Odoo no reconoce como E34 aceptado."))
@@ -909,17 +897,17 @@ class CheckoutRefund(models.Model):
         if not projection:
             return self
         invoice_id = projection.timbro_operation_id
-        receipt = projection.company_id._timbro_client().share_receipt(invoice_id)
+        receipt = projection.company_id._timbro_client().invoices.share_receipt(invoice_id)
         if not isinstance(receipt, dict) or receipt.get("invoiceId") != invoice_id:
             raise ValidationError(self.env._("Timbro devolvió un acceso de recibo para otro Invoice."))
-        resource = self._client().attach_refund_invoice(
-            self.refund_id,
-            {
-                "invoiceId": invoice_id,
-                "receipt": {"id": receipt["id"], "accessToken": receipt["accessToken"]},
-            },
-            f"{self.idempotency_key}-invoice",
-        )
+        with self._client() as client:
+            resource = client.refunds.attach_invoice(
+                self.refund_id,
+                {
+                    "invoiceId": invoice_id,
+                    "receipt": {"id": receipt["id"], "accessToken": receipt["accessToken"]},
+                },
+            )
         self._refresh_from_refund(resource)
         return self
 
@@ -939,17 +927,11 @@ class CheckoutRefund(models.Model):
             }
         )
         try:
-            client = self._client()
-            resource = None
-            if self.refund_id:
-                resource = client.get_refund(self.refund_id)
-            else:
-                resource = self._find_existing_refund(client)
-                resource = resource or client.create_refund(self.request_json, self.idempotency_key)
-                if resource.get("id"):
+            with self._client() as client:
+                if not self.refund_id:
+                    resource = self._find_existing_refund(client) or client.refunds.create(self.request_json)
                     self.write({"refund_id": resource["id"]})
-                resource = client.get_refund(resource["id"]) if resource.get("id") else resource
-            self._refresh_from_refund(resource)
+                self._refresh_from_refund(client.refunds.retrieve(self.refund_id))
             if self.payment_refund_status == "succeeded":
                 with self.env.cr.savepoint():
                     self._ensure_refund_move()
@@ -960,19 +942,7 @@ class CheckoutRefund(models.Model):
                 self.id,
                 getattr(error, "code", type(error).__name__),
             )
-            self.write(
-                {
-                    "state": "failed",
-                    "retry_count": self.retry_count + 1,
-                    "last_error_code": getattr(error, "code", "refund_error"),
-                    "last_error_message": str(error),
-                    "action": getattr(
-                        error,
-                        "action",
-                        self.env._("Consulte el Refund en el Gateway y reintente con la misma clave."),
-                    ),
-                }
-            )
+            self._set_error(error, self.env._("Consulte el Refund en el Gateway y reintente con la misma clave."))
         finally:
             self.write({"lease_until": False})
         return self._safe_projection()
@@ -986,18 +956,25 @@ class CheckoutRefund(models.Model):
         try:
             self._auto_attach_refund_invoice()
         except Exception as error:
-            self.write(
-                {
-                    "state": "failed",
-                    "retry_count": self.retry_count + 1,
-                    "last_error_code": getattr(error, "code", "refund_invoice_error"),
-                    "last_error_message": str(error),
-                    "action": getattr(
-                        error, "action", self.env._("Espere la aceptación E34 y reintente con la misma clave.")
-                    ),
-                }
-            )
+            self._set_error(error, self.env._("Espere la aceptación E34 y reintente con la misma clave."))
         return self._safe_projection()
+
+    def _set_error(self, error, default_action):
+        if isinstance(error, TimbroError):
+            message, action = describe_error(error, self.env)
+        else:
+            message, action = str(error), getattr(error, "action", default_action)
+        refused = is_refused(error) and not self.refund_id
+        self.write(
+            {
+                "state": "refused" if refused else "failed",
+                "completed_at": fields.Datetime.now() if refused else False,
+                "retry_count": self.retry_count + 1,
+                "last_error_code": getattr(error, "code", "refund_error"),
+                "last_error_message": message,
+                "action": action,
+            }
+        )
 
     @api.private
     @api.model

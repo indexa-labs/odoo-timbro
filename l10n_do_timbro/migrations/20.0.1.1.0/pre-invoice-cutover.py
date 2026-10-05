@@ -6,7 +6,7 @@ import json
 from odoo import _
 from odoo.exceptions import UserError
 from odoo.tools import SQL
-from timbro_invoices import validate_contract_schema
+from timbro_invoices.validation import validate_invoice_request
 
 
 def migrate(cr, version):
@@ -31,7 +31,7 @@ def migrate(cr, version):
     for payload, source_id, source_version, connection, environment, origin in cr.fetchall():
         try:
             request = json.loads(payload)
-            validate_contract_schema("InvoiceRequest", request)
+            validate_invoice_request(request)
             source = request.get("source")
             valid = (
                 isinstance(source, dict)

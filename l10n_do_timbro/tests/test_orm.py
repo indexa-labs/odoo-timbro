@@ -12,8 +12,9 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import BinaryBytes
 from psycopg2 import IntegrityError
+from timbro_invoices import testing
 
-from ..models.client import TimbroHttpError, TimbroInvoiceFile
+from ..models.client import TimbroRefusal
 from ..models.mapping import MappingError, build_issue_request
 from ..models.outbox import LeaseLost
 from ..models.readiness_projection import DOCUMENT_TYPES
@@ -358,12 +359,12 @@ class OdooIntegrationTests(TransactionCase):
         ):
             with self.subTest(values=values):
                 company.write(values)
-                with self.assertRaises(TimbroHttpError) as raised:
+                with self.assertRaises(TimbroRefusal) as raised:
                     row._client()
                 self.assertEqual(raised.exception.code, "source_connection_changed")
                 company.write(namespace)
         with patch("odoo.addons.l10n_do_timbro.models.outbox.timbro_origin", return_value="https://other.test"):
-            with self.assertRaises(TimbroHttpError) as raised:
+            with self.assertRaises(TimbroRefusal) as raised:
                 row._client()
             self.assertEqual(raised.exception.code, "source_connection_changed")
         with patch.object(type(self.company), "_timbro_client") as client:
@@ -1965,24 +1966,33 @@ class OdooIntegrationTests(TransactionCase):
         )
 
         class FakeClient:
-            def create_invoice(self, payload):
+            invoices = property(lambda client: client)
+
+            def issue(self, payload):
                 return projection
 
-            def retrieve_invoice(self, operation_id):
+            create = issue
+
+            def retrieve(self, operation_id):
                 return projection
 
             def find_invoice(self, invoice_reference):
                 return None
 
-            def download_invoice_file(self, operation_id, kind):
-                is_pdf = kind == "pdf"
-                return TimbroInvoiceFile(
-                    invoice_id=operation_id,
-                    content=b"%PDF-1.7" if is_pdf else b"<signed/>",
-                    media_type="application/pdf" if is_pdf else "application/xml",
-                    sha256="b" * 64 if is_pdf else "a" * 64,
-                    byte_length=8,
-                )
+            def download_xml(self, operation_id):
+
+                return self.download(operation_id, "xml")
+
+            def download_pdf(self, operation_id):
+
+                return self.download(operation_id, "pdf")
+
+            def download(self, operation_id, kind):
+                if kind == "pdf":
+                    return testing.invoice_pdf_download(
+                        b"%PDF-1.7", invoice_id=operation_id, file_sha256="b" * 64, pdf_sha256="b" * 64
+                    )
+                return testing.invoice_xml_download(b"<signed/>", invoice_id=operation_id, file_sha256="a" * 64)
 
         with patch.object(type(row), "_client", return_value=FakeClient()):
             row._process_claimed()
@@ -2164,10 +2174,12 @@ class OdooIntegrationTests(TransactionCase):
                 )
 
                 class ConflictingClient:
+                    invoices = property(lambda client: client)
+
                     def __init__(self, projection):
                         self.projection = projection
 
-                    def retrieve_invoice(self, returned_operation_id):
+                    def retrieve(self, returned_operation_id):
                         return self.projection
 
                 with patch.object(type(row), "_client", return_value=ConflictingClient(conflicting_projection)):
@@ -2242,20 +2254,14 @@ class OdooIntegrationTests(TransactionCase):
         changed = self._projection("op-stable-time", "accepted", "ready", "ready")
         self._bind_projection(changed, json.loads(row.payload_json))
         changed["acceptedAt"] = "2026-09-11T15:31:00Z"
-        with self.assertRaisesRegex(TimbroHttpError, "fecha de aceptación"):
+        with self.assertRaisesRegex(TimbroRefusal, "fecha de aceptación"):
             row._apply_projection(changed)
 
     def test_artifact_attachment_creation_is_idempotent_and_company_scoped(self):
         move = self._invoice()
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
-        artifact = TimbroInvoiceFile(
-            invoice_id="op-idempotent",
-            content=b"<signed/>",
-            media_type="application/xml",
-            sha256="a" * 64,
-            byte_length=8,
-        )
+        artifact = testing.invoice_xml_download(b"<signed/>", invoice_id="op-idempotent", file_sha256="a" * 64)
         first = row._create_artifact_attachment(artifact, "op-idempotent", "signed_complete_document")
         second = row._create_artifact_attachment(artifact, "op-idempotent", "signed_complete_document")
         self.assertEqual(first, second)
@@ -2272,14 +2278,10 @@ class OdooIntegrationTests(TransactionCase):
             1,
         )
 
-        changed = TimbroInvoiceFile(
-            invoice_id=artifact.invoice_id,
-            content=b"<changed/>",
-            media_type="application/xml",
-            sha256="b" * 64,
-            byte_length=10,
+        changed = testing.invoice_xml_download(
+            b"<changed/>", invoice_id=artifact.headers.invoice_id, file_sha256="b" * 64
         )
-        with self.assertRaises(TimbroHttpError) as raised:
+        with self.assertRaises(TimbroRefusal) as raised:
             row._create_artifact_attachment(
                 changed,
                 "op-idempotent",
@@ -2291,22 +2293,20 @@ class OdooIntegrationTests(TransactionCase):
         move = self._invoice()
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)]).ensure_one()
-        error = TimbroHttpError(
+        error = testing.api_error(
+            422,
             "validation_failed",
-            "No pudimos completar la solicitud de factura en Timbro",
-            status=422,
             request_id="invoice-request-42",
-            path="/items/0/unitPrice",
             problems=({"path": "/items/0/unitPrice", "code": "invalid_decimal", "message": "Use a decimal amount"},),
-            action="Corrige los datos indicados y vuelve a enviar la factura.",
         )
         row._write_error(error, blocked=True)
         self.assertEqual(row.state, "blocked")
         self.assertEqual(row.last_error_code, "validation_failed")
-        self.assertIn("/items/0/unitPrice: Use a decimal amount", row.last_error_message)
-        self.assertIn("solicitud invoice-request-42", row.last_error_message)
+        self.assertIn("Timbro rechazó estos campos (validation_failed): /items/0/unitPrice", row.last_error_message)
+        self.assertIn("Referencia para soporte: invoice-request-42.", row.last_error_message)
+        self.assertNotIn("Use a decimal amount", row.last_error_message)
         self.assertEqual(move.timbro_operation_status, "blocked")
-        self.assertIn("/items/0/unitPrice", move.timbro_last_error_message)
+        self.assertEqual(move.timbro_last_error_message, row.last_error_message)
 
     def test_partial_artifact_retry_reuses_archived_sibling(self):
         move, row = self._process_projection(self._projection("op-partial", "accepted", "ready", "pending"))
@@ -2326,17 +2326,23 @@ class OdooIntegrationTests(TransactionCase):
         calls = []
 
         class FakeClient:
-            def retrieve_invoice(self, operation_id):
+            invoices = property(lambda client: client)
+
+            def retrieve(self, operation_id):
                 return complete
 
-            def download_invoice_file(self, operation_id, kind):
+            def download_xml(self, operation_id):
+
+                return self.download(operation_id, "xml")
+
+            def download_pdf(self, operation_id):
+
+                return self.download(operation_id, "pdf")
+
+            def download(self, operation_id, kind):
                 calls.append(kind)
-                return TimbroInvoiceFile(
-                    invoice_id=operation_id,
-                    content=b"%PDF-1.7",
-                    media_type="application/pdf",
-                    sha256="b" * 64,
-                    byte_length=8,
+                return testing.invoice_pdf_download(
+                    b"%PDF-1.7", invoice_id=operation_id, file_sha256="b" * 64, pdf_sha256="b" * 64
                 )
 
         with patch.object(type(row), "_client", return_value=FakeClient()):
@@ -2354,13 +2360,7 @@ class OdooIntegrationTests(TransactionCase):
         first_move = self._invoice()
         first_move.action_post()
         first_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", first_move.id)], limit=1)
-        shared = TimbroInvoiceFile(
-            invoice_id="shared-invoice",
-            content=b"<signed/>",
-            media_type="application/xml",
-            sha256="a" * 64,
-            byte_length=8,
-        )
+        shared = testing.invoice_xml_download(b"<signed/>", invoice_id="shared-invoice", file_sha256="a" * 64)
         first_row._create_artifact_attachment(shared, "op-first", "signed_complete_document")
 
         second_move = self._invoice()
@@ -2376,16 +2376,28 @@ class OdooIntegrationTests(TransactionCase):
         )
 
         class FakeClient:
-            def create_invoice(self, payload):
+            invoices = property(lambda client: client)
+
+            def issue(self, payload):
                 return projection
 
-            def retrieve_invoice(self, operation_id):
+            create = issue
+
+            def retrieve(self, operation_id):
                 return projection
 
             def find_invoice(self, invoice_reference):
                 return None
 
-            def download_invoice_file(self, operation_id, kind):
+            def download_xml(self, operation_id):
+
+                return self.download(operation_id, "xml")
+
+            def download_pdf(self, operation_id):
+
+                return self.download(operation_id, "pdf")
+
+            def download(self, operation_id, kind):
                 return shared
 
         with patch.object(type(second_row), "_client", return_value=FakeClient()):
@@ -2425,12 +2437,8 @@ class OdooIntegrationTests(TransactionCase):
         move.action_post()
         row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)], limit=1)
         saved = row._create_artifact_attachment(
-            TimbroInvoiceFile(
-                invoice_id="op-thumbnail",
-                content=b"%PDF-1.4 artifact",
-                media_type="application/pdf",
-                sha256="c" * 64,
-                byte_length=17,
+            testing.invoice_pdf_download(
+                b"%PDF-1.4 artifact", invoice_id="op-thumbnail", file_sha256="c" * 64, pdf_sha256="c" * 64
             ),
             "op-thumbnail",
             "printed_representation",
@@ -2495,13 +2503,7 @@ class OdooIntegrationTests(TransactionCase):
         first_move = self._invoice()
         first_move.action_post()
         first_row = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", first_move.id)], limit=1)
-        artifact = TimbroInvoiceFile(
-            invoice_id="op-first",
-            content=b"<signed/>",
-            media_type="application/xml",
-            sha256="c" * 64,
-            byte_length=8,
-        )
+        artifact = testing.invoice_xml_download(b"<signed/>", invoice_id="op-first", file_sha256="c" * 64)
         first_row._create_artifact_attachment(artifact, "op-first", "signed_complete_document")
 
         second_move = self._invoice()
@@ -2510,7 +2512,7 @@ class OdooIntegrationTests(TransactionCase):
         Attachment = self.env["ir.attachment"].sudo()
         identity_domain = [
             ("company_id", "=", self.company.id),
-            ("timbro_invoice_id", "=", artifact.invoice_id),
+            ("timbro_invoice_id", "=", artifact.headers.invoice_id),
             ("timbro_artifact_kind", "=", "signed_complete_document"),
         ]
         real_search = Attachment.search
@@ -2528,7 +2530,7 @@ class OdooIntegrationTests(TransactionCase):
             patch.object(type(Attachment), "search", side_effect=search),
             patch.object(type(Attachment), "create", side_effect=IntegrityError("concurrent identity insert")),
         ):
-            with self.assertRaises(TimbroHttpError) as raised:
+            with self.assertRaises(TimbroRefusal) as raised:
                 second_row._create_artifact_attachment(artifact, "op-second", "signed_complete_document")
         self.assertEqual(raised.exception.code, "artifact_identity_conflict")
         self.assertGreaterEqual(identity_searches, 2)
@@ -2546,10 +2548,14 @@ class OdooIntegrationTests(TransactionCase):
         self.env.cr.execute(f"UPDATE {row._table} SET lease_token = %s WHERE id = %s", ("new-token", row.id))
 
         class FakeClient:
-            def create_invoice(self, payload):
+            invoices = property(lambda client: client)
+
+            def issue(self, payload):
                 return projection
 
-            def retrieve_invoice(self, operation_id):
+            create = issue
+
+            def retrieve(self, operation_id):
                 return projection
 
             def find_invoice(self, invoice_reference):

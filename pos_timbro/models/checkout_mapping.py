@@ -173,13 +173,6 @@ def dgii_payment_method_for_summary(summary) -> str:
             "Checkout returned an unknown captured payment method",
             "Update the connector before issuing the fiscal document.",
         )
-    allowed_keys = {"kind", "brand", "last4"} if kind == "card" else {"kind"}
-    if set(summary) - allowed_keys:
-        raise _error(
-            "checkout_payment_method_invalid",
-            "Checkout returned unsupported captured payment method fields",
-            "Keep the check locked and retrieve the Payment again.",
-        )
     if kind == "card":
         brand = summary.get("brand")
         last4 = summary.get("last4")
@@ -540,13 +533,7 @@ def normalize_checkout_payment(
             "Keep the check locked and retrieve the Payment again.",
         )
     payment_id = _bounded_text(payment.get("id"), "Payment ID", 128)
-    status = payment.get("status")
-    if status not in PAYMENT_STATUSES:
-        raise _error(
-            "checkout_payment_status_unknown",
-            "Checkout returned an unknown Payment status",
-            "Update the connector before applying this Payment to Odoo.",
-        )
+    status = _bounded_text(payment.get("status"), "Payment status", 64)
     if _source(payment.get("source")) != _source(expected_source):
         raise _error(
             "checkout_payment_source_conflict",
@@ -596,7 +583,7 @@ def normalize_checkout_payment(
                 "Keep the check locked and retrieve the Payment again.",
             )
     else:
-        if not isinstance(checkout, dict) or set(checkout) != {"url", "expiresAt"}:
+        if not isinstance(checkout, dict) or not {"url", "expiresAt"} <= checkout.keys():
             raise _error(
                 "checkout_next_action_unknown",
                 "Checkout returned an unsupported customer action",

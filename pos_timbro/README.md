@@ -69,9 +69,10 @@ sales journals. Cash and manual-card sales check before opening the payment
 screen, adding a new tender and validating; Checkout checks before reserving a QR and
 before creating a Payment. An unavailable type shows a short recovery message.
 This check needs a connection to Odoo. An already reserved Checkout attempt
-still resumes after readiness changes, and a lost creation response is recovered
-by the same source and version before considering a new Payment. Checkout
-offers only invoice types currently ready for that company.
+still resumes after readiness changes. Before creating a Payment, Odoo looks it
+up by its payment reference, so a lost creation response is recovered instead
+of charging twice. Checkout offers only invoice types currently ready for that
+company.
 
 An existing native electronic payment can still open the payment screen for
 recovery after readiness changes. A confirmed capture can complete validation.
@@ -79,8 +80,32 @@ Adding another tender requires a fresh check, including after a partial capture.
 Existing terminal requests and their recovery remain with Odoo's payment interface.
 
 The browser receives the selected fiscal family, the anonymous customer and
-the Checkout settings it needs. The Checkout origin, merchant account and
-credential name stay on the server.
+the Checkout settings it needs. The merchant account and the payments key stay
+on the server.
+
+### Payments key
+
+Checkout calls Timbro Payments through the `timbro-payments` Python SDK
+(`>=0.10,<0.11`) with the company's secret payments key. Only a system
+administrator sets it, from **Settings → Point of Sale → Timbro Checkout →
+Clave de pagos**; the pasted value is cleared from the form and stored per
+company in a model without access rights. POS managers cannot read or replace
+it, and no register setting chooses the host or an environment variable.
+
+The key prefix sets the mode: `sk_test_` for test payments and `sk_live_` for
+live ones. Each attempt keeps the mode it started with, and Odoo refuses a
+Payment whose `isLiveMode` disagrees with it. Odoo calls
+`https://api.timbro.do`; the `pos_timbro_origin` option in the Odoo server
+configuration file overrides it. A register shows Checkout as "Requiere
+acción" until the key is present, including after upgrading from a version
+that read the key from a server environment variable. Neutralizing a database
+copy deletes the key.
+
+When Timbro refuses a payment or refund request (HTTP 400, 409 or 422), the
+row moves to "Solicitud no aceptada": the request never took effect, recovery
+stops retrying it, and the cashier can collect again. A provider decline stays
+"Rechazado". An unknown outcome, a rejected key (401) and a key without the
+needed permission (403) keep the row recoverable, each with its own message.
 
 On upgrade, the adapter preserves E-series route evidence from saved POS
 orders, sessions, invoices, and fiscal outbox records even if a register's old
@@ -118,7 +143,7 @@ exact items and taxes for an E34 note; no amount-based reversal or quantity
 proration is used. Coordination links the original Payment and captured
 allocations, validates and retains the exact refund amount attributed to each
 allocation, preserves the provider attempt and fiscal-note outcomes separately,
-and reuses stable idempotency keys while recovering an uncertain request.
+and recovers an uncertain request by its refund reference before repeating it.
 Voluntary-tip lines remain outside fiscal content and cannot be issued as E34.
 Restaurant/table behavior and purchasing remain in their optional bridge
 modules; provider-specific browser and refund execution stay in the Gateway.

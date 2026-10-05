@@ -5,16 +5,17 @@ from copy import deepcopy
 from decimal import Decimal
 from unittest.mock import patch
 
+import httpx
 from odoo import fields
-from odoo.addons.l10n_do_timbro.models.client import TimbroResponse
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.orm.models import get_public_method
 from odoo.tests.common import tagged
 from psycopg2 import IntegrityError
+from timbro_payments import testing
 
-from ..models.checkout_client import TimbroPaymentsClient
+from .payments import mock_client, routes, set_payments_key
 
 
 @tagged("post_install", "-at_install")
@@ -27,6 +28,7 @@ class PosTimbroTests(CommonPosTest):
         cls.dop = cls.env.ref("base.DOP")
         cls.dop.active = True
         cls.company.currency_id = cls.dop
+        set_payments_key(cls.company)
         cls.sale_journal = cls.env["account.journal"].search(
             [("type", "=", "sale"), ("company_id", "=", cls.company.id)], limit=1
         )
@@ -132,15 +134,29 @@ class PosTimbroTests(CommonPosTest):
             {
                 "payment_method_ids": [(4, checkout_method.id)],
                 "checkout_enabled": True,
-                "checkout_api_origin": "https://api.timbro.example",
                 "checkout_merchant_account_id": "merchant_account_test",
-                "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
-                "checkout_environment": "test",
                 "checkout_payment_method_id": checkout_method.id,
                 "checkout_allow_tips": False,
             }
         )
         return checkout_method
+
+    def _remote_payment(self, attempt, **overrides):
+        """The authoritative Payment Timbro holds for this attempt's retained request."""
+        amount = {"currency": self.dop.name, "value": format(Decimal(str(attempt.amount)), ".2f")}
+        return testing.payment(
+            **{
+                "status": "requires_customer_action",
+                "paymentReference": attempt.request_json["paymentReference"],
+                "saleReference": attempt.sale_json["reference"],
+                "source": {"id": attempt.source_id, "version": attempt.source_version},
+                "sale": attempt.sale_json,
+                "amount": amount,
+                "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
+                "totalAmount": amount,
+                **overrides,
+            }
+        )
 
     def _draft_checkout_order(self, *, taxes=None, discount=0, price_unit=100, qty=1):
         self._enable_checkout()
@@ -820,12 +836,14 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(row.state, "pending")
 
         class FakeClient:
+            invoices = property(lambda client: client)
+
             issued = []
 
             def find_invoice(self, _invoice_reference):
                 return None
 
-            def create_invoice(self, payload):
+            def issue(self, payload):
                 self.issued.append(payload)
                 return {
                     "id": "123e4567-e89b-12d3-a456-426614174222",
@@ -837,6 +855,8 @@ class PosTimbroTests(CommonPosTest):
                     "files": {"xml": {"status": "pending"}, "pdf": {"status": "pending"}},
                     "diagnostics": [],
                 }
+
+            create = issue
 
         with patch.object(type(Outbox), "_client", return_value=FakeClient()):
             self.assertFalse(Outbox._claim_next(self.company.ids))
@@ -1161,7 +1181,6 @@ class PosTimbroTests(CommonPosTest):
                 "request_json": {"sale": {"reference": "ISOLATION-1"}},
                 "sale_json": {"reference": "ISOLATION-1"},
                 "amount": 100,
-                "idempotency_key": "checkout-isolation-test-key",
             }
         )
         other_company = self.env["res.company"].create({"name": "Timbro POS other company"})
@@ -1315,7 +1334,6 @@ class PosTimbroTests(CommonPosTest):
                 "request_json": {"sale": {"reference": "ORDER-RECEIPT-1"}},
                 "sale_json": {"reference": "ORDER-RECEIPT-1"},
                 "amount": order.amount_total,
-                "idempotency_key": "checkout-receipt-test-key",
             }
         )
         data = order.order_receipt_generate_data()
@@ -1564,14 +1582,10 @@ class PosTimbroTests(CommonPosTest):
                 "timbro_fiscal_readiness_state": "action_required",
             }
         )
-        client = TimbroPaymentsClient("https://api.timbro.example", "fixture-only")
-        with (
-            patch.object(type(attempt), "_client", return_value=client),
-            patch.object(TimbroPaymentsClient, "list_payments", return_value={"data": []}),
-            patch.object(TimbroPaymentsClient, "create_payment") as create_payment,
-        ):
+        handler = routes(**{"GET /v1/payments": {"object": "list", "data": [], "hasMore": False, "nextCursor": None}})
+        with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
             projection = attempt.action_process()
-        create_payment.assert_not_called()
+        self.assertEqual([key for key, _request in handler.calls], ["GET /v1/payments"])
         self.assertEqual(projection["state"], "failed")
         self.assertIn("E32", projection["message"])
         self.assertFalse(order.payment_ids)
@@ -1637,60 +1651,40 @@ class PosTimbroTests(CommonPosTest):
 
     def test_checkout_retry_recovers_the_same_payment_after_an_uncertain_create(self):
         order, _line = self._draft_checkout_order()
-        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        Attempt = self.env["pos_timbro.checkout_attempt"]
+        attempt = Attempt._create_for_order(order)
         request = attempt.request_json
-        source = {"id": attempt.source_id, "version": attempt.source_version}
-        amount_minor_units = int(Decimal(str(attempt.amount)) * (Decimal(10) ** self.dop.decimal_places))
-        payment = {
-            "id": "payment_recovered_after_timeout",
-            "object": "payment",
-            "status": "requires_customer_action",
-            "source": source,
-            "sale": attempt.sale_json,
-            "amount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
-            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
-            "totalAmount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
-            "checkout": {
+        payment = self._remote_payment(
+            attempt,
+            id="payment_recovered_after_timeout",
+            checkout={
                 "url": "https://checkout.timbro.example/pay/recovered-after-timeout",
                 "expiresAt": "2026-09-27T12:00:00Z",
             },
-        }
+        )
+        remote = []
 
-        class FakeClient:
-            def __init__(self):
-                self.list_calls = []
-                self.create_calls = []
-                self.get_calls = []
-                self.remote_payment = None
+        def create(_request):
+            remote.append(payment)
+            raise httpx.ReadTimeout("The create response was lost after Checkout accepted it")
 
-            def list_payments(self, *, cursor=None, sale_reference=None, limit=20):
-                self.list_calls.append((cursor, sale_reference, limit))
-                if self.remote_payment is None:
-                    return {"data": []}
-                return {
-                    "data": [
-                        {
-                            "id": "payment_from_an_older_order_version",
-                            "source": {"id": source["id"], "version": "older-version"},
-                        },
-                        {"id": self.remote_payment["id"], "source": self.remote_payment["source"]},
-                    ]
-                }
-
-            def create_payment(self, request, idempotency_key):
-                self.create_calls.append((request, idempotency_key))
-                self.remote_payment = payment
-                raise TimeoutError("The create response was lost after Checkout accepted it")
-
-            def get_payment(self, payment_id):
-                self.get_calls.append(payment_id)
-                return self.remote_payment
-
-        client = FakeClient()
-        with patch.object(type(attempt), "_client", return_value=client):
+        handler = routes(
+            **{
+                "GET /v1/payments": lambda _request: {
+                    "object": "list",
+                    "data": remote,
+                    "hasMore": False,
+                    "nextCursor": None,
+                },
+                "POST /v1/payments": create,
+                f"GET /v1/payments/{payment['id']}": payment,
+            }
+        )
+        with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
             attempt.action_process()
             attempt.invalidate_recordset()
             self.assertEqual(attempt.state, "failed")
+            self.assertTrue(attempt.locked)
             self.assertFalse(attempt.payment_id)
             self.assertFalse(attempt.checkout_url)
 
@@ -1703,18 +1697,15 @@ class PosTimbroTests(CommonPosTest):
             attempt.action_process()
 
         attempt.invalidate_recordset()
-        self.assertEqual(len(client.create_calls), 1)
-        sent_request = client.create_calls[0][0]
-        self.assertEqual(sent_request["paymentReference"], request["paymentReference"])
-        self.assertNotIn("reference", sent_request)
+        creates = [request for key, request in handler.calls if key == "POST /v1/payments"]
+        lookups = [request for key, request in handler.calls if key == "GET /v1/payments"]
+        self.assertEqual(len(creates), 2, "the SDK repeats one lost create once with the same key")
+        self.assertEqual(creates[0].headers["Idempotency-Key"], creates[1].headers["Idempotency-Key"])
+        self.assertEqual(json.loads(creates[0].content)["paymentReference"], request["paymentReference"])
         self.assertEqual(
-            client.list_calls,
-            [
-                (None, attempt.sale_json["reference"], 50),
-                (None, attempt.sale_json["reference"], 50),
-            ],
+            [dict(lookup.url.params) for lookup in lookups],
+            [{"paymentReference": request["paymentReference"], "limit": "1"}] * 2,
         )
-        self.assertEqual(client.get_calls, [payment["id"]])
         self.assertEqual(attempt.payment_id, payment["id"])
         self.assertEqual(attempt.checkout_url, payment["checkout"]["url"])
         self.assertEqual(
@@ -1722,35 +1713,92 @@ class PosTimbroTests(CommonPosTest):
             payment["checkout"]["expiresAt"],
         )
         self.assertEqual(attempt.state, "collecting")
-        self.assertIn("paymentReference", attempt.request_json)
-        self.assertNotIn("reference", attempt.request_json)
         self.assertFalse(attempt.last_error_code)
         self.assertEqual(attempt._safe_projection()["message"], attempt._state_message())
+
+    def test_refused_create_is_terminal_and_distinct_from_a_decline(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        handler = routes(
+            **{
+                "GET /v1/payments": {"object": "list", "data": [], "hasMore": False, "nextCursor": None},
+                "POST /v1/payments": httpx.Response(
+                    409,
+                    json={"type": "about:blank", "title": "Conflict", "status": 409, "code": "idempotency_conflict"},
+                ),
+            }
+        )
+        with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
+            projection = attempt.action_process()
+        self.assertEqual(projection["state"], "refused")
+        self.assertTrue(projection["canRetry"])
+        self.assertFalse(projection["isLocked"])
+        self.assertEqual(attempt.last_error_code, "idempotency_conflict")
+        with patch.object(type(attempt), "action_process") as process:
+            self.env["pos_timbro.checkout_attempt"].cron_recover()
+        process.assert_not_called()
+
+    def test_authentication_and_permission_failures_stay_recoverable_with_distinct_copy(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        messages = set()
+        for status, code in ((401, "unauthorized"), (403, "forbidden")):
+            handler = routes(
+                GET=httpx.Response(status, json={"type": "about:blank", "title": "No", "status": status, "code": code})
+            )
+            with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
+                projection = attempt.action_process()
+            self.assertEqual(projection["state"], "failed")
+            self.assertTrue(projection["isLocked"])
+            messages.add(projection["message"])
+        self.assertEqual(len(messages), 2)
+
+    def test_payment_from_the_other_key_mode_is_refused(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        self.assertEqual(attempt.environment, "test")
+        live = self._remote_payment(attempt, id="payment_in_live_mode", isLiveMode=True)
+        handler = routes(
+            **{
+                "GET /v1/payments": {"object": "list", "data": [live], "hasMore": False, "nextCursor": None},
+                f"GET /v1/payments/{live['id']}": live,
+            }
+        )
+        with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
+            projection = attempt.action_process()
+        self.assertEqual(projection["state"], "failed")
+        self.assertEqual(attempt.last_error_code, "checkout_payment_mode_conflict")
+        self.assertNotEqual(attempt.payment_status, "requires_customer_action")
+
+    def test_unrecognized_payment_status_keeps_the_attempt_reconciling(self):
+        order, _line = self._draft_checkout_order()
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        payment = self._remote_payment(attempt, status="awaiting_bank_confirmation")
+        handler = routes(
+            **{
+                "GET /v1/payments": {"object": "list", "data": [payment], "hasMore": False, "nextCursor": None},
+                f"GET /v1/payments/{payment['id']}": payment,
+            }
+        )
+        with (
+            patch.object(type(attempt), "_client", side_effect=mock_client(handler)),
+            self.assertLogs("odoo.addons.pos_timbro.models.checkout_attempt", "WARNING"),
+        ):
+            projection = attempt.action_process()
+        self.assertEqual(projection["state"], "reconciling")
+        self.assertTrue(projection["isLocked"])
+        self.assertEqual(attempt.payment_status, "awaiting_bank_confirmation")
+        self.assertFalse(order.payment_ids)
 
     def test_checkout_reopens_the_stored_customer_action_payment_without_creating_another(self):
         order, _line = self._draft_checkout_order()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
         checkout_url = "https://checkout.timbro.example/pay/reopened-collection"
-        payment = {
-            "id": "payment_reopened_collection",
-            "object": "payment",
-            "status": "requires_customer_action",
-            "source": {"id": attempt.source_id, "version": attempt.source_version},
-            "sale": attempt.sale_json,
-            "amount": {
-                "currency": self.dop.name,
-                "value": format(Decimal(str(attempt.amount)), f".{self.dop.decimal_places}f"),
-            },
-            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
-            "totalAmount": {
-                "currency": self.dop.name,
-                "value": format(Decimal(str(attempt.amount)), f".{self.dop.decimal_places}f"),
-            },
-            "checkout": {
-                "url": checkout_url,
-                "expiresAt": "2026-09-27T12:00:00Z",
-            },
-        }
+        payment = self._remote_payment(
+            attempt,
+            id="payment_reopened_collection",
+            checkout={"url": checkout_url, "expiresAt": "2026-09-27T12:00:00Z"},
+        )
         attempt.with_context(timbro_checkout_internal=True).write(
             {
                 "state": "collecting",
@@ -1760,22 +1808,8 @@ class PosTimbroTests(CommonPosTest):
                 "locked": True,
             }
         )
-
-        class FakeClient:
-            def __init__(self):
-                self.get_calls = []
-                self.create_calls = []
-
-            def get_payment(self, payment_id):
-                self.get_calls.append(payment_id)
-                return payment
-
-            def create_payment(self, _request, _idempotency_key):
-                self.create_calls.append(_idempotency_key)
-                raise AssertionError("a stored Checkout payment must be reconciled, not recreated")
-
-        client = FakeClient()
-        with patch.object(type(attempt), "_client", return_value=client):
+        handler = routes(**{f"GET /v1/payments/{payment['id']}": payment})
+        with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
             projection = order.action_timbro_checkout_process()
 
         attempt.invalidate_recordset()
@@ -1784,8 +1818,7 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(projection["paymentStatus"], "requires_customer_action")
         self.assertEqual(projection["checkoutUrl"], checkout_url)
         self.assertEqual(attempt.payment_id, payment["id"])
-        self.assertEqual(client.get_calls, [payment["id"]])
-        self.assertEqual(client.create_calls, [])
+        self.assertEqual([key for key, _request in handler.calls], [f"GET /v1/payments/{payment['id']}"])
         self.assertEqual(
             self.env["pos_timbro.checkout_attempt"].search_count([("order_id", "=", order.id)]),
             1,
@@ -1806,17 +1839,7 @@ class PosTimbroTests(CommonPosTest):
 
         attempt = Attempt._create_for_order(order)
         self.assertNotEqual(attempt, declined)
-        amount_minor_units = int(Decimal(str(attempt.amount)) * (Decimal(10) ** self.dop.decimal_places))
-        payment = {
-            "id": "payment_reused_order_cancel",
-            "object": "payment",
-            "status": "canceled",
-            "source": {"id": attempt.source_id, "version": attempt.source_version},
-            "sale": attempt.sale_json,
-            "amount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
-            "voluntaryTip": {"currency": self.dop.name, "value": "0.00"},
-            "totalAmount": {"currency": self.dop.name, "value": format(Decimal(amount_minor_units) / 100, ".2f")},
-        }
+        payment = self._remote_payment(attempt, id="payment_reused_order_cancel", status="canceled")
         attempt.with_context(timbro_checkout_internal=True).write(
             {
                 "state": "collecting",
@@ -1827,23 +1850,15 @@ class PosTimbroTests(CommonPosTest):
             }
         )
 
-        class FakeTransport:
-            allow_http_for_tests = False
-
-            def __init__(self):
-                self.calls = []
-                self.responses = [
-                    TimbroResponse(202, {"object": "payment", "id": payment["id"], "status": "releasing"}),
-                    TimbroResponse(200, payment),
-                ]
-
-            def request(self, method, url, headers, body):
-                self.calls.append((method, url, headers, body))
-                return self.responses.pop(0)
-
-        transport = FakeTransport()
-        client = TimbroPaymentsClient("https://api.timbro.example", "merchant-test-secret", transport)
-        with patch.object(type(attempt), "_client", return_value=client):
+        handler = routes(
+            **{
+                f"POST /v1/payments/{payment['id']}/cancel": httpx.Response(
+                    202, json={**payment, "status": "releasing"}
+                ),
+                f"GET /v1/payments/{payment['id']}": payment,
+            }
+        )
+        with patch.object(type(attempt), "_client", side_effect=mock_client(handler)):
             projection = attempt.action_cancel()
 
         attempt.invalidate_recordset()
@@ -1852,19 +1867,13 @@ class PosTimbroTests(CommonPosTest):
         self.assertEqual(projection["state"], "canceled")
         self.assertFalse(projection["isLocked"])
         self.assertEqual(attempt.payment_id, payment["id"])
-        self.assertEqual(len(transport.calls), 2)
-        cancel_method, cancel_url, cancel_headers, cancel_body = transport.calls[0]
         self.assertEqual(
-            (cancel_method, cancel_url),
-            ("POST", f"https://api.timbro.example/v1/payments/{payment['id']}/cancel"),
+            [key for key, _request in handler.calls],
+            [f"POST /v1/payments/{payment['id']}/cancel", f"GET /v1/payments/{payment['id']}"],
         )
-        self.assertEqual(cancel_headers["Idempotency-Key"], f"{attempt.idempotency_key}-cancel")
-        self.assertIsNone(cancel_body)
-        self.assertNotIn("Content-Type", cancel_headers)
-        self.assertEqual(
-            (transport.calls[1][0], transport.calls[1][1]),
-            ("GET", f"https://api.timbro.example/v1/payments/{payment['id']}"),
-        )
+        cancel = handler.calls[0][1]
+        self.assertTrue(cancel.headers["Idempotency-Key"])
+        self.assertFalse(cancel.content)
         self.assertEqual(attempt.state, "canceled")
         self.assertEqual(declined.state, "declined")
         self.assertEqual(
@@ -1924,15 +1933,7 @@ class PosTimbroTests(CommonPosTest):
                 }
             )
         )
-        return row, {
-            "object": "payment",
-            "id": "payment_test_1",
-            "status": "succeeded",
-            "invoiceId": operation_id,
-            "source": {"id": attempt.source_id, "version": attempt.source_version},
-            "sale": attempt.sale_json,
-            "amount": {"currency": self.dop.name, "value": format(Decimal(str(attempt.amount)), ".2f")},
-        }
+        return row, self._remote_payment(attempt, id="payment_test_1", status="succeeded", invoiceId=operation_id)
 
     def test_fiscal_callback_worker_reports_progress_before_and_after_delivery(self):
         row, _response = self._fiscal_reference_row()
@@ -1967,45 +1968,41 @@ class PosTimbroTests(CommonPosTest):
     def test_invoice_association_delivery_is_leased_and_identity_checked(self):
         row, response = self._fiscal_reference_row()
 
-        class FakeClient:
-            def __init__(self):
-                self.calls = []
-
-            def attach_invoice(self, payment_id, request, idempotency_key):
-                self.calls.append((payment_id, request, idempotency_key))
-                return response
+        handler = routes(**{f"PUT /v1/payments/{row.payment_id}/invoice": response})
 
         class FakeInvoiceSourceClient:
+            invoices = property(lambda client: client)
+
             def share_receipt(self, invoice_id):
                 return {"id": "receipt-grant-test", "invoiceId": invoice_id, "accessToken": "R" * 43}
 
-        client = FakeClient()
         with (
-            patch.object(type(row), "_client", autospec=True, return_value=client),
+            patch.object(type(row), "_client", side_effect=mock_client(handler)),
             patch.object(type(row), "_invoice_source_client", autospec=True, return_value=FakeInvoiceSourceClient()),
         ):
             row._process_claimed()
         row.invalidate_recordset()
         self.assertEqual(row.state, "succeeded")
-        self.assertEqual(len(client.calls), 1)
-        self.assertEqual(client.calls[0][1]["invoiceId"], row.timbro_operation_id)
-        self.assertEqual(client.calls[0][1]["receipt"]["accessToken"], "R" * 43)
+        self.assertEqual(len(handler.calls), 1)
+        sent = json.loads(handler.calls[0][1].content)
+        self.assertEqual(sent["invoiceId"], row.timbro_operation_id)
+        self.assertEqual(sent["receipt"]["accessToken"], "R" * 43)
         self.assertEqual(row.request_json, {"invoiceId": row.timbro_operation_id})
 
     def test_invoice_association_identity_mismatch_is_blocked_and_retry_safe(self):
         row, response = self._fiscal_reference_row()
         response["amount"]["value"] = format(Decimal(response["amount"]["value"]) + Decimal("0.01"), ".2f")
 
-        class FakeClient:
-            def attach_invoice(self, payment_id, request, idempotency_key):
-                return response
+        handler = routes(PUT=response)
 
         class FakeInvoiceSourceClient:
+            invoices = property(lambda client: client)
+
             def share_receipt(self, invoice_id):
                 return {"id": "receipt-grant-test", "invoiceId": invoice_id, "accessToken": "R" * 43}
 
         with (
-            patch.object(type(row), "_client", autospec=True, return_value=FakeClient()),
+            patch.object(type(row), "_client", side_effect=mock_client(handler)),
             patch.object(type(row), "_invoice_source_client", autospec=True, return_value=FakeInvoiceSourceClient()),
         ):
             row._process_claimed()
@@ -2030,7 +2027,7 @@ class PosTimbroTests(CommonPosTest):
                 "amount",
             )
         }
-        values.update({"order_id": order.id, "idempotency_key": first.idempotency_key + "-second"})
+        values["order_id"] = order.id
         with self.assertRaises(IntegrityError), self.env.cr.savepoint():
             Attempt.create(values)
         first.write({"state": "canceled", "locked": False})
@@ -2116,10 +2113,14 @@ class PosTimbroTests(CommonPosTest):
         )
 
         class FakeClient:
-            def create_invoice(self, payload):
+            invoices = property(lambda client: client)
+
+            def issue(self, payload):
                 return projection
 
-            def retrieve_invoice(self, operation_id):
+            create = issue
+
+            def retrieve(self, operation_id):
                 if operation_id != "operation-checkout-e2e":
                     raise AssertionError(operation_id)
                 return projection
@@ -2224,9 +2225,7 @@ class PosTimbroTests(CommonPosTest):
             self.config.write(
                 {
                     "checkout_enabled": True,
-                    "checkout_api_origin": "https://api.timbro.example",
                     "checkout_merchant_account_id": "merchant_account_test",
-                    "checkout_api_credential_env": "TIMBRO_ODOO_TEST_CREDENTIAL",
                     "checkout_payment_method_id": method.id,
                     "checkout_allow_tips": False,
                 }
@@ -2239,13 +2238,61 @@ class PosTimbroTests(CommonPosTest):
         ):
             self.config.checkout_allow_tips = True
 
+    def _pos_manager(self):
+        return self.env["res.users"].create(
+            {
+                "name": "POS manager without system rights",
+                "login": "pos-manager-payments-key",
+                "company_id": self.company.id,
+                "company_ids": [(6, 0, self.company.ids)],
+                "group_ids": [(6, 0, [self.env.ref("point_of_sale.group_pos_manager").id])],
+            }
+        )
+
+    def test_pos_manager_cannot_read_or_redirect_the_payments_key(self):
+        self._enable_checkout()
+        manager = self._pos_manager()
+        Key = self.env["pos_timbro.payments_key"]
+        with self.assertRaises(AccessError):
+            Key.with_user(manager).search([]).read(["secret"])
+        with self.assertRaises(AccessError):
+            Key.with_user(manager).create({"company_id": self.company.id, "secret": "sk_live_stolen"})
+        with self.assertRaises(AccessError):
+            self.company.with_user(manager)._timbro_set_payments_key("sk_live_attacker")
+        with self.assertRaises(AccessError):
+            self.env["res.config.settings"].with_user(manager).create({"pos_timbro_payments_key": "sk_live_attacker"})
+        for field in ("checkout_api_origin", "checkout_api_credential_env"):
+            self.assertNotIn(field, self.config._fields)
+        loaded = self.config._load_pos_data_read(self.config, self.config)[0]
+        self.assertFalse([value for value in loaded.values() if isinstance(value, str) and "sk_test_" in value])
+        self.assertEqual(self.company._timbro_payments_key(), "sk_test_odoo_native")
+
+    def test_administrator_pastes_the_payments_key_through_settings(self):
+        self.env["pos_timbro.payments_key"].sudo().search([]).unlink()
+        self._enable_checkout()
+        self.assertEqual(self.config.checkout_readiness, "blocked")
+        settings = self.env["res.config.settings"].create({"pos_timbro_payments_key": "  sk_live_pasted  "})
+        settings.action_pos_timbro_save_payments_key()
+        self.assertFalse(settings.pos_timbro_payments_key)
+        self.env.cr.execute("SELECT pos_timbro_payments_key FROM res_config_settings WHERE id = %s", (settings.id,))
+        self.assertFalse(self.env.cr.fetchone()[0])
+        self.assertEqual(self.company._timbro_payments_key(), "sk_live_pasted")
+        self.assertEqual(self.company._timbro_payments_environment(), "live")
+        self.config.invalidate_recordset(["checkout_readiness"])
+        self.assertEqual(self.config.checkout_readiness, "ready")
+        for pasted in ("pk_test_public", "sk_test_", " sk_live_ ", "sk_live_abc+def="):
+            with self.subTest(pasted=pasted):
+                rejected = self.env["res.config.settings"].create({"pos_timbro_payments_key": pasted})
+                result = rejected.action_pos_timbro_save_payments_key()
+                self.assertEqual(result["params"]["type"], "danger")
+                self.assertFalse(rejected.pos_timbro_payments_key)
+                self.assertEqual(self.company._timbro_payments_key(), "sk_live_pasted")
+
     def test_duplicating_a_pos_config_does_not_copy_checkout_authority(self):
         self._enable_checkout()
         duplicate = self.config.copy({"name": "Timbro POS copia"})
         self.assertFalse(duplicate.checkout_enabled)
-        self.assertFalse(duplicate.checkout_api_origin)
         self.assertFalse(duplicate.checkout_merchant_account_id)
-        self.assertFalse(duplicate.checkout_api_credential_env)
         self.assertFalse(duplicate.checkout_payment_method_id)
 
     def test_checkout_rejects_legal_tip_rounding_it_cannot_represent(self):

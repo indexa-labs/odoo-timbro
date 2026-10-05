@@ -2,15 +2,13 @@
 -- database after l10n_do_timbro/data/neutralize.sql.
 
 -- Clear Checkout collection authority before exposing the copied database.
+DELETE FROM pos_timbro_payments_key;
+
 UPDATE pos_config
    SET checkout_enabled = FALSE,
-       checkout_api_origin = NULL,
-       checkout_merchant_account_id = NULL,
-       checkout_api_credential_env = NULL
+       checkout_merchant_account_id = NULL
  WHERE checkout_enabled
-    OR checkout_api_origin IS NOT NULL
-    OR checkout_merchant_account_id IS NOT NULL
-    OR checkout_api_credential_env IS NOT NULL;
+    OR checkout_merchant_account_id IS NOT NULL;
 
 -- Keep captured allocations and audit projections, but fence incomplete work.
 UPDATE pos_timbro_checkout_attempt
@@ -41,4 +39,4 @@ UPDATE pos_timbro_checkout_refund
        last_error_message = 'Checkout refund work was blocked while neutralizing a copied database.',
        action = 'Reconnect Checkout and create new refund work for this installation if required.',
        completed_at = NULL
- WHERE state NOT IN ('completed', 'payment_declined', 'blocked');
+ WHERE state NOT IN ('completed', 'payment_declined', 'refused', 'blocked');

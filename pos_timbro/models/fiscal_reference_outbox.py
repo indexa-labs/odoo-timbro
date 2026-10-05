@@ -13,11 +13,12 @@ from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from odoo import api, fields, models
-from odoo.addons.l10n_do_timbro.models.client import TimbroHttpError
 from odoo.addons.l10n_do_timbro.models.retry import retry_delay
 from odoo.exceptions import AccessError
 from psycopg2 import IntegrityError
+from timbro_payments import TimbroError
 
+from .checkout_client import is_refused
 from .fiscal_reference_contract import (
     FiscalReferenceContractError,
     build_invoice_association_request,
@@ -295,20 +296,20 @@ class CheckoutFiscalReferenceOutbox(models.Model):
         try:
             with self.env.cr.savepoint():
                 try:
-                    receipt = self._invoice_source_client().share_receipt(self.timbro_operation_id)
+                    receipt = self._invoice_source_client().invoices.share_receipt(self.timbro_operation_id)
                     if not isinstance(receipt, dict) or receipt.get("invoiceId") != self.timbro_operation_id:
                         raise FiscalReferenceContractError(
                             "checkout_invoice_receipt_identity_conflict",
                             "Timbro returned a receipt for a different Invoice.",
                         )
-                    response = self._client().attach_invoice(
-                        self.payment_id,
-                        {
-                            "invoiceId": self.timbro_operation_id,
-                            "receipt": {"id": receipt["id"], "accessToken": receipt["accessToken"]},
-                        },
-                        self.idempotency_key,
-                    )
+                    with self._client() as client:
+                        response = client.payments.attach_invoice(
+                            self.payment_id,
+                            {
+                                "invoiceId": self.timbro_operation_id,
+                                "receipt": {"id": receipt["id"], "accessToken": receipt["accessToken"]},
+                            },
+                        )
                     self._assert_lease(lease_token)
                     validate_invoice_association(
                         response,
@@ -337,8 +338,10 @@ class CheckoutFiscalReferenceOutbox(models.Model):
                             "lease_token": False,
                         },
                     )
-                except (TimbroHttpError, FiscalReferenceContractError) as error:
-                    self._write_error(error, blocked=not getattr(error, "retryable", False), lease_token=lease_token)
+                except TimbroError as error:
+                    self._write_error(error, blocked=is_refused(error), lease_token=lease_token)
+                except FiscalReferenceContractError as error:
+                    self._write_error(error, blocked=not error.retryable, lease_token=lease_token)
                 except RuntimeError:
                     raise
                 except Exception:

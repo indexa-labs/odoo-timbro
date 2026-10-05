@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 try:
-    from .client import TimbroHttpError
+    from .client import TimbroRefusal
 except ImportError:  # direct import for dependency-free contract tests
-    from client import TimbroHttpError
+    from client import TimbroRefusal
 
 
 INVOICE_STATUSES = {
@@ -18,8 +18,8 @@ INVOICE_STATUSES = {
 }
 
 
-def _invalid(message: str, *, code: str = "invalid_invoice_projection") -> TimbroHttpError:
-    return TimbroHttpError(
+def _invalid(message: str, *, code: str = "invalid_invoice_projection") -> TimbroRefusal:
+    return TimbroRefusal(
         code,
         message,
         retryable=False,

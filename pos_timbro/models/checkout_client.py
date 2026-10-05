@@ -1,166 +1,111 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Server-only HTTP client for the Timbro merchant Payments API."""
+"""Build the Timbro Payments client and translate its errors for durable POS rows."""
 
 from __future__ import annotations
 
-import json
-from urllib.parse import quote, urlencode
+import ast
+import re
+from pathlib import Path
 
-try:
-    from odoo.addons.l10n_do_timbro.models.client import (
-        TimbroHttpError,
-        UrllibTransport,
-        _problem_error,
-        _validated_origin,
+from timbro_payments import (
+    APIError,
+    AuthenticationError,
+    PermissionDeniedError,
+    RateLimitError,
+    TimbroError,
+    TimbroPayments,
+)
+
+MODULE_VERSION = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())["version"]
+APPLICATION = f"odoo-pos_timbro/{MODULE_VERSION}"
+REFUSED_STATUSES = frozenset({400, 409, 422})
+# A Gateway secret is its mode prefix followed by unpadded URL-safe base64; the contract promises no length.
+SECRET_KEY_BODY = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def payments_client(api_key: str, base_url: str, *, http_client=None):
+    """Return a client for one unit of work; use it as a context manager."""
+    return TimbroPayments(
+        api_key,
+        base_url=base_url,
+        timeout=10,
+        max_retries=1,
+        http_client=http_client,
+        application=APPLICATION,
     )
-except ImportError:  # dependency-free transport tests
-    from client import (  # type: ignore[no-redef]
-        TimbroHttpError,
-        UrllibTransport,
-        _problem_error,
-        _validated_origin,
+
+
+def key_mode(api_key: str) -> str | bool:
+    """Return "test" or "live" for a complete payments secret key, or False for anything else.
+
+    The SDK reads the mode from the prefix alone, so a bare `sk_test_` would pass it.
+    """
+    try:
+        mode = TimbroPayments(api_key).mode
+    except ValueError:
+        return False
+    if not mode or not SECRET_KEY_BODY.fullmatch(api_key.removeprefix(f"sk_{mode}_")):
+        return False
+    return mode
+
+
+def is_refused(error: Exception) -> bool:
+    """Timbro definitively refused the write, so repeating it cannot succeed."""
+    return (
+        isinstance(error, APIError)
+        and error.status in REFUSED_STATUSES
+        and not error.retryable
+        and not error.outcome_unknown
     )
 
 
-class TimbroPaymentsClient:
-    """A narrow merchant client; payer and provider secrets never cross this boundary."""
-
-    def __init__(self, origin: str, secret_key: str, transport=None):
-        if not secret_key:
-            raise TimbroHttpError(
-                "payment_credential_missing",
-                "The Timbro Payments merchant credential is not configured",
-                retryable=False,
-                action="Configure the credential through the Odoo deployment secret boundary.",
-            )
-        self.origin = _validated_origin(origin, transport)
-        self.secret_key = secret_key
-        self.transport = transport or UrllibTransport()
-
-    def _request(
-        self,
-        method: str,
-        path: str,
-        *,
-        body: dict | None = None,
-        idempotency_key: str | None = None,
-    ) -> dict:
-        payload = (
-            json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8") if body is not None else None
+def describe_error(error: TimbroError, env) -> tuple[str, str]:
+    """Return the Spanish message and next action for an SDK error, keyed by its code."""
+    by_code = {
+        "connection_failed": (
+            env._("No pudimos comunicarnos con Timbro."),
+            env._("Revisa la conexión del servidor de Odoo; el cobro se revisará otra vez."),
+        ),
+        "request_timed_out": (
+            env._("Timbro tardó demasiado en responder."),
+            env._("El cobro se revisará otra vez."),
+        ),
+        "outcome_unknown": (
+            env._("No sabemos si Timbro completó la solicitud."),
+            env._("No cobres otra vez; el cobro se revisará otra vez con la misma solicitud."),
+        ),
+        "response_identity_mismatch": (
+            env._("Timbro respondió por otro recurso distinto del solicitado."),
+            env._("No cobres otra vez; el cobro se revisará otra vez."),
+        ),
+    }
+    # A server failure after an earlier attempt reached Timbro keeps the server's code.
+    copy = by_code.get("outcome_unknown" if error.outcome_unknown else error.code)
+    if copy:
+        return copy
+    if isinstance(error, AuthenticationError):
+        return (
+            env._("Timbro no reconoce la clave de pagos de esta empresa."),
+            env._("Pide a quien administra Odoo que pegue una clave de pagos vigente en Ajustes."),
         )
-        headers = {
-            "Accept": "application/json",
-            "Authorization": f"Bearer {self.secret_key}",
-        }
-        if payload is not None:
-            headers["Content-Type"] = "application/json"
-        if idempotency_key:
-            headers["Idempotency-Key"] = idempotency_key
-        response = self.transport.request(method, f"{self.origin}{path}", headers, payload)
-        if response.status < 200 or response.status >= 300:
-            raise _problem_error(response.body if isinstance(response.body, dict) else {}, response.status)
-        if not isinstance(response.body, dict):
-            raise TimbroHttpError(
-                "invalid_payment_response",
-                "Timbro returned a successful response without a Payment resource",
-                status=response.status,
-                path=path,
-                retryable=True,
-                action="Retrieve the authoritative Payment again.",
-            )
-        return response.body
-
-    def create_payment(self, request: dict, idempotency_key: str) -> dict:
-        return self._request("POST", "/v1/payments", body=request, idempotency_key=idempotency_key)
-
-    def get_payment(self, payment_id: str) -> dict:
-        return self._request("GET", f"/v1/payments/{quote(payment_id, safe='')}")
-
-    def create_refund(self, request: dict, idempotency_key: str) -> dict:
-        """Create a durable full or partial refund request for a captured Payment."""
-        return self._request("POST", "/v1/refunds", body=request, idempotency_key=idempotency_key)
-
-    def get_refund(self, refund_id: str) -> dict:
-        """Read the authoritative refund projection after an uncertain request."""
-        return self._request("GET", f"/v1/refunds/{quote(refund_id, safe='')}")
-
-    def attach_refund_invoice(
-        self,
-        refund_id: str,
-        request: dict,
-        idempotency_key: str,
-    ) -> dict:
-        """Associate an accepted E34 Invoice without asserting payment success."""
-        return self._request(
-            "PUT",
-            f"/v1/refunds/{quote(refund_id, safe='')}/invoice",
-            body=request,
-            idempotency_key=idempotency_key,
+    if isinstance(error, PermissionDeniedError):
+        return (
+            env._("La clave de pagos no tiene permiso para esta operación."),
+            env._("Pide a quien administra Odoo que use una clave de pagos con acceso a Pagos."),
         )
-
-    def list_refunds(
-        self,
-        *,
-        payment_id: str | None = None,
-        cursor: str | None = None,
-        limit: int = 20,
-    ) -> dict:
-        query = urlencode(
-            [
-                (key, value)
-                for key, value in (
-                    ("paymentId", payment_id),
-                    ("cursor", cursor),
-                    ("limit", str(limit)),
-                )
-                if value is not None
-            ]
+    if is_refused(error):
+        return (
+            env._("Timbro rechazó la solicitud (%(code)s).", code=error.code),
+            env._("Corrige la cuenta y cobra otra vez; esta solicitud no se repetirá."),
         )
-        return self._request("GET", f"/v1/refunds?{query}")
-
-    def cancel_payment(self, payment_id: str, idempotency_key: str) -> dict:
-        """Request cancellation; callers must GET before treating release as confirmed."""
-        return self._request(
-            "POST",
-            f"/v1/payments/{quote(payment_id, safe='')}/cancel",
-            idempotency_key=idempotency_key,
+    if isinstance(error, RateLimitError):
+        return (
+            env._("Timbro recibió demasiadas solicitudes."),
+            env._("Espera un momento; el cobro se revisará otra vez."),
         )
-
-    def attach_invoice(
-        self,
-        payment_id: str,
-        request: dict,
-        idempotency_key: str,
-    ) -> dict:
-        return self._request(
-            "PUT",
-            f"/v1/payments/{quote(payment_id, safe='')}/invoice",
-            body=request,
-            idempotency_key=idempotency_key,
-        )
-
-    def list_payments(
-        self,
-        *,
-        cursor: str | None = None,
-        limit: int = 20,
-        sale_reference: str | None = None,
-        status: str | None = None,
-        created_after: str | None = None,
-    ) -> dict:
-        query = urlencode(
-            [
-                (key, value)
-                for key, value in (
-                    ("cursor", cursor),
-                    ("limit", str(limit)),
-                    ("saleReference", sale_reference),
-                    ("status", status),
-                    ("createdAfter", created_after),
-                )
-                if value is not None
-            ]
-        )
-        return self._request("GET", f"/v1/payments?{query}")
+    return (
+        env._("Timbro no pudo completar la solicitud (%(code)s).", code=error.code),
+        env._("El cobro se revisará otra vez."),
+    )

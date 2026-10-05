@@ -1,12 +1,13 @@
 {
     "name": "Timbro POS: punto de venta fiscal",
     "summary": "Coordina facturación dominicana y Checkout desde el POS de Odoo",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.2.0",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["l10n_do_pos_base", "l10n_do_timbro", "point_of_sale"],
+    "external_dependencies": {"python": ["timbro-payments>=0.10,<0.11"]},
     "data": [
         "security/ir.access.csv",
         "data/ir_cron_data.xml",
@@ -15,6 +16,7 @@
         "views/pos_payment_method_views.xml",
         "views/pos_order_views.xml",
         "views/product_template_views.xml",
+        "views/res_config_settings_views.xml",
         "views/pos_order_receipt_templates.xml",
     ],
     "assets": {

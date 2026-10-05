@@ -3,7 +3,7 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
 import { generateQRCodeDataUrl } from "@point_of_sale/utils";
 
-const TERMINAL_STATES = new Set(["succeeded", "canceled", "expired", "declined", "blocked"]);
+const TERMINAL_STATES = new Set(["succeeded", "canceled", "expired", "declined", "refused", "blocked"]);
 
 export class TimbroCheckoutDialog extends Component {
     static template = "pos_timbro.CheckoutDialog";

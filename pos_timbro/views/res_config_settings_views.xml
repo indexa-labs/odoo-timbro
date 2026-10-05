@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_timbro_payments" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.pos_timbro</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="point_of_sale.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='point_of_sale']" position="inside">
+                <block title="Timbro Checkout" name="pos_timbro_payments" groups="base.group_system">
+                    <setting id="pos_timbro_payments_key" string="Clave de pagos"
+                             help="Clave secreta de Timbro Pagos de esta empresa. Empieza con sk_test_ en pruebas y sk_live_ en vivo.">
+                        <div class="mt-2" invisible="not pos_timbro_payments_mode">
+                            <field name="pos_timbro_payments_mode" readonly="1"/>
+                        </div>
+                        <div class="mt-2">
+                            <field name="pos_timbro_payments_key" password="True" placeholder="Pega aquí tu clave de pagos"/>
+                            <button name="action_pos_timbro_save_payments_key" type="object" string="Guardar clave"
+                                    class="btn-primary ms-2" noSaveDialog="true"/>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

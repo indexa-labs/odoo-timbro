@@ -1,14 +1,13 @@
 import json
 from decimal import Decimal
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-import timbro_invoices
 from odoo import Command, fields
 from odoo.exceptions import UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
+from timbro_invoices import testing
 
-from ..models.client import TimbroClient, TimbroHttpError, TimbroInvoiceFile
 from .common import BILLING_KEY, SOURCE_ID, custody_readiness, numbering_readiness
 
 
@@ -92,7 +91,11 @@ class FakeTimbro:
         self.issued = []
         self.requests = []
         self.source_connection_id = SOURCE_ID
-        self.invoices = {}
+        self.retained = {}
+
+    @property
+    def invoices(self):
+        return self
 
     def client(self, key):
         return self
@@ -105,43 +108,38 @@ class FakeTimbro:
     def certificate_custody_readiness(self):
         return custody_readiness()
 
-    def create_invoice(self, payload):
+    def issue(self, payload):
         if self.rejects_key:
-            raise TimbroHttpError("unauthorized", "Unauthorized", status=401, action="-")
+            raise testing.api_error(401, "api_key_invalid")
         if self.rejects_request:
-            refused = getattr(timbro_invoices, "InvalidInvoiceRequest", ValueError)("Invoice request is invalid at $.x")
-
-            def refuse():
-                raise refused
-
-            TimbroClient("https://timbro.test", "key", transport=Mock())._invoice_call(refuse)
+            raise testing.api_error(
+                422,
+                "validation_failed",
+                problems=({"path": "/x", "code": "invalid", "message": "Invoice request is invalid"},),
+            )
         self.issued.append(payload["invoiceReference"])
         self.requests.append(payload)
         buyer = None
         if payload["type"] in {"E33", "E34"}:
-            original = self.invoices.get(payload["originalInvoiceId"])
+            original = self.retained.get(payload["originalInvoiceId"])
             buyer = original.get("buyer") if original else None
         projection = accepted_projection(len(self.issued), payload, buyer=buyer)
-        self.invoices[projection["id"]] = projection
+        self.retained[projection["id"]] = projection
         return projection
 
-    def retrieve_invoice(self, invoice_id):
-        return self.invoices[invoice_id]
+    create = issue
+
+    def retrieve(self, invoice_id):
+        return self.retained[invoice_id]
 
     def find_invoice(self, invoice_reference):
         return next(
-            (invoice for invoice in self.invoices.values() if invoice["invoiceReference"] == invoice_reference),
+            (invoice for invoice in self.retained.values() if invoice["invoiceReference"] == invoice_reference),
             None,
         )
 
-    def download_invoice_file(self, invoice_id, kind):
-        return TimbroInvoiceFile(
-            invoice_id=invoice_id,
-            content=b"<signed/>",
-            media_type="application/xml",
-            sha256="a" * 64,
-            byte_length=9,
-        )
+    def download_xml(self, invoice_id):
+        return testing.invoice_xml_download(b"<signed/>", invoice_id=invoice_id, file_sha256="a" * 64)
 
 
 @tagged("post_install", "-at_install")
@@ -238,13 +236,15 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.env["l10n_do_timbro.outbox"]._cron_drain()
         self.env.invalidate_all()
 
-    def test_request_refused_before_sending_is_blocked_and_never_retried(self):
+    def test_request_timbro_refuses_is_blocked_and_never_retried(self):
         self.timbro.rejects_request = True
         move = self._posted_invoice()
         self._drain()
         row = self._row(move)
         self.assertEqual(row.state, "blocked")
-        self.assertEqual(row.last_error_code, "invoice_request_invalid")
+        self.assertEqual(row.last_error_code, "validation_failed")
+        self.assertIn("Timbro rechazó estos campos (validation_failed): /x", row.last_error_message)
+        self.assertNotIn("Invoice request is invalid", row.last_error_message)
         self.assertEqual(move.timbro_operation_status, "blocked")
         attempts = row.attempt_count
         self._drain()

@@ -7,7 +7,3 @@ from datetime import timedelta
 def retry_delay(attempt_count: int) -> timedelta:
     """Bounded exponential delay for transport failures."""
     return timedelta(minutes=min(60, 2 ** min(max(attempt_count, 0), 6)))
-
-
-def is_retryable_http(status: int | None) -> bool:
-    return status is None or status == 408 or status == 425 or status == 429 or status >= 500

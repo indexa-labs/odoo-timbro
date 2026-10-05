@@ -3,7 +3,7 @@
 
 from odoo import http
 from odoo.http import request
-from timbro_invoices import InvalidWebhook
+from timbro_invoices import WebhookVerificationError
 
 from ..models.webhook_verification import MAX_WEBHOOK_BYTES
 
@@ -32,6 +32,6 @@ class TimbroWebhookController(http.Controller):
             return http.Response(status=413)
         try:
             binding._receive(body, request.httprequest.headers)
-        except InvalidWebhook:
+        except WebhookVerificationError:
             return http.Response(status=400)
         return http.Response(status=204)
