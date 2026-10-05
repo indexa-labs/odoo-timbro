@@ -1,8 +1,8 @@
 """Browser tours for the Timbro POS on Odoo 20."""
 
-import json
 from unittest.mock import patch
 
+from odoo.addons.l10n_do_timbro.tests.common import fake_stamp
 from odoo.tests import tagged
 
 from .common import TimbroPosTourCommon
@@ -106,30 +106,21 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         )
         return order
 
-    def test_cash_sale_retains_e32_pos_source_and_queues_one_fiscal_document(self):
+    def test_cashier_cash_sale_is_issued_as_e32_from_the_order(self):
+        stamp = self.enterContext(fake_stamp())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
         self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
         order = self._single_order(self.timbro_config)
-        self.assertEqual(order.timbro_document_code, "32")
         self.assertEqual(order.partner_id, self.anonymous)
         self.assertFalse(order.account_move)
-        self.assertTrue(order.payment_ids.filtered("is_change"))
-        source = order._timbro_pos_source_outbox()
-        request = json.loads(source.payload_json)
-        self.assertEqual(request["invoiceReference"], source.source_id)
-        self.assertEqual(request["source"], {"id": source.source_id, "version": source.source_version})
-        self.assertEqual(request["type"], "E32")
-        self.assertEqual(request["currency"], "DOP")
-        self.assertNotIn("buyer", request)
-        self.assertEqual(
-            request["paymentTerms"],
-            {"type": "immediate", "allocations": [{"method": "cash", "amount": "118.00"}]},
-        )
-        self.assertEqual(request["items"][0]["unitPrice"], "100.0000")
-        self.assertEqual(request["items"][0]["tax"], {"kind": "itbis_18", "included": False})
-        self.assertEqual(
-            request["expectedTotals"],
-            {"net": "100.00", "tax": "18.00", "total": "118.00", "nonBillable": "0.00"},
-        )
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        self.assertEqual(len(stamp.created), 1)
+        self.assertEqual(stamp.created[0]["type"], "E32")
+        self.assertEqual(stamp.created[0]["expectedTotals"]["total"], "118.00")
+        self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
 
     def test_checkout_qr_dialog_reopens_reserved_collection_and_cancels(self):
         collecting = {

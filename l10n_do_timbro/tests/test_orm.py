@@ -123,15 +123,3 @@ class OdooIntegrationTests(TransactionCase):
             Outbox._create_from_move(other_move, json.loads(row.payload_json))
         self.assertEqual(row.move_id, move)
         self.assertFalse(Outbox.search([("move_id", "=", other_move.id)]))
-
-    def _bind_projection(self, projection, request):
-        projection.update(
-            {
-                "invoiceReference": request["invoiceReference"],
-                "type": request["type"],
-                "source": {**request["source"], "contentSha256": "d" * 64},
-            }
-        )
-        if projection.get("fiscalIdentity"):
-            fiscal_number = projection["fiscalIdentity"]["eNcf"]
-            projection["fiscalIdentity"].update({"type": request["type"], "eNcf": request["type"] + fiscal_number[3:]})
