@@ -110,7 +110,7 @@ class PosFiscalOriginTests(CommonPosTest):
             {
                 "name": "Timbro Checkout",
                 "type": "bank",
-                "payment_method_type": "terminal",
+                "payment_method_type": "external_qr",
                 "payment_provider": "timbro_checkout",
                 "journal_id": cls.company_data["default_journal_bank"].id,
                 "company_id": cls.company.id,

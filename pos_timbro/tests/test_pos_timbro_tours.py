@@ -18,7 +18,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             {
                 "name": "Timbro Checkout",
                 "type": "bank",
-                "payment_method_type": "terminal",
+                "payment_method_type": "external_qr",
                 "payment_provider": "timbro_checkout",
                 "journal_id": cls.bank_journal.id,
             }
@@ -58,7 +58,9 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         payment = order.payment_ids
         self.assertEqual(payment.payment_method_id, self.checkout_method)
         self.assertEqual(payment.amount, 118)
-        self.assertEqual(checkout.payments[payment.transaction_id]["paymentReference"], f"odoo-pos-{payment.uuid}-1")
+        self.assertRegex(
+            checkout.payments[payment.transaction_id]["paymentReference"], rf"^odoo-pos-{payment.uuid}-\d+$"
+        )
         self.assertEqual(checkout.payments[payment.transaction_id]["amount"], {"currency": "DOP", "value": "118.00"})
         self.assertEqual(checkout.payments[payment.transaction_id]["tax"], {"includedAmount": "18.00"})
 

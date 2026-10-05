@@ -1,15 +1,31 @@
 import { _t } from "@web/core/l10n/translation";
 import { PaymentInterface } from "@point_of_sale/app/utils/payment/payment_interface";
+import { PosPayment } from "@point_of_sale/app/models/pos_payment";
+import { PosPaymentMethod } from "@point_of_sale/app/models/pos_payment_method";
+import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import { generateQRCodeDataUrl } from "@point_of_sale/utils";
 import { registry } from "@web/core/registry";
+import { patch } from "@web/core/utils/patch";
 
+const PROVIDER = "timbro_checkout";
 const POLL_DELAY_MS = 2000;
 // A declined card rests while the payer may try another one, so only these end a payment.
 const FINAL_STATUSES = new Set(["succeeded", "canceled", "expired"]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+function statusOf(paymentMethod, paymentId) {
+    return paymentMethod.payment_interface.callPaymentMethod("timbro_checkout_status", [
+        [paymentMethod.id],
+        paymentId,
+    ]);
+}
+
+/**
+ * Timbro Checkout as a Quick Pay (QR code) method: Send shows the payment's QR on the register and
+ * the customer display, and the store settles the line when Checkout reports the outcome.
+ */
 export class PaymentTimbroCheckout extends PaymentInterface {
     setup() {
         super.setup(...arguments);
@@ -17,87 +33,54 @@ export class PaymentTimbroCheckout extends PaymentInterface {
     }
 
     async sendPaymentRequest(line) {
-        await super.sendPaymentRequest(...arguments);
-        if (line.amount <= 0) {
-            this._showError(_t("Timbro Checkout solo cobra montos positivos."));
-            return false;
-        }
-        line.setPaymentStatus("waitingCard");
-        // Each send is its own Checkout payment, so Retry starts a new one after a canceled or expired send.
-        line.timbro_checkout_attempt = (line.timbro_checkout_attempt || 0) + 1;
-        const order = line.pos_order_id;
-        // The line's share of the order's ITBIS; Checkout needs the tax inside an amount-only payment.
-        const taxIncluded = order.priceIncl ? (order.amountTaxes * line.amount) / order.priceIncl : 0;
-        let payment;
-        try {
-            payment = await this._call(
-                "timbro_checkout_create",
+        if (!line.transaction_id || !line.qr_code) {
+            const order = line.pos_order_id;
+            // The line's share of the order's ITBIS; Checkout needs the tax inside an amount-only payment.
+            const taxIncluded = order.priceIncl ? (order.amountTaxes * line.amount) / order.priceIncl : 0;
+            // Each send is its own Checkout payment, so a send after a canceled or expired one starts fresh.
+            const payment = await this.callPaymentMethod("timbro_checkout_create", [
+                [this.payment_method_id.id],
                 line.uuid,
-                line.timbro_checkout_attempt,
+                Date.now(),
                 line.amount,
-                taxIncluded
-            );
-        } catch (error) {
-            this._showError(error?.data?.message || error?.message || _t("No se pudo cobrar con Checkout."));
-            return false;
+                taxIncluded,
+            ]);
+            line.transaction_id = payment.id;
+            line.qr_code = generateQRCodeDataUrl(payment.url);
         }
-        line.transaction_id = payment.id;
-        line.qr_code = generateQRCodeDataUrl(payment.url);
         this.pos.displayQrCode(line);
-        try {
-            const status = await this._finalStatus(line);
-            if (status !== "succeeded") {
-                this.notification.add(_t("El cobro con Checkout terminó sin pago (%s).", status), {
-                    type: "warning",
-                });
-            }
-            return status === "succeeded";
-        } finally {
-            this.pos.closeQrCode();
-            line.qr_code = false;
-        }
+        this.pos.watchTimbroCheckout();
+        return true;
     }
 
     async sendPaymentCancel(line) {
-        await super.sendPaymentCancel(...arguments);
         if (!line.transaction_id) {
             return true;
         }
         try {
-            await this._call("timbro_checkout_cancel", line.transaction_id);
+            await this.callPaymentMethod("timbro_checkout_cancel", [[this.payment_method_id.id], line.transaction_id]);
         } catch (error) {
             this._showError(error?.data?.message || error?.message || _t("Checkout no aceptó la cancelación."));
             return false;
         }
         // Cancelling only asks Checkout; the payer may still finish first, so wait for the outcome.
-        const status = await this._finalStatus(line);
-        if (status === "succeeded") {
-            this._showError(_t("El cliente ya pagó este cobro; no se canceló."));
-            return false;
-        }
-        return true;
-    }
-
-    async _finalStatus(line) {
-        // Poll until Checkout reports a final status. Stopping earlier could leave a payment the
-        // payer completes after the register moved on.
         for (;;) {
             try {
-                const payment = await this._call("timbro_checkout_status", line.transaction_id);
+                const payment = await statusOf(this.payment_method_id, line.transaction_id);
+                if (payment.status === "succeeded") {
+                    this._showError(_t("El cliente ya pagó este cobro; no se canceló."));
+                    return false;
+                }
                 if (FINAL_STATUSES.has(payment.status)) {
-                    return payment.status;
+                    line.transaction_id = false;
+                    line.qr_code = false;
+                    return true;
                 }
             } catch {
-                this.notification.add(_t("Sin respuesta de Checkout; seguimos revisando el cobro."), {
-                    type: "warning",
-                });
+                // Keep waiting: the cancel already reached Checkout.
             }
             await sleep(POLL_DELAY_MS);
         }
-    }
-
-    _call(method, ...args) {
-        return this.callPaymentMethod(method, [[this.payment_method_id.id], ...args]);
     }
 
     _showError(message) {
@@ -105,4 +88,110 @@ export class PaymentTimbroCheckout extends PaymentInterface {
     }
 }
 
-registry.category("pos_payment_providers").add("timbro_checkout", PaymentTimbroCheckout);
+registry.category("pos_payment_providers").add(PROVIDER, PaymentTimbroCheckout);
+
+patch(PosPayment.prototype, {
+    handlePaymentResponse(isPaymentSuccessful) {
+        if (this.payment_method_id?.payment_provider !== PROVIDER) {
+            return super.handlePaymentResponse(...arguments);
+        }
+        // Sending only shows the QR; the store settles the line when Checkout reports the outcome.
+        this.setPaymentStatus(isPaymentSuccessful ? "waitingScan" : "retry");
+        return false;
+    },
+});
+
+patch(PosPaymentMethod.prototype, {
+    _checkOrder({ paymentline }) {
+        if (this.payment_provider !== PROVIDER) {
+            return super._checkOrder(...arguments);
+        }
+        if (paymentline && paymentline.getAmount() <= 0) {
+            return { status: false, message: _t("Timbro Checkout solo cobra montos positivos.") };
+        }
+        // Each Checkout payment has its own QR, so several orders can wait for payment at once.
+        return { status: true, message: "" };
+    },
+});
+
+patch(PosStore.prototype, {
+    async setup() {
+        await super.setup(...arguments);
+        // Lines restored after a reload resume waiting for their Checkout payment.
+        this.watchTimbroCheckout();
+    },
+
+    pendingTimbroCheckoutLines() {
+        return this.models["pos.payment"].filter(
+            (line) =>
+                line.payment_method_id?.payment_provider === PROVIDER &&
+                line.transaction_id &&
+                line.payment_status === "waitingScan" &&
+                !line.pos_order_id?.finalized
+        );
+    },
+
+    watchTimbroCheckout() {
+        if (this.timbroCheckoutWatch) {
+            return;
+        }
+        this.timbroCheckoutWatch = (async () => {
+            try {
+                // A line enters `waitingScan` only after its send returns, so check after the first wait.
+                do {
+                    await sleep(POLL_DELAY_MS);
+                    for (const line of this.pendingTimbroCheckoutLines()) {
+                        await this.settleTimbroCheckoutLine(line);
+                    }
+                } while (this.pendingTimbroCheckoutLines().length);
+            } finally {
+                this.timbroCheckoutWatch = null;
+            }
+        })();
+    },
+
+    async settleTimbroCheckoutLine(line) {
+        let payment;
+        try {
+            payment = await statusOf(line.payment_method_id, line.transaction_id);
+        } catch {
+            // A missed check is retried; the payment stays open at Checkout.
+            return;
+        }
+        if (line.payment_status !== "waitingScan") {
+            return;
+        }
+        const order = line.pos_order_id;
+        if (payment.status === "declined" && line.timbro_checkout_notified !== "declined") {
+            line.timbro_checkout_notified = "declined";
+            this.notification.add(
+                _t("La tarjeta fue rechazada. El cliente puede intentar con otra o puedes cancelar el cobro."),
+                { type: "warning" }
+            );
+        }
+        if (!FINAL_STATUSES.has(payment.status)) {
+            return;
+        }
+        if (line.uuid === this.qrCode?.paymentline.uuid) {
+            this.closeQrCode();
+        }
+        line.qr_code = false;
+        if (payment.status !== "succeeded") {
+            line.transaction_id = false;
+            line.setPaymentStatus("retry");
+            this.notification.add(
+                payment.status === "expired" ? _t("El cobro con Checkout venció.") : _t("El cobro con Checkout se canceló."),
+                { type: "warning" }
+            );
+            return;
+        }
+        line.setPaymentStatus("done");
+        if (order !== this.getOrder()) {
+            this.notification.add(_t("La orden %s quedó pagada con Checkout.", order.floatingOrderName), {
+                type: "success",
+            });
+            return;
+        }
+        await this.autoValidateOrder({ order });
+    },
+});

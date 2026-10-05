@@ -40,8 +40,8 @@ class PosPaymentMethod(models.Model):
                 DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.timbro_dgii_payment_form
             )
 
-    def _get_terminal_provider_selection(self):
-        return [*super()._get_terminal_provider_selection(), ("timbro_checkout", "Timbro Checkout")]
+    def _get_external_qr_provider_selection(self):
+        return [*super()._get_external_qr_provider_selection(), ("timbro_checkout", "Timbro Checkout")]
 
     def timbro_checkout_create(self, payment_uuid, attempt, amount, tax_included):
         """Create the Checkout payment for one send of a POS payment line; repeating it returns the same payment.

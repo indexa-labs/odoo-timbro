@@ -89,12 +89,14 @@ copy deletes the key.
 
 ### Timbro Checkout payment method
 
-Create a **Terminal** payment method with the **Timbro Checkout** provider and
-add it to the register. When the cashier presses **Send**, Odoo creates one
-Checkout payment for that payment line and the register shows its QR code; it
-then checks the payment until Checkout reports a final status. The payment
-reference is derived from the payment line, so sending the same line again
-returns the same Checkout payment instead of charging twice.
+Create a **Quick Pay (QR Code)** payment method with the **Timbro Checkout**
+provider and add it to the register. When the cashier presses **Send**, Odoo
+creates one Checkout payment for that send and shows its QR on the register and
+the customer display. The register checks every pending Checkout line until
+Checkout reports `succeeded`, `canceled`, or `expired`, also after a page
+reload, and validates the order on success. A declined card only warns the
+cashier: the payer may try another card until the payment expires. A cancel
+waits for Checkout to confirm it; if the payer already paid, the line completes.
 
 Before recording the sale, the server asks Checkout whether that line's payment
 succeeded for its exact amount, and refuses the sale otherwise. The sale is
