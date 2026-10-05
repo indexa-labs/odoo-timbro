@@ -3,6 +3,8 @@
 
 import logging
 import re
+import secrets
+from contextlib import suppress
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -42,6 +44,9 @@ CONNECTION_FIELDS = frozenset(
         "timbro_payments_status",
         "timbro_status_message",
         "timbro_last_checked_at",
+        "timbro_webhook_endpoint_id",
+        "timbro_webhook_secret",
+        "timbro_webhook_token",
     }
 )
 _logger = logging.getLogger(__name__)
@@ -75,6 +80,9 @@ class ResCompany(models.Model):
     timbro_payments_status = fields.Selection(CAPABILITY_STATUSES, string="Pagos", readonly=True, copy=False)
     timbro_status_message = fields.Text(string="Pendiente en Timbro", readonly=True, copy=False)
     timbro_last_checked_at = fields.Datetime(string="Última revisión", readonly=True, copy=False)
+    timbro_webhook_endpoint_id = fields.Char(string="Webhook de Timbro", readonly=True, copy=False)
+    timbro_webhook_secret = fields.Char(groups="base.group_system", copy=False)
+    timbro_webhook_token = fields.Char(groups="base.group_system", copy=False, index="btree_not_null")
     timbro_conflict_message = fields.Char(compute="_compute_timbro_conflict_message")
     timbro_setup_state = fields.Selection(
         SETUP_STATES, string="Estado de la facturación electrónica", compute="_compute_timbro_setup"
@@ -337,6 +345,11 @@ class ResCompany(models.Model):
                     company=self._timbro_company_tax_id(),
                 )
             )
+        if self._timbro_is_database_copy():
+            # The endpoint belongs to the original database; this copy registers its own.
+            self._timbro_internal_write(
+                {"timbro_webhook_endpoint_id": False, "timbro_webhook_secret": False, "timbro_webhook_token": False}
+            )
         self._timbro_internal_write(
             {
                 "timbro_api_key": key,
@@ -346,8 +359,62 @@ class ResCompany(models.Model):
             }
         )
         self._timbro_apply_business(business)
+        self._timbro_register_webhook()
         self._timbro_release_held_work()
         return True
+
+    def _timbro_webhook_events(self):
+        """The events this database handles; Timbro sends each one to the company's endpoint."""
+        return ["invoice.accepted", "invoice.rejected", "invoice.operatorRequired", "invoice.ready"]
+
+    def _timbro_register_webhook(self):
+        """Replace this company's webhook endpoint; without one, Odoo keeps polling."""
+        self.ensure_one()
+        client = self._timbro_client()
+        self._timbro_delete_webhook(client)
+        token = secrets.token_urlsafe(32)
+        url = f"{self.get_base_url()}/timbro/webhook/{token}"
+        if not url.startswith("https://"):
+            # Timbro delivers only to HTTPS, so a local or intranet server relies on polling.
+            return
+        try:
+            endpoint = client.webhook_endpoints.create(
+                {"url": url, "enabledEvents": self._timbro_webhook_events()},
+                idempotency_key=f"odoo:{self._timbro_current_database_uuid()}:{self.id}:webhook:{token}",
+            )
+        except TimbroError as error:
+            _logger.warning("Timbro webhook registration failed for company %s: %s", self.id, error)
+            return
+        self._timbro_internal_write(
+            {
+                "timbro_webhook_endpoint_id": endpoint["id"],
+                "timbro_webhook_secret": endpoint["secret"],
+                "timbro_webhook_token": token,
+            }
+        )
+
+    def _timbro_delete_webhook(self, client):
+        self.ensure_one()
+        if self.timbro_webhook_endpoint_id:
+            try:
+                client.webhook_endpoints.delete(self.timbro_webhook_endpoint_id)
+            except TimbroError as error:
+                _logger.info("Timbro webhook endpoint %s not deleted: %s", self.timbro_webhook_endpoint_id, error.code)
+        self._timbro_internal_write(
+            {"timbro_webhook_endpoint_id": False, "timbro_webhook_secret": False, "timbro_webhook_token": False}
+        )
+
+    def _timbro_handle_webhook_event(self, event):
+        """Act on a verified event; events are thin, so each handler refetches what it names."""
+        self.ensure_one()
+        if event["type"].startswith("invoice."):
+            rows = self.env["l10n_do_timbro.outbox"].search(
+                [("company_id", "=", self.id), ("operation_id", "=", event["data"]["id"])]
+            )
+            for row in rows:
+                # A row locked by the outbox cron is being checked already.
+                with suppress(UserError):
+                    row._request_reconciliation()
 
     def _timbro_call_error_message(self, error):
         if not isinstance(error, TimbroRefusal):
@@ -378,6 +445,8 @@ class ResCompany(models.Model):
     def _timbro_disconnect(self):
         self.ensure_one()
         self._timbro_assert_administrator()
+        if self.timbro_webhook_endpoint_id and not self._timbro_connection_blocker():
+            self._timbro_delete_webhook(self._timbro_client())
         self._timbro_internal_write(
             dict.fromkeys(CONNECTION_FIELDS, False) | {"timbro_connection_state": "not_connected"}
         )

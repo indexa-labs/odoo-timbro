@@ -118,6 +118,13 @@ patch(PosPaymentMethod.prototype, {
 patch(PosStore.prototype, {
     async setup() {
         await super.setup(...arguments);
+        // Checkout's webhook nudges the register at once; polling covers servers it cannot reach.
+        this.data.connectWebSocket("TIMBRO_CHECKOUT_PAYMENT", ({ id }) => {
+            const line = this.pendingTimbroCheckoutLines().find((pending) => pending.transaction_id === id);
+            if (line) {
+                this.settleTimbroCheckoutLine(line);
+            }
+        });
         // Lines restored after a reload resume waiting for their Checkout payment.
         this.watchTimbroCheckout();
     },

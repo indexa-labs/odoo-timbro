@@ -30,6 +30,18 @@ class ResCompany(models.Model):
     def _load_pos_data_fields(self, config):
         return [*super()._load_pos_data_fields(config), "timbro_final_consumer_partner_id"]
 
+    def _timbro_webhook_events(self):
+        return [*super()._timbro_webhook_events(), "payment.succeeded", "payment.canceled", "payment.expired"]
+
+    def _timbro_handle_webhook_event(self, event):
+        result = super()._timbro_handle_webhook_event(event)
+        if event["type"].startswith("payment."):
+            # Registers waiting for this payment ask Checkout for its status at once.
+            sessions = self.env["pos.session"].search([("company_id", "=", self.id), ("state", "!=", "closed")])
+            for config in sessions.config_id:
+                config._notify("TIMBRO_CHECKOUT_PAYMENT", {"id": event["data"]["id"]})
+        return result
+
     def _timbro_payments_client(self):
         """A Payments client on the company's Timbro API key; use it as a context manager."""
         self.ensure_one()

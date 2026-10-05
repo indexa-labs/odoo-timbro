@@ -1,0 +1,31 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+
+from odoo import http
+from odoo.http import request
+from timbro_invoices.webhooks import WebhookVerificationError, verify
+
+
+class TimbroWebhook(http.Controller):
+    @http.route(
+        "/timbro/webhook/<string:token>",
+        type="http",
+        auth="public",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+    )
+    def timbro_webhook(self, token):
+        company = request.env["res.company"].sudo().search([("timbro_webhook_token", "=", token)], limit=1)
+        if not company:
+            return request.make_response("", status=404)
+        try:
+            event = verify(
+                body=request.httprequest.get_data(),
+                headers=request.httprequest.headers,
+                secret=company.timbro_webhook_secret,
+            )
+        except (WebhookVerificationError, TypeError, ValueError):
+            return request.make_response("", status=400)
+        company._timbro_handle_webhook_event(event)
+        return request.make_response("", status=204)

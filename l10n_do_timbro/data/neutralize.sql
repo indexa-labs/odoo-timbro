@@ -9,7 +9,10 @@ UPDATE res_company
        timbro_invoices_status = NULL,
        timbro_payments_status = NULL,
        timbro_status_message = NULL,
-       timbro_last_checked_at = NULL;
+       timbro_last_checked_at = NULL,
+       timbro_webhook_endpoint_id = NULL,
+       timbro_webhook_secret = NULL,
+       timbro_webhook_token = NULL;
 
 -- Retain outbound work for audit, but prevent it from running in this copy.
 UPDATE l10n_do_timbro_outbox
