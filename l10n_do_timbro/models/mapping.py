@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from fractions import Fraction
+from typing import NamedTuple
 
 
 class MappingError(ValueError):
@@ -22,8 +24,40 @@ class MappingError(ValueError):
         self.action = action
 
 
-def reconcile_source_net_unit_price(total_excluded, quantity, currency_rounding) -> Decimal:
-    """Quantize a net unit price to Source precision without changing its line total."""
+def discounted_unit_price(price_unit, discount) -> tuple[Decimal, Decimal]:
+    """Return a line's unit price after its discount: rounded to the four decimals the DGII allows, and exact.
+
+    Timbro multiplies quantity by the unit price without rounding, so a price that
+    needs more than four decimals cannot be sent as is. A snapshot carries both values
+    so that a paid sale can still build its held request from the rounded price.
+    """
+    exact = Decimal(str(price_unit)) * (Decimal("1") - Decimal(str(discount or 0)) / Decimal("100"))
+    return exact.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP), exact
+
+
+def _unit_price_precision_error(description, exact_price: Decimal) -> MappingError:
+    return MappingError(
+        "unit_price_precision_unsupported",
+        f"El precio de «{description}» con su descuento ({format(exact_price.normalize(), 'f')}) "
+        "necesita más de cuatro decimales por unidad",
+        "La DGII admite cuatro decimales por unidad. Ajusta el precio o el descuento de la línea e inténtalo otra vez.",
+    )
+
+
+def exact_unit_price(price_unit, discount, description) -> Decimal:
+    """Return the discounted unit price, refusing one that needs more than four decimals."""
+    quantized, exact = discounted_unit_price(price_unit, discount)
+    if quantized != exact:
+        raise _unit_price_precision_error(description, exact)
+    return quantized
+
+
+def net_unit_price_from_total(total_excluded, quantity, currency_rounding) -> Decimal:
+    """Quantize the net unit price of a price-included purchase line without changing its line total.
+
+    Purchase documents cannot carry tax-included prices, so a purchase line whose
+    price includes its tax is sent net.
+    """
     total = Decimal(str(total_excluded))
     quantity = Decimal(str(quantity))
     currency_quantum = Decimal(str(currency_rounding))
@@ -145,8 +179,13 @@ BUYER_FIELD_LABELS = {
 }
 SPECIAL_REGIME_BASIS_KINDS = {"special_law", "ratified_contract", "ratified_agreement"}
 ITBIS_RATES = {"1": Decimal("0.18"), "2": Decimal("0.16")}
-TAX_INCLUSIVE_DOCUMENT_TYPES = {"31", "32", "33", "34", "45"}
-FISCAL_TOTALS_ERROR_CODES = {"fiscal_totals_mismatch", "payment_allocation_total_mismatch"}
+TOTALS_CHECKED_DOCUMENT_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
+# A sale the customer has already paid is held for review with these problems instead of refused.
+HELD_FOR_REVIEW_ERROR_CODES = {
+    "fiscal_totals_mismatch",
+    "payment_allocation_total_mismatch",
+    "unit_price_precision_unsupported",
+}
 ADDITIONAL_TAX_RATES = {
     "001": Decimal("0.10"),
     "002": Decimal("0.02"),
@@ -408,6 +447,7 @@ def _line(line: dict, *, document_type: str, adjustment: bool = False) -> dict:
             treatment
         ],
         "goods_or_service_indicator": "2" if item_kind == "service" else "1",
+        "tax_included": bool(line.get("tax_included")) and treatment in {"itbis_18", "itbis_16"},
     }
     item_codes = _item_codes(line.get("item_codes", []))
     if item_codes:
@@ -839,8 +879,7 @@ def _invoice_request(snapshot: dict, document_type: str) -> dict:
         kind = str(line.get("item_kind") or "good")
         if kind not in {"good", "service"}:
             _invoice_error("item_kind_invalid", "El tipo de artículo no es válido", "Revisa el producto de la línea.")
-        gross_price = line.get("gross_unit_price")
-        price = gross_price if gross_price is not None else line.get("unit_price")
+        tax_included = bool(line.get("tax_included")) and treatment in {"itbis_18", "itbis_16"}
         tax_kind = {
             "itbis_18": "itbis_18",
             "itbis_16": "itbis_16",
@@ -850,14 +889,14 @@ def _invoice_request(snapshot: dict, document_type: str) -> dict:
         }[treatment]
         tax = {"kind": tax_kind}
         if treatment in {"itbis_18", "itbis_16"}:
-            tax["included"] = gross_price is not None
+            tax["included"] = tax_included
         item = {
             "id": identifier,
             "description": description,
             "quantity": _positive_decimal(line.get("quantity"), 2, f"cantidad de la línea {identifier}"),
             "unit": unit,
             "kind": kind,
-            "unitPrice": _decimal(price, 4, f"precio de la línea {identifier}"),
+            "unitPrice": _decimal(line.get("unit_price"), 4, f"precio de la línea {identifier}"),
             "tax": tax,
         }
         if item_codes:
@@ -938,13 +977,6 @@ def _invoice_note_request(snapshot: dict, document_type: str) -> dict:
                 absolute=True,
             ),
         }
-        if line.get("gross_unit_price") is not None:
-            item["gross_unit_price"] = _decimal(
-                line["gross_unit_price"],
-                4,
-                f"precio bruto de la línea {line.get('source_line_id') or ''}",
-                absolute=True,
-            )
         normalized_lines.append(item)
     normalized["lines"] = normalized_lines
     normalized.pop("buyer", None)
@@ -1111,7 +1143,7 @@ def _invoice_government_request(snapshot: dict) -> dict:
     item_tax = {"1": "itbis_18", "2": "itbis_16", "3": "zero_rated", "4": "exempt", "0": "non_billable"}
     item_unit = {"43": "unit", "21": "kilogram", "24": "litre", "26": "metre", "34": "piece"}
     items = []
-    for raw_line, line in zip(snapshot.get("lines", []), sale["lines"], strict=True):
+    for line in sale["lines"]:
         identifier = line["source_line_id"]
         unit = item_unit.get(str(line["measurement_unit"]))
         tax_kind = item_tax.get(str(line["billing_indicator"]))
@@ -1133,13 +1165,11 @@ def _invoice_government_request(snapshot: dict) -> dict:
             "quantity": line["quantity"],
             "unit": unit,
             "kind": "service" if line["goods_or_service_indicator"] == "2" else "good",
-            "unitPrice": _decimal(
-                raw_line.get("gross_unit_price") or line["unit_price"], 4, f"precio de la línea {identifier}"
-            ),
+            "unitPrice": _decimal(line["unit_price"], 4, f"precio de la línea {identifier}"),
             "tax": {"kind": tax_kind},
         }
         if tax_kind in {"itbis_18", "itbis_16"}:
-            item["tax"]["included"] = raw_line.get("gross_unit_price") is not None
+            item["tax"]["included"] = line["tax_included"]
         item_codes = [{"typeCode": code["type_code"], "code": code["code"]} for code in line.get("item_codes", [])]
         if item_codes:
             item["itemCodes"] = item_codes
@@ -1556,101 +1586,135 @@ def allocate_cumulatively(total: Decimal, weights: list) -> list[Decimal]:
     return result
 
 
-def _fiscal_totals(lines: list[dict], *, tax_inclusive: bool) -> tuple[Decimal, Decimal] | None:
-    """Return the tax and total Timbro calculates, or None when tax-inclusive ITBIS cannot reconcile.
+class FiscalTotals(NamedTuple):
+    """The amounts Timbro computes for a document, in the document currency with two decimals."""
 
-    Timbro sums each line's rounded amount per ITBIS rate and per additional-tax
-    code and rounds each bucket's tax once; non-billable lines stay outside. With
-    tax-inclusive amounts an ITBIS bucket's base is its gross divided by 1 + rate,
-    and the bucket is refused unless base plus rounded tax equals that gross.
+    base: Decimal
+    itbis: Decimal
+    additional: Decimal
+
+    @property
+    def tax(self) -> Decimal:
+        return self.itbis + self.additional
+
+    @property
+    def total(self) -> Decimal:
+        return self.base + self.tax
+
+
+def _round_cents(amount: Fraction) -> Decimal:
+    """Round an exact amount to cents, half away from zero (DGII Informe Técnico, section 13)."""
+    cents = (abs(amount) * 100 + Fraction(1, 2)) // 1
+    return Decimal(cents if amount >= 0 else -cents).scaleb(-2)
+
+
+# Timbro ADR 0019 fixes this rule; tests/fixtures/itbis-vectors.json pins it.
+def fiscal_totals(lines: list[dict]) -> FiscalTotals:
+    """Return the amounts Timbro computes: one rounding per tax group, from exact line amounts.
+
+    Lines are grouped by tax treatment, rate, and price inclusion. A group whose
+    prices exclude ITBIS has its base rounded once and its ITBIS rounded once from the
+    exact sum. A group whose prices include ITBIS rounds its total once and takes the
+    ITBIS from that exact sum, so the base is the total minus the ITBIS. This is the
+    result of Odoo's "Round per Tax" method. Additional taxes are rounded once per
+    code on the exact base of every line that carries them, which is the price
+    without ITBIS. Non-billable lines stay outside.
     """
-    billable = Decimal("0")
-    itbis_amounts: dict[str, Decimal] = {}
-    additional_bases: dict[str, Decimal] = {}
+    groups: dict[tuple[str, bool], Fraction] = {}
+    additional_bases: dict[str, Fraction] = {}
     for line in lines:
-        amount = _money(Decimal(line["quantity"]) * Decimal(line["unit_price"]))
         indicator = line["billing_indicator"]
         if indicator == "0":
             continue
-        if indicator in ITBIS_RATES:
-            itbis_amounts[indicator] = itbis_amounts.get(indicator, Decimal("0")) + amount
-        else:
-            billable += amount
+        amount = Fraction(Decimal(line["quantity"]) * Decimal(line["unit_price"]))
+        rate = ITBIS_RATES.get(indicator)
+        included = rate is not None and bool(line.get("tax_included"))
+        groups[indicator, included] = groups.get((indicator, included), Fraction(0)) + amount
+        base = amount / (1 + Fraction(rate)) if included else amount
         for code in line.get("additional_tax_codes", []):
-            divided = tax_inclusive and (code == "001" or (code != "005" and indicator == "1"))
-            additional_bases[code] = additional_bases.get(code, Decimal("0")) + (
-                amount / Decimal("1.18") if divided else amount
-            )
-    tax = Decimal("0")
-    for indicator, amount in itbis_amounts.items():
-        rate = ITBIS_RATES[indicator]
-        base = _money(amount / (1 + rate)) if tax_inclusive else amount
-        itbis = _money(base * rate)
-        if tax_inclusive and base + itbis != amount:
-            return None
-        billable += base
-        tax += itbis
+            additional_bases[code] = additional_bases.get(code, Fraction(0)) + base
+    base_total = itbis = additional = Decimal("0")
+    for (indicator, included), amount in groups.items():
+        rate = ITBIS_RATES.get(indicator)
+        if rate is None:
+            base_total += _round_cents(amount)
+            continue
+        rate = Fraction(rate)
+        if included:
+            tax = _round_cents(amount * rate / (1 + rate))
+            base_total += _round_cents(amount) - tax
+        else:
+            tax = _round_cents(amount * rate)
+            base_total += _round_cents(amount)
+        itbis += tax
     for code, base in additional_bases.items():
-        tax += _money(base * ADDITIONAL_TAX_RATES[code])
-    return tax, billable + tax
+        additional += _round_cents(base * Fraction(ADDITIONAL_TAX_RATES[code]))
+    return FiscalTotals(base_total, itbis, additional)
 
 
-def _tax_inclusive_body(snapshot: dict, body: dict, document_type: str) -> dict | None:
-    """Project gross prices when every ITBIS line of the document has its ITBIS included in the price."""
-    if document_type not in TAX_INCLUSIVE_DOCUMENT_TYPES or body.get("discounts_or_surcharges"):
-        return None
-    source_lines = snapshot.get("lines", [])
-    itbis_lines = [line for line in source_lines if line.get("tax_treatment") in {"itbis_18", "itbis_16"}]
-    if not itbis_lines or any(line.get("gross_unit_price") is None for line in itbis_lines):
-        return None
-    lines = []
-    for source, line in zip(source_lines, body["lines"], strict=True):
-        if source.get("gross_unit_price") is not None:
-            line = {
-                **line,
-                "unit_price": _decimal(
-                    source["gross_unit_price"],
-                    4,
-                    f"precio de la línea {line['source_line_id']}",
-                    absolute=document_type in {"33", "34"},
-                ),
-            }
-        lines.append(line)
-    return {**body, "tax_inclusive_amounts": "1", "lines": lines}
-
-
-def _reconciled_body(snapshot: dict, body: dict, document_type: str, *, reconcile_totals: bool) -> dict:
-    """Choose the representation whose Timbro totals equal Odoo's, preferring tax-inclusive gross prices."""
-    inclusive = _tax_inclusive_body(snapshot, body, document_type)
-    candidates = [inclusive, body] if inclusive else [body]
-    if not reconcile_totals:
-        return candidates[0]
-    expected = (_snapshot_money(snapshot.get("amount_tax")), _snapshot_money(snapshot.get("amount_total")))
-    for candidate in candidates:
-        if _fiscal_totals(candidate["lines"], tax_inclusive="tax_inclusive_amounts" in candidate) == expected:
-            allocations = candidate.get("payment_allocations") or []
-            if allocations and sum(Decimal(allocation["amount"]) for allocation in allocations) != expected[1]:
-                raise MappingError(
-                    "payment_allocation_total_mismatch",
-                    f"Los pagos no suman el total del comprobante ({expected[1]})",
-                    "Corrige los pagos de la factura e inténtalo otra vez.",
-                )
-            return candidate
-    tax, total = _fiscal_totals(body["lines"], tax_inclusive=False)
-    raise MappingError(
-        "fiscal_totals_mismatch",
-        f"Con estos precios el comprobante tendría impuestos de {tax} y un total de {total}, "
-        f"pero la factura tiene impuestos de {expected[0]} y un total de {expected[1]}",
-        "Cambia el precio o la cantidad de una línea con ITBIS incluido para que el ITBIS cuadre al centavo, "
-        "e inténtalo otra vez.",
+def snapshot_fiscal_totals(snapshot: dict) -> FiscalTotals:
+    """Return the amounts Timbro computes from the snapshot's lines."""
+    document_type = _document_type(snapshot)
+    return fiscal_totals(
+        [
+            _line(line, document_type=document_type, adjustment=document_type in {"33", "34"})
+            for line in snapshot.get("lines", [])
+        ]
     )
 
 
+def check_unit_price_precision(snapshot: dict) -> None:
+    """Raise when a line's discounted unit price needs more than the four decimals Timbro accepts."""
+    for line in snapshot.get("lines", []):
+        exact = line.get("exact_unit_price")
+        if exact is not None and Decimal(str(exact)) != Decimal(str(line["unit_price"])):
+            raise _unit_price_precision_error(line.get("description"), Decimal(str(exact)))
+
+
 def check_fiscal_totals(snapshot: dict) -> None:
-    """Raise ``fiscal_totals_mismatch`` unless Timbro reproduces the snapshot's tax and total from its lines."""
+    """Raise unless Timbro computes the snapshot's tax and total from its lines.
+
+    Timbro rounds once per tax group. Odoo's "Round per Tax" method rounds the
+    untaxed amount, or the total when every tax is price-included, once per document,
+    so the two agree when the document has one group or when each group's line
+    amounts are whole cents. A document with several groups whose line amounts have
+    fractions of a cent can differ from Odoo by one cent in the total, and it is
+    blocked. A company that rounds per line differs more often.
+    """
+    check_unit_price_precision(snapshot)
+    if snapshot.get("currency", "DOP") != "DOP":
+        return
     document_type = _document_type(snapshot)
-    body = {"lines": [_line(line, document_type=document_type) for line in snapshot.get("lines", [])]}
-    _reconciled_body(snapshot, body, document_type, reconcile_totals=True)
+    totals = snapshot_fiscal_totals(snapshot)
+    expected = (_snapshot_money(snapshot.get("amount_tax")), _snapshot_money(snapshot.get("amount_total")))
+    if (totals.tax, totals.total) != expected:
+        if snapshot.get("tax_rounding_method") == "round_per_line":
+            action = (
+                "Esta empresa redondea el impuesto en cada línea y Timbro lo redondea una sola vez por impuesto, "
+                "como el método «Redondeo por impuesto», el predeterminado de Odoo. "
+                "Cámbialo en Facturación › Configuración › Ajustes, en «Método de redondeo», "
+                "elige «Redondeo por impuesto» e inténtalo otra vez."
+            )
+        else:
+            action = (
+                "Odoo redondea una sola vez por documento y Timbro una sola vez por impuesto, así que una venta "
+                "con varios impuestos e importes de línea con fracciones de centavo puede diferir un centavo. "
+                "Ajusta la cantidad o el precio para que el importe de cada impuesto sea de centavos exactos, "
+                "o divide la venta, e inténtalo otra vez."
+            )
+        raise MappingError(
+            "fiscal_totals_mismatch",
+            f"Timbro calcularía impuestos de {totals.tax} y un total de {totals.total}, "
+            f"pero la factura tiene impuestos de {expected[0]} y un total de {expected[1]}",
+            action,
+        )
+    allocations = _allocations(snapshot) if document_type != "34" else []
+    if allocations and sum((Decimal(allocation["amount"]) for allocation in allocations), Decimal("0")) != totals.total:
+        raise MappingError(
+            "payment_allocation_total_mismatch",
+            f"Los pagos no suman el total del comprobante ({totals.total})",
+            "Corrige los pagos de la factura e inténtalo otra vez.",
+        )
 
 
 def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reconcile_totals: bool = True) -> dict:

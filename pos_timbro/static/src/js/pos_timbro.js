@@ -16,6 +16,7 @@ import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_p
 import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_validation";
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
 import { TimbroCheckoutDialog } from "./checkout_dialog";
+import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const DOCUMENTS = [
     { id: "32", label: _t("Consumidor final · E32") },
@@ -28,9 +29,6 @@ const IDENTIFIED_BUYER_DOCUMENTS = new Set(["31", "45"]);
 const CHECKOUT_UNAVAILABLE_DOCUMENTS = new Set(["44", "46"]);
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
 const DOMESTIC_TAX_ID = /^[0-9]{9}([0-9]{2})?$/;
-const ITBIS_RATES = { itbis_18: 0.18, itbis_16: 0.16 };
-const ADDITIONAL_TAX_RATES = { "001": 0.1, "002": 0.02, "003": 0.16, "004": 0.1, "005": 0.17 };
-const TAX_INCLUSIVE_DOCUMENTS = new Set(["31", "32", "33", "34", "45"]);
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
 const E_SERIES = "e";
 
@@ -179,45 +177,6 @@ patch(PosStore.prototype, {
     },
 });
 
-/**
- * Timbro's totals: one rounding per ITBIS rate and per additional tax. With
- * tax-inclusive amounts an ITBIS bucket's base is its gross divided by 1 + rate,
- * and the bucket cannot reconcile unless base plus rounded tax equals the gross.
- */
-function timbroFiscalTotals(lines, taxInclusive, round) {
-    let billable = 0;
-    const itbisAmounts = {};
-    const additionalBases = {};
-    for (const line of lines) {
-        const amount = taxInclusive && line.gross !== null ? line.gross : line.net;
-        if (line.treatment) {
-            itbisAmounts[line.treatment] = (itbisAmounts[line.treatment] || 0) + amount;
-        } else {
-            billable += amount;
-        }
-        for (const code of line.codes) {
-            const divided =
-                taxInclusive && (code === "001" || (code !== "005" && line.treatment === "itbis_18"));
-            additionalBases[code] = (additionalBases[code] || 0) + (divided ? amount / 1.18 : amount);
-        }
-    }
-    let tax = 0;
-    for (const [treatment, amount] of Object.entries(itbisAmounts)) {
-        const rate = ITBIS_RATES[treatment];
-        const base = taxInclusive ? round(amount / (1 + rate)) : amount;
-        const itbis = round(base * rate);
-        if (taxInclusive && round(base + itbis - amount) !== 0) {
-            return null;
-        }
-        billable += base;
-        tax += itbis;
-    }
-    for (const [code, base] of Object.entries(additionalBases)) {
-        tax += round(base * ADDITIONAL_TAX_RATES[code]);
-    }
-    return { tax, total: billable + tax };
-}
-
 patch(PosOrder.prototype, {
     serializeForORM() {
         const values = super.serializeForORM(...arguments);
@@ -292,8 +251,8 @@ patch(PosOrder.prototype, {
         );
     },
     /**
-     * Mirrors the connector: Timbro must reproduce Odoo's tax and total from net
-     * prices or, when every ITBIS line has its ITBIS included, from gross prices.
+     * Mirrors the connector: Timbro must reproduce Odoo's tax and total from the
+     * exact line amounts, rounding once per tax group.
      */
     hasTimbroReconcilableTotals() {
         const fiscalPosition = this.fiscal_position_id;
@@ -315,13 +274,14 @@ patch(PosOrder.prototype, {
             const baseTaxAmount = details.taxes_data
                 .filter((taxData) => baseTaxIds.has(taxData.tax.id))
                 .reduce((sum, taxData) => sum + taxData.raw_tax_amount_currency, 0);
+            const included = Boolean(ITBIS_RATES[treatment] && baseTaxes[0].price_include);
             lines.push({
-                treatment: ITBIS_RATES[treatment] ? treatment : false,
-                net: round(details.raw_total_excluded_currency),
-                gross:
-                    ITBIS_RATES[treatment] && baseTaxes[0].price_include
-                        ? round(details.raw_total_excluded_currency + baseTaxAmount)
-                        : null,
+                treatment,
+                included,
+                amount: included
+                    ? details.raw_total_excluded_currency + baseTaxAmount
+                    : details.raw_total_excluded_currency,
+                base: details.raw_total_excluded_currency,
                 codes: taxes
                     .map(
                         (tax) =>
@@ -331,25 +291,11 @@ patch(PosOrder.prototype, {
                     .filter(Boolean),
             });
         }
-        const expectedTax = round(this.amountTaxes);
-        const expectedTotal = round(this.priceIncl - nonBillable);
-        const itbisLines = lines.filter((line) => line.treatment);
-        const representations = [false];
-        if (
-            TAX_INCLUSIVE_DOCUMENTS.has(this.timbro_document_code) &&
-            itbisLines.length &&
-            itbisLines.every((line) => line.gross !== null)
-        ) {
-            representations.unshift(true);
-        }
-        return representations.some((taxInclusive) => {
-            const totals = timbroFiscalTotals(lines, taxInclusive, round);
-            return (
-                totals &&
-                this.currency.isZero(totals.tax - expectedTax) &&
-                this.currency.isZero(totals.total - expectedTotal)
-            );
-        });
+        const totals = timbroFiscalTotals(lines, round);
+        return (
+            this.currency.isZero(totals.tax - round(this.amountTaxes)) &&
+            this.currency.isZero(totals.total - round(this.priceIncl - nonBillable))
+        );
     },
     hasTimbroLineTaxesFor(code) {
         const treatment = REQUIRED_LINE_TREATMENTS[code];
@@ -489,11 +435,23 @@ patch(PosOrder.prototype, {
         return this.getTimbroTotalsIssue();
     },
     getTimbroTotalsIssue() {
+        const inexactLine = this.lines.find((line) => !hasExactUnitPrice(line.price_unit, line.discount));
+        if (inexactLine) {
+            return _t(
+                "El precio de «%s» con su descuento necesita más de cuatro decimales por unidad. La DGII admite cuatro decimales por unidad. Ajusta el precio o el descuento de la línea e inténtalo otra vez.",
+                inexactLine.getFullProductName()
+            );
+        }
         if (this.hasTimbroReconcilableTotals()) {
             return false;
         }
+        if (this.company.tax_calculation_rounding_method === "round_per_line") {
+            return _t(
+                "Esta empresa redondea el impuesto en cada línea y Timbro lo redondea una sola vez por impuesto, como el método «Redondeo por impuesto». Pide a un administrador que lo cambie en Facturación › Configuración › Ajustes, en «Método de redondeo», eligiendo «Redondeo por impuesto»."
+            );
+        }
         return _t(
-            "El ITBIS de esta venta no cuadra al centavo con la factura electrónica. Cambia el precio o la cantidad de un producto con ITBIS incluido e inténtalo otra vez."
+            "Odoo redondea una sola vez por documento y Timbro una sola vez por impuesto, así que una venta con varios impuestos e importes de línea con fracciones de centavo puede diferir un centavo. Ajusta la cantidad o el precio para que el importe de cada impuesto sea de centavos exactos, o divide la venta, e inténtalo otra vez."
         );
     },
     applyTimbroCheckoutProjection(projection) {

@@ -265,6 +265,7 @@ class PosTimbroTests(CommonPosTest):
         partner=None,
         document_code="32",
         price_unit=None,
+        discount=None,
         to_invoice=True,
     ):
         self.pos_session = self.config.current_session_id or self._open_session()
@@ -272,10 +273,11 @@ class PosTimbroTests(CommonPosTest):
         self.pricelist = self.config.pricelist_id
         order_data = self._ui_order_data(uuid)
         if price_unit is not None:
-            tax_values = self.tax.compute_all(price_unit, self.currency, 1)
+            tax_values = self.tax.compute_all(price_unit * (1 - (discount or 0) / 100), self.currency, 1)
             order_data["lines"][0][2].update(
                 {
                     "price_unit": price_unit,
+                    "discount": discount or 0,
                     "price_subtotal": tax_values["total_excluded"],
                     "price_subtotal_incl": tax_values["total_included"],
                 }
@@ -707,14 +709,43 @@ class PosTimbroTests(CommonPosTest):
             with self.assertRaisesRegex(ValueError, f"E{code} is not available in the payer Checkout flow"):
                 self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
 
-    def test_checkout_never_reserves_a_sale_whose_itbis_timbro_cannot_reconcile(self):
+    def test_checkout_reserves_a_price_included_sale_at_odoos_totals(self):
         included = self.tax.copy({"name": "ITBIS 18 incluido", "price_include_override": "tax_included"})
         order, _line = self._draft_checkout_order(taxes=included, price_unit=100)
-        with self.assertRaisesRegex(UserError, "100.01"):
+        attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
+        self.assertEqual(attempt.state, "reserved")
+        snapshot = order._timbro_checkout_snapshot("checkout-included-version")
+        self.assertEqual(
+            snapshot["totals"],
+            {"net": "84.75", "tax": "15.25", "legal_tip": "0.00", "non_billable": "0.00", "total": "100.00"},
+        )
+        self.assertEqual(snapshot["items"][0]["unit_price"], "100.0000")
+        self.assertTrue(snapshot["items"][0]["tax_included"])
+
+    def test_checkout_never_reserves_a_sale_that_a_company_rounding_per_line_totals_differently(self):
+        self.company.tax_calculation_rounding_method = "round_per_line"
+        included = self.tax.copy({"name": "ITBIS 18 incluido", "price_include_override": "tax_included"})
+        order, _line = self._draft_checkout_order(taxes=included, price_unit=25)
+        computed = included.compute_all(25, self.dop, 1, product=self.product, partner=self.anonymous)
+        self.env["pos.order.line"].create(
+            {
+                "name": "Segunda línea",
+                "full_product_name": self.product.display_name,
+                "product_id": self.product.id,
+                "qty": 1,
+                "price_unit": 25,
+                "price_subtotal": computed["total_excluded"],
+                "price_subtotal_incl": computed["total_included"],
+                "order_id": order.id,
+                "tax_ids": [(6, 0, included.ids)],
+            }
+        )
+        order._compute_prices()
+        with self.assertRaisesRegex(UserError, "Redondeo por impuesto"):
             self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
         self.assertFalse(self.env["pos_timbro.checkout_attempt"].search([("order_id", "=", order.id)]))
 
-        order.lines.write({"price_unit": 118, "price_subtotal": 100, "price_subtotal_incl": 118})
+        self.company.tax_calculation_rounding_method = "round_globally"
         order._compute_prices()
         attempt = self.env["pos_timbro.checkout_attempt"]._create_for_order(order)
         self.assertEqual(attempt.state, "reserved")
@@ -815,6 +846,26 @@ class PosTimbroTests(CommonPosTest):
             {"net": "84.75", "tax": "15.25", "total": "100.00", "nonBillable": "0.00"},
         )
         self.assertEqual(order.timbro_fiscal_state, "fiscal_pending")
+
+    def test_paid_sale_with_a_discounted_price_of_more_than_four_decimals_is_held_not_refused(self):
+        Outbox = self.env["l10n_do_timbro.outbox"].sudo()
+        for to_invoice in (True, False):
+            with self.subTest(to_invoice=to_invoice):
+                order = self._sync_sale(
+                    f"timbro-held-precision-{to_invoice}", price_unit=19.99, discount=12.5, to_invoice=to_invoice
+                )
+                self.assertEqual(order.state, "paid")
+                self.assertEqual(order.amount_total, 20.64)
+                if to_invoice:
+                    self.assertEqual(order.account_move.state, "posted")
+                    row = Outbox.search([("move_id", "=", order.account_move.id)])
+                else:
+                    self.assertFalse(order.account_move)
+                    row = order._timbro_pos_source_outbox()
+                self.assertEqual(row.state, "blocked")
+                self.assertEqual(row.last_error_code, "unit_price_precision_unsupported")
+                self.assertIn("cuatro decimales", row.last_error_message)
+                self.assertEqual(json.loads(row.payload_json)["items"][0]["unitPrice"], "17.4913")
 
     def test_a_paid_sale_waits_in_the_outbox_until_its_type_is_ready(self):
         readiness = (
@@ -2295,7 +2346,7 @@ class PosTimbroTests(CommonPosTest):
         self.assertFalse(duplicate.checkout_merchant_account_id)
         self.assertFalse(duplicate.checkout_payment_method_id)
 
-    def test_checkout_rejects_legal_tip_rounding_it_cannot_represent(self):
+    def _cent_lines_order_with_legal_tip(self):
         legal_tip = self.env["account.tax"].create(
             {
                 "name": "POS Timbro propina legal centavos",
@@ -2324,7 +2375,20 @@ class PosTimbroTests(CommonPosTest):
             }
         )
         order._compute_prices()
-        with self.assertRaisesRegex(UserError, "redondeo de la propina legal"):
+        return order
+
+    def test_checkout_rounds_the_legal_tip_once_for_the_whole_sale(self):
+        order = self._cent_lines_order_with_legal_tip()
+        snapshot = order._timbro_checkout_snapshot("checkout-rounding-version")
+        self.assertEqual(
+            snapshot["totals"],
+            {"net": "0.10", "tax": "0.02", "legal_tip": "0.01", "non_billable": "0.00", "total": "0.13"},
+        )
+
+    def test_checkout_refuses_a_legal_tip_that_a_company_rounding_per_line_totals_differently(self):
+        self.company.tax_calculation_rounding_method = "round_per_line"
+        order = self._cent_lines_order_with_legal_tip()
+        with self.assertRaisesRegex(UserError, "Redondeo por impuesto"):
             order._timbro_checkout_snapshot("checkout-rounding-version")
 
     def test_checkout_snapshot_separates_legal_tip_and_non_billable_payable_money(self):

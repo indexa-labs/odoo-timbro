@@ -178,59 +178,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.assertEqual(order.partner_id, self.rnc_customer)
         self.assertEqual(order.timbro_document_code, "31")
 
-    def test_sale_whose_itbis_timbro_cannot_reconcile_is_blocked_before_payment(self):
-        company = self.timbro_config.company_id
-        included = self.timbro_tax.copy(
-            {
-                "name": "POS Timbro ITBIS 18 incluido",
-                "price_include_override": "tax_included",
-            }
-        )
-        self.env["product.product"].create(
-            {
-                "name": "Timbro POS ITBIS incluido",
-                "available_in_pos": True,
-                "list_price": 100,
-                "company_id": company.id,
-                "taxes_id": [(6, 0, included.ids)],
-            }
-        )
-        self.start_pos_tour("pos_timbro_unreconcilable_itbis_is_blocked_before_payment", pos_config=self.timbro_config)
-        self.assertFalse(
-            self.env["pos.order"].search(
-                [
-                    ("config_id", "=", self.timbro_config.id),
-                    ("state", "in", ("paid", "done")),
-                ]
-            )
-        )
-
-    def test_sale_whose_itbis_timbro_cannot_reconcile_gets_no_qr(self):
-        company = self.checkout_config.company_id
-        included = self.timbro_tax.copy(
-            {
-                "name": "POS Timbro ITBIS 18 incluido",
-                "price_include_override": "tax_included",
-            }
-        )
-        self.env["product.product"].create(
-            {
-                "name": "Timbro POS ITBIS incluido",
-                "available_in_pos": True,
-                "list_price": 100,
-                "company_id": company.id,
-                "taxes_id": [(6, 0, included.ids)],
-            }
-        )
-        reserved = []
-        order_class = type(self.env["pos.order"])
-        with patch.object(order_class, "action_timbro_checkout_reserve", lambda order: reserved.append(order.id)):
-            self.start_pos_tour("pos_timbro_unreconcilable_itbis_refuses_qr", pos_config=self.checkout_config)
-        self.assertEqual(reserved, [])
-
-    def test_price_included_carts_that_timbro_reconciles_are_paid_and_sent_tax_inclusive(self):
-        company = self.timbro_config.company_id
-        company.tax_calculation_rounding_method = "round_globally"
+    def _create_included_products(self, company, prices):
         included = self.timbro_tax.copy(
             {
                 "name": "POS Timbro ITBIS 18 incluido",
@@ -246,15 +194,70 @@ class PosTimbroTourTests(TimbroPosTourCommon):
                     "company_id": company.id,
                     "taxes_id": [(6, 0, included.ids)],
                 }
-                for price, suffixes in ((25, "AB"), (10, "ABC"))
+                for price, suffixes in prices
                 for suffix in suffixes
             ]
         )
+
+    def test_sale_that_a_company_rounding_per_line_would_total_differently_is_blocked_before_payment(self):
+        company = self.timbro_config.company_id
+        company.tax_calculation_rounding_method = "round_per_line"
+        self._create_included_products(company, ((25, "AB"),))
+        self.start_pos_tour("pos_timbro_per_line_rounding_is_blocked_before_payment", pos_config=self.timbro_config)
+        self.assertFalse(
+            self.env["pos.order"].search(
+                [
+                    ("config_id", "=", self.timbro_config.id),
+                    ("state", "in", ("paid", "done")),
+                ]
+            )
+        )
+
+    def test_sale_that_a_company_rounding_per_line_would_total_differently_gets_no_qr(self):
+        company = self.checkout_config.company_id
+        company.tax_calculation_rounding_method = "round_per_line"
+        self._create_included_products(company, ((25, "AB"),))
+        reserved = []
+        order_class = type(self.env["pos.order"])
+        with patch.object(order_class, "action_timbro_checkout_reserve", lambda order: reserved.append(order.id)):
+            self.start_pos_tour("pos_timbro_per_line_rounding_refuses_qr", pos_config=self.checkout_config)
+        self.assertEqual(reserved, [])
+
+    def _create_fractional_price_product(self, company):
+        self.env["product.product"].create(
+            {
+                "name": "Timbro POS 19.99",
+                "available_in_pos": True,
+                "list_price": 19.99,
+                "company_id": company.id,
+                "taxes_id": [(6, 0, self.timbro_tax.ids)],
+            }
+        )
+
+    def test_a_discounted_price_with_more_than_four_decimals_is_blocked_before_payment(self):
+        self._create_fractional_price_product(self.timbro_config.company_id)
+        self.start_pos_tour("pos_timbro_inexact_unit_price_is_blocked_before_payment", pos_config=self.timbro_config)
+        self.assertFalse(
+            self.env["pos.order"].search([("config_id", "=", self.timbro_config.id), ("state", "in", ("paid", "done"))])
+        )
+
+    def test_a_discounted_price_with_more_than_four_decimals_gets_no_qr(self):
+        self._create_fractional_price_product(self.checkout_config.company_id)
+        reserved = []
+        order_class = type(self.env["pos.order"])
+        with patch.object(order_class, "action_timbro_checkout_reserve", lambda order: reserved.append(order.id)):
+            self.start_pos_tour("pos_timbro_inexact_unit_price_refuses_qr", pos_config=self.checkout_config)
+        self.assertEqual(reserved, [])
+
+    def test_price_included_carts_that_timbro_reconciles_are_paid_and_sent_tax_inclusive(self):
+        company = self.timbro_config.company_id
+        company.tax_calculation_rounding_method = "round_globally"
+        self._create_included_products(company, ((25, "AB"), (10, "ABC"), (100, "A")))
         self.start_pos_tour("pos_timbro_price_included_carts_are_paid", pos_config=self.timbro_config)
         orders = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)], order="id")
-        self.assertEqual(orders.mapped("amount_total"), [50, 30])
-        self.assertEqual(orders.mapped("amount_tax"), [7.63, 4.58])
-        for order, prices in zip(orders, (["25.0000"] * 2, ["10.0000"] * 3), strict=True):
+        self.assertEqual(orders.mapped("amount_total"), [50, 30, 100])
+        self.assertEqual(orders.mapped("amount_tax"), [7.63, 4.58, 15.25])
+        for order, prices in zip(orders, (["25.0000"] * 2, ["10.0000"] * 3, ["100.0000"]), strict=True):
             outbox = order._timbro_pos_source_outbox()
             self.assertTrue(outbox)
             self.assertFalse(order.account_move)

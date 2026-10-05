@@ -223,7 +223,7 @@ class OdooIntegrationTests(TransactionCase):
         move._timbro_enqueue_issue()
         self.assertEqual(self.env["l10n_do_timbro.outbox"].search_count([("move_id", "=", move.id)]), 1)
 
-    def test_small_amount_rounding_reconciles_per_tax_and_refuses_different_per_line_totals(self):
+    def test_small_amount_rounding_follows_round_globally_and_explains_round_per_line(self):
         for method, expected_tax in [("round_globally", 0.53), ("round_per_line", 0.54)]:
             with self.subTest(rounding=method):
                 self.company.tax_calculation_rounding_method = method
@@ -249,8 +249,11 @@ class OdooIntegrationTests(TransactionCase):
                     self.assertEqual(len(request["items"]), 3)
                     self.assertEqual(request["expectedTotals"]["tax"], "0.53")
                 else:
-                    request = move._timbro_issue_request()
-                    self.assertEqual(request["expectedTotals"]["tax"], "0.54")
+                    with self.assertRaisesRegex(MappingError, "impuestos de 0.53 y un total de 3.50") as raised:
+                        move._timbro_issue_request()
+                    self.assertIn("Redondeo por impuesto", raised.exception.action)
+                    held = move._timbro_issue_request(reconcile_totals=False)
+                    self.assertEqual(held["expectedTotals"]["tax"], "0.54")
 
     def test_default_code_is_sent_as_an_internal_item_code(self):
         partner = self.env["res.partner"].create({"name": "E31 buyer", "vat": "101010101"})

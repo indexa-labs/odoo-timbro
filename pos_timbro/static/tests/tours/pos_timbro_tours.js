@@ -251,37 +251,80 @@ registry.category("web_tour.tours").add("pos_timbro_consumer_identity_threshold"
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("pos_timbro_unreconcilable_itbis_is_blocked_before_payment", {
+registry.category("web_tour.tours").add("pos_timbro_per_line_rounding_is_blocked_before_payment", {
     steps: () =>
         [
             Chrome.startPoS(),
             Dialog.confirm("Open Register"),
-            ProductScreen.clickDisplayedProduct("Timbro POS ITBIS incluido"),
+            ProductScreen.clickDisplayedProduct("Timbro POS incluido 25 A"),
+            ProductScreen.clickDisplayedProduct("Timbro POS incluido 25 B"),
             ProductScreen.clickPayButton(),
             PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
             PaymentScreen.clickValidate(),
             {
-                content: "a price-included RD$100 sale that Timbro would total at RD$100.01 is blocked",
-                trigger: ".modal .modal-body:contains('no cuadra al centavo')",
+                content:
+                    "a company that rounds per line would total RD$7.62 of ITBIS where Timbro computes RD$7.63",
+                trigger: ".modal .modal-body:contains('redondea el impuesto en cada línea')",
             },
             Dialog.confirm(),
         ].flat(),
 });
 
-registry.category("web_tour.tours").add("pos_timbro_unreconcilable_itbis_refuses_qr", {
+registry.category("web_tour.tours").add("pos_timbro_per_line_rounding_refuses_qr", {
     steps: () =>
         [
             Chrome.startPoS(),
             Dialog.confirm("Open Register"),
-            ProductScreen.clickDisplayedProduct("Timbro POS ITBIS incluido"),
+            ProductScreen.clickDisplayedProduct("Timbro POS incluido 25 A"),
+            ProductScreen.clickDisplayedProduct("Timbro POS incluido 25 B"),
             {
                 content: "start a QR collection",
                 trigger: ".control-buttons .timbro-checkout-button:contains('Cobrar con QR')",
                 run: "click",
             },
             {
-                content: "a price-included RD$100 sale that Timbro would total at RD$100.01 gets no QR",
-                trigger: ".modal .modal-body:contains('no cuadra al centavo')",
+                content: "a company that rounds per line gets no QR for a sale Timbro would total differently",
+                trigger: ".modal .modal-body:contains('redondea el impuesto en cada línea')",
+            },
+            Dialog.confirm(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_inexact_unit_price_is_blocked_before_payment", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS 19.99"),
+            ProductScreen.addDiscount("12.5"),
+            ...inLeftSide(Order.hasLine({ productName: "Timbro POS 19.99", price: "20.64" })),
+            ProductScreen.clickPayButton(),
+            PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
+            PaymentScreen.clickValidate(),
+            {
+                content: "19.99 at 12.5% needs five decimals per unit, which the DGII does not allow",
+                trigger: ".modal .modal-body:contains('más de cuatro decimales por unidad')",
+            },
+            Dialog.confirm(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_inexact_unit_price_refuses_qr", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS 19.99"),
+            ProductScreen.addDiscount("12.5"),
+            ...inLeftSide(Order.hasLine({ productName: "Timbro POS 19.99", price: "20.64" })),
+            {
+                content: "start a QR collection",
+                trigger: ".control-buttons .timbro-checkout-button:contains('Cobrar con QR')",
+                run: "click",
+            },
+            {
+                content: "a price that needs five decimals per unit gets no QR",
+                trigger: ".modal .modal-body:contains('más de cuatro decimales por unidad')",
             },
             Dialog.confirm(),
         ].flat(),
@@ -309,6 +352,7 @@ registry.category("web_tour.tours").add("pos_timbro_price_included_carts_are_pai
                 "Timbro POS incluido 10 B",
                 "Timbro POS incluido 10 C",
             ]),
+            payPriceIncludedCart(["Timbro POS incluido 100 A"]),
         ].flat(),
 });
 

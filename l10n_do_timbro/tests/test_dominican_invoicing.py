@@ -541,12 +541,49 @@ class TimbroDominicanInvoicingTests(TransactionCase):
                 self.assertTrue(all(item["tax"]["included"] for item in wire["items"]))
                 self.assertEqual(wire["expectedTotals"]["total"], f"{total:.2f}")
 
-    def test_price_included_sale_retains_odoo_totals_for_invoice_admission_check(self):
+    def test_price_included_hundred_is_posted_and_sent_at_odoos_totals(self):
         included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})
         move = self._sale([("Almuerzo", 100, included)])
         move.action_post()
+        self.assertAlmostEqual(move.amount_untaxed, 84.75, places=2)
+        self.assertAlmostEqual(move.amount_tax, 15.25, places=2)
+        self.assertAlmostEqual(move.amount_total, 100, places=2)
         wire = self._wire(move)
-        self.assertEqual(wire["expectedTotals"]["total"], f"{move.amount_total:.2f}")
+        self.assertEqual(wire["items"][0]["unitPrice"], "100.0000")
+        self.assertTrue(wire["items"][0]["tax"]["included"])
+        self.assertEqual(
+            wire["expectedTotals"], {"net": "84.75", "tax": "15.25", "total": "100.00", "nonBillable": "0.00"}
+        )
+
+    def test_line_discount_is_sent_as_the_exact_discounted_unit_price(self):
+        move = self._sale([("Queso", 45.99, self.tax)])
+        move.invoice_line_ids.discount = 10
+        move.action_post()
+        wire = self._wire(move)
+        self.assertEqual(wire["items"][0]["unitPrice"], "41.3910")
+        self.assertEqual(
+            wire["expectedTotals"], {"net": "41.39", "tax": "7.45", "total": "48.84", "nonBillable": "0.00"}
+        )
+        self.assertAlmostEqual(move.amount_total, 48.84, places=2)
+
+    def test_discount_that_needs_more_than_four_decimals_is_refused_before_posting(self):
+        move = self._sale([("Queso", 99.99, self.tax)])
+        move.invoice_line_ids.discount = 12.5
+        with self.assertRaisesRegex(UserError, "cuatro decimales"):
+            move.action_post()
+        self.assertEqual(move.state, "draft")
+
+    def test_a_company_that_rounds_per_line_is_told_how_timbro_rounds(self):
+        self.company.tax_calculation_rounding_method = "round_per_line"
+        included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})
+        move = self._sale([("Almuerzo", 25, included), ("Cena", 25, included)])
+        with self.assertRaisesRegex(UserError, "Redondeo por impuesto"):
+            move.action_post()
+        self.assertEqual(move.state, "draft")
+        self.company.tax_calculation_rounding_method = "round_globally"
+        move = self._sale([("Almuerzo", 25, included), ("Cena", 25, included)])
+        move.action_post()
+        self.assertAlmostEqual(move.amount_tax, 7.63, places=2)
 
     def test_mixed_price_included_and_excluded_itbis_sends_net_prices(self):
         included = self.tax.copy({"name": "18% ITBIS incluido", "price_include_override": "tax_included"})

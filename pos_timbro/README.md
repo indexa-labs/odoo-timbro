@@ -172,7 +172,10 @@ Headless-browser tours prove that a Timbro cash sale with change posts one E32
 invoice with its cash allocation and queues one fiscal document; that choosing a
 customer with an RNC switches the sale to E31 and a cash and manual card payment
 gives two allocations; that an anonymous RD$250,000.00 sale is blocked until a
-customer with an RNC is chosen from the payment screen; that a missing E34 range
+customer with an RNC is chosen from the payment screen; that price-included
+carts, including a single RD$100.00 line, are paid and sent tax-included at
+Odoo's totals, while a company that rounds per line is blocked before payment
+and gets no QR collection when Timbro would total the sale differently; that a missing E34 range
 warns at session open while a ready E32 sale still posts; that an unavailable
 E32 blocks both cash and QR collection in English on desktop and Spanish on a
 phone; that a register without Timbro

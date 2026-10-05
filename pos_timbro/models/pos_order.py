@@ -8,12 +8,13 @@ from math import isfinite, ulp
 
 from odoo import api, fields, models
 from odoo.addons.l10n_do_timbro.models.mapping import (
-    FISCAL_TOTALS_ERROR_CODES,
+    HELD_FOR_REVIEW_ERROR_CODES,
     MappingError,
     build_issue_request,
     check_fiscal_totals,
-    reconcile_source_net_unit_price,
+    discounted_unit_price,
     request_source_coordinate,
+    snapshot_fiscal_totals,
 )
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import html2plaintext
@@ -560,13 +561,6 @@ class PosOrder(models.Model):
             product=line.product_id,
             partner=self.partner_id,
         )
-        base_computed = base_taxes.compute_all(
-            discounted_unit,
-            currency=self.currency_id,
-            quantity=line.qty,
-            product=line.product_id,
-            partner=self.partner_id,
-        )
         if treatment == "non_billable" and not self.currency_id.is_zero(
             computed["total_included"] - computed["total_excluded"]
         ):
@@ -576,29 +570,17 @@ class PosOrder(models.Model):
                 "Usa un impuesto de tasa cero en esa línea.",
             )
 
-        gross_unit_price = None
-        if treatment in {"itbis_18", "itbis_16"} and base_taxes.price_include:
-            try:
-                gross_unit_price = reconcile_source_net_unit_price(
-                    base_computed["total_included"],
-                    line.qty,
-                    self.currency_id.rounding,
-                )
-            except MappingError:
-                # Gross display is optional; the canonical net amount is validated below.
-                gross_unit_price = None
+        description = line.full_product_name or line.product_id.display_name
+        unit_price, exact_price = discounted_unit_price(line.price_unit, line.discount)
         return {
             "source_line_id": line.uuid or line.id,
-            "description": line.full_product_name or line.product_id.display_name,
+            "description": description,
             "item_kind": "service" if line.product_id.type == "service" else "good",
             "measurement_unit": "unit",
             "quantity": line.qty,
-            "unit_price": reconcile_source_net_unit_price(
-                base_computed["total_excluded"],
-                line.qty,
-                self.currency_id.rounding,
-            ),
-            "gross_unit_price": gross_unit_price,
+            "unit_price": unit_price,
+            "exact_unit_price": exact_price,
+            "tax_included": treatment in {"itbis_18", "itbis_16"} and all(base_taxes.mapped("price_include")),
             "tax_treatment": treatment,
             "additional_tax": "legal_tip" if legal_tip else None,
         }
@@ -692,6 +674,7 @@ class PosOrder(models.Model):
             "buyer": buyer,
             "internal_invoice_number": self.pos_reference or self.name,
             "internal_order_number": self.id,
+            "tax_rounding_method": self.company_id.tax_calculation_rounding_method,
             "amount_untaxed": amount_untaxed,
             "amount_tax": amount_tax,
             "amount_total": amount_total,
@@ -710,13 +693,12 @@ class PosOrder(models.Model):
             snapshot = self._timbro_direct_refund_snapshot()
             if snapshot is None:
                 raise UserError(self.env._("Esta devolución no tiene líneas fiscales para emitir una nota E34 POS."))
-            return build_issue_request(
-                snapshot,
-                numbering_mode=self.company_id.timbro_numbering_mode,
-                reconcile_totals=reconcile_totals,
-            )
+        else:
+            snapshot = self._timbro_pos_snapshot()
+        if reconcile_totals:
+            check_fiscal_totals(snapshot)
         return build_issue_request(
-            self._timbro_pos_snapshot(),
+            snapshot,
             numbering_mode=self.company_id.timbro_numbering_mode,
             reconcile_totals=reconcile_totals,
         )
@@ -734,7 +716,7 @@ class PosOrder(models.Model):
             try:
                 request = order._timbro_pos_issue_request()
             except MappingError as error:
-                if error.code not in FISCAL_TOTALS_ERROR_CODES:
+                if error.code not in HELD_FOR_REVIEW_ERROR_CODES:
                     raise UserError(
                         self.env._("%(message)s. %(action)s", message=str(error), action=error.action)
                     ) from error
@@ -829,11 +811,6 @@ class PosOrder(models.Model):
             (Decimal(str(result["amount"])) for result in tax_results if result.get("id") in base_taxes.ids),
             Decimal("0"),
         )
-        legal_tip_amount = sum(
-            (Decimal(str(result["amount"])) for result in tax_results if result.get("id") in legal_taxes.ids),
-            Decimal("0"),
-        )
-        total_excluded = Decimal(str(computed["total_excluded"]))
         total_included = Decimal(str(computed["total_included"]))
         if treatment == "non_billable" and not self.currency_id.is_zero(float(base_tax_amount)):
             raise UserError(self.env._("Una línea no facturable de Checkout no puede tener impuesto."))
@@ -875,43 +852,16 @@ class PosOrder(models.Model):
             "legal_tip": legal_tip,
             "product": product,
         }
-        gross_unit_price = None
-        if treatment in ("itbis_18", "itbis_16") and base_tax.price_include:
-            base_computed = base_taxes.compute_all(
-                float(discounted_unit),
-                currency=self.currency_id,
-                quantity=line.qty,
-                product=line.product_id,
-                partner=self.partner_id,
-            )
-            try:
-                gross_unit_price = reconcile_source_net_unit_price(
-                    base_computed["total_included"], line.qty, self.currency_id.rounding
-                )
-            except MappingError:
-                # Gross display is optional; the canonical net amount is validated below.
-                gross_unit_price = None
         fiscal_line = {
             "source_line_id": line.id,
             "description": item["description"][:80],
             "quantity": line.qty,
-            "unit_price": reconcile_source_net_unit_price(total_excluded, line.qty, self.currency_id.rounding),
-            "gross_unit_price": gross_unit_price,
+            "unit_price": item["unit_price"],
+            "tax_included": item["tax_included"] and treatment in ("itbis_18", "itbis_16"),
             "tax_treatment": treatment,
             "additional_tax": "legal_tip" if legal_tip else None,
         }
-        return (
-            item,
-            fiscal_line,
-            {
-                "net": Decimal("0") if treatment == "non_billable" else total_excluded,
-                "tax": Decimal("0") if treatment == "non_billable" else base_tax_amount,
-                "legal_tip": Decimal("0") if treatment == "non_billable" else legal_tip_amount,
-                "legal_tip_base": total_excluded if legal_tip else Decimal("0"),
-                "non_billable": total_included if treatment == "non_billable" else Decimal("0"),
-                "payable": total_included,
-            },
-        )
+        return item, fiscal_line, total_included if treatment == "non_billable" else Decimal("0")
 
     def _timbro_checkout_snapshot(self, source_version):
         """Build the immutable payable sale before any Checkout network call."""
@@ -922,53 +872,34 @@ class PosOrder(models.Model):
             raise UserError(self.env._("Agregue al menos un producto antes de abrir Checkout."))
         items = []
         fiscal_lines = []
-        totals = {
-            "net": Decimal("0"),
-            "tax": Decimal("0"),
-            "legal_tip": Decimal("0"),
-            "legal_tip_base": Decimal("0"),
-            "non_billable": Decimal("0"),
-            "payable": Decimal("0"),
-        }
+        non_billable = Decimal("0")
         for line in self.lines.filtered(lambda candidate: not getattr(candidate, "timbro_checkout_tip", False)):
-            item, fiscal_line, amounts = self._timbro_checkout_line_snapshot(line)
+            item, fiscal_line, line_non_billable = self._timbro_checkout_line_snapshot(line)
             items.append(item)
             fiscal_lines.append(fiscal_line)
-            for key in totals:
-                totals[key] += amounts[key]
+            non_billable += line_non_billable
         if not items:
             raise UserError(self.env._("El pedido no tiene líneas cobrables para Checkout."))
-        currency_quantum = Decimal(1).scaleb(-self.currency_id.decimal_places)
-        gateway_legal_tip = (totals["legal_tip_base"] * Decimal("0.10")).quantize(
-            currency_quantum,
-            rounding=ROUND_HALF_UP,
-        )
-        if totals["legal_tip"].quantize(currency_quantum, rounding=ROUND_HALF_UP) != gateway_legal_tip:
-            raise UserError(
-                self.env._(
-                    "El redondeo de la propina legal de esta cuenta no se puede representar en Checkout. "
-                    "Use otro medio de cobro."
-                )
-            )
-        if not self.currency_id.is_zero(float(totals["payable"] - Decimal(str(self.amount_total)))):
-            raise UserError(
-                self.env._(
-                    "El detalle fiscal de Checkout no coincide con el total calculado por Odoo. "
-                    "Revise impuestos y redondeo."
-                )
-            )
         document_type = self.timbro_document_code or _document_code_for_partner(self.partner_id)
+        fiscal_snapshot = {
+            "document_type": document_type,
+            "tax_rounding_method": self.company_id.tax_calculation_rounding_method,
+            "amount_tax": self.amount_tax,
+            "amount_total": Decimal(str(self.amount_total)) - non_billable,
+            "lines": fiscal_lines,
+        }
         try:
-            check_fiscal_totals(
-                {
-                    "document_type": document_type,
-                    "amount_tax": self.amount_tax,
-                    "amount_total": totals["payable"] - totals["non_billable"],
-                    "lines": fiscal_lines,
-                }
-            )
+            check_fiscal_totals(fiscal_snapshot)
+            fiscal = snapshot_fiscal_totals(fiscal_snapshot)
         except MappingError as error:
             raise UserError(self.env._("%(problem)s. %(action)s", problem=error, action=error.action)) from error
+        totals = {
+            "net": fiscal.base,
+            "tax": fiscal.itbis,
+            "legal_tip": fiscal.additional,
+            "non_billable": non_billable,
+            "payable": fiscal.total + non_billable,
+        }
         installation_id = self.company_id._timbro_installation_identity()
         source = {
             "id": f"odoo:{installation_id}:company:{self.company_id.id}:pos.order:{self.uuid or self.id}",
@@ -1792,7 +1723,7 @@ class PosOrder(models.Model):
                 "measurement_unit": str(source_item.get("unit") or "unit"),
                 "quantity": quantity,
                 "unit_price": source_item.get("unitPrice"),
-                "gross_unit_price": source_item.get("unitPrice") if source_tax.get("included") is True else None,
+                "tax_included": source_tax.get("included") is True,
                 "tax_treatment": treatment,
                 "additional_tax_codes": ["001"] if source_item.get("legalTip") is True else [],
             }
@@ -1823,6 +1754,7 @@ class PosOrder(models.Model):
             "buyer": buyer,
             "internal_invoice_number": self.pos_reference or self.name,
             "internal_order_number": self.id,
+            "tax_rounding_method": self.company_id.tax_calculation_rounding_method,
             "amount_untaxed": amount_untaxed,
             "amount_tax": amount_tax,
             "amount_total": amount_total,
