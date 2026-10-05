@@ -9,7 +9,6 @@ from . import checkout_attempt as checkout_attempt
 from . import fiscal_reference_outbox as fiscal_reference_outbox
 from . import module_lifecycle as module_lifecycle
 from . import outbox as outbox
-from . import payments_key as payments_key
 from . import pos_config as pos_config
 from . import pos_order as pos_order
 from . import pos_order_line as pos_order_line

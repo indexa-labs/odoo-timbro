@@ -100,21 +100,7 @@ class ResCompany(models.Model):
         readonly=True,
         copy=False,
     )
-    timbro_numbering_mode = fields.Selection(
-        [("central", "Timbro asigna los números"), ("external", "Uso mi propia numeración (avanzado)")],
-        string="Numeración de comprobantes",
-        default="central",
-        required=True,
-        help="Timbro asigna cada e-NCF. Usa tu propia numeración solo si tienes un rango de la DGII "
-        "exclusivo para Odoo.",
-    )
-    timbro_numbering_readiness_ids = fields.One2many(
-        "l10n_do_timbro.numbering_readiness",
-        "company_id",
-        string="Rangos de numeración",
-        readonly=True,
-        copy=False,
-    )
+    timbro_billing_key = fields.Char(string="Clave de facturación", groups="base.group_system", copy=False)
     timbro_conflict_message = fields.Char(compute="_compute_timbro_conflict_message")
     timbro_setup_state = fields.Selection(
         SETUP_STATES, string="Estado de la facturación electrónica", compute="_compute_timbro_setup"
@@ -246,16 +232,9 @@ class ResCompany(models.Model):
             self.env._("Termínalo en Timbro y luego pulsa «Revisar ahora»."),
         )
 
-    def _timbro_can_issue(self, document_code):
+    def _timbro_can_issue(self):
         self.ensure_one()
-        if self.timbro_fiscal_readiness_state != "ready":
-            return False
-        if self.timbro_numbering_mode == "external":
-            return True
-        return any(
-            row.document_type == document_code and row.status == "ready"
-            for row in self.sudo().timbro_numbering_readiness_ids
-        )
+        return self.timbro_fiscal_readiness_state == "ready"
 
     def _timbro_company_tax_id(self):
         self.ensure_one()
@@ -321,7 +300,7 @@ class ResCompany(models.Model):
 
     def _timbro_billing_key(self):
         self.ensure_one()
-        return self.env["l10n_do_timbro.billing_key"].sudo().search([("company_id", "=", self.id)], limit=1).secret
+        return self.sudo().timbro_billing_key
 
     @api.model
     def _timbro_new_client(self, key):
@@ -407,8 +386,8 @@ class ResCompany(models.Model):
 
     def write(self, values):
         values = dict(values)
-        previous_source_connections = {company.id: company.timbro_source_connection_id for company in self}
         system_managed = {
+            "timbro_billing_key",
             "timbro_source_connection_id",
             "timbro_environment",
             "timbro_database_uuid",
@@ -434,15 +413,7 @@ class ResCompany(models.Model):
             values.setdefault("timbro_fiscal_readiness_state", "unknown")
             values.setdefault("timbro_readiness_message", False)
             values.setdefault("timbro_last_checked_at", False)
-        result = super().write(values)
-        if "timbro_source_connection_id" in values:
-            for company in self:
-                previous = previous_source_connections[company.id]
-                if previous != company.timbro_source_connection_id:
-                    company.timbro_numbering_readiness_ids.sudo().with_context(
-                        l10n_do_timbro_readiness_internal=True
-                    ).unlink()
-        return result
+        return super().write(values)
 
     def _timbro_connect(self, key):
         """Connect this company with a pasted Clave de facturación."""
@@ -482,11 +453,9 @@ class ResCompany(models.Model):
         if projection["issuer_tax_id"] != self._timbro_company_tax_id():
             raise UserError(self._timbro_issuer_mismatch_message(projection["issuer_tax_id"]))
 
-        Key = self.env["l10n_do_timbro.billing_key"].sudo()
-        Key.search([("company_id", "=", self.id)]).unlink()
-        Key.create({"company_id": self.id, "secret": key})
         self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write(
             {
+                "timbro_billing_key": key,
                 "timbro_source_connection_id": source_connection_id,
                 "timbro_environment": "sandbox",
                 "timbro_database_uuid": self._timbro_current_database_uuid(),
@@ -495,7 +464,6 @@ class ResCompany(models.Model):
         )
         self._timbro_apply_readiness(projection)
         self._timbro_release_held_work()
-        self.env["l10n_do_timbro.webhook_binding"]._ensure_for_company(self, custody)
         return True
 
     def _timbro_call_error_message(self, error, *, connecting=False):
@@ -530,9 +498,9 @@ class ResCompany(models.Model):
     def _timbro_disconnect(self):
         self.ensure_one()
         self._timbro_assert_administrator()
-        self.env["l10n_do_timbro.billing_key"].sudo().search([("company_id", "=", self.id)]).unlink()
         self.sudo().with_context(**{CONNECTION_INTERNAL: True}).write(
             {
+                "timbro_billing_key": False,
                 "timbro_source_connection_id": False,
                 "timbro_environment": False,
                 "timbro_database_uuid": False,
@@ -544,42 +512,11 @@ class ResCompany(models.Model):
     def _timbro_apply_readiness(self, projection):
         self.ensure_one()
         checked_at = fields.Datetime.now()
-        Readiness = (
-            self.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(l10n_do_timbro_readiness_internal=True)
-        )
-        existing = {row.document_type: row for row in Readiness.search([("company_id", "=", self.id)])}
-        for values in projection["rows"]:
-            complete_values = {
-                "company_id": self.id,
-                "document_type": values["document_type"],
-                "status": values["status"],
-                "unavailable_reason": values.get("unavailable_reason") or False,
-                "authorization_id": values.get("authorization_id") or False,
-                "authorization_state": values.get("authorization_state") or False,
-                "starts_at": values.get("starts_at") or False,
-                "ends_at": values.get("ends_at") or False,
-                "next_available_sequence": values.get("next_available_sequence") or False,
-                "remaining_capacity": values.get("remaining_capacity") or False,
-                "expires_on": values.get("expires_on") or False,
-                "effective_on": values["effective_on"],
-                "checked_at": checked_at,
-            }
-            row = existing.pop(values["document_type"], None)
-            if row:
-                row.write(complete_values)
-            else:
-                Readiness.create(complete_values)
-        if existing:
-            Readiness.browse([row.id for row in existing.values()]).unlink()
-
         custody_status = projection["custody_status"]
         ready_codes = [row["document_type"] for row in projection["rows"] if row["status"] == "ready"]
         if projection["issuer_tax_id"] != self._timbro_company_tax_id():
             fiscal_state = "action_required"
             message = self._timbro_issuer_mismatch_message(projection["issuer_tax_id"])
-        elif custody_status == "ready" and self.timbro_numbering_mode == "external":
-            fiscal_state = "ready"
-            message = self.env._("Puedes emitir con tu propia numeración; revisamos el rango en cada factura")
         elif custody_status == "ready" and ready_codes:
             fiscal_state = "ready"
             message = self.env._(
@@ -605,7 +542,6 @@ class ResCompany(models.Model):
                 "timbro_last_checked_at": checked_at,
             }
         )
-        self.env["l10n_do_timbro.outbox"].sudo()._rearm_held(self)
 
     def _timbro_refresh_readiness(self, *, raise_on_error=False):
         self.ensure_one()

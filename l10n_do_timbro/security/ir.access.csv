@@ -1,6 +1,3 @@
 id,name,model_id,group_id/id,operation,domain
 access_timbro_outbox_manager,Administrador de facturas por enviar a Timbro,l10n_do_timbro.outbox,account.group_account_manager,r,
-access_timbro_numbering_readiness_manager,Administrador de disponibilidad de numeración Timbro,l10n_do_timbro.numbering_readiness,account.group_account_manager,r,
-access_timbro_numbering_readiness_system,Disponibilidad de numeración Timbro para sistema,l10n_do_timbro.numbering_readiness,base.group_system,r,
 rule_timbro_outbox_company,Aislamiento por negocio de las facturas por enviar a Timbro,l10n_do_timbro.outbox,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_timbro_numbering_readiness_company,Aislamiento por negocio de la disponibilidad de numeración Timbro,l10n_do_timbro.numbering_readiness,,crud,"[(""company_id"", ""in"", company_ids)]"

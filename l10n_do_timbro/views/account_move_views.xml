@@ -14,7 +14,7 @@
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <group string="Electronic invoicing"
-                    invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_operation_status == 'not_queued' and not timbro_last_error_message and not timbro_external_fiscal_number">
+                    invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_operation_status == 'not_queued' and not timbro_last_error_message">
                     <group name="timbro_fiscal_status">
                         <field name="timbro_operation_status"/>
                         <field name="timbro_signed_document_status"/>
@@ -28,9 +28,6 @@
                         <field name="timbro_buyer_purchase_order_number"
                             invisible="move_type not in ['out_invoice', 'out_refund'] or (l10n_latam_document_type_id_code not in ['31', '34'] and not timbro_buyer_purchase_order_number)"
                             readonly="state != 'draft'"/>
-                        <field name="timbro_external_numbering" invisible="1"/>
-                        <field name="timbro_external_fiscal_number" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>
-                        <field name="timbro_external_sequence_expires_on" invisible="not timbro_external_numbering" readonly="state != 'draft'"/>
                         <field name="timbro_adjustment_correction" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
                         <field name="timbro_adjustment_reason" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
                         <field name="timbro_government_entity_kind" invisible="l10n_latam_document_type_id_code != '45'"/>

@@ -241,10 +241,7 @@ class CheckoutAttempt(models.Model):
             session_id=order.session_id.id,
         )
         if order.l10n_do_pos_fiscal_family == "e":
-            company = config.company_id.sudo()
-            request["invoicing"]["allowedTypes"] = sorted(
-                f"E{code}" for code in DOCUMENT_TYPES if company._timbro_can_issue(code)
-            )
+            request["invoicing"]["allowedTypes"] = sorted(f"E{code}" for code in DOCUMENT_TYPES)
         sale = {
             "kind": "itemized",
             "reference": request["saleReference"],

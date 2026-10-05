@@ -117,15 +117,6 @@ class PosFiscalOriginTests(CommonPosTest):
             }
         )
         connect_timbro(cls.company, timbro_fiscal_readiness_state="ready")
-        cls.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
-            l10n_do_timbro_readiness_internal=True,
-        ).create(
-            {
-                "company_id": cls.company.id,
-                "document_type": "32",
-                "status": "ready",
-            }
-        )
         cash_journal = cls.company_data["default_journal_cash"].copy(
             default={
                 "name": "POS source cash",

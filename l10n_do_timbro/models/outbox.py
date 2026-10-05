@@ -23,11 +23,6 @@ from .retry import retry_delay
 _logger = logging.getLogger(__name__)
 ARTIFACT_NAMES = {"signed_complete_document": "XML firmado", "printed_representation": "PDF"}
 
-NUMBERING_NOT_READY = "numbering_not_ready"
-NUMBERING_NOT_READY_MESSAGE = (
-    "Odoo la envía cuando la DGII autorice el rango de numeración de este tipo de comprobante."
-)
-
 
 class LeaseLost(RuntimeError):
     pass
@@ -187,33 +182,6 @@ class TimbroOutbox(models.Model):
                 {"state": "retry", "next_attempt_at": fields.Datetime.now(), "completed_at": False}
             )
         self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
-
-    def _schedule_authoritative_operation(self, operation_id):
-        self.ensure_one()
-        if not self.try_lock_for_update():
-            return False
-        self.invalidate_recordset()
-        if self.operation_id and self.operation_id != operation_id:
-            raise TimbroRefusal(
-                "webhook_operation_conflict",
-                "El aviso identifica otra emisión para este comprobante",
-                retryable=False,
-                action="Revisa su estado en Timbro antes de continuar.",
-            )
-        # An early callback can supersede the worker still awaiting its POST response.
-        self.with_context(timbro_internal_outbox=True).write(
-            {
-                "operation_id": operation_id,
-                "submitted_at": self.submitted_at or fields.Datetime.now(),
-                "state": "retry",
-                "next_attempt_at": fields.Datetime.now(),
-                "lease_token": False,
-                "lease_until": False,
-                "completed_at": False,
-            }
-        )
-        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
-        return True
 
     def _client(self):
         self.ensure_one()
@@ -700,37 +668,10 @@ class TimbroOutbox(models.Model):
         except LeaseLost:
             return
 
-    def _held_condition(self):
-        return f"""({self._table}.operation_id IS NULL AND EXISTS (
-            SELECT 1
-              FROM account_move move
-              JOIN l10n_latam_document_type document_type
-                ON document_type.id = move.l10n_latam_document_type_id
-              JOIN res_company company ON company.id = move.company_id
-             WHERE move.id = {self._table}.move_id
-               AND company.timbro_numbering_mode = 'central'
-               AND NOT EXISTS (
-                   SELECT 1 FROM l10n_do_timbro_numbering_readiness readiness
-                    WHERE readiness.company_id = move.company_id
-                      AND readiness.document_type = document_type.code
-                      AND readiness.status = 'ready'
-               )
-        ))"""
-
     @api.model
     def _claim_next(self, company_ids):
         self.env.flush_all()
         now = fields.Datetime.now()
-        held = self._held_condition()
-        self.env.cr.execute(
-            f"""UPDATE {self._table}
-                SET last_error_code = %s, last_error_message = %s
-              WHERE state IN ('pending', 'retry')
-                AND company_id = ANY(%s)
-                AND last_error_code IS DISTINCT FROM %s
-                AND {held}""",
-            (NUMBERING_NOT_READY, NUMBERING_NOT_READY_MESSAGE, company_ids, NUMBERING_NOT_READY),
-        )
         token = str(uuid.uuid4())
         self.env.cr.execute(
             f"""UPDATE {self._table}
@@ -739,7 +680,7 @@ class TimbroOutbox(models.Model):
               WHERE id = (
                 SELECT id FROM {self._table}
                  WHERE company_id = ANY(%s)
-                   AND ((state IN ('pending', 'retry') AND next_attempt_at <= %s AND NOT {held})
+                   AND ((state IN ('pending', 'retry') AND next_attempt_at <= %s)
                      OR (state = 'processing' AND lease_until IS NOT NULL AND lease_until <= %s))
                  ORDER BY next_attempt_at, id
                  FOR UPDATE SKIP LOCKED LIMIT 1
@@ -750,17 +691,6 @@ class TimbroOutbox(models.Model):
         claimed = self.env.cr.fetchone()
         self.invalidate_model()
         return self.browse(claimed[0]) if claimed else self.browse()
-
-    @api.model
-    def _rearm_held(self, company):
-        self.env.flush_all()
-        self.env.cr.execute(
-            f"""UPDATE {self._table}
-                SET last_error_code = NULL, last_error_message = NULL, next_attempt_at = %s
-              WHERE company_id = %s AND state IN ('pending', 'retry') AND last_error_code = %s""",
-            (fields.Datetime.now(), company.id, NUMBERING_NOT_READY),
-        )
-        self.invalidate_model()
 
     @api.model
     def _cron_drain(self, limit=20):

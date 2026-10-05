@@ -7,7 +7,6 @@ from decimal import Decimal
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .mapping import (
     HELD_FOR_REVIEW_ERROR_CODES,
     SUPPORTED_DOCUMENT_TYPES,
@@ -24,7 +23,6 @@ from .mapping import (
 )
 
 _FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
-_FISCAL_NUMBER_PATTERN = _FISCAL_NUMBER_TYPE_PATTERN + "[0-9]{10}"
 
 
 class AccountMove(models.Model):
@@ -40,8 +38,6 @@ class AccountMove(models.Model):
             "timbro_exporter_kind",
             "timbro_export_authority_reference",
             "timbro_payment_type",
-            "timbro_external_fiscal_number",
-            "timbro_external_sequence_expires_on",
             "timbro_buyer_purchase_order_number",
         }
     )
@@ -67,17 +63,6 @@ class AccountMove(models.Model):
     timbro_source_version = fields.Char(string="Versión enviada a Timbro", readonly=True, copy=False, default="v1")
     timbro_operation_status = fields.Selection(tracking=True)
     timbro_artifact_archive_status = fields.Selection(tracking=True)
-    timbro_external_fiscal_number = fields.Char(
-        string="e-NCF externo",
-        copy=False,
-        help="e-NCF de tu propio rango. Solo se usa si elegiste tu propia numeración.",
-    )
-    timbro_external_sequence_expires_on = fields.Date(
-        string="Vencimiento del rango",
-        copy=False,
-        help="Fecha de vencimiento de tu rango de la DGII, cuando el tipo de comprobante la exige.",
-    )
-    timbro_external_numbering = fields.Boolean(compute="_compute_timbro_external_numbering")
     timbro_adjustment_correction = fields.Selection(
         [("cancel", "Cancel"), ("correct_text", "Correct text"), ("correct_amounts", "Correct amounts")],
         string="Correction type",
@@ -126,14 +111,6 @@ class AccountMove(models.Model):
         help="Referencia legal explícita para la retención de pagos al exterior E47.",
     )
 
-    _timbro_external_fiscal_number_format = models.Constraint(
-        f"CHECK(timbro_external_fiscal_number IS NULL OR timbro_external_fiscal_number ~ '^{_FISCAL_NUMBER_PATTERN}$')",
-        "El e-NCF debe tener el tipo de comprobante seguido de diez dígitos.",
-    )
-    _timbro_external_fiscal_number_company_unique = models.Constraint(
-        "UNIQUE(company_id, timbro_external_fiscal_number)",
-        "Ese e-NCF ya está en otra factura de este negocio.",
-    )
     _timbro_fiscal_number_company_unique = models.Constraint(
         "UNIQUE(company_id, timbro_fiscal_number)",
         "Ese e-NCF ya está en otra factura de este negocio.",
@@ -143,52 +120,8 @@ class AccountMove(models.Model):
         "Esa emisión de Timbro ya pertenece a otra factura de este negocio.",
     )
 
-    @api.constrains(
-        "timbro_external_fiscal_number", "timbro_external_sequence_expires_on", "l10n_latam_document_type_id"
-    )
-    def _check_timbro_external_fiscal_number_document_type(self):
-        for move in self:
-            # External numbering is a company-mode concern. A draft may
-            # retain hidden external values while an operator switches the
-            # company back to central numbering; those values must not make
-            # central posting fail or reach Source.
-            if move.company_id.timbro_numbering_mode != "external":
-                continue
-            number = move.timbro_external_fiscal_number
-            document_type = move._timbro_document_code()
-            if number and document_type and not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
-                raise ValidationError(self.env._("El e-NCF debe empezar con el tipo de comprobante de la factura."))
-            expiry = move.timbro_external_sequence_expires_on
-            if expiry and not number:
-                raise ValidationError(self.env._("Escribe el e-NCF antes de la fecha de vencimiento del rango."))
-            if expiry and document_type in {"32", "34", "43"}:
-                raise ValidationError(
-                    self.env._(
-                        "La Factura de Consumo (E32), la Nota de Crédito (E34) "
-                        "y el Comprobante para Gastos Menores (E43) no llevan fecha de vencimiento del rango."
-                    )
-                )
-            if (
-                number
-                and move.company_id.timbro_numbering_mode == "external"
-                and document_type in {"31", "33", "41", "44", "45", "46", "47"}
-                and not expiry
-            ):
-                raise ValidationError(
-                    self.env._("Escribe la fecha de vencimiento de tu rango de la DGII para este tipo de comprobante.")
-                )
-
-    @api.depends("company_id.timbro_numbering_mode")
-    def _compute_timbro_external_numbering(self):
-        for move in self:
-            move.timbro_external_numbering = move.company_id.timbro_numbering_mode == "external"
-
     @api.model_create_multi
     def create(self, vals_list):
-        if self.env.context.get("default_timbro_external_fiscal_number") or any(
-            values.get("timbro_external_fiscal_number") for values in vals_list
-        ):
-            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         moves = super().create(vals_list)
         if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
             moves._timbro_capture_prepared_source_identity()
@@ -210,31 +143,6 @@ class AccountMove(models.Model):
             for move in self.filtered(lambda record: record._timbro_numbers_fiscal_document()):
                 if not re.fullmatch(rf"E{move._timbro_document_code()}[0-9]{{10}}", vals["timbro_fiscal_number"]):
                     raise ValidationError(self.env._("The returned e-NCF does not match the invoice document type."))
-        if "timbro_external_fiscal_number" in vals:
-            number = vals["timbro_external_fiscal_number"]
-            if number and not re.fullmatch(_FISCAL_NUMBER_PATTERN, number):
-                raise ValidationError(self.env._("El e-NCF debe tener el tipo de comprobante seguido de diez dígitos."))
-            changed = self.filtered(
-                lambda move: (
-                    move.state == "posted"
-                    and move.timbro_external_fiscal_number != vals["timbro_external_fiscal_number"]
-                )
-            )
-            if changed:
-                raise UserError(self.env._("El e-NCF no se puede cambiar después de confirmar la factura."))
-            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
-        if "timbro_external_sequence_expires_on" in vals:
-            changed = self.filtered(
-                lambda move: (
-                    move.state == "posted"
-                    and str(move.timbro_external_sequence_expires_on)
-                    != str(vals["timbro_external_sequence_expires_on"])
-                )
-            )
-            if changed:
-                raise UserError(
-                    self.env._("La fecha de vencimiento del rango no se puede cambiar después de confirmar la factura.")
-                )
         if self._timbro_snapshot_fields.intersection(vals):
             accepted = self.filtered(
                 lambda move: move.timbro_operation_status in {"accepted", "accepted_with_findings"}
@@ -388,7 +296,7 @@ class AccountMove(models.Model):
                 or not company.timbro_environment
                 or not company.timbro_database_uuid
                 or company.timbro_database_uuid != database_uuid
-                or not company._timbro_can_issue(move._timbro_document_code())
+                or not company._timbro_can_issue()
                 or company._timbro_sending_blocker()
             ):
                 continue
@@ -846,13 +754,6 @@ class AccountMove(models.Model):
                 "basis_kind": self.timbro_special_regime_basis_kind,
                 "authority_reference": self.timbro_special_regime_authority_reference,
             }
-        if self.company_id.timbro_numbering_mode == "external":
-            snapshot.update(
-                {
-                    "external_fiscal_number": self.timbro_external_fiscal_number,
-                    "sequence_expires_on": self.timbro_external_sequence_expires_on,
-                }
-            )
         return snapshot
 
     def _timbro_price_includes_tax(self, taxes):
@@ -925,11 +826,7 @@ class AccountMove(models.Model):
                 check_fiscal_totals(snapshot)
             else:
                 check_unit_price_precision(snapshot)
-        return build_issue_request(
-            snapshot,
-            numbering_mode=self.company_id.timbro_numbering_mode,
-            reconcile_totals=reconcile_totals,
-        )
+        return build_issue_request(snapshot, reconcile_totals=reconcile_totals)
 
     def _timbro_enqueue_issue(self):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
@@ -981,8 +878,7 @@ class AccountMove(models.Model):
             blocker = company._timbro_connection_blocker()
             if blocker:
                 raise UserError(blocker)
-            code = move._timbro_document_code()
-            if (company._timbro_issuer_mismatch() or not company._timbro_can_issue(code)) and company not in refreshed:
+            if (company._timbro_issuer_mismatch() or not company._timbro_can_issue()) and company not in refreshed:
                 refreshed |= company
                 company._timbro_refresh_readiness()
             blocker = company._timbro_sending_blocker()
@@ -992,14 +888,6 @@ class AccountMove(models.Model):
                 raise UserError(
                     company.timbro_readiness_message
                     or self.env._("Completa la configuración de Timbro antes de confirmar facturas electrónicas.")
-                )
-            if not company._timbro_can_issue(code):
-                raise UserError(
-                    self.env._(
-                        "Todavía no puedes emitir %(name)s (E%(code)s): falta el rango de numeración de la DGII.",
-                        name=DOCUMENT_TYPE_NAMES[code],
-                        code=code,
-                    )
                 )
 
     def _post(self, soft=True):

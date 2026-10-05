@@ -179,8 +179,3 @@ class TimbroClient(TimbroInvoices):
 
     def certificate_custody_readiness(self) -> dict:
         return self.request("GET", "/v1/certificate-custody/readiness")
-
-    def register_webhook(self, url: str, idempotency_key: str) -> dict:
-        # Stamp's registration takes only the URL and answers `signingSecret`, unlike the
-        # Gateway body `webhook_endpoints.create` sends.
-        return self.request("POST", "/v1/webhook-endpoints", body={"url": url}, idempotency_key=idempotency_key)

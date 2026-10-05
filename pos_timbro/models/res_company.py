@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config as server_config
 
@@ -12,6 +12,8 @@ PAYMENTS_ORIGIN = "https://api.timbro.do"
 
 class ResCompany(models.Model):
     _inherit = "res.company"
+
+    timbro_payments_key = fields.Char(string="Clave de pagos", groups="base.group_system", copy=False)
 
     @api.constrains("timbro_final_consumer_partner_id")
     def _check_timbro_final_consumer_partner(self):
@@ -34,7 +36,7 @@ class ResCompany(models.Model):
 
     def _timbro_payments_key(self):
         self.ensure_one()
-        return self.env["pos_timbro.payments_key"].sudo().search([("company_id", "=", self.id)], limit=1).secret
+        return self.sudo().timbro_payments_key
 
     def _timbro_payments_environment(self):
         return key_mode(self._timbro_payments_key() or "")
@@ -54,6 +56,4 @@ class ResCompany(models.Model):
             raise UserError(
                 self.env._("Esa no es una clave secreta de pagos. Cópiala completa desde Timbro; empieza con sk_.")
             )
-        Key = self.env["pos_timbro.payments_key"].sudo()
-        Key.search([("company_id", "=", self.id)]).unlink()
-        Key.create({"company_id": self.id, "secret": key})
+        self.sudo().timbro_payments_key = key

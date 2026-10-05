@@ -55,11 +55,9 @@ def custody_readiness(status="ready"):
 def connect_timbro(company, *, key=BILLING_KEY, **values):
     """Store a billing key and a connected identity without calling Timbro."""
     env = company.env
-    Key = env["l10n_do_timbro.billing_key"].sudo()
-    Key.search([("company_id", "=", company.id)]).unlink()
-    Key.create({"company_id": company.id, "secret": key})
     company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
         {
+            "timbro_billing_key": key,
             "timbro_source_connection_id": SOURCE_ID,
             "timbro_environment": "sandbox",
             "timbro_database_uuid": env["ir.config_parameter"].sudo().get_str("database.uuid"),

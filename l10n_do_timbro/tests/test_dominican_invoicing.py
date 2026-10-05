@@ -2,6 +2,7 @@ import json
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.exceptions import AccessError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 from timbro_invoices import testing
@@ -209,6 +210,12 @@ class TimbroDominicanInvoicingTests(TransactionCase):
     def _drain(self):
         self.env["l10n_do_timbro.outbox"]._cron_drain()
         self.env.invalidate_all()
+
+    def test_connect_stores_the_billing_key_out_of_reach_of_invoice_users(self):
+        self.assertEqual(self.company.timbro_setup_state, "ready")
+        self.assertEqual(self.company.sudo().timbro_billing_key, BILLING_KEY)
+        with self.assertRaises(AccessError):
+            self.company.with_user(self.invoice_user).read(["timbro_billing_key"])
 
     def test_request_timbro_refuses_is_blocked_and_never_retried(self):
         self.timbro.rejects_request = True

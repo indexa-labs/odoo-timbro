@@ -42,27 +42,6 @@
                                     confirm="Odoo dejará de enviar facturas a Timbro hasta que pegues una clave de facturación otra vez. ¿Desconectar?"/>
                         </div>
                     </setting>
-                    <setting string="Tipos de comprobante"
-                             help="Rango de numeración de la DGII para cada tipo"
-                             invisible="timbro_setup_state not in ('ready', 'action_required')">
-                        <field name="timbro_numbering_readiness_ids" readonly="1">
-                            <list create="0" delete="0" edit="0"
-                                  decoration-success="status == 'ready'"
-                                  decoration-warning="status == 'action_required'">
-                                <field name="document_type"/>
-                                <field name="status"/>
-                                <field name="unavailable_reason"/>
-                                <field name="next_available_sequence" optional="hide"/>
-                                <field name="remaining_capacity" optional="hide"/>
-                                <field name="expires_on" optional="hide"/>
-                            </list>
-                        </field>
-                    </setting>
-                    <setting string="Numeración de comprobantes"
-                             help="Timbro asigna cada e-NCF. Usa tu propia numeración solo si tienes un rango de la DGII exclusivo para Odoo."
-                             invisible="timbro_setup_state in ('unsupported', 'conflict')">
-                        <field name="timbro_numbering_mode" widget="radio"/>
-                    </setting>
                 </block>
             </xpath>
         </field>

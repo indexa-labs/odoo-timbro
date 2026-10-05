@@ -9,7 +9,6 @@ from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import BinaryBytes
 
-from ..models.readiness_projection import DOCUMENT_TYPES
 from .common import connect_timbro
 
 _PNG_PIXEL = BinaryBytes(
@@ -31,9 +30,6 @@ class OdooIntegrationTests(TransactionCase):
         cls.company = cls.env.company
         cls.company.vat = "131793916"
         connect_timbro(cls.company, timbro_fiscal_readiness_state="ready")
-        cls.env["l10n_do_timbro.numbering_readiness"].sudo().with_context(
-            l10n_do_timbro_readiness_internal=True
-        ).create([{"company_id": cls.company.id, "document_type": code, "status": "ready"} for code in DOCUMENT_TYPES])
         cls.dop = cls.env.ref("base.DOP")
         cls.dop.active = True
         cls.journal = cls.env["account.journal"].search(

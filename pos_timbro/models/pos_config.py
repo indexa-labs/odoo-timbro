@@ -6,17 +6,6 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
 CONSUMER_IDENTITY_THRESHOLD_DOP = 250000
-REGISTER_DOCUMENT_NAMES = {
-    "32": "Facturas de Consumo (E32)",
-    "31": "Facturas de Crédito Fiscal (E31)",
-    "45": "Facturas Gubernamentales (E45)",
-    "34": "Notas de Crédito (E34)",
-}
-READY_SALE_PHRASES = {
-    "32": "a Consumidor final",
-    "31": "con Crédito fiscal",
-    "45": "a entidades gubernamentales",
-}
 BROWSER_CONFIG_FIELDS = frozenset(
     {
         "l10n_do_pos_fiscal_family",
@@ -24,12 +13,6 @@ BROWSER_CONFIG_FIELDS = frozenset(
         "checkout_payment_method_id",
     }
 )
-
-
-def _spanish_list(items, conjunction):
-    if len(items) < 2:
-        return "".join(items)
-    return f"{', '.join(items[:-1])} {conjunction} {items[-1]}"
 
 
 class PosConfig(models.Model):
@@ -226,36 +209,19 @@ class PosConfig(models.Model):
         blocker = company._timbro_sending_blocker()
         if blocker:
             raise UserError(blocker)
-        if not company._timbro_can_issue(document_code):
+        if not company._timbro_can_issue():
             raise UserError(
-                self.env._(
-                    "E%(code)s invoicing is unavailable. Ask an accounting manager to review Timbro setup",
-                    code=document_code,
-                )
+                self.env._("Electronic invoicing is unavailable. Ask an accounting manager to review Timbro setup")
             )
         return True
 
     def _timbro_readiness_warning(self):
         self.ensure_one()
-        company = self.company_id.sudo()
-        if not self._timbro_pos_route_is_e() or company.timbro_numbering_mode == "external":
+        if not self._timbro_pos_route_is_e() or self.company_id.sudo()._timbro_can_issue():
             return False
-        ready = set(
-            company.timbro_numbering_readiness_ids.filtered(lambda row: row.status == "ready").mapped("document_type")
+        return self.env._(
+            "Todavía no puedes emitir facturas. Las ventas se registran y sus facturas quedan pendientes."
         )
-        if company.timbro_connection_state != "connected" or company._timbro_issuer_mismatch():
-            ready = set()
-        missing = [name for code, name in REGISTER_DOCUMENT_NAMES.items() if code not in ready]
-        if not missing:
-            return False
-        ready_sales = [phrase for code, phrase in READY_SALE_PHRASES.items() if code in ready]
-        if not ready_sales:
-            return self.env._(
-                "Todavía no puedes emitir facturas. Las ventas se registran y sus facturas quedan pendientes."
-            )
-        blocked = self.env._("Todavía no puedes emitir %(types)s.", types=_spanish_list(missing, "ni"))
-        still_working = self.env._("Las ventas %(sales)s sí funcionan.", sales=_spanish_list(ready_sales, "y"))
-        return f"{blocked} {still_working}"
 
     @api.model
     def _load_pos_data_read(self, records, config):

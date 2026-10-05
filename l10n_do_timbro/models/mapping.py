@@ -100,8 +100,6 @@ FOREIGN_CURRENCIES = {
     "COP",
 }
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-EXPIRY_REQUIRED_DOCUMENT_TYPES = {"31", "33", "41", "44", "45", "46", "47"}
-EXPIRY_FORBIDDEN_DOCUMENT_TYPES = {"32", "34", "43"}
 PAYMENT_METHODS = {
     "1": "1",
     "cash": "1",
@@ -1717,23 +1715,17 @@ def check_fiscal_totals(snapshot: dict) -> None:
         )
 
 
-def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reconcile_totals: bool = True) -> dict:
+def build_issue_request(snapshot: dict, *, reconcile_totals: bool = True) -> dict:
     """Build a canonical Invoice request for every supported e-CF type.
 
     ``reconcile_totals=False`` builds the body of a document that Odoo holds for
     review instead of refusing it, for sales the customer has already paid.
     """
-    if numbering_mode not in {"central", "external"}:
-        raise MappingError(
-            "invalid_numbering_mode",
-            "La numeración elegida no es válida",
-            "Elige si Timbro asigna los números o usas tu propia numeración.",
-        )
     document_type = _document_type(snapshot)
     if document_type in {"31", "32"}:
         request = _invoice_request(snapshot, document_type)
     elif document_type in {"33", "34"}:
-        request = _invoice_note_request({**snapshot, "numbering_mode": numbering_mode}, document_type)
+        request = _invoice_note_request(snapshot, document_type)
     elif document_type == "41":
         request = _invoice_purchase_request(snapshot)
     elif document_type == "44":
@@ -1747,31 +1739,6 @@ def build_issue_request(snapshot: dict, *, numbering_mode: str = "central", reco
     else:
         request = _invoice_foreign_payment_request(snapshot)
 
-    if numbering_mode == "external":
-        number = str(snapshot.get("external_fiscal_number") or "")
-        if not re.fullmatch(rf"E{document_type}[0-9]{{10}}", number):
-            raise MappingError(
-                "external_number_invalid",
-                "El e-NCF no tiene el formato correcto",
-                f"Escribe E{document_type} seguido de diez dígitos.",
-            )
-        expiry = snapshot.get("sequence_expires_on")
-        if document_type in EXPIRY_REQUIRED_DOCUMENT_TYPES and not expiry:
-            raise MappingError(
-                "sequence_expiry_missing",
-                f"Falta la fecha de vencimiento de tu rango para el tipo E{document_type}",
-                "Escríbela en la factura e inténtalo otra vez.",
-            )
-        if document_type in EXPIRY_FORBIDDEN_DOCUMENT_TYPES and expiry:
-            raise MappingError(
-                "sequence_expiry_forbidden",
-                f"El tipo E{document_type} no lleva fecha de vencimiento del rango",
-                "Quita la fecha e inténtalo otra vez.",
-            )
-        numbering = {"eNcf": number}
-        if expiry:
-            numbering["sequenceExpiresOn"] = _invoice_date(expiry, "fecha de vencimiento del rango")
-        request["numbering"] = numbering
     return request
 
 

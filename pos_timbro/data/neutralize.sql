@@ -2,7 +2,7 @@
 -- database after l10n_do_timbro/data/neutralize.sql.
 
 -- Clear Checkout collection authority before exposing the copied database.
-DELETE FROM pos_timbro_payments_key;
+UPDATE res_company SET timbro_payments_key = NULL;
 
 UPDATE pos_config
    SET checkout_enabled = FALSE,

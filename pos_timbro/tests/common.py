@@ -88,26 +88,8 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
             }
         )
         connect_timbro(company, timbro_fiscal_readiness_state="ready")
-        cls._set_numbering_readiness({code: "ready" for code in ("31", "32", "34", "44", "45", "46")})
         cls.timbro_pricelist = pricelist
         cls.timbro_tax = tax
-
-    @classmethod
-    def _set_numbering_readiness(cls, statuses):
-        company = cls.main_pos_config.company_id
-        readiness = (
-            cls.env["l10n_do_timbro.numbering_readiness"]
-            .sudo()
-            .with_context(
-                l10n_do_timbro_readiness_internal=True,
-            )
-        )
-        for code, status in statuses.items():
-            row = readiness.search([("company_id", "=", company.id), ("document_type", "=", code)])
-            if row:
-                row.write({"status": status})
-            else:
-                readiness.create({"company_id": company.id, "document_type": code, "status": status})
 
     @classmethod
     def _create_timbro_config(cls, name, code, **values):

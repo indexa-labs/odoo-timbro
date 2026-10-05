@@ -697,11 +697,7 @@ class PosOrder(models.Model):
             snapshot = self._timbro_pos_snapshot()
         if reconcile_totals:
             check_fiscal_totals(snapshot)
-        return build_issue_request(
-            snapshot,
-            numbering_mode=self.company_id.timbro_numbering_mode,
-            reconcile_totals=reconcile_totals,
-        )
+        return build_issue_request(snapshot, reconcile_totals=reconcile_totals)
 
     def _timbro_enqueue_pos_issue(self):
         Outbox = self.env["l10n_do_timbro.outbox"].sudo()
@@ -1328,7 +1324,7 @@ class PosOrder(models.Model):
             and self.env["pos.payment.method"].browse(command[2].get("payment_method_id")).type == "pay_later"
             for command in order.get("payment_ids", [])
         )
-        if code == "32" and config.company_id.timbro_numbering_mode == "central" and not has_pay_later:
+        if code == "32" and not has_pay_later:
             order["to_invoice"] = bool(order.get("to_invoice"))
         else:
             order["to_invoice"] = True

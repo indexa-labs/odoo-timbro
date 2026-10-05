@@ -102,21 +102,3 @@ class TimbroPosOutbox(models.Model):
         if self.pos_order_id:
             return self.pos_order_id
         return super()._origin_record()
-
-    @api.model
-    def _held_condition(self):
-        move_condition = super()._held_condition()
-        pos_condition = f"""({self._table}.operation_id IS NULL AND EXISTS (
-            SELECT 1
-              FROM pos_order pos_order
-              JOIN res_company company ON company.id = pos_order.company_id
-             WHERE pos_order.id = {self._table}.pos_order_id
-               AND company.timbro_numbering_mode = 'central'
-               AND NOT EXISTS (
-                   SELECT 1 FROM l10n_do_timbro_numbering_readiness readiness
-                    WHERE readiness.company_id = pos_order.company_id
-                      AND readiness.document_type = pos_order.timbro_document_code
-                      AND readiness.status = 'ready'
-               )
-        ))"""
-        return f"({move_condition} OR {pos_condition})"

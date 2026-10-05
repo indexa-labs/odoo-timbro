@@ -17,8 +17,6 @@ class ResConfigSettings(models.TransientModel):
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
     timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")
     timbro_last_checked_at = fields.Datetime(related="company_id.timbro_last_checked_at", readonly=True)
-    timbro_numbering_mode = fields.Selection(related="company_id.timbro_numbering_mode", readonly=False)
-    timbro_numbering_readiness_ids = fields.One2many(related="company_id.timbro_numbering_readiness_ids", readonly=True)
 
     def execute(self):
         self.timbro_billing_key = False

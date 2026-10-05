@@ -16,7 +16,6 @@ _MOVE_HISTORY_FIELDS = (
     "timbro_accepted_at",
     "timbro_signed_document_sha256",
     "timbro_printed_representation_sha256",
-    "timbro_external_fiscal_number",
 )
 _MOVE_HISTORY_STATES = (
     ("timbro_operation_status", "not_queued"),
@@ -81,14 +80,7 @@ class TimbroModuleLifecycle(models.Model):
 
     @classmethod
     def _timbro_has_base_retained_history(cls, env):
-        has_history = any(
-            cls._timbro_model_has_rows(env, model_name)
-            for model_name in (
-                "l10n_do_timbro.outbox",
-                "l10n_do_timbro.webhook_binding",
-                "l10n_do_timbro.webhook_receipt",
-            )
-        )
+        has_history = any(cls._timbro_model_has_rows(env, model_name) for model_name in ("l10n_do_timbro.outbox",))
         has_history = has_history or cls._timbro_model_has_fields(
             env,
             "account.move",
