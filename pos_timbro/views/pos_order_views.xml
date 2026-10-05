@@ -5,28 +5,12 @@
         <field name="model">pos.order</field>
         <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
         <field name="arch" type="xml">
-            <header position="inside">
-                <button name="action_timbro_checkout_refund_reserve" type="object"
-                        string="Reservar devolución Checkout" class="oe_highlight"
-                        invisible="not is_refund or state not in ('paid', 'done')"/>
-                <button name="action_timbro_checkout_refund_process" type="object"
-                        string="Procesar devolución Checkout"
-                        invisible="not is_refund or not checkout_refund_state or checkout_refund_state in ('completed', 'payment_declined', 'blocked')"/>
-                <button name="action_timbro_checkout_refund_attach_invoice" type="object"
-                        string="Reintentar asociación de la factura"
-                        invisible="not is_refund or checkout_refund_state != 'fiscal_pending'"/>
-            </header>
             <field name="fiscal_position_id" position="after">
                 <field name="l10n_do_pos_fiscal_family" invisible="1"/>
                 <field name="timbro_document_code" invisible="l10n_do_pos_fiscal_family != 'e'"/>
                 <field name="timbro_fiscal_state" widget="badge" invisible="l10n_do_pos_fiscal_family != 'e'"/>
                 <field name="timbro_receipt_fiscal_number" string="e-NCF" invisible="not timbro_receipt_fiscal_number"/>
                 <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
-                <field name="checkout_attempt_state" widget="badge" invisible="not config_id.checkout_enabled"/>
-                <field name="checkout_payment_status" invisible="not config_id.checkout_enabled"/>
-                <field name="checkout_locked" invisible="not config_id.checkout_enabled"/>
-                <field name="checkout_refund_id" invisible="not is_refund"/>
-                <field name="checkout_refund_state" widget="badge" invisible="not is_refund"/>
             </field>
         </field>
     </record>

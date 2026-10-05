@@ -15,7 +15,6 @@ import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment
 import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_validation";
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
-import { TimbroCheckoutDialog } from "./checkout_dialog";
 import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const DOCUMENTS = [
@@ -26,7 +25,6 @@ const DOCUMENTS = [
     { id: "46", label: _t("Exportación · E46") },
 ];
 const IDENTIFIED_BUYER_DOCUMENTS = new Set(["31", "45"]);
-const CHECKOUT_UNAVAILABLE_DOCUMENTS = new Set(["44", "46"]);
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
 const DOMESTIC_TAX_ID = /^[0-9]{9}([0-9]{2})?$/;
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
@@ -81,14 +79,6 @@ const ELIGIBILITY_PROMPTS = {
     },
 };
 
-const CHECKOUT_ACTIVE_STATES = new Set([
-    "reserved",
-    "creating",
-    "collecting",
-    "reconciling",
-    "releasing",
-]);
-
 // The native empty pos.order field list exposes stored projections to the ORM serializer.
 // Their source and outcome remain server-owned, so POS sync must reload them from Odoo.
 const SERVER_OWNED_FISCAL_FIELDS = new Set([
@@ -116,22 +106,9 @@ const SERVER_OWNED_FISCAL_FIELDS = new Set([
     "timbro_source_version",
 ]);
 
-function checkoutErrorMessage(error) {
-    return (
-        error?.data?.message ||
-        error?.message ||
-        _t("No se pudo preparar el cobro con QR")
-    );
-}
-
 patch(PosStore.prototype, {
     async checkTimbroSaleReadiness(order) {
-        if (
-            !hasESeriesRoute(order) ||
-            order.isRefund ||
-            order.finalized ||
-            order.isTimbroCheckoutLocked()
-        ) {
+        if (!hasESeriesRoute(order) || order.isRefund || order.finalized) {
             return true;
         }
         try {
@@ -206,11 +183,6 @@ patch(PosOrder.prototype, {
         if (hasESeriesRoute(this) && !this.isRefund && !this.timbro_document_code) {
             this.timbro_document_code = this.hasTimbroDomesticTaxId() ? "31" : "32";
         }
-        this.timbro_checkout_attempt_id = vals.checkout_attempt_id || false;
-        this.timbro_checkout_state = vals.checkout_attempt_state || false;
-        this.timbro_checkout_payment_status = vals.checkout_payment_status || false;
-        this.timbro_checkout_url = vals.checkout_url || false;
-        this.timbro_checkout_locked = Boolean(vals.checkout_locked);
     },
     hasTimbroBuyerTaxId() {
         return Boolean(this.partner_id?.vat);
@@ -235,9 +207,6 @@ patch(PosOrder.prototype, {
     },
     getTimbroSpecialRegimeBuyerKind() {
         return this.partner_id?.timbro_commercial_e44_buyer_kind || false;
-    },
-    allowsTimbroCheckout() {
-        return !CHECKOUT_UNAVAILABLE_DOCUMENTS.has(this.timbro_document_code);
     },
     getTimbroDocumentChoices() {
         const domestic = this.hasTimbroDomesticTaxId();
@@ -454,33 +423,8 @@ patch(PosOrder.prototype, {
             "Odoo redondea una sola vez por documento y Timbro una sola vez por impuesto, así que una venta con varios impuestos e importes de línea con fracciones de centavo puede diferir un centavo. Ajusta la cantidad o el precio para que el importe de cada impuesto sea de centavos exactos, o divide la venta, e inténtalo otra vez."
         );
     },
-    applyTimbroCheckoutProjection(projection) {
-        this.timbro_checkout_attempt_id = projection.attemptId || false;
-        this.timbro_checkout_state = projection.state || false;
-        this.timbro_checkout_payment_status = projection.paymentStatus || false;
-        this.timbro_checkout_url = projection.checkoutUrl || false;
-        this.timbro_checkout_locked = Boolean(projection.isLocked);
-        return projection;
-    },
-    isTimbroCheckoutLocked() {
-        return (
-            this.timbro_checkout_locked || CHECKOUT_ACTIVE_STATES.has(this.timbro_checkout_state)
-        );
-    },
     get hasTimbroCapturedPayment() {
         return this.payment_ids.some((payment) => payment.isElectronic() && payment.isDone());
-    },
-    assertEditable() {
-        if (this.isTimbroCheckoutLocked()) {
-            throw new Error(_t("Esta cuenta está reservada para un cobro con QR"));
-        }
-        return super.assertEditable(...arguments);
-    },
-    canPay() {
-        if (this.isTimbroCheckoutLocked()) {
-            return false;
-        }
-        return super.canPay(...arguments);
     },
 });
 
@@ -528,69 +472,11 @@ patch(ControlButtons.prototype, {
             order[eligibility.referenceField] = authorityReference;
         }
     },
-    async _timbroCheckoutCall(method, order) {
-        const projection = await this.pos.data.call("pos.order", method, [[order.id]]);
-        return order.applyTimbroCheckoutProjection(projection);
-    },
-    async clickTimbroCheckout() {
-        let order = this.currentOrder;
-        if (!order || order.isEmpty()) {
-            this.dialog.add(AlertDialog, {
-                title: _t("Cuenta vacía"),
-                body: _t("Agrega un producto antes de cobrar con QR."),
-            });
-            return;
-        }
-        const totalsIssue = !order.isTimbroCheckoutLocked() && order.getTimbroTotalsIssue();
-        if (totalsIssue) {
-            this.dialog.add(AlertDialog, {
-                title: _t("Revisa la factura"),
-                body: totalsIssue,
-            });
-            return;
-        }
-        try {
-            if (!order.isTimbroCheckoutLocked()) {
-                const syncedOrders = await this.pos.syncAllOrders({
-                    orders: [order],
-                    throw: true,
-                    force: true,
-                });
-                order = syncedOrders?.find((candidate) => candidate.uuid === order.uuid) || order;
-            }
-            if (typeof order.id !== "number") {
-                throw new Error(_t("La cuenta todavía no está guardada en Odoo"));
-            }
-            await this._timbroCheckoutCall("action_timbro_checkout_reserve", order);
-            const projection = await this._timbroCheckoutCall(
-                "action_timbro_checkout_process",
-                order
-            );
-            const print = () =>
-                this.pos.ticketPrinter.printOrderReceipt({ order, printBillActionTriggered: true });
-            if (projection.checkoutUrl) {
-                await print();
-            }
-            this.dialog.add(TimbroCheckoutDialog, {
-                initialProjection: projection,
-                onCancel: () => this._timbroCheckoutCall("action_timbro_checkout_cancel", order),
-                onPrint: print,
-                onRefresh: () => this._timbroCheckoutCall("action_timbro_checkout_process", order),
-            });
-        } catch (error) {
-            this.dialog.add(AlertDialog, {
-                title: _t("El cobro con QR no está disponible"),
-                body: checkoutErrorMessage(error),
-            });
-        }
-    },
 });
 
 patch(GeneratePrinterData.prototype, {
     generateReceiptData() {
         const data = super.generateReceiptData(...arguments);
-        const url = !this.order.finalized && this.order.timbro_checkout_url;
-        data.extra_data.timbro_checkout_qr = url ? this.generateQrCode(url) : false;
         data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
         data.extra_data.timbro_fiscal_number =
             data.extra_data.timbro_fiscal_status === "fiscal_issued"
@@ -636,18 +522,6 @@ patch(PaymentScreen.prototype, {
             return false;
         }
         return super.addNewPaymentLine(...arguments);
-    },
-    get configPaymentMethods() {
-        const methods = super.configPaymentMethods;
-        const checkoutMethodId = this.pos.config.checkout_payment_method_id?.id;
-        const order = this.currentOrder;
-        if (
-            !checkoutMethodId ||
-            (order?.isRefund && order.refunded_order_id?.checkout_attempt_state === "succeeded")
-        ) {
-            return methods;
-        }
-        return methods.filter((method) => method.id !== checkoutMethodId);
     },
 });
 

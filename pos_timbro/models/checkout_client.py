@@ -109,3 +109,13 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
         env._("Timbro no pudo completar la solicitud (%(code)s).", code=error.code),
         env._("El cobro se revisará otra vez."),
     )
+
+
+def checkout_payment_reference(payment_uuid: str) -> str:
+    """The Checkout payment reference of one POS payment line, stable across retries."""
+    return f"odoo-pos-{payment_uuid}"
+
+
+def checkout_amount(currency, amount) -> str:
+    """Format an Odoo amount as the exact decimal Checkout expects in `currency`."""
+    return f"{currency.round(amount):.{currency.decimal_places}f}"

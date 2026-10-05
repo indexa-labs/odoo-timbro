@@ -3,22 +3,12 @@
 
 from decimal import Decimal
 
-from odoo import api, fields, models
+from odoo import api, models
 from odoo.exceptions import UserError, ValidationError
 
 
 class PosOrderLine(models.Model):
     _inherit = "pos.order.line"
-
-    timbro_checkout_tip = fields.Boolean(string="Propina Checkout", readonly=True, copy=False)
-    timbro_checkout_tip_attempt_id = fields.Many2one(
-        "pos_timbro.checkout_attempt",
-        string="Intento de propina Checkout",
-        readonly=True,
-        copy=False,
-        ondelete="restrict",
-        check_company=True,
-    )
 
     @api.model
     def _timbro_lock_refund_sources(self, source_ids):
@@ -85,14 +75,6 @@ class PosOrderLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not (self.env.su and self.env.context.get("timbro_checkout_internal")):
-            default_order_id = self.default_get(["order_id"]).get("order_id")
-            order_ids = {vals.get("order_id", default_order_id) for vals in vals_list} - {False, None}
-            orders = self.env["pos.order"].browse(order_ids).exists()
-            if any(order._timbro_checkout_active_attempt() for order in orders):
-                raise UserError(
-                    self.env._("Las líneas no se pueden modificar mientras Checkout tiene una autorización activa.")
-                )
         source_lines = self._timbro_lock_refund_sources(
             vals.get("refunded_orderline_id") for vals in vals_list if vals.get("refunded_orderline_id")
         )
@@ -103,11 +85,6 @@ class PosOrderLine(models.Model):
         return records
 
     def write(self, vals):
-        if not (self.env.su and self.env.context.get("timbro_checkout_internal")):
-            if any(line.order_id._timbro_checkout_active_attempt() for line in self):
-                raise UserError(
-                    self.env._("Las líneas no se pueden modificar mientras Checkout tiene una autorización activa.")
-                )
         refund_fields = {"qty", "refunded_orderline_id", "product_id"}
         if refund_fields.intersection(vals) or {"price_unit", "discount", "tax_ids"}.intersection(vals):
             self._timbro_assert_source_lines_immutable()
@@ -124,21 +101,6 @@ class PosOrderLine(models.Model):
             self._timbro_validate_refund_sources(source_lines)
         return result
 
-    def _prepare_refund_data(self, refund_order):
-        values = super()._prepare_refund_data(refund_order)
-        if self.timbro_checkout_tip:
-            values.update(
-                {
-                    "timbro_checkout_tip": True,
-                    "timbro_checkout_tip_attempt_id": self.timbro_checkout_tip_attempt_id.id,
-                }
-            )
-        return values
-
     @api.ondelete(at_uninstall=False)
-    def _unlink_if_checkout_or_retained_source(self):
-        if any(line.order_id._timbro_checkout_active_attempt() for line in self):
-            raise UserError(
-                self.env._("Las líneas no se pueden eliminar mientras Checkout tiene una autorización activa.")
-            )
+    def _unlink_if_retained_source(self):
         self._timbro_assert_source_lines_immutable()

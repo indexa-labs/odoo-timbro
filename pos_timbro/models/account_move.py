@@ -7,7 +7,6 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.fields import Domain
 
-from .checkout_mapping import dgii_payment_method_for_summary
 from .payment_projection import (
     PaymentProjectionError,
     reconciled_fiscal_payment_allocations,
@@ -30,13 +29,6 @@ class AccountMove(models.Model):
     _timbro_pos_fiscal_origin_unique = models.Constraint(
         "UNIQUE(timbro_pos_fiscal_origin_id)",
         "Una operación fiscal POS solo puede enlazarse a una factura tardía.",
-    )
-
-    timbro_checkout_fiscal_recipient = fields.Json(
-        string="Destinatario fiscal retenido por Checkout",
-        readonly=True,
-        copy=False,
-        help="Selección fiscal validada antes del pago; se conserva separada del contacto comercial de Odoo.",
     )
 
     def _timbro_requires_posting_readiness(self):
@@ -223,55 +215,28 @@ class AccountMove(models.Model):
             return ""
         return super()._l10n_do_get_ncf()
 
-    def _timbro_invoice_lines(self):
-        """Exclude Checkout voluntary tips before the fiscal mapper sees them."""
-        return super()._timbro_invoice_lines().filtered(lambda line: not line.timbro_checkout_tip)
-
     def _timbro_snapshot(self):
         snapshot = super()._timbro_snapshot()
         for move in self:
             if move != self or not snapshot.get("lines"):
                 continue
-            tip_lines = move.invoice_line_ids.filtered(lambda line: line.timbro_checkout_tip)
-            if tip_lines:
-                for line in tip_lines:
-                    computed = move._timbro_tax_totals(line)
-                    snapshot["amount_untaxed"] = move.currency_id.round(
-                        snapshot["amount_untaxed"] - computed["total_excluded"]
-                    )
-                    snapshot["amount_tax"] = move.currency_id.round(
-                        snapshot["amount_tax"] - computed["total_included"] + computed["total_excluded"]
-                    )
-                    snapshot["amount_total"] = move.currency_id.round(
-                        snapshot["amount_total"] - computed["total_included"]
-                    )
-            checkout_allocations = move.pos_order_ids.mapped("checkout_attempt_id.allocation_ids")
-            if checkout_allocations:
-                payment_entries = [
-                    {
-                        "method": dgii_payment_method_for_summary(allocation.payment_method_summary),
-                        "amount": allocation.amount,
-                    }
-                    for allocation in checkout_allocations
-                ]
-            else:
-                payments = move.pos_order_ids.mapped("payment_ids").filtered("amount")
-                payment_entries = [
-                    {
-                        "method": payment.payment_method_id.timbro_dgii_payment_form,
-                        "amount": payment.amount,
-                    }
-                    for payment in payments
-                ]
-                rounding = move._timbro_cash_rounding()
-                cash_rounding = move.currency_id.round(rounding["untaxed"] + rounding["tax"])
-                cash_methods = set(
-                    payments.filtered(lambda payment: payment.payment_method_id.type == "cash").mapped(
-                        "payment_method_id.timbro_dgii_payment_form"
-                    )
+            payments = move.pos_order_ids.mapped("payment_ids").filtered("amount")
+            payment_entries = [
+                {
+                    "method": payment.payment_method_id.timbro_dgii_payment_form,
+                    "amount": payment.amount,
+                }
+                for payment in payments
+            ]
+            rounding = move._timbro_cash_rounding()
+            cash_rounding = move.currency_id.round(rounding["untaxed"] + rounding["tax"])
+            cash_methods = set(
+                payments.filtered(lambda payment: payment.payment_method_id.type == "cash").mapped(
+                    "payment_method_id.timbro_dgii_payment_form"
                 )
-                if cash_rounding and len(cash_methods) == 1:
-                    payment_entries.append({"method": cash_methods.pop(), "amount": -cash_rounding})
+            )
+            if cash_rounding and len(cash_methods) == 1:
+                payment_entries.append({"method": cash_methods.pop(), "amount": -cash_rounding})
             try:
                 fiscal_allocations = reconciled_fiscal_payment_allocations(
                     payment_entries,
@@ -286,19 +251,4 @@ class AccountMove(models.Model):
                 ) from error
             if fiscal_allocations:
                 snapshot["payment_allocations"] = fiscal_allocations
-            fiscal = move.timbro_checkout_fiscal_recipient or {}
-            buyer = fiscal.get("buyer") or {}
-            if buyer.get("identityKind") == "domestic":
-                snapshot["buyer"] = {
-                    "legal_name": buyer.get("legalName"),
-                    "tax_id": buyer.get("taxId"),
-                    "email": buyer.get("email"),
-                    "address": buyer.get("address"),
-                }
-            elif buyer.get("identityKind") == "foreign":
-                snapshot["buyer"] = {
-                    "identity_kind": "foreign",
-                    "foreign_identifier": buyer.get("foreignId"),
-                    "legal_name": buyer.get("legalName"),
-                }
         return snapshot

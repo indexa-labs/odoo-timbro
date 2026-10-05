@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
+from timbro_payments import TimbroError
+
+from .checkout_client import checkout_amount, checkout_payment_reference, describe_error
 
 DGII_PAYMENT_FORMS = [
     ("1", "Efectivo"),
@@ -18,10 +22,6 @@ DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
 class PosPaymentMethod(models.Model):
     _inherit = "pos.payment.method"
 
-    timbro_checkout_dedicated = fields.Boolean(
-        string="Método Checkout dedicado",
-        help="Este método bancario solo recibe asignaciones capturadas por Checkout Timbro.",
-    )
     timbro_dgii_payment_form = fields.Selection(
         DGII_PAYMENT_FORMS,
         string="Forma de pago para la DGII",
@@ -39,3 +39,51 @@ class PosPaymentMethod(models.Model):
             method.timbro_dgii_payment_form = (
                 DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.timbro_dgii_payment_form
             )
+
+    def _get_terminal_provider_selection(self):
+        return [*super()._get_terminal_provider_selection(), ("timbro_checkout", "Timbro Checkout")]
+
+    def timbro_checkout_create(self, payment_uuid, amount):
+        """Create the Checkout payment for one POS payment line; repeating it returns the same payment."""
+        self._timbro_checkout_check_access()
+        currency = self.company_id.currency_id
+        request = {
+            "paymentReference": checkout_payment_reference(payment_uuid),
+            "amount": {"currency": currency.name, "value": checkout_amount(currency, amount)},
+            "description": self.name,
+            "checkoutPreferences": {"splits": False, "tips": False},
+        }
+        return self._timbro_checkout_call(lambda client: client.payments.create(request))
+
+    def timbro_checkout_status(self, payment_id):
+        self._timbro_checkout_check_access()
+        return self._timbro_checkout_call(lambda client: client.payments.retrieve(payment_id))
+
+    def timbro_checkout_cancel(self, payment_id):
+        self._timbro_checkout_check_access()
+        return self._timbro_checkout_call(lambda client: client.payments.cancel(payment_id))
+
+    def _timbro_checkout_check_access(self):
+        self.ensure_one()
+        self.check_access("read")
+        if self.payment_provider != "timbro_checkout" or not self.env.user.has_group("point_of_sale.group_pos_user"):
+            raise AccessError(self.env._("Este método de pago no cobra con Timbro Checkout."))
+
+    def _timbro_checkout_payment(self, payment_id):
+        """Return Checkout's current Payment, read with the company key."""
+        self.ensure_one()
+        try:
+            with self.company_id._timbro_payments_client() as client:
+                return client.payments.retrieve(payment_id)
+        except TimbroError as error:
+            message, action = describe_error(error, self.env)
+            raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
+
+    def _timbro_checkout_call(self, operation):
+        try:
+            with self.company_id._timbro_payments_client() as client:
+                payment = operation(client)
+        except TimbroError as error:
+            message, action = describe_error(error, self.env)
+            raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
+        return {"id": payment["id"], "status": payment["status"], "url": (payment.get("nextAction") or {}).get("url")}

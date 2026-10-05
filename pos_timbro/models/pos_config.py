@@ -6,13 +6,6 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
 CONSUMER_IDENTITY_THRESHOLD_DOP = 250000
-BROWSER_CONFIG_FIELDS = frozenset(
-    {
-        "l10n_do_pos_fiscal_family",
-        "checkout_enabled",
-        "checkout_payment_method_id",
-    }
-)
 
 
 class PosConfig(models.Model):
@@ -22,41 +15,12 @@ class PosConfig(models.Model):
         selection_add=[("e", "E-series (e-CF)")],
         ondelete={"e": "set null"},
     )
-    checkout_enabled = fields.Boolean(
-        string="Usar Checkout Timbro",
-        help="Reserva y reconcilia el cobro de esta orden POS en el Checkout de Timbro.",
-        copy=False,
-    )
-    checkout_merchant_account_id = fields.Char(
-        string="Cuenta mercantil Checkout",
-        help="Identificador público de la cuenta mercantil en Checkout.",
-        copy=False,
-    )
-    checkout_payment_method_id = fields.Many2one(
-        "pos.payment.method",
-        string="Método de pago Checkout",
-        domain="[('company_id', '=', company_id)]",
-        help="Método bancario único usado para las asignaciones capturadas por Checkout.",
-        copy=False,
-    )
-    checkout_allow_splits = fields.Boolean(string="Permitir pagos divididos", default=True, copy=False)
-    checkout_allow_tips = fields.Boolean(string="Permitir propina voluntaria", default=False, copy=False)
-    checkout_readiness = fields.Selection(
-        [("not_configured", "No configurado"), ("ready", "Listo"), ("blocked", "Requiere acción")],
-        compute="_compute_checkout_readiness",
-        string="Preparación Checkout",
-    )
 
     def _l10n_do_pos_check_fiscal_route_admission(self, family):
         result = super()._l10n_do_pos_check_fiscal_route_admission(family)
         if family == "e":
             self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
         return result
-
-    def _checkout_tip_product(self):
-        """Read the native POS tip product independently of the caller's product rules."""
-        self.ensure_one()
-        return self.sudo().with_context(active_test=False).tip_product_id
 
     def _timbro_pos_route_is_e(self):
         self.ensure_one()
@@ -79,82 +43,6 @@ class PosConfig(models.Model):
     def _check_timbro_tip_timing(self):
         if self.filtered(lambda config: config.l10n_do_pos_fiscal_family == "e" and config.set_tip_after_payment):
             raise ValidationError(self.env._("Con Timbro activo, la propina se registra antes del pago."))
-
-    @api.depends(
-        "l10n_do_pos_fiscal_family",
-        "checkout_enabled",
-        "checkout_merchant_account_id",
-        "checkout_payment_method_id",
-        "checkout_payment_method_id.type",
-        "checkout_payment_method_id.timbro_checkout_dedicated",
-        "payment_method_ids",
-        "checkout_allow_tips",
-        "tip_product_id",
-    )
-    def _compute_checkout_readiness(self):
-        for config in self:
-            tip_product = config._checkout_tip_product()
-            configured = all(
-                (
-                    config.company_id._timbro_payments_environment(),
-                    config.checkout_merchant_account_id,
-                    config.checkout_payment_method_id,
-                    config.checkout_payment_method_id in config.payment_method_ids,
-                    config.checkout_payment_method_id.type == "bank",
-                    config.checkout_payment_method_id.timbro_checkout_dedicated,
-                    not config.checkout_allow_tips or (tip_product and tip_product.active),
-                )
-            )
-            config.checkout_readiness = (
-                "ready"
-                if config.checkout_enabled and config.l10n_do_pos_fiscal_family == "e" and configured
-                else ("blocked" if config.checkout_enabled else "not_configured")
-            )
-
-    @api.constrains(
-        "checkout_enabled",
-        "checkout_merchant_account_id",
-        "checkout_payment_method_id",
-        "payment_method_ids",
-        "checkout_allow_tips",
-        "tip_product_id",
-        "company_id",
-    )
-    def _check_checkout_configuration(self):
-        for config in self.filtered("checkout_enabled"):
-            if config.company_id.country_id.code != "DO":
-                raise ValidationError(
-                    self.env._("Checkout Timbro solo puede activarse para una empresa de República Dominicana.")
-                )
-            if not config.checkout_merchant_account_id:
-                raise ValidationError(self.env._("Configure la cuenta mercantil de Checkout."))
-            if not config.checkout_payment_method_id:
-                raise ValidationError(self.env._("Configure un método bancario dedicado para Checkout."))
-            method = config.checkout_payment_method_id
-            if method not in config.payment_method_ids:
-                raise ValidationError(self.env._("El método Checkout debe estar habilitado en esta configuración POS."))
-            if method.company_id != config.company_id or method.type != "bank":
-                raise ValidationError(
-                    self.env._("El método Checkout debe ser bancario y pertenecer a la empresa del POS.")
-                )
-            if not method.timbro_checkout_dedicated:
-                raise ValidationError(
-                    self.env._("Marque el método bancario como dedicado a Checkout antes de activarlo.")
-                )
-            if config.checkout_allow_tips:
-                tip_product = config._checkout_tip_product()
-                if not tip_product or not tip_product.active:
-                    raise ValidationError(
-                        self.env._("Configure el producto contable de propina antes de permitir propina voluntaria.")
-                    )
-                if tip_product.company_id not in (False, config.company_id):
-                    raise ValidationError(self.env._("El producto de propina debe pertenecer a la empresa del POS."))
-
-    def _checkout_client(self):
-        self.ensure_one()
-        if not self.checkout_enabled:
-            raise ValidationError(self.env._("Checkout Timbro no está activado para este POS."))
-        return self.company_id._timbro_payments_client()
 
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)
@@ -229,11 +117,7 @@ class PosConfig(models.Model):
         if result:
             values = result[0]
             values["l10n_do_pos_fiscal_family"] = config.l10n_do_pos_fiscal_family
-            for name in [
-                name
-                for name in values
-                if name.startswith(("timbro_", "checkout_")) and name not in BROWSER_CONFIG_FIELDS
-            ]:
+            for name in [name for name in values if name.startswith("timbro_")]:
                 del values[name]
             if config._timbro_pos_route_is_e():
                 values["_timbro_consumer_identity_threshold"] = config._timbro_consumer_identity_threshold()

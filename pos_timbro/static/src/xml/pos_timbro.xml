@@ -6,13 +6,6 @@
                 t-on-click="() => this.clickTimbroDocument()">
             <t t-out="this.currentOrder.getTimbroDocumentLabel()"/>
         </button>
-        <button t-if="this.pos.config.checkout_enabled and this.currentOrder.l10n_do_pos_fiscal_family === 'e' and this.currentOrder.allowsTimbroCheckout()"
-                class="timbro-checkout-button btn btn-primary btn-lg border-0 lh-lg text-truncate"
-                t-on-click="() => this.clickTimbroCheckout()">
-            <i class="fa fa-qrcode me-1" aria-hidden="true"/>
-            <t t-if="this.currentOrder.timbro_checkout_url">Ver QR</t>
-            <t t-else="">Cobrar con QR</t>
-        </button>
     </t>
     <t t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
         <xpath expr="//SelectPartnerButton" position="after">

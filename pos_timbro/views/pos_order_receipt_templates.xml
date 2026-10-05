@@ -2,11 +2,6 @@
 <odoo>
     <template id="pos_order_receipt" inherit_id="point_of_sale.pos_order_receipt">
         <xpath expr="//div[@name='before-footer']" position="inside">
-            <div t-if="extra_data['timbro_checkout_qr']" class="timbro-checkout-bill w-100 text-center mt-3">
-                <div class="text-bold">Escanea para pagar esta cuenta</div>
-                <img t-att-src="extra_data['timbro_checkout_qr']" class="pos-receipt-qrcode my-2" alt="Código QR para pagar esta cuenta"/>
-                <div class="text-small">La cuenta queda reservada hasta que se confirme el pago o la cancelación.</div>
-            </div>
             <div t-if="extra_data['timbro_fiscal_status'] == 'fiscal_issued'" class="timbro-fiscal-status w-100 text-center mt-2">
                 <t t-if="extra_data['timbro_fiscal_number']">
                     <span>e-NCF:</span> <span t-out="extra_data['timbro_fiscal_number']" translate="no"/>

@@ -1,9 +1,0 @@
-id,name,model_id,group_id/id,operation,domain
-access_pos_timbro_checkout_attempt_user,POS Timbro Checkout attempts,pos_timbro.checkout_attempt,point_of_sale.group_pos_user,cru,
-access_pos_timbro_checkout_allocation_user,POS Timbro Checkout allocations,pos_timbro.checkout_allocation,point_of_sale.group_pos_user,r,
-access_pos_timbro_fiscal_reference_manager,Timbro Checkout fiscal references,pos_timbro.fiscal_reference_outbox,account.group_account_manager,r,
-access_pos_timbro_checkout_refund_user,POS Timbro Checkout refunds,pos_timbro.checkout_refund,point_of_sale.group_pos_user,cru,
-rule_checkout_attempt_company,Aislamiento por empresa de los intentos Checkout,pos_timbro.checkout_attempt,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_checkout_allocation_company,Aislamiento por empresa de las asignaciones Checkout,pos_timbro.checkout_allocation,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_fiscal_reference_outbox_company,Aislamiento por empresa de las referencias fiscales Checkout,pos_timbro.fiscal_reference_outbox,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_checkout_refund_company,Aislamiento por empresa de las devoluciones Checkout,pos_timbro.checkout_refund,,crud,"[(""company_id"", ""in"", company_ids)]"

@@ -7,7 +7,6 @@
         <field name="arch" type="xml">
             <field name="name" position="after">
                 <field name="timbro_dgii_payment_form"/>
-                <field name="timbro_checkout_dedicated"/>
             </field>
         </field>
     </record>

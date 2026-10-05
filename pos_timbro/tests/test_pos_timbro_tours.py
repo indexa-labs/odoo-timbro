@@ -5,7 +5,7 @@ from unittest.mock import patch
 from odoo.addons.l10n_do_timbro.tests.common import fake_stamp
 from odoo.tests import tagged
 
-from .common import TimbroPosTourCommon
+from .common import TimbroPosTourCommon, fake_checkout
 
 
 @tagged("post_install", "-at_install")
@@ -14,146 +14,49 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.timbro_config = cls._create_timbro_config("Caja Timbro", "TCSH")
-        cls.card_method = cls.bank_payment_method.copy(default={"name": "Tarjeta"})
-        cls.timbro_config.write({"payment_method_ids": [(4, cls.card_method.id)]})
-        checkout_method = cls.bank_payment_method.copy(
-            default={
-                "name": "Cobro con QR",
-                "timbro_checkout_dedicated": True,
-            }
-        )
-        cls.checkout_config = cls._create_timbro_config("Caja QR", "TQRC")
-        cls.checkout_config.write(
+        cls.checkout_method = cls.env["pos.payment.method"].create(
             {
-                "payment_method_ids": [(4, checkout_method.id)],
-                "checkout_enabled": True,
-                "checkout_merchant_account_id": "merchant_account_test",
-                "checkout_payment_method_id": checkout_method.id,
-                "checkout_allow_tips": False,
+                "name": "Timbro Checkout",
+                "type": "bank",
+                "payment_method_type": "terminal",
+                "payment_provider": "timbro_checkout",
+                "journal_id": cls.bank_journal.id,
             }
         )
-        company = cls.main_pos_config.company_id
-        exempt = cls.env["account.tax"].create(
-            {
-                "name": "POS Timbro exento",
-                "amount": 0,
-                "amount_type": "percent",
-                "type_tax_use": "sale",
-                "company_id": company.id,
-                "tax_group_id": cls.timbro_tax.tax_group_id.id,
-                "l10n_do_fiscal_tax_treatment": "exempt",
-            }
-        )
-        cls.env["product.product"].create(
-            {
-                "name": "Timbro POS exento",
-                "available_in_pos": True,
-                "list_price": 100,
-                "company_id": company.id,
-                "taxes_id": [(6, 0, exempt.ids)],
-            }
-        )
-        zero_rated = cls.env["account.tax"].create(
-            {
-                "name": "POS Timbro tasa cero",
-                "amount": 0,
-                "amount_type": "percent",
-                "type_tax_use": "sale",
-                "company_id": company.id,
-                "tax_group_id": cls.timbro_tax.tax_group_id.id,
-                "l10n_do_fiscal_tax_treatment": "zero_rated",
-            }
-        )
-        cls.env["product.product"].create(
-            {
-                "name": "Timbro POS tasa cero",
-                "available_in_pos": True,
-                "list_price": 100,
-                "company_id": company.id,
-                "taxes_id": [(6, 0, zero_rated.ids)],
-            }
-        )
-        cls.export_customer = cls.env["res.partner"].create(
-            {
-                "name": "Importadora del Norte",
-                "is_company": True,
-                "vat": "US-99-1234567",
-                "country_id": cls.env.ref("base.us").id,
-            }
-        )
-        cls.special_regime_customer = cls.env["res.partner"].create(
-            {
-                "name": "Cliente Régimen Especial",
-                "vat": "131246796",
-                "country_id": company.country_id.id,
-                "timbro_e44_buyer_kind": "domestic",
-            }
-        )
+        cls.timbro_config.write({"payment_method_ids": [(4, cls.checkout_method.id)]})
+        cls.main_pos_config.company_id.sudo().timbro_payments_key = "sk_test_odoo_native"
 
-    def _single_order(self, config):
-        order = self.env["pos.order"].search([("config_id", "=", config.id)])
+    def setUp(self):
+        super().setUp()
+        self.stamp = self.enterContext(fake_stamp())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+
+    def _issued_sale(self):
+        order = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)])
         self.assertEqual(len(order), 1)
         self.assertIn(order.state, ("paid", "done"))
-        if order.timbro_source_id:
-            self.assertFalse(order.is_singly_invoiced)
-            source_domain = [("pos_order_id", "=", order.id)]
-        else:
-            self.assertEqual(order.account_move.state, "posted")
-            source_domain = [("move_id", "=", order.account_move.id)]
+        self.assertEqual(order.partner_id, self.anonymous)
+        self.assertFalse(order.account_move)
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
         self.assertEqual(
-            self.env["l10n_do_timbro.outbox"].sudo().search_count(source_domain),
-            1,
+            [(request["type"], request["expectedTotals"]["total"]) for request in self.stamp.created],
+            [("E32", "118.00")],
         )
+        self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
         return order
 
     def test_cashier_cash_sale_is_issued_as_e32_from_the_order(self):
-        stamp = self.enterContext(fake_stamp())
-        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
         self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
-        order = self._single_order(self.timbro_config)
-        self.assertEqual(order.partner_id, self.anonymous)
-        self.assertFalse(order.account_move)
+        self._issued_sale()
 
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        self.env.invalidate_all()
+    def test_cashier_collects_with_checkout_and_the_sale_is_issued_as_e32(self):
+        checkout = self.enterContext(fake_checkout())
+        self.start_pos_tour("pos_timbro_checkout_payment", pos_config=self.timbro_config)
+        order = self._issued_sale()
 
-        self.assertEqual(len(stamp.created), 1)
-        self.assertEqual(stamp.created[0]["type"], "E32")
-        self.assertEqual(stamp.created[0]["expectedTotals"]["total"], "118.00")
-        self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
-
-    def test_checkout_qr_dialog_reopens_reserved_collection_and_cancels(self):
-        collecting = {
-            "attemptId": 1,
-            "state": "collecting",
-            "checkoutUrl": "https://checkout.timbro.example/pay/tour",
-            "canCancel": True,
-            "isLocked": True,
-            "message": "Esperando el pago",
-        }
-        canceled = {
-            "attemptId": 1,
-            "state": "canceled",
-            "checkoutUrl": False,
-            "canCancel": False,
-            "isLocked": False,
-            "message": "Cobro cancelado. Puedes cobrar otra vez.",
-        }
-        process_attempt_ids = []
-
-        def process_checkout(_order):
-            process_attempt_ids.append(collecting["attemptId"])
-            return collecting
-
-        order_class = type(self.env["pos.order"])
-        with (
-            patch.object(
-                order_class,
-                "action_timbro_checkout_reserve",
-                lambda self: {**collecting, "state": "reserved"},
-            ),
-            patch.object(order_class, "action_timbro_checkout_process", process_checkout),
-            patch.object(order_class, "action_timbro_checkout_cancel", lambda self: canceled),
-        ):
-            self.start_pos_tour("pos_timbro_checkout_qr", pos_config=self.checkout_config)
-        self.assertEqual(process_attempt_ids, [1, 1, 1])
+        payment = order.payment_ids
+        self.assertEqual(payment.payment_method_id, self.checkout_method)
+        self.assertEqual(payment.amount, 118)
+        self.assertEqual(checkout.payments[payment.transaction_id]["paymentReference"], f"odoo-pos-{payment.uuid}")
+        self.assertEqual(checkout.payments[payment.transaction_id]["amount"], {"currency": "DOP", "value": "118.00"})

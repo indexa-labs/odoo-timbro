@@ -11,9 +11,6 @@ _POS_ORDER_HISTORY_FIELDS = (
     "timbro_accepted_at",
     "timbro_signed_document_sha256",
     "timbro_printed_representation_sha256",
-    "checkout_attempt_id",
-    "checkout_payment_id",
-    "checkout_refund_id",
 )
 _POS_ORDER_HISTORY_STATES = (("timbro_operation_status", "not_queued"),)
 
@@ -36,25 +33,11 @@ class PosTimbroModuleLifecycle(models.Model):
 
     @classmethod
     def _timbro_has_pos_retained_history(cls, env):
-        has_history = any(
-            cls._timbro_model_has_rows(env, model_name)
-            for model_name in (
-                "pos_timbro.checkout_allocation",
-                "pos_timbro.checkout_attempt",
-                "pos_timbro.checkout_refund",
-                "pos_timbro.fiscal_reference_outbox",
-            )
-        )
-        has_history = has_history or cls._timbro_model_has_fields(
+        has_history = cls._timbro_model_has_fields(
             env,
             "pos.order",
             _POS_ORDER_HISTORY_FIELDS,
             _POS_ORDER_HISTORY_STATES,
-        )
-        has_history = has_history or cls._timbro_model_has_fields(
-            env,
-            "pos.payment",
-            ("timbro_checkout_allocation_id",),
         )
         has_history = has_history or cls._timbro_model_has_fields(
             env,

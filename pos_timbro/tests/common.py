@@ -1,9 +1,15 @@
 """Shared setup for Timbro POS browser tours."""
 
+import json
+import re
+from contextlib import contextmanager
+from unittest.mock import patch
+
+import httpx
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
-
-from .payments import set_payments_key
+from odoo.addons.pos_timbro.models.checkout_client import payments_client
+from timbro_payments import testing
 
 
 class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
@@ -16,7 +22,6 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
         dop = cls.env.ref("base.DOP")
         dop.active = True
         company.currency_id = dop
-        set_payments_key(company)
         tax_group = cls.env["account.tax.group"].create(
             {
                 "name": "POS Timbro ITBIS",
@@ -120,3 +125,54 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 **values,
             }
         )
+
+
+class FakeCheckout:
+    """Timbro Checkout's Payments API behind `httpx.MockTransport`, so tests run the real Payments SDK.
+
+    A created payment waits for the payer on its first status read and has succeeded on the next.
+    """
+
+    def __init__(self):
+        self.payments = {}
+        self.reads = {}
+
+    def __call__(self, request):
+        path, method = request.url.path, request.method
+        if method == "POST" and path == "/v1/payments":
+            body = json.loads(request.content)
+            payment_id = f"payment_{len(self.payments) + 1:026d}"
+            self.payments[payment_id] = body
+            return httpx.Response(201, json=self._payment(payment_id, "requires_customer_action"))
+        match = re.fullmatch(r"/v1/payments/([^/]+)", path)
+        if method == "GET" and match and match[1] in self.payments:
+            self.reads[match[1]] = self.reads.get(match[1], 0) + 1
+            status = "requires_customer_action" if self.reads[match[1]] == 1 else "succeeded"
+            return httpx.Response(200, json=self._payment(match[1], status))
+        raise AssertionError(f"unexpected Checkout call {method} {path}")
+
+    def _payment(self, payment_id, status):
+        body = self.payments[payment_id]
+        payment = testing.payment(
+            status,
+            id=payment_id,
+            paymentReference=body["paymentReference"],
+            amount=body["amount"],
+            totalAmount=body["amount"],
+        )
+        if status == "succeeded":
+            payment["capturedPayment"]["allocations"][0]["amount"] = body["amount"]
+        return payment
+
+
+@contextmanager
+def fake_checkout():
+    """Route every Timbro Payments call in the block to a new `FakeCheckout`."""
+    checkout = FakeCheckout()
+    transport = httpx.Client(transport=httpx.MockTransport(checkout))
+
+    def client(key, base_url, **_kwargs):
+        return payments_client(key, base_url, http_client=transport)
+
+    with patch("odoo.addons.pos_timbro.models.res_company.payments_client", side_effect=client):
+        yield checkout

@@ -15,9 +15,9 @@ class PaymentProjectionError(ValueError):
 def reconciled_fiscal_payment_allocations(entries: list[dict], fiscal_total) -> list[dict]:
     """Group exact payment facts, netting change, and omit the table when commercial money differs.
 
-    Negative entries are change returned in that DGII method. Checkout may
-    collect non-billable money and voluntary tips that are outside the fiscal
-    document total. Without an allocation-level attribution for those
+    Negative entries are change returned in that DGII method. Payments may
+    include non-billable money that is outside the fiscal document total.
+    Without an allocation-level attribution for those
     amounts, reducing any payer or method would invent a fact. The DGII table is
     optional, so retain the evidence in Odoo and omit the table in that case.
     """
