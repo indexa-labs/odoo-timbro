@@ -111,9 +111,16 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
     )
 
 
-def checkout_payment_reference(payment_uuid: str) -> str:
-    """The Checkout payment reference of one POS payment line, stable across retries."""
-    return f"odoo-pos-{payment_uuid}"
+def checkout_payment_reference(payment_uuid: str, attempt: int) -> str:
+    """The Checkout payment reference of one send of a POS payment line; repeating it returns that payment."""
+    return f"odoo-pos-{payment_uuid}-{attempt}"
+
+
+def is_checkout_payment_reference(reference, payment_uuid: str) -> bool:
+    """Whether `reference` belongs to any send of the POS payment line `payment_uuid`."""
+    return isinstance(reference, str) and bool(
+        re.fullmatch(rf"odoo-pos-{re.escape(payment_uuid)}-[1-9][0-9]*", reference)
+    )
 
 
 def checkout_amount(currency, amount) -> str:

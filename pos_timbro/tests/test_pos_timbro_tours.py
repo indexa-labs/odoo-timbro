@@ -58,6 +58,16 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         payment = order.payment_ids
         self.assertEqual(payment.payment_method_id, self.checkout_method)
         self.assertEqual(payment.amount, 118)
-        self.assertEqual(checkout.payments[payment.transaction_id]["paymentReference"], f"odoo-pos-{payment.uuid}")
+        self.assertEqual(checkout.payments[payment.transaction_id]["paymentReference"], f"odoo-pos-{payment.uuid}-1")
         self.assertEqual(checkout.payments[payment.transaction_id]["amount"], {"currency": "DOP", "value": "118.00"})
         self.assertEqual(checkout.payments[payment.transaction_id]["tax"], {"includedAmount": "18.00"})
+
+    def test_cashier_cancels_a_checkout_payment_and_no_sale_is_recorded(self):
+        checkout = self.enterContext(fake_checkout(statuses=("requires_customer_action",)))
+        self.start_pos_tour("pos_timbro_checkout_cancel", pos_config=self.timbro_config)
+
+        self.assertEqual(len(checkout.payments), 1)
+        self.assertEqual(checkout.canceled, set(checkout.payments))
+        self.assertFalse(
+            self.env["pos.order"].search([("config_id", "=", self.timbro_config.id), ("state", "!=", "draft")])
+        )

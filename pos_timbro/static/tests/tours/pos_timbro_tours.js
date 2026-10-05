@@ -42,3 +42,26 @@ registry.category("web_tour.tours").add("pos_timbro_checkout_payment", {
             FeedbackScreen.isShown(),
         ].flat(),
 });
+
+registry.category("web_tour.tours").add("pos_timbro_checkout_cancel", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPayButton(),
+            PaymentScreen.clickPaymentMethod("Timbro Checkout"),
+            PaymentScreen.clickSendButton(),
+            {
+                content: "the payer sees the Checkout QR",
+                trigger: ".o_qr_popup img.qr-code",
+            },
+            Dialog.confirm("Close", ".btn-secondary"),
+            PaymentScreen.clickCancelButton(),
+            {
+                content: "the canceled payment can be retried",
+                trigger: ".paymentline_status_actions .paymentline_status_actions_button_retry",
+            },
+        ].flat(),
+});
+

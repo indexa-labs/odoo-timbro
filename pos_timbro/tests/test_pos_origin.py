@@ -221,20 +221,22 @@ class PosFiscalOriginTests(CommonPosTest):
         checkout = self.enterContext(fake_checkout())
         self.pos_session = self._open_session()
         line_uuid = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
-        created = self.checkout_method.timbro_checkout_create(line_uuid, 118.0, 18.0)
+        created = self.checkout_method.timbro_checkout_create(line_uuid, 1, 118.0, 18.0)
         order_data = self._ui_order_data(
             "pos-origin-checkout-0001",
             payment={"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": line_uuid},
         )
 
-        # Checkout still waits for the payer, so a client that reports success early is refused.
-        with self.assertRaises(UserError), self.cr.savepoint():
-            self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
+        # Checkout first waits for the payer, then has a card declined: a client reporting success early is refused.
+        for _status in ("requires_customer_action", "declined"):
+            with self.assertRaises(UserError), self.cr.savepoint():
+                self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
         self.assertFalse(self.env["pos.payment"].search([("transaction_id", "=", created["id"])]))
 
         result = self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
         order = self.env["pos.order"].browse(result["pos.order"][0]["id"])
         self.assertEqual(order.state, "paid")
         self.assertEqual(order.payment_ids.transaction_id, created["id"])
+        self.assertEqual(checkout.payments[created["id"]]["paymentReference"], f"odoo-pos-{line_uuid}-1")
         self.assertEqual(checkout.payments[created["id"]]["amount"], {"currency": "DOP", "value": "118.00"})
         self.assertEqual(checkout.payments[created["id"]]["tax"], {"includedAmount": "18.00"})

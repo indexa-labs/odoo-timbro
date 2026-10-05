@@ -130,12 +130,14 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
 class FakeCheckout:
     """Timbro Checkout's Payments API behind `httpx.MockTransport`, so tests run the real Payments SDK.
 
-    A created payment waits for the payer on its first status read and has succeeded on the next.
+    A created payment waits for the payer, then has a card declined, then succeeds: one status per read.
     """
 
-    def __init__(self):
+    def __init__(self, statuses=("requires_customer_action", "declined", "succeeded")):
+        self.statuses = statuses
         self.payments = {}
         self.reads = {}
+        self.canceled = set()
 
     def __call__(self, request):
         path, method = request.url.path, request.method
@@ -149,8 +151,14 @@ class FakeCheckout:
         match = re.fullmatch(r"/v1/payments/([^/]+)", path)
         if method == "GET" and match and match[1] in self.payments:
             self.reads[match[1]] = self.reads.get(match[1], 0) + 1
-            status = "requires_customer_action" if self.reads[match[1]] == 1 else "succeeded"
+            if match[1] in self.canceled:
+                return httpx.Response(200, json=self._payment(match[1], "canceled"))
+            status = self.statuses[min(self.reads[match[1]], len(self.statuses)) - 1]
             return httpx.Response(200, json=self._payment(match[1], status))
+        match = re.fullmatch(r"/v1/payments/([^/]+)/cancel", path)
+        if method == "POST" and match and match[1] in self.payments:
+            self.canceled.add(match[1])
+            return httpx.Response(200, json=self._payment(match[1], "canceled"))
         raise AssertionError(f"unexpected Checkout call {method} {path}")
 
     def _payment(self, payment_id, status):
@@ -168,9 +176,9 @@ class FakeCheckout:
 
 
 @contextmanager
-def fake_checkout():
+def fake_checkout(**options):
     """Route every Timbro Payments call in the block to a new `FakeCheckout`."""
-    checkout = FakeCheckout()
+    checkout = FakeCheckout(**options)
     transport = httpx.Client(transport=httpx.MockTransport(checkout))
 
     def client(key, base_url, **_kwargs):

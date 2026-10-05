@@ -43,15 +43,17 @@ class PosPaymentMethod(models.Model):
     def _get_terminal_provider_selection(self):
         return [*super()._get_terminal_provider_selection(), ("timbro_checkout", "Timbro Checkout")]
 
-    def timbro_checkout_create(self, payment_uuid, amount, tax_included):
-        """Create the Checkout payment for one POS payment line; repeating it returns the same payment.
+    def timbro_checkout_create(self, payment_uuid, attempt, amount, tax_included):
+        """Create the Checkout payment for one send of a POS payment line; repeating it returns the same payment.
 
         `tax_included` is the ITBIS inside `amount`; Checkout requires it on an amount-only payment.
         """
         self._timbro_checkout_check_access()
+        if not isinstance(attempt, int) or attempt < 1:
+            raise UserError(self.env._("El intento de cobro con Checkout no es válido."))
         currency = self.company_id.currency_id
         request = {
-            "paymentReference": checkout_payment_reference(payment_uuid),
+            "paymentReference": checkout_payment_reference(payment_uuid, attempt),
             "amount": {"currency": currency.name, "value": checkout_amount(currency, amount)},
             "tax": {"includedAmount": checkout_amount(currency, tax_included)},
             "description": self.name,
@@ -90,4 +92,4 @@ class PosPaymentMethod(models.Model):
         except TimbroError as error:
             message, action = describe_error(error, self.env)
             raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
-        return {"id": payment["id"], "status": payment["status"], "url": (payment.get("nextAction") or {}).get("url")}
+        return {"id": payment["id"], "status": payment["status"], "url": payment["checkout"]["url"]}

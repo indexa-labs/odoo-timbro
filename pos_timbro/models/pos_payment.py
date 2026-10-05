@@ -4,7 +4,7 @@
 from odoo import api, models
 from odoo.exceptions import UserError
 
-from .checkout_client import checkout_amount, checkout_payment_reference
+from .checkout_client import checkout_amount, is_checkout_payment_reference
 
 
 class PosPayment(models.Model):
@@ -27,7 +27,7 @@ class PosPayment(models.Model):
             currency = payment.currency_id
             remote = payment.payment_method_id._timbro_checkout_payment(payment.transaction_id)
             if (
-                remote.get("paymentReference") != checkout_payment_reference(payment.uuid)
+                not is_checkout_payment_reference(remote.get("paymentReference"), payment.uuid)
                 or remote.get("status") != "succeeded"
                 or remote.get("totalAmount")
                 != {"currency": currency.name, "value": checkout_amount(currency, payment.amount)}
