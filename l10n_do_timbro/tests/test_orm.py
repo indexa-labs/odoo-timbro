@@ -29,7 +29,7 @@ class OdooIntegrationTests(TransactionCase):
         )._update_translations(filter_lang="es_ES")
         cls.company = cls.env.company
         cls.company.vat = "131793916"
-        connect_timbro(cls.company, timbro_fiscal_readiness_state="ready")
+        connect_timbro(cls.company)
         cls.dop = cls.env.ref("base.DOP")
         cls.dop.active = True
         cls.journal = cls.env["account.journal"].search(

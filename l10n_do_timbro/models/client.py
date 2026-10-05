@@ -1,17 +1,19 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Odoo's connection to a Timbro Stamp origin: the Invoices SDK plus the Stamp routes outside its contract."""
+"""Odoo's connection to the Timbro API: the Invoices SDK bound to a company's API key."""
 
 from __future__ import annotations
 
 import ast
 import logging
 import os
+import re
 import threading
 from pathlib import Path
 
 import httpx
+from odoo.tools import config
 from timbro_invoices import (
     APIError,
     AuthenticationError,
@@ -29,6 +31,9 @@ APPLICATION = f"odoo-l10n_do_timbro/{_MANIFEST['version']}"
 # once Timbro reports them ready, and a read timeout bounds the gap between bytes rather than the whole
 # body, so a fiscal PDF or XML fits. Three SDK attempts stay inside Odoo's 120-second request limit.
 REQUEST_TIMEOUT_SECONDS = 10
+
+# An API key is its mode prefix followed by unpadded URL-safe base64; the contract promises no length.
+API_KEY_PATTERN = re.compile(r"sk_(test|live)_[A-Za-z0-9_-]+")
 
 _http_client: httpx.Client | None = None
 _http_client_lock = threading.Lock()
@@ -50,6 +55,17 @@ def shared_http_client() -> httpx.Client:
         if _http_client is None:
             _http_client = httpx.Client(timeout=REQUEST_TIMEOUT_SECONDS)
         return _http_client
+
+
+def base_url() -> str | None:
+    """The Timbro API origin, or None for the SDK's production default; staging sets `timbro_base_url`."""
+    return config.get("timbro_base_url") or None
+
+
+def api_key_mode(api_key) -> str | None:
+    """Return "test" or "live" for a complete API key, or None for anything else."""
+    match = API_KEY_PATTERN.fullmatch(api_key) if isinstance(api_key, str) else None
+    return match[1] if match else None
 
 
 class TimbroRefusal(TimbroError):
@@ -106,13 +122,13 @@ def _spanish_copy(error: TimbroError, env) -> tuple[str, str]:
         return copy
     if isinstance(error, AuthenticationError):
         return (
-            env._("Timbro no reconoce la clave de facturación"),
-            env._("Pega una clave de facturación vigente en Facturación › Configuración › Ajustes."),
+            env._("Timbro no reconoce la clave de API"),
+            env._("Pega una clave de API vigente en Facturación › Configuración › Ajustes."),
         )
     if isinstance(error, PermissionDeniedError):
         return (
-            env._("La clave de facturación no tiene permiso para esta operación"),
-            env._("Revisa en Timbro que la clave de facturación tenga permiso para esta operación."),
+            env._("La clave de API no tiene permiso para esta operación"),
+            env._("Crea en Timbro una clave de API con acceso a Facturas y Pagos y pégala en Ajustes."),
         )
     if isinstance(error, RateLimitError):
         return env._("Timbro recibió demasiadas solicitudes"), retry
@@ -142,19 +158,20 @@ def error_text(error: TimbroError, env) -> str:
 
 
 class TimbroClient(TimbroInvoices):
-    """The Invoices SDK bound to the configured Stamp origin, with Odoo's reference lookup."""
+    """The Invoices SDK on the shared connection pool, with Odoo's reference lookup."""
 
-    def __init__(self, origin: str, api_key: str, *, http_client: httpx.Client | None = None):
-        http_client = http_client or shared_http_client()
+    def __init__(self, api_key: str, *, http_client: httpx.Client | None = None):
+        options = {"base_url": base_url()} if base_url() else {}
         try:
-            super().__init__(api_key, base_url=origin, http_client=http_client, application=APPLICATION)
+            super().__init__(
+                api_key, http_client=http_client or shared_http_client(), application=APPLICATION, **options
+            )
         except ValueError as error:
             raise TimbroRefusal(
-                "invalid_origin",
-                "La dirección del servicio de Timbro debe empezar con https://",
-                action="Corrige l10n_do_timbro_origin en el archivo de configuración de Odoo.",
+                "invalid_base_url",
+                "La dirección de la API de Timbro debe empezar con https://",
+                action="Corrige timbro_base_url en el archivo de configuración de Odoo.",
             ) from error
-        self.origin = origin.rstrip("/")
 
     def find_invoice(self, invoice_reference: str) -> dict | None:
         invoices = self.invoices.list(invoice_reference=invoice_reference)["data"]
@@ -172,10 +189,3 @@ class TimbroClient(TimbroInvoices):
                 action="Revísalo en Timbro antes de intentarlo otra vez.",
             )
         return invoices[0] if invoices else None
-
-    # Stamp serves the routes below, but the contract the SDK is generated from does not.
-    def numbering_readiness(self) -> dict:
-        return self.request("GET", "/v1/fiscal-number-authorizations/readiness")
-
-    def certificate_custody_readiness(self) -> dict:
-        return self.request("GET", "/v1/certificate-custody/readiness")

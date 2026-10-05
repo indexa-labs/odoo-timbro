@@ -13,5 +13,4 @@ from . import pos_payment as pos_payment
 from . import pos_payment_method as pos_payment_method
 from . import pos_session as pos_session
 from . import res_company as res_company
-from . import res_config_settings as res_config_settings
 from . import res_partner as res_partner

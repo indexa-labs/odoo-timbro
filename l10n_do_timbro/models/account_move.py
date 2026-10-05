@@ -42,24 +42,9 @@ class AccountMove(models.Model):
         }
     )
 
-    _timbro_additional_projected_fields = frozenset(
-        {
-            "timbro_prepared_database_uuid",
-            "timbro_prepared_source_identity",
-            "timbro_prepared_source_connection_id",
-            "timbro_prepared_environment",
-            "timbro_prepared_service_origin",
-            "timbro_source_id",
-            "timbro_source_version",
-        }
-    )
+    _timbro_additional_projected_fields = frozenset({"timbro_source_id", "timbro_source_version"})
 
     timbro_source_id = fields.Char(string="Referencia enviada a Timbro", readonly=True, copy=False, index=True)
-    timbro_prepared_source_identity = fields.Char(readonly=True, copy=False)
-    timbro_prepared_database_uuid = fields.Char(readonly=True, copy=False)
-    timbro_prepared_source_connection_id = fields.Char(readonly=True, copy=False)
-    timbro_prepared_environment = fields.Char(readonly=True, copy=False)
-    timbro_prepared_service_origin = fields.Char(readonly=True, copy=False)
     timbro_source_version = fields.Char(string="Versión enviada a Timbro", readonly=True, copy=False, default="v1")
     timbro_operation_status = fields.Selection(tracking=True)
     timbro_artifact_archive_status = fields.Selection(tracking=True)
@@ -120,13 +105,6 @@ class AccountMove(models.Model):
         "Esa emisión de Timbro ya pertenece a otra factura de este negocio.",
     )
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        moves = super().create(vals_list)
-        if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
-            moves._timbro_capture_prepared_source_identity()
-        return moves
-
     def write(self, vals):
         if "name" in vals:
             for move in self.filtered(lambda record: record.state == "posted" and record.timbro_source_id):
@@ -149,10 +127,7 @@ class AccountMove(models.Model):
             )
             if accepted:
                 raise UserError(self.env._("Una factura aceptada por Timbro no se puede cambiar."))
-        result = super().write(vals)
-        if not self.env.context.get("l10n_do_timbro_capture_prepared_identity"):
-            self._timbro_capture_prepared_source_identity()
-        return result
+        return super().write(vals)
 
     def _must_check_constrains_date_sequence(self):
         self.ensure_one()
@@ -271,78 +246,16 @@ class AccountMove(models.Model):
         return buyer
 
     def _timbro_source_identity(self):
-        """Return the stored identity, namespaced for connection replacement."""
+        """Return the invoice reference Timbro deduplicates on: unique per database, company, and move."""
         self.ensure_one()
         if self.timbro_source_id:
             return self.timbro_source_id
-        if self.timbro_prepared_source_identity:
-            return self.timbro_prepared_source_identity
         company = self.company_id
-        connection = company.timbro_source_connection_id or "unbound"
-        return f"odoo:{company.id}:{company.timbro_environment}:{connection}:account.move:{self.id}"
-
-    def _timbro_capture_prepared_source_identity(self):
-        for move in self:
-            if move.state != "draft" or move.timbro_prepared_source_identity:
-                continue
-            if not move._timbro_is_supported_document():
-                continue
-            company = move.company_id
-            database_uuid = company._timbro_current_database_uuid()
-            if (
-                company.timbro_setup_state != "ready"
-                or company.timbro_connection_state != "connected"
-                or not company.timbro_source_connection_id
-                or not company.timbro_environment
-                or not company.timbro_database_uuid
-                or company.timbro_database_uuid != database_uuid
-                or not company._timbro_can_issue()
-                or company._timbro_sending_blocker()
-            ):
-                continue
-            move.sudo().with_context(
-                l10n_do_timbro_internal_projection=True,
-                l10n_do_timbro_capture_prepared_identity=True,
-            ).write(
-                {
-                    "timbro_prepared_source_identity": move._timbro_source_identity(),
-                    "timbro_prepared_database_uuid": database_uuid,
-                    **{f"timbro_prepared_{name}": value for name, value in company._timbro_source_namespace().items()},
-                }
-            )
+        return f"odoo:{company._timbro_current_database_uuid()}:{company.id}:account.move:{self.id}"
 
     def _timbro_source_namespace(self):
         self.ensure_one()
-        if not self.timbro_prepared_source_identity:
-            return self.company_id._timbro_source_namespace()
-        namespace = {
-            "source_connection_id": self.timbro_prepared_source_connection_id,
-            "environment": self.timbro_prepared_environment,
-            "service_origin": self.timbro_prepared_service_origin,
-        }
-        if not all(namespace.values()):
-            raise UserError(
-                self.env._(
-                    "This draft has no saved Source connection. Review its original Timbro connection before posting"
-                )
-            )
-        return namespace
-
-    def _timbro_can_post_while_disconnected(self):
-        self.ensure_one()
-        company = self.company_id
-        return bool(
-            self.state == "draft"
-            and self.timbro_prepared_source_identity
-            and self.timbro_prepared_database_uuid
-            and self.timbro_prepared_source_connection_id
-            and self.timbro_prepared_environment
-            and self.timbro_prepared_service_origin
-            and self.timbro_prepared_source_identity.startswith(f"odoo:{company.id}:")
-            and self.timbro_prepared_database_uuid == company._timbro_current_database_uuid()
-            and company.timbro_connection_state == "not_connected"
-            and not company.timbro_conflict_message
-        )
+        return self.company_id._timbro_source_namespace()
 
     def _timbro_purchase_snapshot(self):
         """Map Community account.move seams for E41, E43, and E47 workflows."""
@@ -867,7 +780,7 @@ class AccountMove(models.Model):
 
     def _timbro_requires_posting_readiness(self):
         self.ensure_one()
-        return not self._timbro_can_post_while_disconnected()
+        return True
 
     def _timbro_assert_posting_readiness(self):
         refreshed = self.env["res.company"]
@@ -878,15 +791,12 @@ class AccountMove(models.Model):
             blocker = company._timbro_connection_blocker()
             if blocker:
                 raise UserError(blocker)
-            if (company._timbro_issuer_mismatch() or not company._timbro_can_issue()) and company not in refreshed:
+            if not company._timbro_can_issue() and company not in refreshed:
                 refreshed |= company
                 company._timbro_refresh_readiness()
-            blocker = company._timbro_sending_blocker()
-            if blocker:
-                raise UserError(blocker)
-            if company.timbro_fiscal_readiness_state != "ready":
+            if not company._timbro_can_issue():
                 raise UserError(
-                    company.timbro_readiness_message
+                    company.timbro_status_message
                     or self.env._("Completa la configuración de Timbro antes de confirmar facturas electrónicas.")
                 )
 

@@ -71,21 +71,17 @@ Adding another tender requires a fresh check, including after a partial capture.
 Existing terminal requests and their recovery remain with Odoo's payment interface.
 
 The browser receives the selected fiscal family and the anonymous customer.
-The payments key stays on the server.
+The API key stays on the server.
 
-### Payments key
+### Connection
 
-The company's secret key for Timbro Payments is used through the
-`timbro-payments` Python SDK (`>=0.10,<0.11`). Only a system
-administrator sets it, from **Settings → Point of Sale → Timbro Checkout →
-Clave de pagos**; the pasted value is cleared from the form and stored on the
-company in a field only system administrators can read. POS managers cannot read or replace
-it, and no register setting chooses the host or an environment variable.
-
-The key prefix sets the mode: `sk_test_` for test payments and `sk_live_` for
-live ones. Odoo calls `https://api.timbro.do`; the `pos_timbro_origin` option
-in the Odoo server configuration file overrides it. Neutralizing a database
-copy deletes the key.
+Checkout payments use the company's Timbro API key from `l10n_do_timbro`
+(**Invoicing › Configuration › Settings › Facturación electrónica**) through the
+`timbro-payments` Python SDK (`>=0.10,<0.11`). The key needs the Payments
+capability as well as Invoices. Its prefix sets the mode: `sk_test_` for test
+payments and `sk_live_` for live ones. The `timbro_base_url` server option
+changes the API origin for both add-ons. POS managers cannot read or replace
+the key, and the browser never receives it.
 
 ### Timbro Checkout payment method
 

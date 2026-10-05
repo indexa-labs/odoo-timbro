@@ -92,7 +92,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 "website": "https://pos.example",
             }
         )
-        connect_timbro(company, timbro_fiscal_readiness_state="ready")
+        connect_timbro(company)
         cls.timbro_pricelist = pricelist
         cls.timbro_tax = tax
 

@@ -1,7 +1,7 @@
 {
     "name": "Timbro POS: punto de venta fiscal",
     "summary": "Coordina la facturación electrónica dominicana desde el POS de Odoo",
-    "version": "20.0.1.2.0",
+    "version": "20.0.2.0.0",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
@@ -11,7 +11,6 @@
     "data": [
         "views/pos_payment_method_views.xml",
         "views/pos_order_views.xml",
-        "views/res_config_settings_views.xml",
         "views/pos_order_receipt_templates.xml",
     ],
     "assets": {

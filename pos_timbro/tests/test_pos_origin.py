@@ -5,7 +5,7 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.addons.l10n_do_timbro.tests.common import PDF, XML, connect_timbro, fake_stamp
+from odoo.addons.l10n_do_timbro.tests.common import PDF, XML, connect_timbro, fake_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
@@ -93,7 +93,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "website": "https://pos-source.example",
             }
         )
-        connect_timbro(cls.company, timbro_fiscal_readiness_state="ready")
+        connect_timbro(cls.company)
         cash_journal = cls.company_data["default_journal_cash"].copy(
             default={
                 "name": "POS source cash",
@@ -116,7 +116,6 @@ class PosFiscalOriginTests(CommonPosTest):
                 "company_id": cls.company.id,
             }
         )
-        cls.company.sudo().timbro_payments_key = "sk_test_odoo_native"
         cls.config = cls.env["pos.config"].create(
             {
                 "name": "POS fiscal source",
@@ -188,7 +187,7 @@ class PosFiscalOriginTests(CommonPosTest):
         }
 
     def test_resynced_paid_e32_order_is_issued_once_from_the_order(self):
-        stamp = self.enterContext(fake_stamp())
+        timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
         self.pos_session = self._open_session()
         order_data = self._ui_order_data("pos-origin-e32-0001")
@@ -204,7 +203,7 @@ class PosFiscalOriginTests(CommonPosTest):
         self.env["l10n_do_timbro.outbox"]._cron_drain()
         self.env.invalidate_all()
 
-        self.assertEqual([request["type"] for request in stamp.created], ["E32"])
+        self.assertEqual([request["type"] for request in timbro.created], ["E32"])
         self.assertEqual(order.timbro_fiscal_state, "fiscal_issued")
         self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
         files = (

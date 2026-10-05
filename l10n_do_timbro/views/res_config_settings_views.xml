@@ -10,12 +10,12 @@
                     <setting id="timbro_connection">
                         <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
                         <div class="text-muted"><field name="timbro_setup_help" readonly="1"/></div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('rnc_missing', 'issuer_mismatch')">
+                        <div class="mt-2" invisible="timbro_setup_state != 'rnc_missing'">
                             <field name="timbro_company_vat" placeholder="131793916"/>
                             <button name="execute" type="object" string="Guardar RNC" class="btn-primary ms-2"/>
                         </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'issuer_mismatch', 'database_copy')">
-                            <field name="timbro_billing_key" password="True" placeholder="Pega aquí tu clave de facturación"/>
+                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'database_copy')">
+                            <field name="timbro_api_key" password="True" placeholder="sk_test_… o sk_live_…"/>
                             <button name="action_timbro_connect" type="object" string="Conectar"
                                     class="btn-primary ms-2" noSaveDialog="true"
                                     invisible="timbro_setup_state == 'database_copy'"/>
@@ -23,7 +23,7 @@
                                     class="btn-primary ms-2" noSaveDialog="true"
                                     invisible="timbro_setup_state != 'database_copy'"/>
                         </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required', 'issuer_mismatch')">
+                        <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required')">
                             <button name="action_timbro_open_invoices" type="object" string="Ver facturas"
                                     class="btn-primary" noSaveDialog="true"
                                     invisible="timbro_setup_state != 'ready'"/>
@@ -36,10 +36,10 @@
                         <div class="mt-2 text-muted" invisible="not timbro_last_checked_at or timbro_setup_state not in ('ready', 'action_required')">
                             Última revisión: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
                         </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required', 'key_rejected', 'issuer_mismatch')">
+                        <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required', 'key_rejected')">
                             <button name="action_timbro_disconnect" type="object" string="Desconectar"
                                     class="btn-link p-0" noSaveDialog="true"
-                                    confirm="Odoo dejará de enviar facturas a Timbro hasta que pegues una clave de facturación otra vez. ¿Desconectar?"/>
+                                    confirm="Odoo dejará de enviar facturas a Timbro hasta que pegues una clave de API otra vez. ¿Desconectar?"/>
                         </div>
                     </setting>
                 </block>

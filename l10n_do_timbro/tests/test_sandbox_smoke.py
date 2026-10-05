@@ -8,18 +8,24 @@ from odoo.tests.common import TransactionCase, tagged
 
 from .common import dominican_company
 
-KEY = os.environ.get("TIMBRO_SANDBOX_BILLING_KEY")
-RNC = os.environ.get("TIMBRO_SANDBOX_RNC")
+KEY = os.environ.get("TIMBRO_TEST_API_KEY")
+RNC = os.environ.get("TIMBRO_TEST_RNC")
+BASE_URL = os.environ.get("TIMBRO_BASE_URL")
 
 
 @tagged("-standard", "external", "post_install", "-at_install")
-@skipUnless(KEY and RNC, "Set TIMBRO_SANDBOX_BILLING_KEY and TIMBRO_SANDBOX_RNC to issue on the Timbro sandbox")
+@skipUnless(
+    KEY and KEY.startswith("sk_test_") and RNC,
+    "Set TIMBRO_TEST_API_KEY (sk_test_) and TIMBRO_TEST_RNC to issue in Timbro test mode",
+)
 class TimbroSandboxSmokeTests(TransactionCase):
-    """Issue one real E32 on the Timbro sandbox (DGII TesteCF, no fiscal value)."""
+    """Issue one real E32 in Timbro test mode (DGII TesteCF, no fiscal value)."""
 
     def test_sandbox_issues_a_consumer_invoice_with_its_files(self):
         self.env, company, journal, tax = dominican_company(self.env, vat=RNC)
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        if BASE_URL:
+            self.enterContext(patch("odoo.addons.l10n_do_timbro.models.client.base_url", return_value=BASE_URL))
         company._timbro_connect(KEY)
         move = self.env["account.move"].create(
             {

@@ -10,7 +10,6 @@ from psycopg2.errors import LockNotAvailable
 
 _MOVE_HISTORY_FIELDS = (
     "timbro_source_id",
-    "timbro_prepared_source_identity",
     "timbro_operation_id",
     "timbro_fiscal_number",
     "timbro_accepted_at",

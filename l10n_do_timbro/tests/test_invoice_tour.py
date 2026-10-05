@@ -3,7 +3,7 @@ from unittest.mock import patch
 from odoo import Command
 from odoo.tests import HttpCase, new_test_user, tagged
 
-from .common import BILLING_KEY, dominican_company, fake_stamp
+from .common import API_KEY, dominican_company, fake_timbro
 
 
 @tagged("post_install", "-at_install")
@@ -25,9 +25,9 @@ class TimbroInvoiceTourTests(HttpCase):
         )
 
     def test_accountant_posts_an_invoice_that_timbro_issues_as_e31(self):
-        stamp = self.enterContext(fake_stamp())
+        timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(BILLING_KEY)
+        self.company._timbro_connect(API_KEY)
 
         self.start_tour(
             "/odoo/action-account.action_move_out_invoice_type/new",
@@ -39,5 +39,5 @@ class TimbroInvoiceTourTests(HttpCase):
 
         move = self.env["account.move"].search([("partner_id", "=", self.buyer.id)])
         self.assertEqual(move.state, "posted")
-        self.assertEqual([request["type"] for request in stamp.created], ["E31"])
+        self.assertEqual([request["type"] for request in timbro.created], ["E31"])
         self.assertEqual(move.name, "E310000000001")

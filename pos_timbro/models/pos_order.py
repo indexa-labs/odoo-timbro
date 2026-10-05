@@ -285,8 +285,7 @@ class PosOrder(models.Model):
         if self.timbro_source_id:
             return self.timbro_source_id
         company = self.company_id
-        connection = company.timbro_source_connection_id or "unbound"
-        return f"odoo:{company.id}:{company.timbro_environment}:{connection}:pos.order:{self.uuid or self.id}"
+        return f"odoo:{company._timbro_current_database_uuid()}:{company.id}:pos.order:{self.uuid or self.id}"
 
     def _timbro_pos_line_snapshot(self, line):
         if line.qty <= 0:

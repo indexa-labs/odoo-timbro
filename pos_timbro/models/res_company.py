@@ -1,19 +1,15 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tools import config as server_config
+from odoo import api, models
+from odoo.addons.l10n_do_timbro.models.client import base_url
+from odoo.exceptions import UserError, ValidationError
 
-from .checkout_client import key_mode, payments_client
-
-PAYMENTS_ORIGIN = "https://api.timbro.do"
+from .checkout_client import payments_client
 
 
 class ResCompany(models.Model):
     _inherit = "res.company"
-
-    timbro_payments_key = fields.Char(string="Clave de pagos", groups="base.group_system", copy=False)
 
     @api.constrains("timbro_final_consumer_partner_id")
     def _check_timbro_final_consumer_partner(self):
@@ -34,26 +30,10 @@ class ResCompany(models.Model):
     def _load_pos_data_fields(self, config):
         return [*super()._load_pos_data_fields(config), "timbro_final_consumer_partner_id"]
 
-    def _timbro_payments_key(self):
-        self.ensure_one()
-        return self.sudo().timbro_payments_key
-
-    def _timbro_payments_environment(self):
-        return key_mode(self._timbro_payments_key() or "")
-
     def _timbro_payments_client(self):
-        key = self._timbro_payments_key()
-        if not key:
-            raise UserError(self.env._("Un administrador debe pegar la clave de pagos de Timbro en Ajustes."))
-        return payments_client(key, server_config.get("pos_timbro_origin") or PAYMENTS_ORIGIN)
-
-    def _timbro_set_payments_key(self, key):
+        """A Payments client on the company's Timbro API key; use it as a context manager."""
         self.ensure_one()
-        if not self.env.user.has_group("base.group_system"):
-            raise AccessError(self.env._("Solo un administrador de Odoo puede cambiar la clave de pagos de Timbro."))
-        key = (key or "").strip()
-        if not key_mode(key):
-            raise UserError(
-                self.env._("Esa no es una clave secreta de pagos. Cópiala completa desde Timbro; empieza con sk_.")
-            )
-        self.sudo().timbro_payments_key = key
+        blocker = self._timbro_connection_blocker()
+        if blocker:
+            raise UserError(blocker)
+        return payments_client(self._timbro_api_key(), base_url())

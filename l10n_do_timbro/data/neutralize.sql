@@ -1,17 +1,14 @@
 -- Neutralize a copied Odoo Community 20 database before exposing it.
 
--- Clear the Clave de facturación and the connection while retaining fiscal records.
+-- Clear the Timbro API key and the connection while retaining fiscal records.
 UPDATE res_company
-   SET timbro_billing_key = NULL,
-       timbro_source_connection_id = NULL,
-       timbro_environment = NULL,
+   SET timbro_api_key = NULL,
+       timbro_mode = NULL,
        timbro_database_uuid = NULL,
        timbro_connection_state = 'not_connected',
-       timbro_fiscal_readiness_state = 'unknown',
-       timbro_custody_readiness_state = 'unknown',
-       timbro_legal_issuer_id = NULL,
-       timbro_issuer_tax_id = NULL,
-       timbro_readiness_message = NULL,
+       timbro_invoices_status = NULL,
+       timbro_payments_status = NULL,
+       timbro_status_message = NULL,
        timbro_last_checked_at = NULL;
 
 -- Retain outbound work for audit, but prevent it from running in this copy.

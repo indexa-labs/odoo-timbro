@@ -15,7 +15,7 @@ from psycopg2.errors import SerializationFailure
 from timbro_invoices import AuthenticationError, TimbroError
 
 from .client import TimbroRefusal, error_text, recoverable
-from .company import ENVIRONMENTS, timbro_origin
+from .company import MODES
 from .mapping import request_source_coordinate
 from .projection import normalize_projection
 from .retry import retry_delay
@@ -40,9 +40,6 @@ class TimbroOutbox(models.Model):
             "source_id",
             "source_version",
             "payload_json",
-            "source_connection_id",
-            "environment",
-            "service_origin",
         }
     )
 
@@ -58,9 +55,7 @@ class TimbroOutbox(models.Model):
     source_id = fields.Char(string="Referencia enviada a Timbro", required=True, index=True, readonly=True)
     source_version = fields.Char(string="Versión enviada a Timbro", required=True, index=True, readonly=True)
     payload_json = fields.Text(string="Datos enviados", required=True, readonly=True)
-    source_connection_id = fields.Char(string="Conexión de origen", readonly=True, copy=False)
-    environment = fields.Selection(ENVIRONMENTS, string="Ambiente de origen", readonly=True, copy=False)
-    service_origin = fields.Char(string="Servicio de origen", readonly=True, copy=False)
+    mode = fields.Selection(MODES, string="Modo", readonly=True, copy=False)
     operation_id = fields.Char(string="Emisión en Timbro", readonly=True, index=True)
     state = fields.Selection(
         [
@@ -185,21 +180,17 @@ class TimbroOutbox(models.Model):
 
     def _client(self):
         self.ensure_one()
-        if (
-            not self.source_connection_id
-            or not self.environment
-            or not self.service_origin
-            or self.source_connection_id != self.company_id.timbro_source_connection_id
-            or self.environment != self.company_id.timbro_environment
-            or self.service_origin != timbro_origin().rstrip("/")
-        ):
+        if not self.mode:
+            # Admitted while disconnected: the first send binds the row to the connected mode.
+            self.with_context(timbro_internal_outbox=True).write({"mode": self.company_id.timbro_mode})
+        if self.mode != self.company_id.timbro_mode:
             raise TimbroRefusal(
-                "source_connection_changed",
-                "La conexión cambió desde que se guardó el comprobante",
+                "connection_mode_changed",
+                "La conexión con Timbro cambió de modo desde que se guardó el comprobante",
                 retryable=False,
-                action="Revisa su estado en la conexión original de Timbro antes de continuar.",
+                action="Conecta otra vez una clave del modo original para enviarlo.",
             )
-        return self.company_id._timbro_readiness_client() if self.operation_id else self.company_id._timbro_client()
+        return self.company_id._timbro_client()
 
     def _origin_record(self):
         """Return the native owner of this admitted fiscal source."""
@@ -649,7 +640,7 @@ class TimbroOutbox(models.Model):
                     self._assert_lease(lease_token)
                     if isinstance(error, AuthenticationError):
                         self.company_id._timbro_mark_key_rejected()
-                        error = self.company_id._timbro_connection_hold(self.company_id._timbro_sending_blocker())
+                        error = self.company_id._timbro_connection_hold(self.company_id._timbro_connection_blocker())
                     self._write_error(error, blocked=not recoverable(error), lease_token=lease_token)
                 except LeaseLost:
                     raise

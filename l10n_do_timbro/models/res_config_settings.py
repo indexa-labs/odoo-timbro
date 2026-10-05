@@ -10,22 +10,21 @@ from .company import TIMBRO_WORKSPACE_URL
 class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
-    timbro_billing_key = fields.Char(string="Clave de facturación")
+    timbro_api_key = fields.Char(string="Clave de API")
     timbro_company_vat = fields.Char(related="company_id.vat", string="RNC", readonly=False)
-    timbro_environment = fields.Selection(related="company_id.timbro_environment", readonly=True)
     timbro_setup_state = fields.Selection(related="company_id.timbro_setup_state")
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
     timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")
     timbro_last_checked_at = fields.Datetime(related="company_id.timbro_last_checked_at", readonly=True)
 
     def execute(self):
-        self.timbro_billing_key = False
+        self.timbro_api_key = False
         return super().execute()
 
     def action_timbro_connect(self):
         self.ensure_one()
-        key = self.timbro_billing_key
-        self.timbro_billing_key = False
+        key = self.timbro_api_key
+        self.timbro_api_key = False
         try:
             with self.env.cr.savepoint():
                 self.company_id._timbro_connect(key)

@@ -2,11 +2,11 @@ import json
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
-from .common import BILLING_KEY, PDF, XML, dominican_company, fake_stamp, problem
+from .common import API_KEY, PDF, XML, business, dominican_company, fake_timbro, problem
 
 
 @tagged("post_install", "-at_install")
@@ -25,9 +25,9 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        self.stamp = self.enterContext(fake_stamp())
+        self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(BILLING_KEY)
+        self.company._timbro_connect(API_KEY)
 
     def _sale(self, lines, partner=None):
         return self.env["account.move"].create(
@@ -64,11 +64,25 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
         return {attachment.timbro_artifact_kind: attachment.raw.content for attachment in attachments}
 
-    def test_connect_stores_the_billing_key_out_of_reach_of_invoice_users(self):
+    def test_connect_stores_the_api_key_out_of_reach_of_invoice_users(self):
         self.assertEqual(self.company.timbro_setup_state, "ready")
-        self.assertEqual(self.company.sudo().timbro_billing_key, BILLING_KEY)
+        self.assertEqual(self.company.sudo().timbro_api_key, API_KEY)
         with self.assertRaises(AccessError):
-            self.company.with_user(self.invoice_user).read(["timbro_billing_key"])
+            self.company.with_user(self.invoice_user).read(["timbro_api_key"])
+
+    def test_invoices_wait_until_timbro_activates_them(self):
+        self.timbro.business = business(
+            invoices="pending",
+            requirements=[{"code": "signing_certificate_required", "owner": "merchant", "blocks": ["invoices"]}],
+        )
+        self.company._timbro_connect(API_KEY)
+        self.assertEqual(self.company.timbro_setup_state, "action_required")
+        with self.assertRaisesRegex(UserError, "Te falta completar la configuración"):
+            self._posted_sale()
+
+        self.timbro.business = business()
+        self._posted_sale()
+        self.assertEqual(self.company.timbro_setup_state, "ready")
 
     def test_consumer_invoice_is_issued_once_as_e32_with_its_files(self):
         first = self._posted_sale()
@@ -79,7 +93,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._drain()
         self._drain()
 
-        self.assertEqual([request["type"] for request in self.stamp.created], ["E32", "E32"])
+        self.assertEqual([request["type"] for request in self.timbro.created], ["E32", "E32"])
         self.assertEqual(first.name, "E320000000001")
         self.assertEqual(second.name, "E320000000002")
         self.assertEqual(first._l10n_do_get_ncf(), first.name)
@@ -97,12 +111,12 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
         self._drain()
 
-        self.assertEqual(self.stamp.created[0]["buyer"]["taxId"], "101010101")
+        self.assertEqual(self.timbro.created[0]["buyer"]["taxId"], "101010101")
         self.assertEqual(move.name, "E310000000001")
         self.assertEqual(set(self._fiscal_files(move)), {"signed_complete_document", "printed_representation"})
 
     def test_a_refused_invoice_is_blocked_and_never_resent(self):
-        self.stamp.refusal = problem(422, "validation_failed")
+        self.timbro.refusal = problem(422, "validation_failed")
         move = self._posted_sale()
         self._drain()
         row = self._row(move)

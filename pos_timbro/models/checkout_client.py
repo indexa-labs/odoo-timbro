@@ -21,34 +21,18 @@ from timbro_payments import (
 MODULE_VERSION = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())["version"]
 APPLICATION = f"odoo-pos_timbro/{MODULE_VERSION}"
 REFUSED_STATUSES = frozenset({400, 409, 422})
-# A Gateway secret is its mode prefix followed by unpadded URL-safe base64; the contract promises no length.
-SECRET_KEY_BODY = re.compile(r"[A-Za-z0-9_-]+")
 
 
-def payments_client(api_key: str, base_url: str, *, http_client=None):
-    """Return a client for one unit of work; use it as a context manager."""
+def payments_client(api_key: str, base_url: str | None, *, http_client=None):
+    """Return a client for one unit of work; use it as a context manager. `None` keeps the SDK's origin."""
     return TimbroPayments(
         api_key,
-        base_url=base_url,
+        **({"base_url": base_url} if base_url else {}),
         timeout=10,
         max_retries=1,
         http_client=http_client,
         application=APPLICATION,
     )
-
-
-def key_mode(api_key: str) -> str | bool:
-    """Return "test" or "live" for a complete payments secret key, or False for anything else.
-
-    The SDK reads the mode from the prefix alone, so a bare `sk_test_` would pass it.
-    """
-    try:
-        mode = TimbroPayments(api_key).mode
-    except ValueError:
-        return False
-    if not mode or not SECRET_KEY_BODY.fullmatch(api_key.removeprefix(f"sk_{mode}_")):
-        return False
-    return mode
 
 
 def is_refused(error: Exception) -> bool:
@@ -87,13 +71,13 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
         return copy
     if isinstance(error, AuthenticationError):
         return (
-            env._("Timbro no reconoce la clave de pagos de esta empresa."),
-            env._("Pide a quien administra Odoo que pegue una clave de pagos vigente en Ajustes."),
+            env._("Timbro no reconoce la clave de API de esta empresa."),
+            env._("Pide a quien administra Odoo que pegue una clave de API vigente en Facturación › Ajustes."),
         )
     if isinstance(error, PermissionDeniedError):
         return (
-            env._("La clave de pagos no tiene permiso para esta operación."),
-            env._("Pide a quien administra Odoo que use una clave de pagos con acceso a Pagos."),
+            env._("La clave de API no tiene permiso para cobrar."),
+            env._("Pide a quien administra Odoo que use una clave de API con acceso a Facturas y Pagos."),
         )
     if is_refused(error):
         return (

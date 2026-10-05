@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from odoo.addons.l10n_do_timbro.tests.common import fake_stamp
+from odoo.addons.l10n_do_timbro.tests.common import fake_timbro
 from odoo.tests import tagged
 
 from .common import TimbroPosTourCommon, fake_checkout
@@ -24,11 +24,10 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             }
         )
         cls.timbro_config.write({"payment_method_ids": [(4, cls.checkout_method.id)]})
-        cls.main_pos_config.company_id.sudo().timbro_payments_key = "sk_test_odoo_native"
 
     def setUp(self):
         super().setUp()
-        self.stamp = self.enterContext(fake_stamp())
+        self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
 
     def _issued_sale(self):
@@ -40,7 +39,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.env["l10n_do_timbro.outbox"]._cron_drain()
         self.env.invalidate_all()
         self.assertEqual(
-            [(request["type"], request["expectedTotals"]["total"]) for request in self.stamp.created],
+            [(request["type"], request["expectedTotals"]["total"]) for request in self.timbro.created],
             [("E32", "118.00")],
         )
         self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
