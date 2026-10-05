@@ -21,6 +21,9 @@ from timbro_payments import (
 MODULE_VERSION = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())["version"]
 APPLICATION = f"odoo-pos_timbro/{MODULE_VERSION}"
 REFUSED_STATUSES = frozenset({400, 409, 422})
+# A QR payment waits ten minutes for the payer. The lifetime is part of the Checkout request identity, so it must
+# not vary between sends of the same payment reference.
+CHECKOUT_EXPIRES_AFTER_SECONDS = 600
 
 
 def payments_client(api_key: str, base_url: str | None, *, http_client=None):

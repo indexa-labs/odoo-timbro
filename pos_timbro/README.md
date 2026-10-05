@@ -87,11 +87,12 @@ the key, and the browser never receives it.
 
 Create a **Quick Pay (QR Code)** payment method with the **Timbro Checkout**
 provider and add it to the register. When the cashier presses **Send**, Odoo
-creates one Checkout payment for that send and shows its QR on the register and
-the customer display. The register checks every pending Checkout line until
+creates one Checkout payment for that send, valid for 10 minutes, and shows its
+QR on the register and the customer display. The register checks every pending Checkout line until
 Checkout reports `succeeded`, `canceled`, or `expired`, also after a page
-reload, and validates the order on success. A declined card only warns the
-cashier: the payer may try another card until the payment expires. A cancel
+reload, and validates the order on success. A declined card leaves the payment
+open: the register shows the decline message once per attempt and keeps the QR
+live, so the payer may try another card until the payment expires. A cancel
 waits for Checkout to confirm it; if the payer already paid, the line completes.
 
 Before recording the sale, the server asks Checkout whether that line's payment

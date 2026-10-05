@@ -10,7 +10,7 @@ from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
 
-from .common import fake_checkout
+from .common import DECLINED_ATTEMPT, fake_checkout
 
 
 @tagged("post_install", "-at_install")
@@ -216,6 +216,23 @@ class PosFiscalOriginTests(CommonPosTest):
             {"signed_complete_document": XML, "printed_representation": PDF},
         )
 
+    def test_a_declined_attempt_leaves_the_checkout_payment_open_with_its_decline(self):
+        checkout = self.enterContext(fake_checkout(statuses=("requires_customer_action", DECLINED_ATTEMPT)))
+        created = self.checkout_method.timbro_checkout_create("5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1d", 1, 118.0, 18.0)
+
+        self.assertEqual(checkout.payments[created["id"]]["expiresAfterSeconds"], 600)
+        self.assertIsNone(self.checkout_method.timbro_checkout_status(created["id"])["lastDecline"])
+        declined = self.checkout_method.timbro_checkout_status(created["id"])
+        self.assertEqual(declined["status"], "requires_customer_action")
+        self.assertEqual(
+            declined["lastDecline"],
+            {
+                "code": "insufficient_funds",
+                "message": "La tarjeta no tiene fondos suficientes.",
+                "attemptedAt": "2026-10-05T12:00:00Z",
+            },
+        )
+
     def test_a_checkout_line_is_recorded_only_once_checkout_confirms_it(self):
         checkout = self.enterContext(fake_checkout())
         self.pos_session = self._open_session()
@@ -226,8 +243,9 @@ class PosFiscalOriginTests(CommonPosTest):
             payment={"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": line_uuid},
         )
 
-        # Checkout first waits for the payer, then has a card declined: a client reporting success early is refused.
-        for _status in ("requires_customer_action", "declined"):
+        # Checkout first waits for the payer, then a card is declined and the payment keeps waiting: a client
+        # reporting success early is refused.
+        for _status in ("requires_customer_action", DECLINED_ATTEMPT):
             with self.assertRaises(UserError), self.cr.savepoint():
                 self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
         self.assertFalse(self.env["pos.payment"].search([("transaction_id", "=", created["id"])]))

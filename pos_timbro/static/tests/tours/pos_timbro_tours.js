@@ -39,6 +39,14 @@ registry.category("web_tour.tours").add("pos_timbro_checkout_payment", {
                 content: "the payer sees the Checkout QR",
                 trigger: ".o_qr_popup img.qr-code",
             },
+            {
+                content: "a declined attempt shows Checkout's message while the QR stays up",
+                trigger: ".o_notification:contains('La tarjeta no tiene fondos suficientes.')",
+            },
+            {
+                content: "the payer's next attempt pays the same QR",
+                trigger: ".o_qr_popup img.qr-code",
+            },
             FeedbackScreen.isShown(),
         ].flat(),
 });

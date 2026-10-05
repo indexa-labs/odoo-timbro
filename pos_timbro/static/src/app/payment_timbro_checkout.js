@@ -11,7 +11,7 @@ import { patch } from "@web/core/utils/patch";
 
 const PROVIDER = "timbro_checkout";
 const POLL_DELAY_MS = 2000;
-// A declined card rests while the payer may try another one, so only these end a payment.
+// A declined attempt returns the payment to `requires_customer_action`, so only these end a payment.
 const FINAL_STATUSES = new Set(["succeeded", "canceled", "expired"]);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -163,12 +163,11 @@ patch(PosStore.prototype, {
             return;
         }
         const order = line.pos_order_id;
-        if (payment.status === "declined" && line.timbro_checkout_notified !== "declined") {
-            line.timbro_checkout_notified = "declined";
-            this.notification.add(
-                _t("La tarjeta fue rechazada. El cliente puede intentar con otra o puedes cancelar el cobro."),
-                { type: "warning" }
-            );
+        // The payer may retry on the same QR until the payment ends, so a new decline is shown and nothing else changes.
+        const declinedAt = Date.parse(payment.status === "requires_customer_action" ? payment.lastDecline?.attemptedAt : "");
+        if (declinedAt > (line.timbro_checkout_decline_at ?? -Infinity)) {
+            line.timbro_checkout_decline_at = declinedAt;
+            this.notification.add(payment.lastDecline.message, { type: "warning" });
         }
         if (!FINAL_STATUSES.has(payment.status)) {
             return;

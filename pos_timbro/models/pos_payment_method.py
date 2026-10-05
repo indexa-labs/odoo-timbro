@@ -5,7 +5,12 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from timbro_payments import TimbroError
 
-from .checkout_client import checkout_amount, checkout_payment_reference, describe_error
+from .checkout_client import (
+    CHECKOUT_EXPIRES_AFTER_SECONDS,
+    checkout_amount,
+    checkout_payment_reference,
+    describe_error,
+)
 
 DGII_PAYMENT_FORMS = [
     ("1", "Efectivo"),
@@ -57,6 +62,7 @@ class PosPaymentMethod(models.Model):
             "amount": {"currency": currency.name, "value": checkout_amount(currency, amount)},
             "tax": {"includedAmount": checkout_amount(currency, tax_included)},
             "description": self.name,
+            "expiresAfterSeconds": CHECKOUT_EXPIRES_AFTER_SECONDS,
             "checkoutPreferences": {"splits": False, "tips": False},
         }
         return self._timbro_checkout_call(lambda client: client.payments.create(request))
@@ -92,4 +98,10 @@ class PosPaymentMethod(models.Model):
         except TimbroError as error:
             message, action = describe_error(error, self.env)
             raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
-        return {"id": payment["id"], "status": payment["status"], "url": payment["checkout"]["url"]}
+        # A declined attempt keeps the Payment open: `lastDecline` is the newest one, until the payer submits again.
+        return {
+            "id": payment["id"],
+            "status": payment["status"],
+            "url": payment["checkout"]["url"],
+            "lastDecline": payment.get("lastDecline"),
+        }

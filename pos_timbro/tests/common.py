@@ -127,13 +127,18 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
         )
 
 
+DECLINED_ATTEMPT = "declined_attempt"
+
+
 class FakeCheckout:
     """Timbro Checkout's Payments API behind `httpx.MockTransport`, so tests run the real Payments SDK.
 
-    A created payment waits for the payer, then has a card declined, then succeeds: one status per read.
+    A created payment waits for the payer, then has a card declined, then succeeds: one step per read. A step is
+    a Payment status, or `DECLINED_ATTEMPT` for a Payment that went back to `requires_customer_action` with a
+    `lastDecline`.
     """
 
-    def __init__(self, statuses=("requires_customer_action", "declined", "succeeded")):
+    def __init__(self, statuses=("requires_customer_action", DECLINED_ATTEMPT, "succeeded")):
         self.statuses = statuses
         self.payments = {}
         self.reads = {}
@@ -143,6 +148,8 @@ class FakeCheckout:
         path, method = request.url.path, request.method
         if method == "POST" and path == "/v1/payments":
             body = json.loads(request.content)
+            if body.get("expiresAfterSeconds") != 600:
+                return httpx.Response(400, json={"code": "invalid_request", "title": "Ten minute expiry required"})
             if "tax" not in body:
                 return httpx.Response(400, json={"code": "payment_tax_required", "title": "Tax required"})
             payment_id = f"payment_{len(self.payments) + 1:026d}"
@@ -163,12 +170,24 @@ class FakeCheckout:
 
     def _payment(self, payment_id, status):
         body = self.payments[payment_id]
+        declined = status == DECLINED_ATTEMPT
         payment = testing.payment(
-            status,
+            "requires_customer_action" if declined else status,
             id=payment_id,
             paymentReference=body["paymentReference"],
             amount=body["amount"],
             totalAmount=body["amount"],
+        )
+        # The Payment no longer has a `decline`; its newest declined attempt is `lastDecline`.
+        del payment["decline"]
+        payment["lastDecline"] = (
+            {
+                "code": "insufficient_funds",
+                "message": "La tarjeta no tiene fondos suficientes.",
+                "attemptedAt": "2026-10-05T12:00:00Z",
+            }
+            if declined
+            else None
         )
         if status == "succeeded":
             payment["capturedPayment"]["allocations"][0]["amount"] = body["amount"]
