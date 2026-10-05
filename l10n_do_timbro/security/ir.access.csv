@@ -2,11 +2,5 @@ id,name,model_id,group_id/id,operation,domain
 access_timbro_outbox_manager,Administrador de facturas por enviar a Timbro,l10n_do_timbro.outbox,account.group_account_manager,r,
 access_timbro_numbering_readiness_manager,Administrador de disponibilidad de numeración Timbro,l10n_do_timbro.numbering_readiness,account.group_account_manager,r,
 access_timbro_numbering_readiness_system,Disponibilidad de numeración Timbro para sistema,l10n_do_timbro.numbering_readiness,base.group_system,r,
-access_timbro_received_document_manager,Administrador de documentos recibidos Timbro,l10n_do_timbro.received_document,account.group_account_manager,ru,
-access_timbro_received_document_line_manager,Administrador de líneas de documentos recibidos Timbro,l10n_do_timbro.received_document_line,account.group_account_manager,ru,
-access_timbro_received_response_outbox_manager,Administrador de respuestas recibidas Timbro,l10n_do_timbro.received_response_outbox,account.group_account_manager,r,
 rule_timbro_outbox_company,Aislamiento por negocio de las facturas por enviar a Timbro,l10n_do_timbro.outbox,,crud,"[(""company_id"", ""in"", company_ids)]"
 rule_timbro_numbering_readiness_company,Aislamiento por negocio de la disponibilidad de numeración Timbro,l10n_do_timbro.numbering_readiness,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_timbro_received_document_company,Aislamiento por negocio de los documentos recibidos Timbro,l10n_do_timbro.received_document,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_timbro_received_document_line_company,Aislamiento por negocio de las líneas de documentos recibidos Timbro,l10n_do_timbro.received_document_line,,crud,"[(""company_id"", ""in"", company_ids)]"
-rule_timbro_received_response_outbox_company,Aislamiento por negocio de la respuestas comerciales por enviar,l10n_do_timbro.received_response_outbox,,crud,"[(""company_id"", ""in"", company_ids)]"

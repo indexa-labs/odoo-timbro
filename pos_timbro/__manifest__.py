@@ -6,7 +6,7 @@
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
-    "depends": ["l10n_do_pos_base", "l10n_do_timbro", "point_of_sale"],
+    "depends": ["l10n_do_pos", "l10n_do_timbro", "point_of_sale"],
     "external_dependencies": {"python": ["timbro-payments>=0.10,<0.11"]},
     "data": [
         "security/ir.access.csv",
@@ -29,9 +29,6 @@
         ],
         "web.assets_tests": [
             "pos_timbro/static/tests/tours/**/*",
-        ],
-        "web.assets_unit_tests": [
-            "pos_timbro/static/tests/unit/**/*.test.js",
         ],
     },
     "uninstall_hook": "_uninstall_hook",

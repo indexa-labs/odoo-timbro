@@ -1,6 +1,6 @@
 {
     "name": "Timbro: facturación electrónica dominicana",
-    "summary": "Emite y recibe los diez tipos de e-CF dominicanos con Timbro",
+    "summary": "Emite los e-CF dominicanos con Timbro",
     "version": "20.0.1.1.0",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
@@ -18,7 +18,6 @@
         "views/account_move_views.xml",
         "views/uom_uom_views.xml",
         "views/outbox_views.xml",
-        "views/received_document_views.xml",
     ],
     "post_init_hook": "_post_init_hook",
     "uninstall_hook": "_uninstall_hook",

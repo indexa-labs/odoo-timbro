@@ -5,7 +5,7 @@ import re
 from decimal import Decimal
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 from .l10n_latam_document_type import DOCUMENT_TYPE_NAMES
 from .mapping import (
@@ -53,24 +53,9 @@ class AccountMove(models.Model):
             "timbro_prepared_source_connection_id",
             "timbro_prepared_environment",
             "timbro_prepared_service_origin",
-            "timbro_received_document_id",
             "timbro_source_id",
             "timbro_source_version",
         }
-    )
-
-    timbro_received_document_id = fields.Many2one(
-        "l10n_do_timbro.received_document",
-        string="Comprobante recibido de Timbro",
-        readonly=True,
-        copy=False,
-        check_company=True,
-        index=True,
-        ondelete="restrict",
-    )
-    _timbro_received_document_unique = models.Constraint(
-        "unique(timbro_received_document_id)",
-        "Un comprobante recibido solo puede crear una factura de proveedor.",
     )
 
     timbro_source_id = fields.Char(string="Referencia enviada a Timbro", readonly=True, copy=False, index=True)
@@ -1077,20 +1062,6 @@ class AccountMove(models.Model):
 class AccountMoveLine(models.Model):
     _inherit = "account.move.line"
 
-    timbro_received_document_line_id = fields.Many2one(
-        "l10n_do_timbro.received_document_line",
-        string="Línea de comprobante recibido de Timbro",
-        readonly=True,
-        copy=False,
-        check_company=True,
-        index=True,
-        ondelete="restrict",
-    )
-    _timbro_received_document_line_unique = models.Constraint(
-        "unique(timbro_received_document_line_id)",
-        "Una línea recibida solo puede estar en una línea de factura de proveedor.",
-    )
-
     timbro_measurement_unit = fields.Char(
         string="Unidad de medida para la DGII",
         default="43",
@@ -1098,21 +1069,6 @@ class AccountMoveLine(models.Model):
         help="Código de unidad de la DGII para el Comprobante para Regímenes Especiales (E44) "
         "y la Factura de Exportación (E46).",
     )
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        if self.env.context.get("default_timbro_received_document_line_id") or any(
-            "timbro_received_document_line_id" in values for values in vals_list
-        ):
-            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(self.env._("Este vínculo lo actualiza solo la conexión con Timbro."))
-        return super().create(vals_list)
-
-    def write(self, values):
-        if "timbro_received_document_line_id" in values:
-            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
-                raise AccessError(self.env._("Este vínculo lo actualiza solo la conexión con Timbro."))
-        return super().write(values)
 
 
 class ResPartner(models.Model):

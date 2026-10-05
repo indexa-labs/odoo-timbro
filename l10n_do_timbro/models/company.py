@@ -100,32 +100,6 @@ class ResCompany(models.Model):
         readonly=True,
         copy=False,
     )
-    timbro_received_sync_cursor = fields.Char(string="Cursor de comprobantes recibidos", readonly=True, copy=False)
-    timbro_received_sync_source_connection_id = fields.Char(
-        string="Conexión de comprobantes recibidos", readonly=True, copy=False
-    )
-    timbro_received_sync_environment = fields.Selection(
-        ENVIRONMENTS,
-        string="Ambiente de comprobantes recibidos",
-        readonly=True,
-        copy=False,
-    )
-    timbro_received_sync_state = fields.Selection(
-        [
-            ("not_started", "Sin sincronizar"),
-            ("ready", "Sincronizado"),
-            ("retry", "Esperando otro intento"),
-            ("action_required", "Requiere atención"),
-        ],
-        string="Comprobantes recibidos",
-        default="not_started",
-        readonly=True,
-        copy=False,
-    )
-    timbro_received_last_sync_at = fields.Datetime(
-        string="Última sincronización de recibidos", readonly=True, copy=False
-    )
-    timbro_received_sync_error = fields.Text(string="Problema con los recibidos", readonly=True, copy=False)
     timbro_numbering_mode = fields.Selection(
         [("central", "Timbro asigna los números"), ("external", "Uso mi propia numeración (avanzado)")],
         string="Numeración de comprobantes",
@@ -445,12 +419,6 @@ class ResCompany(models.Model):
             "timbro_issuer_tax_id",
             "timbro_custody_readiness_state",
             "timbro_fiscal_readiness_state",
-            "timbro_received_sync_cursor",
-            "timbro_received_sync_source_connection_id",
-            "timbro_received_sync_environment",
-            "timbro_received_sync_state",
-            "timbro_received_last_sync_at",
-            "timbro_received_sync_error",
         }.intersection(values)
         internal = self.env.context.get(CONNECTION_INTERNAL)
         if system_managed and not internal:
@@ -474,59 +442,7 @@ class ResCompany(models.Model):
                     company.timbro_numbering_readiness_ids.sudo().with_context(
                         l10n_do_timbro_readiness_internal=True
                     ).unlink()
-                if previous and previous != company.timbro_source_connection_id:
-                    company._timbro_quarantine_replaced_received_work(previous)
         return result
-
-    def _timbro_quarantine_replaced_received_work(self, previous_source_connection_id):
-        self.ensure_one()
-        message = self.env._(
-            "Este trabajo pertenece a una conexión con Timbro que ya no está activa; revísalo antes de continuar."
-        )
-        documents = (
-            self.env["l10n_do_timbro.received_document"]
-            .sudo()
-            .search(
-                [
-                    ("company_id", "=", self.id),
-                    ("source_connection_id", "=", previous_source_connection_id),
-                    ("hydration_state", "in", ("metadata_pending", "artifact_pending", "retry", "processing")),
-                ]
-            )
-        )
-        if documents:
-            documents.with_context(l10n_do_timbro_received_internal=True).write(
-                {
-                    "hydration_state": "action_required",
-                    "next_attempt_at": False,
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": "received_document_source_connection_changed",
-                    "last_error_message": message,
-                }
-            )
-        responses = (
-            self.env["l10n_do_timbro.received_response_outbox"]
-            .sudo()
-            .search(
-                [
-                    ("company_id", "=", self.id),
-                    ("source_connection_id", "=", previous_source_connection_id),
-                    ("state", "in", ("pending", "retry", "processing")),
-                ]
-            )
-        )
-        if responses:
-            responses.with_context(l10n_do_timbro_received_internal=True).write(
-                {
-                    "state": "blocked",
-                    "next_attempt_at": False,
-                    "lease_token": False,
-                    "lease_until": False,
-                    "last_error_code": "received_document_source_connection_changed",
-                    "last_error_message": message,
-                }
-            )
 
     def _timbro_connect(self, key):
         """Connect this company with a pasted Clave de facturación."""

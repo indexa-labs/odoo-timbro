@@ -21,12 +21,6 @@ UPDATE res_company
        timbro_custody_readiness_state = 'unknown',
        timbro_legal_issuer_id = NULL,
        timbro_issuer_tax_id = NULL,
-       timbro_received_sync_cursor = NULL,
-       timbro_received_sync_source_connection_id = NULL,
-       timbro_received_sync_environment = NULL,
-       timbro_received_sync_state = 'not_started',
-       timbro_received_last_sync_at = NULL,
-       timbro_received_sync_error = NULL,
        timbro_readiness_message = NULL,
        timbro_last_checked_at = NULL;
 
@@ -41,23 +35,4 @@ UPDATE l10n_do_timbro_outbox
        last_error_code = 'database_neutralized',
        last_error_message = 'Esta base de datos es una copia; esta factura no se envió a Timbro.',
        completed_at = NULL
- WHERE state IN ('pending', 'retry', 'processing');
-
--- Retain inbound evidence, but prevent incomplete work from resuming here.
-UPDATE l10n_do_timbro_received_document
-   SET hydration_state = 'action_required',
-       next_attempt_at = NULL,
-       lease_until = NULL,
-       lease_token = NULL,
-       last_error_code = 'database_neutralized',
-       last_error_message = 'Esta base de datos es una copia; este comprobante recibido no se terminó de descargar.'
- WHERE hydration_state IN ('metadata_pending', 'artifact_pending', 'retry', 'processing');
-
-UPDATE l10n_do_timbro_received_response_outbox
-   SET state = 'blocked',
-       next_attempt_at = NULL,
-       lease_until = NULL,
-       lease_token = NULL,
-       last_error_code = 'database_neutralized',
-       last_error_message = 'Esta base de datos es una copia; esta respuesta comercial no se envió a Timbro.'
  WHERE state IN ('pending', 'retry', 'processing');

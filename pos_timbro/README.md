@@ -6,7 +6,7 @@ uses the standard customer selector, stores an ordinary Dominican sales
 document choice on the POS order, and uses the company's final-consumer contact
 when no buyer is selected.
 
-The shared `l10n_do_pos_base` fiscal-family field is the route owner. This
+The `l10n_do_pos` fiscal-family field is the route owner. This
 adapter handles orders and sessions saved with the E-series family; an
 independent B adapter can be installed without Timbro. Sessions and orders keep the family selected when they were
 opened or created, so later configuration changes do not move a saved E sale
