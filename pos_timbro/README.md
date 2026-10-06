@@ -49,19 +49,14 @@ Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
 "Factura con problema"; the customer ticket reads pending for every state but
 issued.
 
-A paid sale is never refused at sync because a document type is not ready: its
-invoice waits in the outbox, which holds a row while its company is not
-connected or its type has no ready range, and sends it after the next readiness
-refresh finds the type ready. Opening a Timbro register warns about each type
-it uses (E31, E32, E34 and E45) whose numbering is not ready, for example
-"Todavía no puedes emitir Notas de Crédito (E34). Las ventas a Consumidor final,
-con Crédito fiscal y a entidades gubernamentales sí funcionan." When no type is
-ready or the company is not connected, it reads "Todavía no puedes emitir
-facturas."
+A paid sale is never refused at sync because Timbro is not ready: its invoice
+waits in the outbox while the company is not connected, and is sent once it is.
+While Timbro has not activated electronic invoices for the company, opening a
+Timbro register warns that sales are recorded and their invoices stay pending.
 
-Before starting a new collection, the register checks its company's connection,
-the selected type's numbering readiness, and its invoice and session-closing
-sales journals. Cash and manual-card sales check before opening the payment
+Before starting a new collection, the register checks that the company is
+connected and that Timbro has activated its electronic invoices, and checks its
+invoice and session-closing sales journals. Cash and manual-card sales check before opening the payment
 screen, adding a new tender and validating. An unavailable type shows a short
 recovery message. This check needs a connection to Odoo.
 
@@ -88,9 +83,10 @@ the key, and the browser never receives it.
 Create a **Quick Pay (QR Code)** payment method with the **Timbro Checkout**
 provider and add it to the register. When the cashier presses **Send**, Odoo
 creates one Checkout payment for that send, valid for 10 minutes, and shows its
-QR on the register and the customer display. The register checks every pending Checkout line until
-Checkout reports `succeeded`, `canceled`, or `expired`, also after a page
-reload, and validates the order on success. A declined card leaves the payment
+QR on the register and the customer display. The register checks every pending
+Checkout line every two seconds until Checkout reports `succeeded`, `canceled`,
+or `expired`, also after a page reload, and at once when the company's webhook
+reports the payment. It validates the order on success. A declined card leaves the payment
 open: the register shows the decline message once per attempt and keeps the QR
 live, so the payer may try another card until the payment expires. A cancel
 waits for Checkout to confirm it; if the payer already paid, the line completes.
@@ -125,20 +121,13 @@ del cliente." The server applies the same rule at sync.
 
 ## Evidence boundary
 
-The module tests are deterministic local Community Odoo tests. They prove model
-constraints, order intent validation, invoice handoff, and idempotency guards.
-Headless-browser tours prove that a Timbro cash sale with change posts one E32
-invoice with its cash allocation and queues one fiscal document; that choosing a
-customer with an RNC switches the sale to E31 and a cash and manual card payment
-gives two allocations; that an anonymous RD$250,000.00 sale is blocked until a
-customer with an RNC is chosen from the payment screen; that price-included
-carts, including a single RD$100.00 line, are paid and sent tax-included at
-Odoo's totals, while a company that rounds per line is blocked before payment
-when Timbro would total the sale differently; that a missing E34 range
-warns at session open while a ready E32 sale still posts; that an unavailable
-E32 blocks cash collection in English on desktop and Spanish on a
-phone; that a register without Timbro
-shows no Timbro control; that a phone-sized register offers "Tipo de factura"
-in its actions menu; and that a refund waits for the sale's invoice,
-then syncs without a document type once the invoice is issued. They do not prove DGII, TesteCF, Timbro provider
-qualification, deployment configuration, or production readiness.
+The module tests are deterministic local Community Odoo tests with Timbro and
+Checkout simulated at the HTTP layer, so they run the real SDKs. Headless-browser
+tours prove that a cashier's cash sale is issued as an E32 from the order, that a
+Checkout collection shows its QR and the sale is issued as an E32 once Checkout
+reports the payment, and that a cancelled Checkout collection records no sale.
+Server tests prove that a resynced paid E32 order is issued once, that a Checkout
+line is recorded only after Checkout confirms its exact amount, and that a
+declined attempt leaves the Checkout payment open with its decline. They do not
+prove DGII, TesteCF, Timbro provider qualification, deployment configuration, or
+production readiness.
