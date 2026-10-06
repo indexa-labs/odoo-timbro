@@ -9,6 +9,7 @@ from odoo.addons.l10n_do_timbro.tests.common import PDF, XML, connect_timbro, fa
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
+from timbro_payments import testing
 
 from .common import DECLINED_ATTEMPT, fake_checkout
 
@@ -224,14 +225,7 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertIsNone(self.checkout_method.get_timbro_payment(created["id"])["lastDecline"])
         declined = self.checkout_method.get_timbro_payment(created["id"])
         self.assertEqual(declined["status"], "requires_customer_action")
-        self.assertEqual(
-            declined["lastDecline"],
-            {
-                "code": "insufficient_funds",
-                "message": "La tarjeta no tiene fondos suficientes.",
-                "attemptedAt": "2026-10-05T12:00:00Z",
-            },
-        )
+        self.assertEqual(declined["lastDecline"], testing.payment(declined=True)["lastDecline"])
 
     def test_a_checkout_line_is_recorded_only_once_checkout_confirms_it(self):
         checkout = self.enterContext(fake_checkout())

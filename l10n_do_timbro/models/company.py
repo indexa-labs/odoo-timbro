@@ -42,6 +42,7 @@ CONNECTION_FIELDS = frozenset(
         "timbro_connection_state",
         "timbro_invoices_status",
         "timbro_payments_status",
+        "timbro_unready_document_codes",
         "timbro_status_message",
         "timbro_last_checked_at",
         "timbro_webhook_endpoint_id",
@@ -78,6 +79,12 @@ class ResCompany(models.Model):
         CAPABILITY_STATUSES, string="Electronic invoices", readonly=True, copy=False
     )
     timbro_payments_status = fields.Selection(CAPABILITY_STATUSES, string="Payments", readonly=True, copy=False)
+    timbro_unready_document_codes = fields.Char(
+        string="Document types not ready",
+        readonly=True,
+        copy=False,
+        help="e-CF types Timbro cannot issue yet in this mode, such as 34,45; empty when every type is ready.",
+    )
     timbro_status_message = fields.Text(string="Pending in Timbro", readonly=True, copy=False)
     timbro_last_checked_at = fields.Datetime(string="Last check", readonly=True, copy=False)
     timbro_webhook_endpoint_id = fields.Char(string="Timbro webhook", readonly=True, copy=False)
@@ -204,9 +211,11 @@ class ResCompany(models.Model):
             self.env._("Finish it in Timbro, then click “Check now”."),
         )
 
-    def _timbro_can_issue(self):
+    def _timbro_can_issue(self, document_code=None):
+        """Whether Timbro issues electronic invoices for this company, and the given e-CF type if one is named."""
         self.ensure_one()
-        return self.timbro_invoices_status == "active"
+        unready = (self.timbro_unready_document_codes or "").split(",")
+        return self.timbro_invoices_status == "active" and document_code not in unready
 
     def _timbro_company_tax_id(self):
         self.ensure_one()
@@ -461,6 +470,9 @@ class ResCompany(models.Model):
             for requirement in business["requirements"]
             if "invoices" in requirement["blocks"] and requirement.get("mode", self.timbro_mode) == self.timbro_mode
         ]
+        # Each e-CF type's numbering and certificate readiness; Timbro omits it when it cannot tell.
+        document_types = ((business.get("invoicing") or {}).get(self.timbro_mode) or {}).get("documentTypes") or []
+        unready = sorted(entry["type"].removeprefix("E") for entry in document_types if entry["status"] != "ready")
         message = False
         if statuses["invoices"] != "active":
             if any(requirement["owner"] == "merchant" for requirement in pending):
@@ -473,6 +485,7 @@ class ResCompany(models.Model):
             {
                 "timbro_invoices_status": statuses["invoices"],
                 "timbro_payments_status": statuses["payments"],
+                "timbro_unready_document_codes": ",".join(unready) or False,
                 "timbro_status_message": message,
                 "timbro_last_checked_at": fields.Datetime.now(),
             }

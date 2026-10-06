@@ -8,6 +8,7 @@ UPDATE res_company
        timbro_connection_state = 'not_connected',
        timbro_invoices_status = NULL,
        timbro_payments_status = NULL,
+       timbro_unready_document_codes = NULL,
        timbro_status_message = NULL,
        timbro_last_checked_at = NULL,
        timbro_webhook_endpoint_id = NULL,

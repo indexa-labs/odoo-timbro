@@ -173,21 +173,11 @@ class FakeCheckout:
         declined = status == DECLINED_ATTEMPT
         payment = testing.payment(
             "requires_customer_action" if declined else status,
+            declined=declined,
             id=payment_id,
             paymentReference=body["paymentReference"],
             amount=body["amount"],
             totalAmount=body["amount"],
-        )
-        # The Payment no longer has a `decline`; its newest declined attempt is `lastDecline`.
-        del payment["decline"]
-        payment["lastDecline"] = (
-            {
-                "code": "insufficient_funds",
-                "message": "La tarjeta no tiene fondos suficientes.",
-                "attemptedAt": "2026-10-05T12:00:00Z",
-            }
-            if declined
-            else None
         )
         if status == "succeeded":
             payment["capturedPayment"]["allocations"][0]["amount"] = body["amount"]

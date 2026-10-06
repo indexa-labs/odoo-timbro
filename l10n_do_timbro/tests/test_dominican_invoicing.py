@@ -82,6 +82,16 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._posted_sale()
         self.assertEqual(self.company.timbro_setup_state, "ready")
 
+    def test_an_e_cf_type_without_numbering_waits_while_the_others_issue(self):
+        self.timbro.business = business(unready_types=("E31",))
+        self.company._timbro_refresh_readiness()
+        self._posted_sale()
+        buyer = self.env["res.partner"].create(
+            {"name": "Cliente con RNC", "vat": "101010101", "country_id": self.env.ref("base.do").id}
+        )
+        with self.assertRaisesRegex(UserError, "Timbro cannot issue E31 yet"):
+            self._posted_sale(buyer)
+
     def test_consumer_invoice_is_issued_once_as_e32_with_its_files(self):
         first = self._posted_sale()
         second = self._posted_sale()

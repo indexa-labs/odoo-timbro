@@ -276,13 +276,20 @@ class AccountMove(models.Model):
             blocker = company._timbro_connection_blocker()
             if blocker:
                 raise UserError(blocker)
-            if not company._timbro_can_issue() and company not in refreshed:
+            code = move._l10n_do_document_code()
+            if not company._timbro_can_issue(code) and company not in refreshed:
                 refreshed |= company
                 company._timbro_refresh_readiness()
             if not company._timbro_can_issue():
                 raise UserError(
                     company.timbro_status_message
                     or self.env._("Finish the Timbro setup before confirming electronic invoices.")
+                )
+            if not company._timbro_can_issue(code):
+                raise UserError(
+                    self.env._(
+                        "Timbro cannot issue E%(code)s yet. Finish its numbering in Timbro and try again.", code=code
+                    )
                 )
 
     def _post(self, soft=True):

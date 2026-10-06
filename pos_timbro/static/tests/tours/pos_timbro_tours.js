@@ -41,7 +41,7 @@ registry.category("web_tour.tours").add("pos_timbro_checkout_payment", {
             },
             {
                 content: "a declined attempt shows Checkout's message while the QR stays up",
-                trigger: ".o_notification:contains('La tarjeta no tiene fondos suficientes.')",
+                trigger: ".o_notification:contains('The card has insufficient funds.')",
             },
             {
                 content: "the payer's next attempt pays the same QR",

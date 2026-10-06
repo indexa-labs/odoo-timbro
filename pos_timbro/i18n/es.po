@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 08:07+0000\n"
-"PO-Revision-Date: 2026-10-06 08:07+0000\n"
+"POT-Creation-Date: 2026-10-06 08:27+0000\n"
+"PO-Revision-Date: 2026-10-06 08:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -1634,6 +1634,16 @@ msgstr ""
 #: model:ir.module.module,shortdesc:base.module_pos_timbro
 msgid "Timbro POS: fiscal point of sale"
 msgstr "Timbro POS: punto de venta fiscal"
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+msgid ""
+"Timbro cannot issue E%(code)s yet. Ask an accounting manager to finish its "
+"numbering in Timbro."
+msgstr ""
+"Timbro todavía no puede emitir E%(code)s. Pide a un responsable de "
+"contabilidad que termine su numeración en Timbro."
 
 #. module: pos_timbro
 #. odoo-python

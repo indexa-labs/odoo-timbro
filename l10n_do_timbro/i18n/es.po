@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 08:06+0000\n"
-"PO-Revision-Date: 2026-10-06 08:06+0000\n"
+"POT-Creation-Date: 2026-10-06 08:27+0000\n"
+"PO-Revision-Date: 2026-10-06 08:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -722,6 +722,11 @@ msgstr "Nombre para mostrar"
 #: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_outbox
 msgid "Document queued for Timbro"
 msgstr "Comprobante por enviar a Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_unready_document_codes
+msgid "Document types not ready"
+msgstr "Tipos de comprobante no listos"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_fiscal_identity_kind__domestic
@@ -2413,6 +2418,16 @@ msgstr "Timbro respondió por un recurso distinto del solicitado"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Timbro cannot issue E%(code)s yet. Finish its numbering in Timbro and try "
+"again."
+msgstr ""
+"Timbro todavía no puede emitir E%(code)s. Termina su numeración en Timbro e "
+"inténtalo otra vez."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Timbro changed the “%(name)s” value that the document already had"
 msgstr "Timbro cambió el dato «%(name)s» que ya tenía el comprobante"
@@ -3047,6 +3062,15 @@ msgstr "identificación del diplomático"
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "diplomat name"
 msgstr "nombre del diplomático"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_unready_document_codes
+msgid ""
+"e-CF types Timbro cannot issue yet in this mode, such as 34,45; empty when "
+"every type is ready."
+msgstr ""
+"Tipos de e-CF que Timbro todavía no puede emitir en este modo, como 34,45; "
+"vacío cuando todos están listos."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_fiscal_number

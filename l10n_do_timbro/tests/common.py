@@ -13,8 +13,11 @@ WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"odoo-native-webhook-secret-0001")
 ISSUER_TAX_ID = "131793916"
 
 
-def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", requirements=()):
-    """A Checkout business whose capabilities in test mode have the given statuses."""
+def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", requirements=(), unready_types=()):
+    """A Checkout business whose capabilities in test mode have the given statuses.
+
+    Every e-CF type is ready to issue except `unready_types`, such as ("E31",).
+    """
 
     def capability(status):
         return {"requested": True, "test": {"status": status}, "live": {"status": "inactive"}}
@@ -28,7 +31,15 @@ def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", require
         "capabilities": {"invoices": capability(invoices), "payments": capability(payments)},
         "fiscalDetails": {},
         "paymentsProfile": None,
-        "invoicing": {},
+        "invoicing": {
+            "test": {
+                "status": "available",
+                "documentTypes": [
+                    {"type": code, "status": "actionRequired", "reasons": ["range_exhausted"], "numbering": None}
+                    for code in unready_types
+                ],
+            }
+        },
         "requirements": list(requirements),
         "onboardingUrl": "https://app.timbro.do/onboarding",
     }

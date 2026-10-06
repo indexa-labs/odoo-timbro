@@ -91,6 +91,13 @@ class PosConfig(models.Model):
         blocker = company._timbro_connection_blocker()
         if blocker:
             raise UserError(blocker)
+        if company._timbro_can_issue() and not company._timbro_can_issue(document_code):
+            raise UserError(
+                self.env._(
+                    "Timbro cannot issue E%(code)s yet. Ask an accounting manager to finish its numbering in Timbro.",
+                    code=document_code,
+                )
+            )
         if not company._timbro_can_issue():
             raise UserError(
                 self.env._("Electronic invoicing is unavailable. Ask an accounting manager to review Timbro setup")
