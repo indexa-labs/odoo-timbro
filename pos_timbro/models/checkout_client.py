@@ -1,13 +1,11 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Build the Timbro Payments client and translate its errors for durable POS rows."""
+"""Translate Timbro Payments errors for the register and name the Checkout payments of POS lines."""
 
 from __future__ import annotations
 
-import ast
 import re
-from pathlib import Path
 
 from timbro_payments import (
     APIError,
@@ -15,27 +13,12 @@ from timbro_payments import (
     PermissionDeniedError,
     RateLimitError,
     TimbroError,
-    TimbroPayments,
 )
 
-MODULE_VERSION = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())["version"]
-APPLICATION = f"odoo-pos_timbro/{MODULE_VERSION}"
 REFUSED_STATUSES = frozenset({400, 409, 422})
 # A QR payment waits ten minutes for the payer. The lifetime is part of the Checkout request identity, so it must
 # not vary between sends of the same payment reference.
 CHECKOUT_EXPIRES_AFTER_SECONDS = 600
-
-
-def payments_client(api_key: str, base_url: str | None, *, http_client=None):
-    """Return a client for one unit of work; use it as a context manager. `None` keeps the SDK's origin."""
-    return TimbroPayments(
-        api_key,
-        **({"base_url": base_url} if base_url else {}),
-        timeout=10,
-        max_retries=1,
-        http_client=http_client,
-        application=APPLICATION,
-    )
 
 
 def is_refused(error: Exception) -> bool:

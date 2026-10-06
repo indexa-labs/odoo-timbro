@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="payment_provider_timbro" model="payment.provider">
+        <field name="name">Timbro Checkout</field>
+        <field name="code">timbro</field>
+        <field name="image_128" type="bytes" file="payment_timbro/static/description/icon.png"/>
+        <field name="redirect_form_view_id" ref="payment.generic_redirect_form"/>
+    </record>
+
+    <record id="payment_method_card" model="payment.method">
+        <field name="name">Tarjeta</field>
+        <field name="code">card</field>
+        <field name="sequence">10</field>
+        <field name="provider_id" ref="payment_provider_timbro"/>
+        <field name="image" type="bytes" file="payment/static/img/card.png"/>
+        <field name="support_tokenization">False</field>
+    </record>
+</odoo>

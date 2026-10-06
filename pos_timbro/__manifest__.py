@@ -6,8 +6,7 @@
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
-    "depends": ["l10n_do_pos", "l10n_do_timbro", "point_of_sale"],
-    "external_dependencies": {"python": ["timbro-payments>=0.10,<0.11"]},
+    "depends": ["l10n_do_pos", "payment_timbro", "point_of_sale"],
     "data": [
         "views/pos_payment_method_views.xml",
         "views/pos_order_views.xml",

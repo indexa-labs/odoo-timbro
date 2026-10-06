@@ -2,10 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, models
-from odoo.addons.l10n_do_timbro.models.client import base_url
-from odoo.exceptions import UserError, ValidationError
-
-from .checkout_client import payments_client
+from odoo.exceptions import ValidationError
 
 
 class ResCompany(models.Model):
@@ -30,15 +27,6 @@ class ResCompany(models.Model):
     def _load_pos_data_fields(self, config):
         return [*super()._load_pos_data_fields(config), "timbro_final_consumer_partner_id"]
 
-    def _timbro_webhook_events(self):
-        return [
-            *super()._timbro_webhook_events(),
-            "payment.succeeded",
-            "payment.declined",
-            "payment.canceled",
-            "payment.expired",
-        ]
-
     def _timbro_handle_webhook_event(self, event):
         result = super()._timbro_handle_webhook_event(event)
         if event["type"].startswith("payment."):
@@ -47,11 +35,3 @@ class ResCompany(models.Model):
             for config in sessions.config_id:
                 config._notify("TIMBRO_CHECKOUT_PAYMENT", {"id": event["data"]["id"]})
         return result
-
-    def _timbro_payments_client(self):
-        """A Payments client on the company's Timbro API key; use it as a context manager."""
-        self.ensure_one()
-        blocker = self._timbro_connection_blocker()
-        if blocker:
-            raise UserError(blocker)
-        return payments_client(self._timbro_api_key(), base_url())

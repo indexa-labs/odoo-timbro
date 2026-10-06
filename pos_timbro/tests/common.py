@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import httpx
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
+from odoo.addons.payment_timbro.models.res_company import payments_client
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
-from odoo.addons.pos_timbro.models.checkout_client import payments_client
 from timbro_payments import testing
 
 
@@ -203,5 +203,5 @@ def fake_checkout(**options):
     def client(key, base_url, **_kwargs):
         return payments_client(key, base_url, http_client=transport)
 
-    with patch("odoo.addons.pos_timbro.models.res_company.payments_client", side_effect=client):
+    with patch("odoo.addons.payment_timbro.models.res_company.payments_client", side_effect=client):
         yield checkout
