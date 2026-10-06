@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 15:22+0000\n"
-"PO-Revision-Date: 2026-10-06 15:22+0000\n"
+"POT-Creation-Date: 2026-10-06 18:39+0000\n"
+"PO-Revision-Date: 2026-10-06 18:39+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -39,6 +39,11 @@ msgstr "%(message)s Referencia para soporte: %(request_id)s."
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "%(message)s. %(action)s"
 msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "<span class=\"text-muted\">Company</span>"
+msgstr "<span class=\"text-muted\">Empresa</span>"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -137,6 +142,11 @@ msgid "Add Debit Note wizard"
 msgstr "Asistente para añadir nota de débito"
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Add RNC"
+msgstr "Agregar RNC"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Add a line and try again."
@@ -151,6 +161,12 @@ msgid ""
 msgstr ""
 "Agrega a cada línea con ITBIS la retención del 100 %, por ejemplo «-100% "
 "ITBIS (R293-11)», o el grupo «10% Serv.»."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "Add your company's RNC"
+msgstr "Agrega el RNC de tu empresa"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__l10n_do_tax_classification__special_regime_additional
@@ -815,8 +831,12 @@ msgstr "Estado de la facturación electrónica"
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/company.py:0
-msgid "Enter it as it appears at the DGII, without hyphens."
-msgstr "Escríbelo como aparece en la DGII, sin guiones."
+msgid ""
+"Enter it in your company's details, where Odoo fills in the legal name from "
+"the DGII taxpayer directory."
+msgstr ""
+"Escríbelo en los datos de tu empresa, donde Odoo completa la razón social "
+"desde el directorio de contribuyentes de la DGII."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1488,7 +1508,7 @@ msgid "Queued documents cannot be deleted."
 msgstr "Los comprobantes por enviar no se pueden borrar."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_company_vat
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_company_rnc
 msgid "RNC"
 msgstr ""
 
@@ -1611,11 +1631,6 @@ msgstr "Quita «%(tax)s» de la línea e inténtalo otra vez."
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Round “%(field)s” and try again."
 msgstr "Redondea «%(field)s» e inténtalo otra vez."
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
-msgid "Save RNC"
-msgstr "Guardar RNC"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_security_code
@@ -2992,12 +3007,6 @@ msgstr ""
 "del servidor de Odoo."
 
 #. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/company.py:0
-msgid "What is your company's RNC?"
-msgstr "¿Cuál es el RNC de tu negocio?"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_ecf_sender
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_ecf_sender
 msgid "Who emails the e-CF to the customer. Only one of them sends it."
@@ -3026,7 +3035,7 @@ msgid "Withholding taxes on sales are not supported on the e-CF yet"
 msgstr "Las retenciones en ventas todavía no se admiten en el e-CF"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_company_vat
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_company_rnc
 msgid "You can use '/' to indicate that the customer has no Tax ID."
 msgstr ""
 "Puedes usar «/» para indicar que el cliente no tiene identificación fiscal."
@@ -3404,6 +3413,11 @@ msgstr "ISR retenido"
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "withheld ITBIS"
 msgstr "ITBIS retenido"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "· RNC"
+msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python

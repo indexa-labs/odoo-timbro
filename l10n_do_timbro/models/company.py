@@ -175,8 +175,11 @@ class ResCompany(models.Model):
             return self.env._("Another electronic invoicing module is installed"), self.timbro_conflict_message
         if state == "rnc_missing":
             return (
-                self.env._("What is your company's RNC?"),
-                self.env._("Enter it as it appears at the DGII, without hyphens."),
+                self.env._("Add your company's RNC"),
+                self.env._(
+                    "Enter it in your company's details, where Odoo fills in the legal name from the DGII "
+                    "taxpayer directory."
+                ),
             )
         if state == "not_connected":
             return (

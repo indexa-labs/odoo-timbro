@@ -11,7 +11,7 @@ class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
     timbro_api_key = fields.Char(string="API Key")
-    timbro_company_vat = fields.Char(related="company_id.vat", string="RNC", readonly=False)
+    timbro_company_rnc = fields.Char(related="company_id.vat", string="RNC")
     timbro_ecf_sender = fields.Selection(related="company_id.timbro_ecf_sender", readonly=False)
     timbro_setup_state = fields.Selection(related="company_id.timbro_setup_state")
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
@@ -50,6 +50,17 @@ class ResConfigSettings(models.TransientModel):
     def action_timbro_refresh_readiness(self):
         self.ensure_one()
         return self.company_id.action_timbro_refresh_readiness()
+
+    def action_timbro_open_company(self):
+        """Open the company form, where the RNC is entered and looked up in the taxpayer directory."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "res.company",
+            "res_id": self.company_id.id,
+            "views": [(False, "form")],
+            "target": "current",
+        }
 
     def action_timbro_open_workspace(self):
         return {"type": "ir.actions.act_url", "url": TIMBRO_WORKSPACE_URL, "target": "new"}

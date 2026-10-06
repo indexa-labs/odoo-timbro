@@ -7,5 +7,6 @@ from . import (
     test_invoice_tour,
     test_orm,
     test_sandbox_smoke,
+    test_settings_tour,
     test_webhooks,
 )

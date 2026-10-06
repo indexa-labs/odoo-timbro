@@ -99,8 +99,8 @@ class OdooIntegrationTests(TransactionCase):
     def test_user_messages_have_a_spanish_translation(self):
         company = self.company.with_context(lang="es_ES")
         heading, help_text = company._timbro_setup_copy("rnc_missing")
-        self.assertEqual(heading, "¿Cuál es el RNC de tu negocio?")
-        self.assertEqual(help_text, "Escríbelo como aparece en la DGII, sin guiones.")
+        self.assertEqual(heading, "Agrega el RNC de tu empresa")
+        self.assertIn("directorio de contribuyentes", help_text)
 
     def test_a_mapping_error_reaches_a_spanish_user_in_spanish(self):
         untreated = self.tax.copy({"name": "Timbro tax without treatment", "l10n_do_tax_classification": False})
