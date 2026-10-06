@@ -315,7 +315,13 @@ class TimbroOutbox(models.Model):
                     "timbro_pdf_sha256": normalized["printed_sha256"],
                 }
             )
+        newly_accepted = status in {"accepted", "accepted_with_findings"} and origin.timbro_invoice_status not in {
+            "accepted",
+            "accepted_with_findings",
+        }
         origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
+        if newly_accepted:
+            origin.sudo()._timbro_accepted()
         return normalized
 
     def _file_label(self, kind):

@@ -146,6 +146,9 @@ class TimbroDocumentMixin(models.AbstractModel):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
         return super().write(vals)
 
+    def _timbro_accepted(self):
+        """Run once when Timbro accepts this document's e-CF."""
+
     def _timbro_write_delivery(self, delivery):
         self.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
             {
