@@ -2,8 +2,11 @@
 
 from unittest.mock import patch
 
+from odoo import api
+from odoo.addons.l10n_do_fiscal.tests.common import fake_taxpayer_directory, taxpayer_response
 from odoo.addons.l10n_do_timbro.tests.common import fake_timbro
-from odoo.tests import tagged
+from odoo.exceptions import ValidationError
+from odoo.tests import new_test_user, tagged
 
 from .common import TimbroPosTourCommon, fake_checkout
 
@@ -28,6 +31,8 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def setUp(self):
         super().setUp()
         self.timbro = self.enterContext(fake_timbro())
+        # A typed RNC looks up the taxpayer directory; no tour reaches the real one.
+        self.enterContext(fake_taxpayer_directory({}))
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
 
     def _issued_sale(self):
@@ -112,3 +117,63 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         checkout = self.enterContext(fake_checkout())
         self.start_pos_tour("pos_timbro_quick_pay_buyer_check", pos_config=self.timbro_config)
         self.assertFalse(checkout.payments)
+
+    def test_cashier_adds_a_customer_from_the_taxpayer_directory(self):
+        taxpayer = taxpayer_response(
+            taxId="131246796", registeredName="FERRETERIA DIRECTORIO SRL", commercialName="FERRETERIA DIRECTORIO"
+        )
+        with fake_taxpayer_directory({"131246796": taxpayer}):
+            self.start_pos_tour("pos_timbro_directory_customer", pos_config=self.timbro_config)
+        customer = self.env["res.partner"].search([("vat", "=", "131246796")])
+        self.assertRecordValues(
+            customer,
+            [
+                {
+                    "name": "FERRETERIA DIRECTORIO SRL",
+                    "country_id": self.env.ref("base.do").id,
+                    "l10n_do_fiscal_tax_regime": False,
+                    "l10n_do_dgii_payment_regime": "NORMAL",
+                    "l10n_do_dgii_status": "ACTIVO",
+                }
+            ],
+        )
+        order = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)])
+        self.assertEqual((order.partner_id, order.l10n_do_document_code), (customer, "31"))
+
+    def _directory_ferreteria(self):
+        return {
+            "131246796": taxpayer_response(
+                taxId="131246796", registeredName="FERRETERIA DIRECTORIO SRL", commercialName="FERRETERIA DIRECTORIO"
+            )
+        }
+
+    def test_a_cashier_who_cannot_create_customers_sees_no_directory(self):
+        cashier = new_test_user(
+            self.env,
+            "pos_cashier_no_contacts",
+            groups="base.group_user,point_of_sale.group_pos_user",
+            company_id=self.timbro_config.company_id.id,
+        )
+        self.assertFalse(self.env["res.partner"].with_user(cashier).has_access("create"))
+        with fake_taxpayer_directory(self._directory_ferreteria()) as requests_made:
+            self.start_pos_tour(
+                "pos_timbro_directory_without_create_right", pos_config=self.timbro_config, login=cashier.login
+            )
+        self.assertEqual(requests_made, [])
+
+    def test_a_customer_the_directory_cannot_create_opens_its_details(self):
+        partner_class = self.registry["res.partner"]
+        create = partner_class.create
+
+        @api.model_create_multi
+        def refuse_directory_customers(model, vals_list):
+            if any("l10n_do_dgii_checked_on" in vals for vals in vals_list):
+                raise ValidationError(model.env._("The test refuses customers from the directory."))
+            return create(model, vals_list)
+
+        with (
+            fake_taxpayer_directory(self._directory_ferreteria()),
+            patch.object(partner_class, "create", refuse_directory_customers),
+        ):
+            self.start_pos_tour("pos_timbro_directory_create_fails", pos_config=self.timbro_config)
+        self.assertFalse(self.env["res.partner"].search([("vat", "=", "131246796")]))

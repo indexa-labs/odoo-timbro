@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.addons.l10n_do_fiscal.tests.common import fake_taxpayer_directory, taxpayer_response
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
@@ -247,3 +248,19 @@ class TimbroDocumentFactsTests(TransactionCase):
             (move.l10n_do_government_entity_kind, move.l10n_do_government_authority_reference),
             ("social_security", "DGII RNC 101010101"),
         )
+
+
+@tagged("post_install", "-at_install")
+class TaxpayerDirectoryDocumentTests(TransactionCase):
+    def test_a_directory_result_clears_an_export_default_it_makes_ineligible(self):
+        env, _company, _journal, _tax = dominican_company(self.env)
+        partner = env["res.partner"].create({"name": "Importadora", "vat": "X-9", "country_id": env.ref("base.us").id})
+        partner.l10n_do_default_document = "export"
+        with fake_taxpayer_directory({"131793916": taxpayer_response()}):
+            [taxpayer] = env["res.partner"].l10n_do_taxpayer_lookup("131793916")["taxpayers"]
+        partner.write(taxpayer["values"])
+        self.assertRecordValues(
+            partner, [{"vat": "131793916", "l10n_do_default_document": False, "l10n_do_dgii_status": "ACTIVO"}]
+        )
+        self.assertIn("Export no longer applies", partner.message_ids[0].body)
+        self.assertEqual(partner.l10n_do_document_prefixes["e"][0], "E31")

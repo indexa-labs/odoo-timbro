@@ -235,3 +235,76 @@ registry.category("web_tour.tours").add("pos_timbro_quick_pay_buyer_check", {
             },
         ].flat(),
 });
+
+registry.category("web_tour.tours").add("pos_timbro_directory_customer", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPartnerButton(),
+            PartnerList.searchCustomer("131246796"),
+            {
+                content: "no customer has this RNC, so the taxpayer directory offers it as one tap",
+                trigger:
+                    ".modal .o_l10n_do_directory_match .o_l10n_do_directory_taxpayer:contains('FERRETERIA DIRECTORIO SRL'):contains('RNC 131246796')",
+                run: "click",
+            },
+            ProductScreen.customerIsSelected("FERRETERIA DIRECTORIO SRL"),
+            ProductScreen.clickPayButton(),
+            fiscalDocumentIs("Fiscal credit · E31"),
+            payCashAndValidate(),
+        ].flat(),
+});
+
+function searchRncInCustomers() {
+    return [
+        Chrome.startPoS(),
+        Dialog.confirm("Open Register"),
+        ProductScreen.clickDisplayedProduct("Timbro POS good"),
+        ProductScreen.clickPartnerButton(),
+        PartnerList.searchCustomer("131246796"),
+    ];
+}
+
+registry.category("web_tour.tours").add("pos_timbro_directory_without_create_right", {
+    steps: () =>
+        [
+            ...searchRncInCustomers(),
+            {
+                content: "give a lookup time to answer",
+                trigger: ".modal .partner-list",
+                run: () => new Promise((resolve) => setTimeout(resolve, 1000)),
+            },
+            {
+                content: "a cashier who cannot create customers sees no taxpayer directory",
+                trigger:
+                    ".modal .partner-list:not(:has(.o_l10n_do_directory_match)):not(:has(.o_l10n_do_directory)):not(:has(.o_l10n_do_directory_note))",
+            },
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_directory_create_fails", {
+    steps: () =>
+        [
+            ...searchRncInCustomers(),
+            {
+                content: "add the directory's taxpayer",
+                trigger: ".modal .o_l10n_do_directory_match .o_l10n_do_directory_taxpayer",
+                run: "click",
+            },
+            {
+                content: "the customer could not be created, so its details open with the RNC",
+                trigger: ".o_dialog .o_form_view .o_field_widget[name='vat'] input:value(131246796)",
+            },
+            {
+                content: "and the name from the directory",
+                trigger: ".o_dialog .o_form_view .o_field_widget[name='name'] input:value(FERRETERIA DIRECTORIO SRL)",
+            },
+            {
+                content: "close the customer's details",
+                trigger: ".o_dialog .o_form_button_cancel",
+                run: "click",
+            },
+        ].flat(),
+});

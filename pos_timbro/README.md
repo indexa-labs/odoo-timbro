@@ -27,6 +27,9 @@ credit E31, Government E45, Special regimes E44, and Export E46. Choosing one
 other than Consumer opens the customer list; search by RNC, cédula, or name,
 and the document applies once a customer is chosen. A 9- or 11-digit search
 fills a new customer's tax ID.
+The list also offers taxpayers from the public taxpayer directory that are not
+customers yet; tapping one adds and selects the customer. The lookup is
+advisory: Timbro verifies the buyer again when it issues the e-CF.
 
 Choosing a customer applies their "Default Fiscal Document". When it is empty,
 a customer with a Dominican RNC or cédula gets "Fiscal credit · E31", and
