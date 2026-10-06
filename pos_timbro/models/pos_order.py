@@ -6,7 +6,7 @@ import re
 from decimal import Decimal
 
 from odoo import api, fields, models
-from odoo.addons.l10n_do_timbro.models.mapping import (
+from odoo.addons.l10n_do_timbro.mapping import (
     HELD_FOR_REVIEW_ERROR_CODES,
     MappingError,
     build_issue_request,
@@ -489,7 +489,7 @@ class PosOrder(models.Model):
             snapshot = self._timbro_pos_snapshot()
         if reconcile_totals:
             check_fiscal_totals(snapshot)
-        return build_issue_request(snapshot, reconcile_totals=reconcile_totals)
+        return build_issue_request(snapshot)
 
     def _timbro_enqueue_pos_issue(self):
         Outbox = self.env["l10n_do_timbro.outbox"].sudo()

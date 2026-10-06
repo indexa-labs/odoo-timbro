@@ -7,7 +7,7 @@ from decimal import Decimal
 from odoo import api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from .mapping import (
+from ..mapping import (
     HELD_FOR_REVIEW_ERROR_CODES,
     SUPPORTED_DOCUMENT_TYPES,
     TOTALS_CHECKED_DOCUMENT_TYPES,
@@ -315,7 +315,7 @@ class AccountMove(models.Model):
                         else []
                     ),
                     "item_kind": "service" if line.product_id.type == "service" else "good",
-                    "measurement_unit": getattr(line, "l10n_do_measurement_unit", False) or "31",
+                    "measurement_unit": getattr(line, "l10n_do_measurement_unit", False) or "43",
                     "quantity": line.quantity,
                     "unit_price": self._timbro_purchase_unit_price(line, base_taxes, computed),
                     "tax_treatment": treatment,
@@ -737,7 +737,7 @@ class AccountMove(models.Model):
                 check_fiscal_totals(snapshot)
             else:
                 check_unit_price_precision(snapshot)
-        return build_issue_request(snapshot, reconcile_totals=reconcile_totals)
+        return build_issue_request(snapshot)
 
     def _timbro_enqueue_issue(self):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""

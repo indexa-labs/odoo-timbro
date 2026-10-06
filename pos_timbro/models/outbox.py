@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
-from odoo.addons.l10n_do_timbro.models.mapping import request_source_coordinate
+from odoo.addons.l10n_do_timbro.mapping import request_source_coordinate
 from odoo.addons.l10n_do_timbro.models.outbox import TimbroOutbox as BaseTimbroOutbox
 from odoo.exceptions import UserError
 

@@ -1,11 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-try:
-    from .client import TimbroRefusal
-except ImportError:  # direct import for dependency-free contract tests
-    from client import TimbroRefusal
-
+from .client import TimbroRefusal
 
 INVOICE_STATUSES = {
     "rejected": "rejected",

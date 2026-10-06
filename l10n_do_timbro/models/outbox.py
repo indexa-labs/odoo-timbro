@@ -12,9 +12,9 @@ from odoo.exceptions import AccessError, UserError
 from psycopg2 import IntegrityError
 from timbro_invoices import AuthenticationError, TimbroError
 
+from ..mapping import request_source_coordinate
 from .client import TimbroRefusal, error_text, recoverable
 from .company import MODES
-from .mapping import request_source_coordinate
 from .projection import normalize_projection
 from .retry import retry_delay
 
