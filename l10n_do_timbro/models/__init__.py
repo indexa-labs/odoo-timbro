@@ -11,7 +11,6 @@ from . import (
     attachment,
     client,
     company,
-    install_presets,
     l10n_latam_document_type,
     module_lifecycle,
     outbox,

@@ -8,7 +8,6 @@ import {
     TextInputPopup,
 } from "@point_of_sale/app/components/popups/text_input_popup/text_input_popup";
 import { makeAwaitable } from "@point_of_sale/app/utils/make_awaitable_dialog";
-import { ControlButtons } from "@point_of_sale/app/screens/product_screen/control_buttons/control_buttons";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
@@ -17,18 +16,9 @@ import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_valid
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
 import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
-const DOCUMENTS = [
-    { id: "32", label: _t("Final consumer · E32") },
-    { id: "31", label: _t("Fiscal credit · E31") },
-    { id: "45", label: _t("Government · E45") },
-    { id: "44", label: _t("Special regimes · E44") },
-    { id: "46", label: _t("Export · E46") },
-];
-const IDENTIFIED_BUYER_DOCUMENTS = new Set(["31", "45"]);
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
 const SPECIAL_REGIME_BUYER_KINDS = { special_regime: "domestic", foreign_diplomat: "foreign_diplomat" };
 const BASE_TAX_CLASSIFICATIONS = new Set(["itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"]);
-const DOMESTIC_TAX_ID = /^[0-9]{9}([0-9]{2})?$/;
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
 const E_SERIES = "e";
 
@@ -54,6 +44,7 @@ const GOVERNMENT_ENTITY_KINDS = [
     { id: "other_noncommercial_government", label: _t("Other non-commercial government entity") },
 ];
 
+// The E44 and E46 sale details the cashier enters. An E45 takes its entity from the customer.
 const ELIGIBILITY_PROMPTS = {
     44: {
         kinds: SPECIAL_REGIME_BASIS_KINDS,
@@ -62,14 +53,6 @@ const ELIGIBILITY_PROMPTS = {
         referenceField: "l10n_do_special_regime_authority_reference",
         referenceTitle: _t("Special regime authority reference"),
         referencePlaceholder: _t("Reference required for E44"),
-    },
-    45: {
-        kinds: GOVERNMENT_ENTITY_KINDS,
-        kindField: "l10n_do_government_entity_kind",
-        kindTitle: _t("Government entity"),
-        referenceField: "l10n_do_government_authority_reference",
-        referenceTitle: _t("Government authority reference"),
-        referencePlaceholder: _t("Reference required for E45"),
     },
     46: {
         kinds: EXPORTER_KINDS,
@@ -81,32 +64,9 @@ const ELIGIBILITY_PROMPTS = {
     },
 };
 
-// The native empty pos.order field list exposes stored projections to the ORM serializer.
-// Their source and outcome remain server-owned, so POS sync must reload them from Odoo.
-const SERVER_OWNED_FISCAL_FIELDS = new Set([
-    "l10n_do_pos_fiscal_family",
-    "timbro_invoice_id",
-    "timbro_invoice_status",
-    "timbro_fiscal_number",
-    "timbro_accepted_at",
-    "timbro_xml_status",
-    "timbro_xml_sha256",
-    "timbro_signed_document_artifact_id",
-    "timbro_pdf_status",
-    "timbro_pdf_sha256",
-    "timbro_printed_representation_artifact_id",
-    "timbro_printed_representation_profile",
-    "timbro_printed_representation_profile_version",
-    "timbro_printed_representation_result_code",
-    "timbro_printed_representation_size",
-    "timbro_printed_representation_page_count",
-    "timbro_files_status",
-    "timbro_last_error_code",
-    "timbro_last_error_message",
-    "timbro_last_attempt_at",
-    "timbro_source_id",
-    "timbro_source_version",
-]);
+// The native empty pos.order field list exposes these stored fields to the ORM serializer.
+// They remain server-owned, so POS sync must reload them from Odoo.
+const SERVER_OWNED_FISCAL_FIELDS = new Set(["l10n_do_pos_fiscal_family", "timbro_fiscal_state"]);
 
 patch(PosStore.prototype, {
     async checkTimbroSaleReadiness(order) {
@@ -138,17 +98,12 @@ patch(PosStore.prototype, {
         }
         return super.pay(...arguments);
     },
-    getDefaultPartnerId() {
-        const partnerId =
-            hasESeriesRoute(this.session) && this.config.company_id.l10n_do_final_consumer_partner_id?.id;
-        return partnerId || super.getDefaultPartnerId(...arguments);
-    },
     async afterProcessServerData() {
         await super.afterProcessServerData(...arguments);
         const warning = this.config._timbro_readiness_warning;
         if (warning) {
             this.notification.add(warning, {
-                title: _t("Electronic invoicing"),
+                title: _t("Electronic invoices"),
                 type: "warning",
                 sticky: true,
             });
@@ -164,62 +119,58 @@ patch(PosOrder.prototype, {
         }
         return values;
     },
-    setup(vals) {
-        super.setup(...arguments);
-        const refundedFamilies = [
-            ...new Set(
-                (this.lines || [])
-                    .map((line) => line.refunded_orderline_id?.order_id?.l10n_do_pos_fiscal_family)
-                    .filter(Boolean)
-            ),
-        ];
-        const hasSavedFamily = Object.prototype.hasOwnProperty.call(vals || {}, "l10n_do_pos_fiscal_family");
-        const sessionFamily = this.session
-            ? this.session.l10n_do_pos_fiscal_family
-            : this.config.l10n_do_pos_fiscal_family;
-        this.l10n_do_pos_fiscal_family = hasSavedFamily
-            ? vals.l10n_do_pos_fiscal_family
-            : this.isRefund && refundedFamilies.length === 1
-              ? refundedFamilies[0]
-              : sessionFamily || false;
-        if (hasESeriesRoute(this) && !this.isRefund && !this.l10n_do_document_code) {
-            this.l10n_do_document_code = this.hasTimbroDomesticTaxId() ? "31" : "32";
+    getL10nDoDocumentPrefix() {
+        if (!hasESeriesRoute(this)) {
+            return super.getL10nDoDocumentPrefix(...arguments);
         }
+        return this.l10n_do_document_code ? `E${this.l10n_do_document_code}` : false;
+    },
+    setL10nDoDocumentPrefix(prefix) {
+        if (!hasESeriesRoute(this)) {
+            return super.setL10nDoDocumentPrefix(...arguments);
+        }
+        this.setTimbroDocumentCode(prefix.slice(1));
+    },
+    getL10nDoBuyerIssue() {
+        const issue = super.getL10nDoBuyerIssue(...arguments);
+        if (issue || !hasESeriesRoute(this)) {
+            return issue;
+        }
+        const code = this.l10n_do_document_code;
+        const partner = this.getPartner();
+        if (code === "45" && !partner?.l10n_do_tax_id_valid) {
+            return _t("A government invoice needs the entity's valid RNC. Correct it in the customer's details.");
+        }
+        if (code === "45" && !this.l10n_do_government_entity_kind) {
+            return _t("A government invoice needs the kind of government entity. Choose it in the customer's details.");
+        }
+        const specialRegimeBuyerKind = this.getTimbroSpecialRegimeBuyerKind();
+        if (code === "44" && !specialRegimeBuyerKind) {
+            return _t("For special regimes, choose a special-regime buyer identity in the customer's details.");
+        }
+        if (code === "44" && specialRegimeBuyerKind === "domestic" && !partner?.l10n_do_tax_id_valid) {
+            return _t("For special regimes, the customer needs a valid Dominican RNC or cédula.");
+        }
+        if (code === "44" && specialRegimeBuyerKind === "foreign_diplomat" && !this.hasTimbroForeignIdentifier()) {
+            return _t("For special regimes with a diplomat, add the diplomat's identification.");
+        }
+        if (code === "46" && !this.hasTimbroForeignIdentifier()) {
+            return _t("For exports, the customer must be from abroad and have their identification.");
+        }
+        return false;
     },
     hasTimbroBuyerTaxId() {
         return Boolean(this.partner_id?.vat);
     },
-    isTimbroForeignBuyer() {
-        return Boolean(this.partner_id?.l10n_do_foreign_buyer);
-    },
-    hasTimbroDomesticTaxId() {
-        return this.hasTimbroBuyerTaxId() && !this.isTimbroForeignBuyer();
-    },
-    hasTimbroValidDomesticTaxId() {
-        return (
-            this.hasTimbroDomesticTaxId() && DOMESTIC_TAX_ID.test(this.partner_id.vat.replace(/[- ]/g, ""))
-        );
-    },
     hasTimbroForeignIdentifier() {
         return (
             this.hasTimbroBuyerTaxId() &&
-            this.isTimbroForeignBuyer() &&
+            Boolean(this.partner_id.l10n_do_foreign_buyer) &&
             this.partner_id.vat.length <= FOREIGN_IDENTIFIER_MAX_LENGTH
         );
     },
     getTimbroSpecialRegimeBuyerKind() {
         return SPECIAL_REGIME_BUYER_KINDS[this.partner_id?.l10n_do_commercial_buyer_identity] || false;
-    },
-    getTimbroDocumentChoices() {
-        const domestic = this.hasTimbroDomesticTaxId();
-        const specialRegime = Boolean(this.getTimbroSpecialRegimeBuyerKind());
-        const foreign = this.isTimbroForeignBuyer();
-        return DOCUMENTS.filter(
-            (item) =>
-                (domestic || !IDENTIFIED_BUYER_DOCUMENTS.has(item.id)) &&
-                (specialRegime || item.id !== "44") &&
-                (foreign || item.id !== "46")
-        );
     },
     /**
      * Mirrors the connector: Timbro must reproduce Odoo's tax and total from the
@@ -291,32 +242,23 @@ patch(PosOrder.prototype, {
         });
     },
     setPartner(partner) {
+        if (hasESeriesRoute(this) && !this.isRefund && partner !== this.partner_id) {
+            // The government entity belongs to the previous customer.
+            this.l10n_do_government_entity_kind = false;
+        }
         super.setPartner(...arguments);
-        if (!hasESeriesRoute(this) || this.isRefund) {
-            return;
-        }
-        if (this.l10n_do_document_code === "44" && this.getTimbroSpecialRegimeBuyerKind()) {
-            return;
-        }
-        if (this.l10n_do_document_code === "46" && this.isTimbroForeignBuyer()) {
-            return;
-        }
-        if (!this.hasTimbroDomesticTaxId()) {
-            this.setTimbroDocumentCode("32");
-        } else if (this.l10n_do_document_code !== "45") {
-            this.setTimbroDocumentCode("31");
-        }
-    },
-    getTimbroDocumentLabel() {
-        return DOCUMENTS.find((item) => item.id === this.l10n_do_document_code)?.label || _t("Invoice type");
     },
     setTimbroDocumentCode(code) {
         this.assertEditable();
         this.l10n_do_document_code = code;
-        if (code !== "45") {
+        if (code === "45") {
+            this.l10n_do_government_entity_kind =
+                this.partner_id?.l10n_do_government_entity_kind || this.l10n_do_government_entity_kind || false;
+        } else {
             this.l10n_do_government_entity_kind = false;
-            this.l10n_do_government_authority_reference = false;
         }
+        // Odoo fills the E45 authority reference from the entity's RNC.
+        this.l10n_do_government_authority_reference = false;
         if (code !== "44") {
             this.l10n_do_special_regime_basis_kind = false;
             this.l10n_do_special_regime_authority_reference = false;
@@ -332,44 +274,6 @@ patch(PosOrder.prototype, {
         if (!code) {
             return _t("Choose the invoice type before collecting payment.");
         }
-        if (code === "31" && !this.hasTimbroDomesticTaxId()) {
-            return _t(
-                "For a fiscal credit invoice, the customer needs an RNC or cédula. Look them up or choose Final consumer."
-            );
-        }
-        if (code === "45" && !this.hasTimbroDomesticTaxId()) {
-            return _t(
-                "For a government invoice, the customer needs the entity's RNC. Look it up or choose Final consumer."
-            );
-        }
-        if (
-            code === "45" &&
-            !(this.l10n_do_government_entity_kind && this.l10n_do_government_authority_reference?.trim())
-        ) {
-            return _t("For a government invoice, choose the entity and enter the authority reference.");
-        }
-        const specialRegimeBuyerKind = this.getTimbroSpecialRegimeBuyerKind();
-        if (code === "44" && !specialRegimeBuyerKind) {
-            return _t(
-                "For special regimes, the customer must be marked as an E44 buyer. Look them up or choose Final consumer."
-            );
-        }
-        if (
-            code === "44" &&
-            specialRegimeBuyerKind === "domestic" &&
-            !this.hasTimbroValidDomesticTaxId()
-        ) {
-            return _t("For special regimes, the customer needs a Dominican RNC or cédula.");
-        }
-        if (
-            code === "44" &&
-            specialRegimeBuyerKind === "foreign_diplomat" &&
-            !this.hasTimbroForeignIdentifier()
-        ) {
-            return _t(
-                "For special regimes with a diplomat, the customer needs a foreign identity and their identification."
-            );
-        }
         if (
             code === "44" &&
             !(
@@ -378,11 +282,6 @@ patch(PosOrder.prototype, {
             )
         ) {
             return _t("For special regimes, choose the legal basis and enter the authority reference.");
-        }
-        if (code === "46" && !this.hasTimbroForeignIdentifier()) {
-            return _t(
-                "For exports, the customer must be from abroad and have their identification. Look them up or choose Final consumer."
-            );
         }
         if (
             code === "46" &&
@@ -398,7 +297,7 @@ patch(PosOrder.prototype, {
         }
         if (
             code === "32" &&
-            !this.hasTimbroBuyerTaxId() &&
+            !(this.partner_id?.l10n_do_tax_id_valid || this.hasTimbroForeignIdentifier()) &&
             this.priceIncl >= this.config._timbro_consumer_identity_threshold
         ) {
             return _t("For sales of RD$250,000 or more, add the customer's RNC or cédula.");
@@ -430,25 +329,76 @@ patch(PosOrder.prototype, {
     },
 });
 
-patch(ControlButtons.prototype, {
-    async clickTimbroDocument() {
+patch(GeneratePrinterData.prototype, {
+    generateReceiptData() {
+        const data = super.generateReceiptData(...arguments);
+        data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
+        data.extra_data.timbro_fiscal_number =
+            data.extra_data.timbro_fiscal_status === "fiscal_issued"
+                ? this.order.timbro_receipt_fiscal_number || false
+                : false;
+        return data;
+    },
+    timbroFiscalStatus() {
+        if (!hasESeriesRoute(this.order) || !this.order.finalized) {
+            return false;
+        }
+        return this.order.timbro_fiscal_state || "fiscal_pending";
+    },
+});
+
+patch(OrderPaymentValidation.prototype, {
+    async isOrderValid(isForceValidate) {
+        if (!this.checkL10nDoBuyer()) {
+            return false;
+        }
+        const issue =
+            hasESeriesRoute(this.order) && !this.order.isRefund && this.order.getTimbroBlockingIssue();
+        if (issue) {
+            this.pos.dialog.add(AlertDialog, {
+                title: _t("Review the invoice"),
+                body: issue,
+            });
+            return false;
+        }
+        if (!this.order.hasTimbroCapturedPayment && !(await this.pos.checkTimbroSaleReadiness(this.order))) {
+            return false;
+        }
+        return super.isOrderValid(...arguments);
+    },
+});
+
+patch(PaymentScreen.prototype, {
+    async completeL10nDoDocument() {
+        await super.completeL10nDoDocument(...arguments);
         const order = this.currentOrder;
-        const selected = await makeAwaitable(this.dialog, SelectionPopup, {
-            title: _t("Invoice type"),
-            list: order.getTimbroDocumentChoices().map((item) => ({
-                id: item.id,
-                label: item.label,
-                isSelected: item.id === order.l10n_do_document_code,
-                item: item.id,
-            })),
+        const code = hasESeriesRoute(order) && order.l10n_do_document_code;
+        if (code === "45" && !order.l10n_do_government_entity_kind) {
+            await this._timbroAskGovernmentEntity(order);
+        }
+        const eligibility = ELIGIBILITY_PROMPTS[code];
+        if (eligibility && !(order[eligibility.kindField] && order[eligibility.referenceField]?.trim())) {
+            await this._timbroAskEligibility(order, eligibility);
+        }
+    },
+    async _timbroAskGovernmentEntity(order) {
+        const kind = await makeAwaitable(this.dialog, SelectionPopup, {
+            title: _t("Government entity"),
+            list: GOVERNMENT_ENTITY_KINDS.map((item) => ({ id: item.id, label: item.label, item: item.id })),
         });
-        if (!selected) {
+        if (!kind) {
             return;
         }
-        order.setTimbroDocumentCode(selected);
-        const eligibility = ELIGIBILITY_PROMPTS[selected];
-        if (eligibility) {
-            await this._timbroAskEligibility(order, eligibility);
+        order.l10n_do_government_entity_kind = kind;
+        const partner = order.getPartner();
+        if (partner && !partner.parent_name) {
+            // The entity kind is a fact of the customer: keep it for their next sale.
+            try {
+                await this.pos.data.ormWrite("res.partner", [partner.id], { l10n_do_government_entity_kind: kind }, false);
+                await this.pos.data.read("res.partner", [partner.id]);
+            } catch {
+                // The sale keeps the entity even when the cashier cannot update the customer.
+            }
         }
     },
     async _timbroAskEligibility(order, eligibility) {
@@ -474,51 +424,6 @@ patch(ControlButtons.prototype, {
             order[eligibility.referenceField] = authorityReference;
         }
     },
-});
-
-patch(GeneratePrinterData.prototype, {
-    generateReceiptData() {
-        const data = super.generateReceiptData(...arguments);
-        data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
-        data.extra_data.timbro_fiscal_number =
-            data.extra_data.timbro_fiscal_status === "fiscal_issued"
-                ? this.order.timbro_receipt_fiscal_number || false
-                : false;
-        return data;
-    },
-    timbroFiscalStatus() {
-        if (!hasESeriesRoute(this.order) || !this.order.finalized || this.order.isRefund) {
-            return false;
-        }
-        return this.order.timbro_fiscal_state || "fiscal_pending";
-    },
-});
-
-patch(OrderPaymentValidation.prototype, {
-    shouldDownloadInvoice() {
-        if (hasESeriesRoute(this.pos.getOrder())) {
-            return false;
-        }
-        return super.shouldDownloadInvoice(...arguments);
-    },
-    async isOrderValid(isForceValidate) {
-        const issue =
-            hasESeriesRoute(this.order) && !this.order.isRefund && this.order.getTimbroBlockingIssue();
-        if (issue) {
-            this.pos.dialog.add(AlertDialog, {
-                title: _t("Review the invoice"),
-                body: issue,
-            });
-            return false;
-        }
-        if (!this.order.hasTimbroCapturedPayment && !(await this.pos.checkTimbroSaleReadiness(this.order))) {
-            return false;
-        }
-        return super.isOrderValid(...arguments);
-    },
-});
-
-patch(PaymentScreen.prototype, {
     async addNewPaymentLine(paymentMethod, args = {}) {
         if (!(await this.pos.checkTimbroSaleReadiness(this.currentOrder))) {
             return false;

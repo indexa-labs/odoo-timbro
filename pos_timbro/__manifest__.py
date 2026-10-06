@@ -1,7 +1,7 @@
 {
     "name": "Timbro POS: fiscal point of sale",
     "summary": "Coordinates Dominican electronic invoicing from the Odoo POS",
-    "version": "20.0.3.0.0",
+    "version": "20.0.4.0.0",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
@@ -11,12 +11,12 @@
         "views/pos_payment_method_views.xml",
         "views/pos_order_views.xml",
         "views/pos_order_receipt_templates.xml",
+        "views/res_partner_views.xml",
     ],
     "assets": {
         "point_of_sale._assets_pos": [
             "pos_timbro/static/src/js/fiscal_totals.js",
             "pos_timbro/static/src/js/pos_timbro.js",
-            "pos_timbro/static/src/xml/pos_timbro.xml",
         ],
         "point_of_sale.payment_terminals": [
             "pos_timbro/static/src/app/payment_timbro_checkout.js",

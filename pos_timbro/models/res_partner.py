@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
 
 
 class ResPartner(models.Model):
@@ -19,16 +18,7 @@ class ResPartner(models.Model):
     )
     def _compute_l10n_do_foreign_buyer(self):
         for partner in self:
-            partner.l10n_do_foreign_buyer = partner._timbro_is_foreign_buyer()
-
-    def write(self, vals):
-        if vals.get("vat"):
-            companies = self.env["res.company"].search([("l10n_do_final_consumer_partner_id", "in", self.ids)])
-            if companies:
-                raise ValidationError(
-                    self.env._("The anonymous Timbro final consumer must have no RNC or other tax ID.")
-                )
-        return super().write(vals)
+            partner.l10n_do_foreign_buyer = partner._l10n_do_is_foreign_buyer()
 
     @api.model
     def _load_pos_data_fields(self, config):
@@ -37,8 +27,5 @@ class ResPartner(models.Model):
             "l10n_do_buyer_identity",
             "l10n_do_commercial_buyer_identity",
             "l10n_do_foreign_buyer",
+            "l10n_do_government_entity_kind",
         ]
-
-    def _timbro_has_domestic_tax_id(self):
-        self.ensure_one()
-        return bool(self.vat) and not self._timbro_is_foreign_buyer()

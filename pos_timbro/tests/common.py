@@ -54,6 +54,8 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 "country_id": company.country_id.id,
             }
         )
+        # Without a country Odoo does not check the tax ID, so a mistyped RNC can be saved from the register.
+        cls.mistyped_rnc_customer = cls.env["res.partner"].create({"name": "Cliente RNC errado", "vat": "101850044"})
         pricelist = cls.env["product.pricelist"].create(
             {
                 "name": "Timbro POS DOP",

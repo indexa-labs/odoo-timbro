@@ -55,9 +55,18 @@ class AccountMove(models.Model):
             ("other_noncommercial_government", "Other noncommercial government entity"),
         ],
         string="Government Entity",
+        compute="_compute_l10n_do_government_eligibility",
+        store=True,
+        readonly=False,
         copy=False,
     )
-    l10n_do_government_authority_reference = fields.Char(string="Government Authority Reference", copy=False)
+    l10n_do_government_authority_reference = fields.Char(
+        string="Government Authority Reference",
+        compute="_compute_l10n_do_government_eligibility",
+        store=True,
+        readonly=False,
+        copy=False,
+    )
     l10n_do_special_regime_basis_kind = fields.Selection(
         [
             ("special_law", "Special law"),
@@ -122,6 +131,18 @@ class AccountMove(models.Model):
             raise UserError(self.env._("An invoice accepted by Timbro cannot be changed."))
         return super().write(vals)
 
+    @api.depends("partner_id", "l10n_latam_document_type_id")
+    def _compute_l10n_do_government_eligibility(self):
+        # A draft E45 takes them from its customer when the type or the customer changes; the user can override them.
+        for move in self:
+            if move.state == "draft" and move.partner_id and move._l10n_do_document_code() == "45":
+                kind, reference = move.partner_id._l10n_do_government_eligibility()
+                move.l10n_do_government_entity_kind = kind
+                move.l10n_do_government_authority_reference = reference
+            else:
+                move.l10n_do_government_entity_kind = move.l10n_do_government_entity_kind
+                move.l10n_do_government_authority_reference = move.l10n_do_government_authority_reference
+
     def _must_check_constrains_date_sequence(self):
         self.ensure_one()
         if self._timbro_numbers_fiscal_document() and not self.restrict_mode_hash_table:
@@ -155,15 +176,11 @@ class AccountMove(models.Model):
         return super()._l10n_do_fiscal_e_document_types() | document_types
 
     def _timbro_conditional_sale_document_types(self):
-        partner = self.partner_id.commercial_partner_id
         DocumentType = self.env["l10n_latam.document.type"]
-        codes = []
-        if partner._timbro_special_regime_buyer_kind():
-            codes.append("44")
-        if partner._l10n_do_has_rnc():
-            codes.append("45")
-        if partner._timbro_is_foreign_buyer():
-            codes.append("46")
+        if not self.partner_id:
+            return DocumentType
+        prefixes = self.partner_id._l10n_do_document_prefixes("e")
+        codes = sorted(prefix[1:] for prefix in prefixes if prefix not in {"E31", "E32"})
         return DocumentType.union(DocumentType._timbro_for_code(code) for code in codes)
 
     def _l10n_do_document_code(self):

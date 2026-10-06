@@ -4,15 +4,8 @@
 from odoo import models
 from odoo.exceptions import AccessDenied
 
-_POS_ORDER_HISTORY_FIELDS = (
-    "timbro_source_id",
-    "timbro_invoice_id",
-    "timbro_fiscal_number",
-    "timbro_accepted_at",
-    "timbro_xml_sha256",
-    "timbro_pdf_sha256",
-)
-_POS_ORDER_HISTORY_STATES = (("timbro_invoice_status", "not_queued"),)
+# An E-series sale keeps its document type; uninstalling would drop the sale's fiscal family.
+_POS_ORDER_HISTORY_FIELDS = ("l10n_do_document_code",)
 
 
 class PosTimbroModuleLifecycle(models.Model):
@@ -27,15 +20,4 @@ class PosTimbroModuleLifecycle(models.Model):
 
     @classmethod
     def _timbro_has_pos_retained_history(cls, env):
-        has_history = cls._timbro_model_has_fields(
-            env,
-            "pos.order",
-            _POS_ORDER_HISTORY_FIELDS,
-            _POS_ORDER_HISTORY_STATES,
-        )
-        has_history = has_history or cls._timbro_model_has_fields(
-            env,
-            "l10n_do_timbro.outbox",
-            ("pos_order_id",),
-        )
-        return has_history or cls._timbro_model_has_fields(env, "account.move", ("timbro_pos_fiscal_origin_id",))
+        return cls._timbro_model_has_fields(env, "pos.order", _POS_ORDER_HISTORY_FIELDS)

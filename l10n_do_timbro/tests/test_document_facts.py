@@ -141,13 +141,13 @@ class TimbroDocumentFactsTests(TransactionCase):
         for identity, (vat, country, kinds, foreign, offered) in cases.items():
             with self.subTest(identity=identity):
                 partner = self._taxpayer(name=identity, vat=vat, country_id=country.id, l10n_do_buyer_identity=identity)
-                self.assertEqual(partner._timbro_is_foreign_buyer(), foreign)
+                self.assertEqual(partner._l10n_do_is_foreign_buyer(), foreign)
                 buyer = self.env["account.move"]._timbro_buyer_snapshot(partner)
                 self.assertIn(buyer.get("identity_kind", "domestic"), kinds)
                 codes = set(self._sale(partner=partner)._timbro_conditional_sale_document_types().mapped("code"))
                 self.assertEqual(codes - {"45"}, offered)
         abroad = self._taxpayer(name="Abroad", vat="X-9", country_id=us.id)
-        self.assertTrue(abroad._timbro_is_foreign_buyer())
+        self.assertTrue(abroad._l10n_do_is_foreign_buyer())
 
     def test_an_accepted_e45_keeps_its_customer_reference(self):
         move = self._government_sale(False)
@@ -203,3 +203,47 @@ class TimbroDocumentFactsTests(TransactionCase):
         )
         [item] = self._request(bill)["items"]
         self.assertEqual(item["withholding"], {"itbisAmount": "180.00", "incomeTaxAmount": "150.00"})
+
+    def test_the_customer_proposes_the_e_cf_type(self):
+        us = self.env.ref("base.us")
+        cases = {
+            "31": self._taxpayer(),
+            "45": self._taxpayer(l10n_do_default_document="government"),
+            # A customer abroad, such as a tourist, gets a consumer invoice unless their default says Export.
+            "32": self._taxpayer(vat="X-9", country_id=us.id),
+            "46": self._taxpayer(vat="X-9", country_id=us.id, l10n_do_default_document="export"),
+        }
+        for code, partner in cases.items():
+            with self.subTest(code=code):
+                self.assertEqual(self._sale(partner=partner).l10n_latam_document_type_id.code, code)
+        # A changed tax ID clears a default it no longer supports instead of blocking the change.
+        government = cases["45"]
+        government.vat = False
+        self.assertFalse(government.l10n_do_default_document)
+        # A natural person's RNC is their cédula, also when it is recorded only as an identifier.
+        person = self._taxpayer(vat=False, additional_identifiers={"DO_CEDULA": "00113918205"})
+        self.assertEqual(self.env["account.move"]._timbro_buyer_snapshot(person)["tax_id"], "00113918205")
+
+    def test_a_draft_e45_takes_the_entity_and_reference_from_the_customer(self):
+        e45 = self.env["l10n_latam.document.type"]._timbro_for_code("45")
+        ministry = self._taxpayer(l10n_do_government_entity_kind="central_government")
+        move = self._sale(partner=ministry)
+        self.assertFalse(move.l10n_do_government_entity_kind)
+        move.l10n_latam_document_type_id = e45
+        self.assertEqual(
+            (move.l10n_do_government_entity_kind, move.l10n_do_government_authority_reference),
+            ("central_government", "DGII RNC 101010101"),
+        )
+        # The user can override them on the draft.
+        move.l10n_do_government_authority_reference = "Ley 340-06"
+        self.assertEqual(move.l10n_do_government_authority_reference, "Ley 340-06")
+        # Another government customer brings its own facts.
+        move.partner_id = self._taxpayer(
+            name="Seguridad Social",
+            l10n_do_government_entity_kind="social_security",
+            l10n_do_default_document="government",
+        )
+        self.assertEqual(
+            (move.l10n_do_government_entity_kind, move.l10n_do_government_authority_reference),
+            ("social_security", "DGII RNC 101010101"),
+        )

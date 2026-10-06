@@ -16,12 +16,6 @@ class ResCompany(models.Model):
                 [("company_id", "=", company.id), ("l10n_do_pos_fiscal_family", "=", "e")]
             ):
                 raise ValidationError(self.env._("The company needs a final consumer while it uses Timbro POS."))
-            if partner and (partner.vat or (partner.company_id and partner.company_id != company)):
-                raise ValidationError(self.env._("The final consumer must belong to the company and have no tax ID."))
-
-    @api.model
-    def _load_pos_data_fields(self, config):
-        return [*super()._load_pos_data_fields(config), "l10n_do_final_consumer_partner_id"]
 
     def _timbro_handle_webhook_event(self, event):
         result = super()._timbro_handle_webhook_event(event)

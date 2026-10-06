@@ -4,7 +4,7 @@
 from decimal import Decimal
 
 from odoo import api, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import ValidationError
 
 
 class PosOrderLine(models.Model):
@@ -58,15 +58,6 @@ class PosOrderLine(models.Model):
             ):
                 raise ValidationError(self.env._("Each return line must keep its original product and sale."))
 
-    def _timbro_assert_source_lines_immutable(self):
-        for order in self.mapped("order_id"):
-            if (
-                order.l10n_do_pos_fiscal_family == "e"
-                and order.state in {"paid", "done"}
-                and order._timbro_pos_source_outbox()
-            ):
-                raise UserError(self.env._("The lines of a POS order with a retained document cannot be changed."))
-
     @api.model_create_multi
     def create(self, vals_list):
         source_lines = self._timbro_lock_refund_sources(
@@ -78,8 +69,6 @@ class PosOrderLine(models.Model):
 
     def write(self, vals):
         refund_fields = {"qty", "refunded_orderline_id", "product_id"}
-        if refund_fields.intersection(vals) or {"price_unit", "discount", "tax_ids"}.intersection(vals):
-            self._timbro_assert_source_lines_immutable()
         source_ids = set(self.mapped("refunded_orderline_id").ids)
         if vals.get("refunded_orderline_id"):
             source_ids.add(vals["refunded_orderline_id"])
@@ -92,7 +81,3 @@ class PosOrderLine(models.Model):
             self.flush_recordset(["qty", "refunded_orderline_id", "order_id"])
             self._timbro_validate_refund_sources(source_lines)
         return result
-
-    @api.ondelete(at_uninstall=False)
-    def _unlink_if_retained_source(self):
-        self._timbro_assert_source_lines_immutable()

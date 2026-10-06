@@ -15,14 +15,10 @@ class PosOrderReceipt(models.AbstractModel):
 
     def order_receipt_generate_data(self, basic_receipt=False):
         data = super().order_receipt_generate_data(basic_receipt)
-        data["extra_data"]["timbro_fiscal_status"] = (
-            self.l10n_do_pos_fiscal_family == "e"
-            and (not self.is_refund or bool(self.timbro_source_id))
-            and self.timbro_fiscal_state
-        )
+        data["extra_data"]["timbro_fiscal_status"] = self.l10n_do_pos_fiscal_family == "e" and self.timbro_fiscal_state
         data["extra_data"]["timbro_fiscal_number"] = self.timbro_receipt_fiscal_number
         # The printed e-CF carries the DGII QR, the security code, and the signing time.
-        document = self if self.timbro_source_id else self.account_move
+        document = self.account_move
         signed = data["extra_data"]["timbro_fiscal_status"] == "fiscal_issued" and document.timbro_verification_url
         data["extra_data"]["timbro_security_code"] = signed and document.timbro_security_code
         data["extra_data"]["timbro_signed_at"] = (

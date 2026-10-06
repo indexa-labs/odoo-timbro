@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_pos_ui_pos_timbro" model="ir.ui.view">
+        <field name="name">res.partner.form.pos.ui.pos_timbro</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="l10n_do_pos.view_partner_form_pos_ui_l10n_do_pos"/>
+        <field name="arch" type="xml">
+            <field name="l10n_do_default_document" position="before">
+                <field name="l10n_do_buyer_identity" invisible="'DO' not in fiscal_country_codes or parent_id"/>
+            </field>
+            <field name="l10n_do_default_document" position="after">
+                <field name="l10n_do_government_entity_kind" invisible="'DO' not in fiscal_country_codes or parent_id"/>
+            </field>
+        </field>
+    </record>
+</odoo>

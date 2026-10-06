@@ -1,10 +1,12 @@
 # Timbro Fiscal Point of Sale
 
 `pos_timbro` is the Community Odoo 20.0 POS adapter for the existing
-`l10n_do_timbro` connector. It is intentionally small: a configured POS
-uses the standard customer selector, stores an ordinary Dominican sales
-document choice on the POS order, and uses the company's final-consumer contact
-when no buyer is selected.
+`l10n_do_timbro` connector. Every E-series sale is an ordinary Odoo invoice,
+as in the Argentinian and Peruvian registers: the connector issues its e-CF
+from the invoice, like any other invoice.
+
+Install it only on a new Odoo Community 20.0 database. There is no upgrade
+path from earlier versions of these add-ons.
 
 The `l10n_do_pos` fiscal-family field is the route owner. This
 adapter handles orders and sessions saved with the E-series family; an
@@ -12,40 +14,58 @@ independent B adapter can be installed without Timbro. Sessions and orders keep 
 opened or created, so later configuration changes do not move a saved E sale
 to another issuer.
 
-The document type follows the customer. A customer with a Dominican RNC or
-cédula gives "Fiscal credit · E31"; any other customer gives "Final consumer
-· E32". The buyer identity belongs to the customer's company (its commercial
-contact): a tax ID is Dominican when that company's "Identidad del comprador"
-is "Dominicano" or "Contribuyente dominicano (Regímenes Especiales, E44)", or
-when it is "Automático" and its country is empty or the Dominican Republic; the
-browser and the server apply the same rule, and
-the invoice names that company as the buyer. The type changes whenever the
-customer changes, from the product or the payment screen. "Invoice type"
-offers only the types valid for that customer, and E45 asks for the government
-entity and the authority reference.
+### Choosing the fiscal document
 
-"Regímenes especiales · E44" appears only for a customer whose company has a
-special-regime buyer identity, the same rule that offers E44 on a backend
-invoice. It asks for the legal basis and the authority reference. A
-"Contribuyente dominicano" needs a Dominican RNC or cédula of 9 or 11 digits; a
-"Diplomático extranjero" needs their identification.
-"Exportación · E46" appears only for a foreign customer and asks for the
-exporter kind and the authority reference; the customer needs its foreign
-identification. Before payment the register also checks the lines: every E44
-line needs an exempt tax, and every E46 line needs zero-rated ITBIS with no
-additional tax. The server checks the same rules again when the order syncs,
-before it creates the invoice. On a phone or small tablet, "Invoice type"
-is in the actions menu.
+Every sale starts with the company's final consumer as a "Consumer · E32". The
+Invoice button is on and locked, because every sale is invoiced; an anonymous
+sale is invoiced to the final consumer.
 
-When an E-series POS order is paid, Odoo creates or reuses one company-scoped
-Timbro outbox row. An invoiced order uses its native `account.move`; a consumer
-sale without an individual accounting invoice uses the POS order directly.
-Both paths retain one fiscal origin; no browser callback calls Timbro and POS
-does not download an invoice PDF. On an E-series register, a paid ticket reads
-"Factura electrónica pendiente" until the connector accepts the invoice and
-retains its signed XML artifact, then "Factura electrónica emitida". A PDF
-alone is not a signed fiscal document. An unpaid bill and a refund ticket
-carry no fiscal line.
+Beside it, the payment screen shows the fiscal document, for example
+"Consumer · E32". Tapping it offers the documents the customer can
+receive. With the final consumer it offers all of them: Consumer E32, Fiscal
+credit E31, Government E45, Special regimes E44, and Export E46. Choosing one
+other than Consumer opens the customer list; search by RNC, cédula, or name,
+and the document applies once a customer is chosen. A 9- or 11-digit search
+fills a new customer's tax ID.
+
+Choosing a customer applies their "Default Fiscal Document". When it is empty,
+a customer with a Dominican RNC or cédula gets "Fiscal credit · E31", and
+anyone else, including a customer abroad such as a tourist, gets "Consumer ·
+E32". "Export · E46" is offered to a customer abroad, and proposed only when
+their default fiscal document is Export. The
+back-office invoice proposes the same document from the same rule: a tax ID is
+Dominican unless the customer's company is abroad or its "Buyer Identity" says
+so, and a cédula recorded as an identifier counts as the RNC of a natural
+person. The invoice names that company as the buyer.
+
+"Government · E45" uses the customer's "Government Entity" and sends "DGII
+RNC" and the customer's RNC as the authority reference. When the entity is
+missing, the register asks for it once and saves it on the customer. "Special
+regimes · E44" is offered only to a customer whose buyer identity is a special
+regime; it asks for the legal basis and the authority reference. A "Dominican
+Taxpayer" needs a valid RNC or cédula, and a "Foreign Diplomat" needs their
+identification. "Export · E46" asks for the exporter type and the authority
+reference, and the customer needs its foreign identification.
+
+Before taking money, the register checks the customer: a fiscal credit or
+government invoice needs a valid RNC or cédula, and a government invoice needs
+the entity. When something is missing, it explains what and opens the
+customer's details. It also checks the lines: every E44 line needs an exempt
+tax, and every E46 line needs zero-rated ITBIS with no additional tax. The
+server checks the same rules again when the order syncs, before it creates the
+invoice.
+
+### Invoice and ticket
+
+When an E-series POS order is paid, Odoo creates its invoice in the same sync,
+and the connector queues the e-CF once in its outbox. No browser callback
+calls Timbro, and the register does not download the invoice PDF. On an
+E-series register, a paid ticket reads "Factura electrónica pendiente" until
+the connector accepts the invoice and retains its signed XML artifact, then
+"Factura electrónica emitida" with the e-NCF, the DGII QR, the security code,
+and the signature date, all read from the invoice. A PDF alone is not a signed
+fiscal document. A return ticket shows its E34 the same way. An unpaid bill
+carries no fiscal line.
 Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
 "Factura con problema"; the customer ticket reads pending for every state but
 issued.
@@ -66,7 +86,7 @@ recovery after readiness changes. A confirmed capture can complete validation.
 Adding another tender requires a fresh check, including after a partial capture.
 Existing terminal requests and their recovery remain with Odoo's payment interface.
 
-The browser receives the selected fiscal family and the anonymous customer.
+The browser receives the selected fiscal family and the final consumer.
 The API key stays on the server.
 
 ### Connection
@@ -98,7 +118,7 @@ then issued like a cash sale. Refunds, split payments, and tips through
 Checkout are not supported yet.
 
 This slice supports E31, E32, E44, E45, and E46 ordinary sales. Every POS payment method
-carries a "Forma de pago para la DGII", filled from its type when empty: cash is
+carries a "DGII Payment Form", filled from its type when empty: cash is
 1 (Efectivo), bank is 3 (Tarjeta de crédito o débito), and customer account is 4
 (Venta a crédito). Any method with a form is accepted, so a manual card method
 for a standalone card device works like cash. Change returned in cash is netted
@@ -106,8 +126,9 @@ into the cash allocation, and mixed tenders give one allocation per form.
 
 A refund starts only from a sale whose invoice is issued. Otherwise the register
 stops before payment with "Esta venta todavía no tiene su factura aceptada.
-Espera a que esté emitida y vuelve a intentar el reembolso." A refund carries
-no document type; the server derives the E34 note from the refunded sale.
+Espera a que esté emitida y vuelve a intentar el reembolso." The return is
+invoiced too: its native credit note becomes the E34 of the accepted original
+invoice.
 
 The company's final-consumer contact must have no RNC or other `vat` value. POS
 orders and invoices retain their selected partner as historical data if the
@@ -115,8 +136,10 @@ company later changes its final-consumer contact. A buyer selected with the
 ordinary Odoo partner selector may carry its own fiscal identity. The adapter
 never invents a taxpayer identifier.
 
-Anonymous E32 sales below RD$250,000.00 need no buyer identity. At or above that
-amount, converted to DOP from the order currency, the register blocks the sale
+Anonymous E32 sales whose total is below RD$250,000.00 need no buyer identity,
+as the DGII e-CF format sets. At or above that total, converted to DOP from the
+order currency, the buyer needs a valid RNC or cédula, or a customer abroad
+needs their identification; otherwise the register blocks the sale
 before payment with "Para ventas de RD$250,000 o más, agrega el RNC o la cédula
 del cliente." The server applies the same rule at sync.
 
@@ -124,11 +147,15 @@ del cliente." The server applies the same rule at sync.
 
 The module tests are deterministic local Community Odoo tests with Timbro and
 Checkout simulated at the HTTP layer, so they run the real SDKs. Headless-browser
-tours prove that a cashier's cash sale is issued as an E32 from the order, that a
-Checkout collection shows its QR and the sale is issued as an E32 once Checkout
-reports the payment, and that a cancelled Checkout collection records no sale.
-Server tests prove that a resynced paid E32 order is issued once, that a Checkout
-line is recorded only after Checkout confirms its exact amount, and that a
-declined attempt leaves the Checkout payment open with its decline. They do not
-prove DGII, TesteCF, Timbro provider qualification, deployment configuration, or
-production readiness.
+tours prove that a cashier's cash sale is invoiced to the final consumer and
+issued as an E32, that the fiscal document button finds an RNC customer for an
+E31 and an E45 with the government entity saved on the customer, that a return
+of the E32 is issued as an E34 credit note, that a 9-digit search fills a new
+customer's tax ID, that a mistyped RNC opens the customer's details before
+payment, that a Checkout collection shows its QR and the sale is issued once
+Checkout reports the payment, and that a cancelled Checkout collection records
+no sale. Server tests prove that a resynced paid sale is invoiced and issued
+once and that its return is an E34, that a Checkout line is recorded only after
+Checkout confirms its exact amount, and that a declined attempt leaves the
+Checkout payment open with its decline. They do not prove DGII, TesteCF, Timbro
+provider qualification, deployment configuration, or production readiness.

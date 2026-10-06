@@ -33,19 +33,6 @@ class PosConfig(models.Model):
             if not config.company_id.l10n_do_final_consumer_partner_id:
                 raise ValidationError(self.env._("Set up the anonymous final consumer before enabling Timbro."))
 
-    @api.constrains("l10n_do_pos_fiscal_family", "set_tip_after_payment")
-    def _check_timbro_tip_timing(self):
-        if self.filtered(lambda config: config.l10n_do_pos_fiscal_family == "e" and config.set_tip_after_payment):
-            raise ValidationError(self.env._("With Timbro enabled, the tip is recorded before payment."))
-
-    def get_limited_partners_loading(self, offset=0):
-        partner_ids = super().get_limited_partners_loading(offset)
-        for config in self.filtered(lambda record: record._timbro_pos_route_is_e()):
-            partner = config.company_id.l10n_do_final_consumer_partner_id
-            if partner and (partner.id,) not in partner_ids:
-                partner_ids.append((partner.id,))
-        return partner_ids
-
     def _timbro_consumer_identity_threshold(self):
         self.ensure_one()
         dop = self.env.ref("base.DOP")

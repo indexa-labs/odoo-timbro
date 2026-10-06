@@ -10,7 +10,6 @@
                 <field name="l10n_do_document_code" invisible="l10n_do_pos_fiscal_family != 'e'"/>
                 <field name="timbro_fiscal_state" widget="badge" invisible="l10n_do_pos_fiscal_family != 'e'"/>
                 <field name="timbro_receipt_fiscal_number" string="e-NCF" invisible="not timbro_receipt_fiscal_number"/>
-                <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
             </field>
         </field>
     </record>

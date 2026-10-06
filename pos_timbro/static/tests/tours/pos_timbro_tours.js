@@ -1,9 +1,41 @@
 import * as Chrome from "@point_of_sale/../tests/pos/tours/utils/chrome_util";
 import * as Dialog from "@point_of_sale/../tests/generic_helpers/dialog_util";
 import * as FeedbackScreen from "@point_of_sale/../tests/pos/tours/utils/feedback_screen_util";
+import * as PartnerList from "@point_of_sale/../tests/pos/tours/utils/partner_list_util";
 import * as PaymentScreen from "@point_of_sale/../tests/pos/tours/utils/payment_screen_util";
 import * as ProductScreen from "@point_of_sale/../tests/pos/tours/utils/product_screen_util";
+import * as TicketScreen from "@point_of_sale/../tests/pos/tours/utils/ticket_screen_util";
 import { registry } from "@web/core/registry";
+
+function fiscalDocumentIs(label) {
+    return {
+        content: `the fiscal document is ${label}`,
+        trigger: `.payment-buttons .o_l10n_do_document:contains('${label}')`,
+    };
+}
+
+function chooseFiscalDocument(label) {
+    return [
+        {
+            content: "open the fiscal document choices",
+            trigger: ".payment-buttons .o_l10n_do_document",
+            run: "click",
+        },
+        {
+            content: `choose ${label}`,
+            trigger: `.selection-item:contains('${label}')`,
+            run: "click",
+        },
+    ];
+}
+
+function payCashAndValidate() {
+    return [
+        PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
+        PaymentScreen.clickValidate(),
+        FeedbackScreen.isShown(),
+    ].flat();
+}
 
 registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
     steps: () =>
@@ -11,11 +43,12 @@ registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
             Chrome.startPoS(),
             Dialog.confirm("Open Register"),
             ProductScreen.clickDisplayedProduct("Timbro POS good"),
-            {
-                content: "the invoice type starts on Final consumer",
-                trigger: ".control-buttons .timbro-document-button:contains('Final consumer · E32')",
-            },
             ProductScreen.clickPayButton(),
+            {
+                content: "every Dominican sale is invoiced, so Invoice is on and locked",
+                trigger: ".payment-buttons .js_invoice.highlight.disabled",
+            },
+            fiscalDocumentIs("Consumer · E32"),
             PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
             PaymentScreen.enterPaymentLineAmount("Caja Timbro Cash", "500"),
             PaymentScreen.clickValidate(),
@@ -23,6 +56,108 @@ registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
             FeedbackScreen.checkTicketData({
                 cssRules: [{ css: ".timbro-fiscal-status", text: "Electronic invoice pending" }],
             }),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_fiscal_documents", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            // An anonymous sale is a consumer invoice to the final consumer.
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPayButton(),
+            fiscalDocumentIs("Consumer · E32"),
+            payCashAndValidate(),
+            FeedbackScreen.clickNextOrder(),
+            // Fiscal credit asks for the customer first.
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPayButton(),
+            chooseFiscalDocument("Fiscal credit · E31"),
+            PartnerList.searchCustomerValue("101850043"),
+            PartnerList.clickPartner("Cliente Crédito Fiscal"),
+            fiscalDocumentIs("Fiscal credit · E31"),
+            payCashAndValidate(),
+            FeedbackScreen.clickNextOrder(),
+            // The same customer can take a government invoice; the register asks once for the entity.
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPartnerButton(),
+            PartnerList.clickPartner("Cliente Crédito Fiscal"),
+            ProductScreen.clickPayButton(),
+            fiscalDocumentIs("Fiscal credit · E31"),
+            chooseFiscalDocument("Government · E45"),
+            {
+                content: "the customer has no government entity yet, so choose it once",
+                trigger: ".selection-item:contains('Central government')",
+                run: "click",
+            },
+            fiscalDocumentIs("Government · E45"),
+            payCashAndValidate(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_consumer_return", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            ProductScreen.clickRefund(),
+            TicketScreen.filterIs("Paid"),
+            {
+                content: "select the consumer sale",
+                trigger: ".ticket-screen .order-row:contains('Consumidor POS sin RNC'):contains('Paid')",
+                run: "click",
+            },
+            ProductScreen.clickNumpad("1"),
+            TicketScreen.confirmRefund(),
+            PaymentScreen.isShown(),
+            {
+                content: "a return is invoiced too, as a credit note",
+                trigger: ".payment-buttons .js_invoice.highlight.disabled",
+            },
+            payCashAndValidate(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_buyer_details", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPayButton(),
+            chooseFiscalDocument("Fiscal credit · E31"),
+            PartnerList.searchCustomer("131246796"),
+            {
+                content: "create a customer from the searched RNC",
+                trigger: ".modal-header .btn-primary:contains('Create')",
+                run: "click",
+            },
+            {
+                content: "the searched RNC fills the tax ID, not the phone",
+                trigger: ".o_dialog .o_field_widget[name='vat'] input:value(131246796)",
+            },
+            {
+                content: "discard the new customer",
+                trigger: ".o_dialog .o_form_button_cancel",
+                run: "click",
+            },
+            PartnerList.searchCustomerValue("Cliente RNC errado"),
+            PartnerList.clickPartner("Cliente RNC errado"),
+            fiscalDocumentIs("Fiscal credit · E31"),
+            PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
+            PaymentScreen.clickValidate(),
+            Dialog.is({ title: "Customer details needed" }),
+            Dialog.confirm(),
+            {
+                content: "the customer's details open to correct the RNC",
+                trigger: ".o_dialog .o_form_view .o_field_widget[name='l10n_do_default_document']",
+            },
+            {
+                content: "close the customer's details",
+                trigger: ".o_dialog .o_form_button_cancel",
+                run: "click",
+            },
+            PaymentScreen.isShown(),
         ].flat(),
 });
 
@@ -78,3 +213,25 @@ registry.category("web_tour.tours").add("pos_timbro_checkout_cancel", {
         ].flat(),
 });
 
+registry.category("web_tour.tours").add("pos_timbro_quick_pay_buyer_check", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPayButton(),
+            chooseFiscalDocument("Fiscal credit · E31"),
+            PartnerList.searchCustomerValue("Cliente RNC errado"),
+            PartnerList.clickPartner("Cliente RNC errado"),
+            {
+                content: "choose Checkout before fixing the customer's RNC",
+                trigger: ".paymentmethods .button.paymentmethod .payment-name:contains('Timbro Checkout')",
+                run: "click",
+            },
+            Dialog.is({ title: "Customer details needed" }),
+            {
+                content: "no Checkout payment line was added",
+                trigger: ".payment-screen:not(:has(.paymentline))",
+            },
+        ].flat(),
+});

@@ -10,11 +10,7 @@ class AccountMoveSend(models.AbstractModel):
 
     @api.model
     def _timbro_fiscal_origin(self, move):
-        if move.timbro_source_id:
-            return move
-        if "timbro_pos_fiscal_origin_id" in move._fields:
-            return move.timbro_pos_fiscal_origin_id
-        return move.browse()
+        return move if move.timbro_source_id else move.browse()
 
     @api.model
     def _timbro_delivery_artifact(self, move, kind):

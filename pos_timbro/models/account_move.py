@@ -1,11 +1,8 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-import json
-
-from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.fields import Domain
+from odoo import models
+from odoo.exceptions import UserError
 
 from .payment_projection import (
     PaymentProjectionError,
@@ -16,202 +13,14 @@ from .payment_projection import (
 class AccountMove(models.Model):
     _inherit = "account.move"
 
-    timbro_pos_fiscal_origin_id = fields.Many2one(
-        "pos.order",
-        string="POS fiscal source",
-        readonly=True,
-        copy=False,
-        index=True,
-        ondelete="restrict",
-        check_company=True,
-    )
-
-    _timbro_pos_fiscal_origin_unique = models.Constraint(
-        "UNIQUE(timbro_pos_fiscal_origin_id)",
-        "A POS fiscal operation can only be linked to a late invoice.",
-    )
-
     def _timbro_requires_posting_readiness(self):
         return not self.sudo().pos_order_ids and super()._timbro_requires_posting_readiness()
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        for vals in vals_list:
-            origin_id = vals.get("timbro_pos_fiscal_origin_id")
-            if not origin_id:
-                continue
-            if not self.env.su or not self.env.context.get("linked_to_pos"):
-                raise AccessError(self.env._("Only the native POS invoicing flow can link the fiscal source."))
-            if not isinstance(origin_id, int):
-                raise ValidationError(self.env._("The POS fiscal source must be an existing POS order."))
-            origin = self.env["pos.order"].browse(origin_id).with_user(self.env.uid).exists()
-            origin.check_access("read")
-            origin.check_access("write")
-            move_company_id = vals.get("company_id") or self.env.company.id
-            source = origin._timbro_pos_source_outbox()
-            if vals.get("move_type") == "out_invoice":
-                if (
-                    origin.company_id.id != move_company_id
-                    or origin.state not in {"paid", "done"}
-                    or origin.is_singly_invoiced
-                    or origin.is_refund
-                    or origin.l10n_do_document_code != "32"
-                    or not source
-                    or source.company_id != origin.company_id
-                    or source.pos_order_id != origin
-                    or source.move_id
-                    or source.source_id != origin.timbro_source_id
-                    or source.source_version != origin.timbro_source_version
-                ):
-                    raise ValidationError(
-                        self.env._("A late invoice requires this POS order's direct E32 source and the same company.")
-                    )
-            elif vals.get("move_type") == "out_refund" and origin.is_refund:
-                original = origin.refunded_order_id
-                original_source = original._timbro_direct_e32_source_outbox() if original else False
-                refund_snapshot = origin._timbro_direct_refund_snapshot()
-                expected_reversal = (
-                    original.account_move.id
-                    if original and original.account_move and original.is_singly_invoiced
-                    else False
-                )
-                source_request = {}
-                if source:
-                    try:
-                        source_request = json.loads(source.payload_json)
-                    except (TypeError, ValueError):
-                        source_request = {}
-                    if not isinstance(source_request, dict):
-                        source_request = {}
-                if (
-                    origin.company_id.id != move_company_id
-                    or origin.state not in {"paid", "done"}
-                    or not original_source
-                    or (refund_snapshot and origin.l10n_do_document_code != "34")
-                    or (refund_snapshot and not source)
-                    or (not refund_snapshot and (source or origin.l10n_do_document_code == "34"))
-                    or (
-                        source
-                        and (
-                            source.company_id != origin.company_id
-                            or source.pos_order_id != origin
-                            or source.move_id
-                            or source.source_id != origin.timbro_source_id
-                            or source.source_version != origin.timbro_source_version
-                            or source_request.get("type") != "E34"
-                            or source_request.get("modificationCode") != "3"
-                            or source_request.get("originalInvoiceId") != original_source.timbro_invoice_id
-                            or source_request.get("invoiceReference") != source.source_id
-                            or source_request.get("source")
-                            != {"id": source.source_id, "version": source.source_version}
-                        )
-                    )
-                    or vals.get("l10n_latam_document_type_id")
-                    or (vals.get("reversed_entry_id") or False) != expected_reversal
-                ):
-                    raise ValidationError(
-                        self.env._(
-                            "The POS credit must stay linked to the native return "
-                            "and cannot issue another fiscal source."
-                        )
-                    )
-            else:
-                raise ValidationError(self.env._("The POS fiscal source does not support this type of journal entry."))
-        return super().create(vals_list)
-
-    def write(self, vals):
-        if "timbro_pos_fiscal_origin_id" in vals:
-            raise AccessError(self.env._("An invoice's POS fiscal source cannot be changed."))
-        return super().write(vals)
-
-    def _timbro_is_pos_session_aggregate(self):
-        self.ensure_one()
-        return bool(self.pos_session_sales_id or self.pos_session_refunds_id or self.pos_session_correction_id)
-
-    def _timbro_is_pos_accounting_only(self):
-        self.ensure_one()
-        return (
-            self._timbro_is_pos_session_aggregate()
-            or bool(self.timbro_pos_fiscal_origin_id)
-            or bool(self.reversed_pos_order_id)
-        )
-
-    @api.depends(
-        "journal_id",
-        "move_type",
-        "pos_session_sales_id",
-        "pos_session_refunds_id",
-        "pos_session_correction_id",
-        "timbro_pos_fiscal_origin_id",
-        "reversed_pos_order_id",
-    )
-    def _compute_l10n_latam_use_documents(self):
-        result = super()._compute_l10n_latam_use_documents()
-        for move in self:
-            if move._timbro_is_pos_accounting_only():
-                move.l10n_latam_use_documents = False
-        return result
-
-    @api.model
-    def _search_l10n_latam_use_documents(self, operator, value):
-        if operator not in {"=", "!="}:
-            return NotImplemented
-        pos_accounting = Domain.OR(
-            [
-                Domain("pos_session_sales_id", "!=", False),
-                Domain("pos_session_refunds_id", "!=", False),
-                Domain("pos_session_correction_id", "!=", False),
-                Domain("timbro_pos_fiscal_origin_id", "!=", False),
-                Domain("reversed_pos_order_id", "!=", False),
-            ]
-        )
-        expected_value = bool(value) if operator == "=" else not bool(value)
-        if expected_value:
-            return Domain.AND(
-                [
-                    Domain("journal_id.l10n_latam_use_documents", "=", True),
-                    Domain("move_type", "!=", "in_receipt"),
-                    ~pos_accounting,
-                ]
-            )
-        return Domain.OR(
-            [
-                Domain("journal_id.l10n_latam_use_documents", "=", False),
-                Domain("move_type", "=", "in_receipt"),
-                pos_accounting,
-            ]
-        )
-
-    @api.depends(
-        "l10n_latam_available_document_type_ids",
-        "pos_session_sales_id",
-        "pos_session_refunds_id",
-        "pos_session_correction_id",
-        "timbro_pos_fiscal_origin_id",
-        "reversed_pos_order_id",
-    )
-    def _compute_l10n_latam_document_type(self):
-        result = super()._compute_l10n_latam_document_type()
-        for move in self:
-            if move._timbro_is_pos_accounting_only():
-                move.l10n_latam_document_type_id = False
-        return result
-
     def _timbro_is_supported_document(self):
         self.ensure_one()
-        if self._timbro_is_pos_accounting_only():
+        if self._l10n_do_pos_is_accounting_only():
             return False
         return super()._timbro_is_supported_document()
-
-    def _l10n_do_get_ncf(self):
-        if not self:
-            return super()._l10n_do_get_ncf()
-        self.ensure_one()
-        if self.timbro_pos_fiscal_origin_id:
-            return self.timbro_pos_fiscal_origin_id.timbro_fiscal_number or ""
-        if self._timbro_is_pos_session_aggregate():
-            return ""
-        return super()._l10n_do_get_ncf()
 
     def _timbro_snapshot(self):
         snapshot = super()._timbro_snapshot()

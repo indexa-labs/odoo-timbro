@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 12:19+0000\n"
-"PO-Revision-Date: 2026-10-06 12:19+0000\n"
+"POT-Creation-Date: 2026-10-06 15:22+0000\n"
+"PO-Revision-Date: 2026-10-06 15:22+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -21,10 +21,12 @@ msgid ""
 "# Timbro Fiscal Point of Sale\n"
 "\n"
 "`pos_timbro` is the Community Odoo 20.0 POS adapter for the existing\n"
-"`l10n_do_timbro` connector. It is intentionally small: a configured POS\n"
-"uses the standard customer selector, stores an ordinary Dominican sales\n"
-"document choice on the POS order, and uses the company's final-consumer contact\n"
-"when no buyer is selected.\n"
+"`l10n_do_timbro` connector. Every E-series sale is an ordinary Odoo invoice,\n"
+"as in the Argentinian and Peruvian registers: the connector issues its e-CF\n"
+"from the invoice, like any other invoice.\n"
+"\n"
+"Install it only on a new Odoo Community 20.0 database. There is no upgrade\n"
+"path from earlier versions of these add-ons.\n"
 "\n"
 "The `l10n_do_pos` fiscal-family field is the route owner. This\n"
 "adapter handles orders and sessions saved with the E-series family; an\n"
@@ -32,40 +34,58 @@ msgid ""
 "opened or created, so later configuration changes do not move a saved E sale\n"
 "to another issuer.\n"
 "\n"
-"The document type follows the customer. A customer with a Dominican RNC or\n"
-"cédula gives \"Fiscal credit · E31\"; any other customer gives \"Final consumer\n"
-"· E32\". The buyer identity belongs to the customer's company (its commercial\n"
-"contact): a tax ID is Dominican when that company's \"Identidad del comprador\"\n"
-"is \"Dominicano\" or \"Contribuyente dominicano (Regímenes Especiales, E44)\", or\n"
-"when it is \"Automático\" and its country is empty or the Dominican Republic; the\n"
-"browser and the server apply the same rule, and\n"
-"the invoice names that company as the buyer. The type changes whenever the\n"
-"customer changes, from the product or the payment screen. \"Invoice type\"\n"
-"offers only the types valid for that customer, and E45 asks for the government\n"
-"entity and the authority reference.\n"
+"### Choosing the fiscal document\n"
 "\n"
-"\"Regímenes especiales · E44\" appears only for a customer whose company has a\n"
-"special-regime buyer identity, the same rule that offers E44 on a backend\n"
-"invoice. It asks for the legal basis and the authority reference. A\n"
-"\"Contribuyente dominicano\" needs a Dominican RNC or cédula of 9 or 11 digits; a\n"
-"\"Diplomático extranjero\" needs their identification.\n"
-"\"Exportación · E46\" appears only for a foreign customer and asks for the\n"
-"exporter kind and the authority reference; the customer needs its foreign\n"
-"identification. Before payment the register also checks the lines: every E44\n"
-"line needs an exempt tax, and every E46 line needs zero-rated ITBIS with no\n"
-"additional tax. The server checks the same rules again when the order syncs,\n"
-"before it creates the invoice. On a phone or small tablet, \"Invoice type\"\n"
-"is in the actions menu.\n"
+"Every sale starts with the company's final consumer as a \"Consumer · E32\". The\n"
+"Invoice button is on and locked, because every sale is invoiced; an anonymous\n"
+"sale is invoiced to the final consumer.\n"
 "\n"
-"When an E-series POS order is paid, Odoo creates or reuses one company-scoped\n"
-"Timbro outbox row. An invoiced order uses its native `account.move`; a consumer\n"
-"sale without an individual accounting invoice uses the POS order directly.\n"
-"Both paths retain one fiscal origin; no browser callback calls Timbro and POS\n"
-"does not download an invoice PDF. On an E-series register, a paid ticket reads\n"
-"\"Factura electrónica pendiente\" until the connector accepts the invoice and\n"
-"retains its signed XML artifact, then \"Factura electrónica emitida\". A PDF\n"
-"alone is not a signed fiscal document. An unpaid bill and a refund ticket\n"
-"carry no fiscal line.\n"
+"Beside it, the payment screen shows the fiscal document, for example\n"
+"\"Consumer · E32\". Tapping it offers the documents the customer can\n"
+"receive. With the final consumer it offers all of them: Consumer E32, Fiscal\n"
+"credit E31, Government E45, Special regimes E44, and Export E46. Choosing one\n"
+"other than Consumer opens the customer list; search by RNC, cédula, or name,\n"
+"and the document applies once a customer is chosen. A 9- or 11-digit search\n"
+"fills a new customer's tax ID.\n"
+"\n"
+"Choosing a customer applies their \"Default Fiscal Document\". When it is empty,\n"
+"a customer with a Dominican RNC or cédula gets \"Fiscal credit · E31\", and\n"
+"anyone else, including a customer abroad such as a tourist, gets \"Consumer ·\n"
+"E32\". \"Export · E46\" is offered to a customer abroad, and proposed only when\n"
+"their default fiscal document is Export. The\n"
+"back-office invoice proposes the same document from the same rule: a tax ID is\n"
+"Dominican unless the customer's company is abroad or its \"Buyer Identity\" says\n"
+"so, and a cédula recorded as an identifier counts as the RNC of a natural\n"
+"person. The invoice names that company as the buyer.\n"
+"\n"
+"\"Government · E45\" uses the customer's \"Government Entity\" and sends \"DGII\n"
+"RNC\" and the customer's RNC as the authority reference. When the entity is\n"
+"missing, the register asks for it once and saves it on the customer. \"Special\n"
+"regimes · E44\" is offered only to a customer whose buyer identity is a special\n"
+"regime; it asks for the legal basis and the authority reference. A \"Dominican\n"
+"Taxpayer\" needs a valid RNC or cédula, and a \"Foreign Diplomat\" needs their\n"
+"identification. \"Export · E46\" asks for the exporter type and the authority\n"
+"reference, and the customer needs its foreign identification.\n"
+"\n"
+"Before taking money, the register checks the customer: a fiscal credit or\n"
+"government invoice needs a valid RNC or cédula, and a government invoice needs\n"
+"the entity. When something is missing, it explains what and opens the\n"
+"customer's details. It also checks the lines: every E44 line needs an exempt\n"
+"tax, and every E46 line needs zero-rated ITBIS with no additional tax. The\n"
+"server checks the same rules again when the order syncs, before it creates the\n"
+"invoice.\n"
+"\n"
+"### Invoice and ticket\n"
+"\n"
+"When an E-series POS order is paid, Odoo creates its invoice in the same sync,\n"
+"and the connector queues the e-CF once in its outbox. No browser callback\n"
+"calls Timbro, and the register does not download the invoice PDF. On an\n"
+"E-series register, a paid ticket reads \"Factura electrónica pendiente\" until\n"
+"the connector accepts the invoice and retains its signed XML artifact, then\n"
+"\"Factura electrónica emitida\" with the e-NCF, the DGII QR, the security code,\n"
+"and the signature date, all read from the invoice. A PDF alone is not a signed\n"
+"fiscal document. A return ticket shows its E34 the same way. An unpaid bill\n"
+"carries no fiscal line.\n"
 "Staff see \"Factura en proceso\", \"Factura emitida\", \"Factura sin confirmar\" or\n"
 "\"Factura con problema\"; the customer ticket reads pending for every state but\n"
 "issued.\n"
@@ -86,7 +106,7 @@ msgid ""
 "Adding another tender requires a fresh check, including after a partial capture.\n"
 "Existing terminal requests and their recovery remain with Odoo's payment interface.\n"
 "\n"
-"The browser receives the selected fiscal family and the anonymous customer.\n"
+"The browser receives the selected fiscal family and the final consumer.\n"
 "The API key stays on the server.\n"
 "\n"
 "### Connection\n"
@@ -118,7 +138,7 @@ msgid ""
 "Checkout are not supported yet.\n"
 "\n"
 "This slice supports E31, E32, E44, E45, and E46 ordinary sales. Every POS payment method\n"
-"carries a \"Forma de pago para la DGII\", filled from its type when empty: cash is\n"
+"carries a \"DGII Payment Form\", filled from its type when empty: cash is\n"
 "1 (Efectivo), bank is 3 (Tarjeta de crédito o débito), and customer account is 4\n"
 "(Venta a crédito). Any method with a form is accepted, so a manual card method\n"
 "for a standalone card device works like cash. Change returned in cash is netted\n"
@@ -126,8 +146,9 @@ msgid ""
 "\n"
 "A refund starts only from a sale whose invoice is issued. Otherwise the register\n"
 "stops before payment with \"Esta venta todavía no tiene su factura aceptada.\n"
-"Espera a que esté emitida y vuelve a intentar el reembolso.\" A refund carries\n"
-"no document type; the server derives the E34 note from the refunded sale.\n"
+"Espera a que esté emitida y vuelve a intentar el reembolso.\" The return is\n"
+"invoiced too: its native credit note becomes the E34 of the accepted original\n"
+"invoice.\n"
 "\n"
 "The company's final-consumer contact must have no RNC or other `vat` value. POS\n"
 "orders and invoices retain their selected partner as historical data if the\n"
@@ -135,8 +156,10 @@ msgid ""
 "ordinary Odoo partner selector may carry its own fiscal identity. The adapter\n"
 "never invents a taxpayer identifier.\n"
 "\n"
-"Anonymous E32 sales below RD$250,000.00 need no buyer identity. At or above that\n"
-"amount, converted to DOP from the order currency, the register blocks the sale\n"
+"Anonymous E32 sales whose total is below RD$250,000.00 need no buyer identity,\n"
+"as the DGII e-CF format sets. At or above that total, converted to DOP from the\n"
+"order currency, the buyer needs a valid RNC or cédula, or a customer abroad\n"
+"needs their identification; otherwise the register blocks the sale\n"
 "before payment with \"Para ventas de RD$250,000 o más, agrega el RNC o la cédula\n"
 "del cliente.\" The server applies the same rule at sync.\n"
 "\n"
@@ -144,14 +167,18 @@ msgid ""
 "\n"
 "The module tests are deterministic local Community Odoo tests with Timbro and\n"
 "Checkout simulated at the HTTP layer, so they run the real SDKs. Headless-browser\n"
-"tours prove that a cashier's cash sale is issued as an E32 from the order, that a\n"
-"Checkout collection shows its QR and the sale is issued as an E32 once Checkout\n"
-"reports the payment, and that a cancelled Checkout collection records no sale.\n"
-"Server tests prove that a resynced paid E32 order is issued once, that a Checkout\n"
-"line is recorded only after Checkout confirms its exact amount, and that a\n"
-"declined attempt leaves the Checkout payment open with its decline. They do not\n"
-"prove DGII, TesteCF, Timbro provider qualification, deployment configuration, or\n"
-"production readiness.\n"
+"tours prove that a cashier's cash sale is invoiced to the final consumer and\n"
+"issued as an E32, that the fiscal document button finds an RNC customer for an\n"
+"E31 and an E45 with the government entity saved on the customer, that a return\n"
+"of the E32 is issued as an E34 credit note, that a 9-digit search fills a new\n"
+"customer's tax ID, that a mistyped RNC opens the customer's details before\n"
+"payment, that a Checkout collection shows its QR and the sale is issued once\n"
+"Checkout reports the payment, and that a cancelled Checkout collection records\n"
+"no sale. Server tests prove that a resynced paid sale is invoiced and issued\n"
+"once and that its return is an E34, that a Checkout line is recorded only after\n"
+"Checkout confirms its exact amount, and that a declined attempt leaves the\n"
+"Checkout payment open with its decline. They do not prove DGII, TesteCF, Timbro\n"
+"provider qualification, deployment configuration, or production readiness.\n"
 msgstr ""
 
 #. module: pos_timbro
@@ -161,38 +188,9 @@ msgid "%(message)s %(action)s"
 msgstr ""
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "%(message)s. %(action)s"
-msgstr ""
-
-#. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
 msgid "<span>e-NCF:</span>"
 msgstr ""
-
-#. module: pos_timbro
-#: model:ir.model.constraint,message:pos_timbro.constraint_account_move_timbro_pos_fiscal_origin_unique
-msgid "A POS fiscal operation can only be linked to a late invoice."
-msgstr "Una operación fiscal POS solo puede enlazarse a una factura tardía."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "A POS line discount must be between 0% and 100%"
-msgstr "El descuento de una línea POS debe estar entre 0% y 100%"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "A POS line quantity must be greater than zero"
-msgstr "La cantidad de una línea POS debe ser mayor que cero"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "A POS line supports only one additional legal tip"
-msgstr "Una línea POS solo admite una propina legal adicional"
 
 #. module: pos_timbro
 #. odoo-python
@@ -201,20 +199,24 @@ msgid "A POS return must be linked to a paid fiscal sale line."
 msgstr "Una devolución POS debe enlazarse a una línea de venta fiscal pagada."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "A late POS invoice can only keep one direct fiscal source."
-msgstr "Una factura POS tardía solo puede conservar un origen fiscal directo."
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
+msgid ""
+"A government invoice needs the entity's valid RNC. Correct it in the "
+"customer's details."
+msgstr ""
+"Una factura gubernamental necesita el RNC válido de la entidad. Corrígelo en"
+" los datos del cliente."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/account_move.py:0
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
-"A late invoice requires this POS order's direct E32 source and the same "
-"company."
+"A government invoice needs the kind of government entity. Choose it in the "
+"customer's details."
 msgstr ""
-"La factura tardía requiere el origen E32 directo de este pedido POS y la "
-"misma empresa."
+"Una factura gubernamental necesita el tipo de entidad gubernamental. Elígelo"
+" en los datos del cliente."
 
 #. module: pos_timbro
 #. odoo-python
@@ -225,38 +227,9 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "A non-billable line cannot carry taxes"
-msgstr "Una línea no facturable no puede llevar impuestos"
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order.py:0
 msgid "A paid POS order's fiscal data cannot be changed."
 msgstr "Los datos fiscales de una orden POS pagada no se pueden modificar."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_accepted_at
-msgid "Accepted On"
-msgstr "Fecha de aceptación"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Add a line and try again."
-msgstr "Añade una línea e inténtalo otra vez."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "An E34 return for a foreign identity is not supported in the POS."
-msgstr "No se admite una devolución E34 para una identidad extranjera en POS."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/account_move.py:0
-msgid "An invoice's POS fiscal source cannot be changed."
-msgstr "El origen fiscal POS de una factura no se puede cambiar."
 
 #. module: pos_timbro
 #. odoo-python
@@ -277,6 +250,16 @@ msgid ""
 msgstr ""
 "Pide a quien administra Odoo que use una clave de API con acceso a Facturas "
 "y Pagos."
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_export_authority_reference
+msgid "Authority Reference (Exports, E46)"
+msgstr "Referencia de la autoridad (Exportación, E46)"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_special_regime_authority_reference
+msgid "Authority Reference (Special Regimes, E44)"
+msgstr "Referencia de la autoridad (Regímenes Especiales, E44)"
 
 #. module: pos_timbro
 #: model:ir.model.fields,help:pos_timbro.field_res_partner__l10n_do_commercial_buyer_identity
@@ -311,12 +294,6 @@ msgstr "Efectivo"
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_government_entity_kind__central_government
 msgid "Central government"
 msgstr "Gobierno central"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Change the company's currency to DOP and try again."
-msgstr "Cambia la moneda del negocio a DOP e inténtalo otra vez."
 
 #. module: pos_timbro
 #. odoo-python
@@ -370,12 +347,6 @@ msgid "Comprobante para Regímenes Especiales (E44)"
 msgstr ""
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Confirm the sale's payment or use its invoice as the fiscal source."
-msgstr "Confirma el pago de la venta o usa su factura como origen fiscal."
-
-#. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Connect to Odoo to check invoicing before collecting payment"
@@ -417,11 +388,6 @@ msgid "DGII QR code"
 msgstr "Código QR de la DGII"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_verification_url
-msgid "DGII Verification Link"
-msgstr "Enlace de verificación de la DGII"
-
-#. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_government_entity_kind__decentralized_or_autonomous
@@ -429,34 +395,14 @@ msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_signed_at
-msgid "Digital Signature Date"
-msgstr "Fecha de firma digital"
-
-#. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
 msgid "Digital signature date:"
 msgstr "Fecha de firma digital:"
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Direct POS fiscal issuance is available only for E-series POS sales."
-msgstr ""
-"La emisión fiscal directa desde el POS solo está disponible para ventas POS "
-"de la serie E."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Direct issuance from the POS only supports ordinary E32 sales"
-msgstr "La emisión directa desde POS solo admite ventas E32 ordinarias"
-
-#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_account_move__display_name
 #: model:ir.model.fields,field_description:pos_timbro.field_account_tax__display_name
 #: model:ir.model.fields,field_description:pos_timbro.field_ir_module_module__display_name
-#: model:ir.model.fields,field_description:pos_timbro.field_l10n_do_timbro_outbox__display_name
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__display_name
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__display_name
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order_line__display_name
@@ -485,14 +431,14 @@ msgid "Do not charge again. The payment will be checked again."
 msgstr "No cobres otra vez; el cobro se revisará otra vez."
 
 #. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_document_code
+msgid "Document Type"
+msgstr "Tipo de comprobante"
+
+#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_receipt_fiscal_number
 msgid "Document e-NCF"
 msgstr "e-NCF del comprobante"
-
-#. module: pos_timbro
-#: model:ir.model,name:pos_timbro.model_l10n_do_timbro_outbox
-msgid "Document queued for Timbro"
-msgstr "Comprobante por enviar a Timbro"
 
 #. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_config__l10n_do_pos_fiscal_family__e
@@ -503,40 +449,15 @@ msgstr "Serie E (e-CF)"
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "E44 additional codes are not supported on this E32 sale"
-msgstr "Los códigos adicionales de E44 no se admiten en esta venta E32"
-
-#. module: pos_timbro
-#: model:ir.model.constraint,message:pos_timbro.constraint_l10n_do_timbro_outbox_exactly_one_origin
-msgid ""
-"Each fiscal submission must belong to an invoice or to a POS order, but not "
-"both."
-msgstr ""
-"Cada envío fiscal debe pertenecer a una factura o a un pedido POS, pero no a"
-" ambos."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order_line.py:0
 msgid "Each return line must keep its original product and sale."
 msgstr ""
 "Cada línea de devolución debe conservar su producto y venta de origen."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Each return line must keep its original product, price, and taxes."
-msgstr ""
-"Cada línea de la devolución debe conservar su producto, precio e impuestos "
-"originales."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Each return line must match a line of the E32 sale."
-msgstr ""
-"Cada línea de la devolución debe corresponder a una línea de la venta E32."
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_fiscal_state
+msgid "Electronic Invoice Status"
+msgstr "Estado de la factura electrónica"
 
 #. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
@@ -551,8 +472,8 @@ msgstr "Factura electrónica pendiente"
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Electronic invoicing"
-msgstr "Facturación electrónica"
+msgid "Electronic invoices"
+msgstr "Facturas electrónicas"
 
 #. module: pos_timbro
 #. odoo-python
@@ -571,10 +492,9 @@ msgid "Export authority reference"
 msgstr "Referencia de autoridad de exportación"
 
 #. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Export · E46"
-msgstr "Exportación · E46"
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_exporter_kind
+msgid "Exporter Type (Exports, E46)"
+msgstr "Tipo de exportador (Exportación, E46)"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -603,23 +523,6 @@ msgid "Factura de Exportación (E46)"
 msgstr ""
 
 #. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Final consumer · E32"
-msgstr "Consumidor final · E32"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_files_status
-msgid "Fiscal Files Status"
-msgstr "Estado de los archivos fiscales"
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Fiscal credit · E31"
-msgstr "Crédito fiscal · E31"
-
-#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__l10n_do_pos_fiscal_family
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_pos_fiscal_family
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_session__l10n_do_pos_fiscal_family
@@ -641,48 +544,6 @@ msgstr "Estado fiscal sin confirmar"
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Fix the account and charge again. This request will not be retried."
 msgstr "Corrige la cuenta y cobra otra vez; esta solicitud no se repetirá."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Fix the discount and try again."
-msgstr "Corrige el descuento e inténtalo otra vez."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Fix the quantity and try again."
-msgstr "Corrige la cantidad e inténtalo otra vez."
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid ""
-"For a fiscal credit invoice, the customer needs an RNC or cédula. Look them "
-"up or choose Final consumer."
-msgstr ""
-"Para crédito fiscal, el cliente necesita un RNC o una cédula. Búscalo o "
-"elige Consumidor final."
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid ""
-"For a government invoice, choose the entity and enter the authority "
-"reference."
-msgstr ""
-"Para una factura gubernamental, elige la entidad y escribe la referencia de "
-"autoridad."
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid ""
-"For a government invoice, the customer needs the entity's RNC. Look it up or"
-" choose Final consumer."
-msgstr ""
-"Para una factura gubernamental, el cliente necesita el RNC de la entidad. "
-"Búscalo o elige Consumidor final."
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -709,10 +570,9 @@ msgstr ""
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
 "For exports, the customer must be from abroad and have their identification."
-" Look them up or choose Final consumer."
 msgstr ""
-"Para exportación, el cliente debe ser del exterior y tener su "
-"identificación. Búscalo o elige Consumidor final."
+"Para exportaciones, el cliente debe estar en el exterior y tener su "
+"identificación."
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -727,11 +587,20 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
-"For special regimes with a diplomat, the customer needs a foreign identity "
-"and their identification."
+"For special regimes with a diplomat, add the diplomat's identification."
 msgstr ""
-"Para regímenes especiales a un diplomático, el cliente necesita identidad "
-"extranjera y su identificación."
+"Para regímenes especiales con un diplomático, agrega la identificación del "
+"diplomático."
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
+msgid ""
+"For special regimes, choose a special-regime buyer identity in the "
+"customer's details."
+msgstr ""
+"Para regímenes especiales, elige una identidad de comprador de régimen "
+"especial en los datos del cliente."
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -754,19 +623,10 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
-"For special regimes, the customer must be marked as an E44 buyer. Look them "
-"up or choose Final consumer."
-msgstr ""
-"Para regímenes especiales, el cliente debe estar marcado como comprador E44."
-" Búscalo o elige Consumidor final."
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "For special regimes, the customer needs a Dominican RNC or cédula."
+"For special regimes, the customer needs a valid Dominican RNC or cédula."
 msgstr ""
 "Para regímenes especiales, el cliente necesita un RNC o una cédula "
-"dominicana."
+"dominicana válida."
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_res_partner__l10n_do_foreign_buyer
@@ -782,10 +642,14 @@ msgid "Free zone company"
 msgstr "Empresa de zona franca"
 
 #. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Government authority reference"
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_government_authority_reference
+msgid "Government Authority Reference"
 msgstr "Referencia de autoridad gubernamental"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_government_entity_kind
+msgid "Government Entity"
+msgstr "Entidad gubernamental"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -794,16 +658,9 @@ msgid "Government entity"
 msgstr "Entidad gubernamental"
 
 #. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Government · E45"
-msgstr "Gubernamental · E45"
-
-#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_account_move__id
 #: model:ir.model.fields,field_description:pos_timbro.field_account_tax__id
 #: model:ir.model.fields,field_description:pos_timbro.field_ir_module_module__id
-#: model:ir.model.fields,field_description:pos_timbro.field_l10n_do_timbro_outbox__id
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_config__id
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__id
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order_line__id
@@ -817,11 +674,6 @@ msgid "ID"
 msgstr ""
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_l10n_do_timbro_outbox__move_id
-msgid "Invoice"
-msgstr "Factura"
-
-#. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__timbro_fiscal_state__fiscal_pending
 msgid "Invoice in progress"
 msgstr "Factura en proceso"
@@ -830,12 +682,6 @@ msgstr "Factura en proceso"
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__timbro_fiscal_state__fiscal_issued
 msgid "Invoice issued"
 msgstr "Factura emitida"
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Invoice type"
-msgstr "Tipo de factura"
 
 #. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__timbro_fiscal_state__fiscal_unknown
@@ -853,25 +699,9 @@ msgid "Journal Entry"
 msgstr "Asiento contable"
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Keep a single legal tip per line or remove the additional tax."
-msgstr "Deja una sola propina legal por línea o quita el impuesto adicional."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_attempt_at
-msgid "Last Attempt"
-msgstr "Último intento"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_error_message
-msgid "Last Error"
-msgstr "Último error"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_error_code
-msgid "Last Error Code"
-msgstr "Código del último error"
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_special_regime_basis_kind
+msgid "Legal Basis (Special Regimes, E44)"
+msgstr "Base legal (Regímenes Especiales, E44)"
 
 #. module: pos_timbro
 #: model:ir.model,name:pos_timbro.model_ir_module_module
@@ -884,11 +714,6 @@ msgstr "Módulo"
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_exporter_kind__national_exporter
 msgid "National exporter"
 msgstr "Exportador nacional"
-
-#. module: pos_timbro
-#: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_document_code__34
-msgid "Nota de Crédito (E34)"
-msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -904,36 +729,6 @@ msgstr ""
 "de centavo puede diferir un centavo. Ajusta la cantidad o el precio para que"
 " el importe de cada impuesto sea de centavos exactos, o divide la venta, e "
 "inténtalo otra vez."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/outbox.py:0
-msgid ""
-"Only a POS E34 return linked to an accepted E32 sale can create a source."
-msgstr ""
-"Solo una devolución POS E34 ligada a una venta E32 aceptada puede crear una "
-"fuente."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/outbox.py:0
-msgid "Only a paid E32 sale without an invoice can be a direct Timbro source."
-msgstr ""
-"Solo una venta E32 pagada y sin factura puede ser origen directo de Timbro."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/outbox.py:0
-msgid "Only an E-series POS sale can create a Timbro fiscal submission."
-msgstr ""
-"Solo una venta POS de la serie E puede crear un envío fiscal a Timbro."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/account_move.py:0
-msgid "Only the native POS invoicing flow can link the fiscal source."
-msgstr ""
-"Solo el flujo nativo de facturación POS puede enlazar el origen fiscal."
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -952,27 +747,6 @@ msgstr "Otra entidad gubernamental no comercial"
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__8
 msgid "Other payment forms"
 msgstr "Otras formas de pago"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_pdf_sha256
-msgid "PDF SHA-256"
-msgstr ""
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_pdf_status
-msgid "PDF Status"
-msgstr "Estado del PDF"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_account_bank_statement_line__timbro_pos_fiscal_origin_id
-#: model:ir.model.fields,field_description:pos_timbro.field_account_move__timbro_pos_fiscal_origin_id
-msgid "POS fiscal source"
-msgstr "Origen fiscal POS"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_l10n_do_timbro_outbox__pos_order_id
-msgid "POS order"
-msgstr "Pedido POS"
 
 #. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__timbro_fiscal_state__commercial_paid
@@ -1042,19 +816,8 @@ msgstr "Referencia requerida para E44"
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Reference required for E45"
-msgstr "Referencia requerida para E45"
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Reference required for E46"
 msgstr "Referencia requerida para E46"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_source_id
-msgid "Reference sent to Timbro"
-msgstr "Referencia enviada a Timbro"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -1064,20 +827,15 @@ msgstr "Reembolso"
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Remove the line's additional code and try again."
-msgstr "Quita el código adicional de la línea e inténtalo otra vez."
+#: code:addons/pos_timbro/models/pos_order.py:0
+msgid "Return of %(reference)s"
+msgstr "Devolución de %(reference)s"
 
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Review the invoice"
 msgstr "Revisa la factura"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_security_code
-msgid "Security Code"
-msgstr "Código de seguridad"
 
 #. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
@@ -1101,52 +859,9 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_session.py:0
-msgid ""
-"Session reversal requires the posted late invoice and matching POS fiscal "
-"source"
-msgstr ""
-"La reversión de la sesión requiere la factura tardía contabilizada y el "
-"origen fiscal POS correspondiente"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Set a tax with a DGII classification on the line and try again."
-msgstr ""
-"Pon en la línea un impuesto con clasificación DGII e inténtalo otra vez."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid ""
-"Set the legal tip as a 10% tax that is not included in the price or in the "
-"base."
-msgstr ""
-"Configura la propina legal como impuesto del 10 % sin incluirla en el precio"
-" ni en la base."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
 msgid "Set up the anonymous final consumer before enabling Timbro."
 msgstr "Configure el consumidor final anónimo antes de activar Timbro."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid "Set up the anonymous final consumer before using this POS."
-msgstr "Configure el consumidor final anónimo antes de usar este POS."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_xml_sha256
-msgid "Signed XML SHA-256"
-msgstr "SHA-256 del XML firmado"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_xml_status
-msgid "Signed XML Status"
-msgstr "Estado del XML firmado"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -1173,12 +888,6 @@ msgstr "Referencia de autoridad del régimen especial"
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Special regime legal basis"
 msgstr "Base legal del régimen especial"
-
-#. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Special regimes · E44"
-msgstr "Regímenes especiales · E44"
 
 #. module: pos_timbro
 #: model:ir.model,name:pos_timbro.model_account_tax
@@ -1211,12 +920,6 @@ msgstr "El cobro con Checkout se canceló."
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The E32 document needs at least one line"
-msgstr "El comprobante E32 necesita al menos una línea"
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order.py:0
 msgid ""
 "The E34 note can only be prepared from a POS return linked to an accepted "
@@ -1226,16 +929,6 @@ msgstr ""
 "operación aceptada."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid ""
-"The E34 return must keep the company, customer, and POS configuration of its"
-" E32 sale."
-msgstr ""
-"La devolución E34 debe conservar la empresa, el cliente y la configuración "
-"POS de su venta E32."
-
-#. module: pos_timbro
 #: model:ir.model.fields,help:pos_timbro.field_pos_payment_method__country_code
 msgid ""
 "The ISO country code in two chars. \n"
@@ -1243,34 +936,6 @@ msgid ""
 msgstr ""
 "Código ISO del país, de dos caracteres.\n"
 "Puede usar este campo para búsquedas rápidas."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/account_move.py:0
-msgid ""
-"The POS credit must stay linked to the native return and cannot issue "
-"another fiscal source."
-msgstr ""
-"El crédito POS debe quedar enlazado a la devolución nativa y no puede emitir"
-" otra fuente fiscal."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "The POS fiscal reference has no retained document."
-msgstr "La referencia fiscal POS no tiene un comprobante retenido."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/account_move.py:0
-msgid "The POS fiscal source does not support this type of journal entry."
-msgstr "El origen fiscal POS no admite este tipo de movimiento contable."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/account_move.py:0
-msgid "The POS fiscal source must be an existing POS order."
-msgstr "El origen fiscal POS debe ser una orden POS existente."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1320,33 +985,6 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/outbox.py:0
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "The POS sale is being processed. Try again in a few seconds."
-msgstr "La venta POS se está procesando. Inténtalo otra vez en unos segundos."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The POS sale must be paid and have no invoice"
-msgstr "La venta POS necesita estar pagada y no tener una factura"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/res_partner.py:0
-msgid "The anonymous Timbro final consumer must have no RNC or other tax ID."
-msgstr ""
-"El consumidor final anónimo de Timbro debe permanecer sin RNC ni "
-"identificador fiscal."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid "The anonymous final consumer cannot have a tax ID."
-msgstr "El consumidor final anónimo no puede tener identificador fiscal."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "The anonymous final consumer must exist and have no tax ID."
 msgstr ""
@@ -1367,62 +1005,6 @@ msgstr "El cliente ya pagó este cobro; no se canceló."
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/res_company.py:0
-msgid "The final consumer must belong to the company and have no tax ID."
-msgstr ""
-"El consumidor final debe pertenecer a la empresa y permanecer sin "
-"identificador fiscal."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The fiscal lines of the original sale do not have unique references."
-msgstr ""
-"Las líneas fiscales de la venta original no tienen referencias únicas."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/outbox.py:0
-msgid "The fiscal reference does not belong to this POS order."
-msgstr "La referencia fiscal no corresponde a este pedido POS."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The legal tip is only supported on sales in Dominican pesos"
-msgstr "La propina legal solo se admite en ventas en pesos dominicanos"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid ""
-"The legal tip must be a 10% sales tax that is not included in the price"
-msgstr ""
-"La propina legal debe ser un impuesto de venta del 10 % no incluido en el "
-"precio"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The legal tip needs a line with a single supported base tax"
-msgstr ""
-"La propina legal necesita una línea con un solo impuesto base admitido"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The line “%(name)s” needs a tax with a DGII classification"
-msgstr "La línea «%(name)s» necesita un impuesto con clasificación DGII"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_line.py:0
-msgid "The lines of a POS order with a retained document cannot be changed."
-msgstr ""
-"Las líneas de una orden POS con comprobante retenido no se pueden modificar."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "The order's POS session does not exist."
 msgstr "La sesión POS de la orden no existe."
@@ -1430,44 +1012,10 @@ msgstr "La sesión POS de la orden no existe."
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/account_move.py:0
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
 msgid ""
 "The order's payments cannot be shown in the fiscal payment table: %(error)s"
 msgstr ""
 "Los pagos de la orden no se pueden representar en la tabla fiscal: %(error)s"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "The original E32 fiscal operation must be accepted before the return."
-msgstr ""
-"La operación fiscal original E32 debe estar aceptada antes de la devolución."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "The original POS document does not keep its complete fiscal request."
-msgstr "El comprobante original POS no conserva su solicitud fiscal completa."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The original sale does not keep its signed fiscal lines."
-msgstr "La venta original no conserva las líneas fiscales firmadas."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid ""
-"The original sale has a line classification that is not compatible with E34."
-msgstr ""
-"La venta original tiene una clasificación de línea no compatible con E34."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "The original sale is not a direct E32 source of this company."
-msgstr "La venta original no es una fuente E32 directa de esta empresa."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1499,33 +1047,11 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "The return must keep its single E34 source before the credit."
-msgstr ""
-"La devolución necesita conservar su única fuente E34 antes del crédito."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The returned quantity cannot exceed the original fiscal quantity."
-msgstr "La cantidad devuelta no puede superar la cantidad fiscal original."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order_line.py:0
 msgid ""
 "The returned quantity exceeds the quantity available on the fiscal sale."
 msgstr ""
 "La cantidad devuelta supera la cantidad disponible de la venta fiscal."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/outbox.py:0
-msgid ""
-"The sale, session, and POS configuration must belong to the same company."
-msgstr ""
-"La venta, la sesión y la configuración POS deben pertenecer a la misma "
-"empresa."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1562,12 +1088,6 @@ msgid "This POS document type is not enabled for this flow."
 msgstr "El tipo de comprobante POS no está habilitado para este flujo."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "This POS order already has an individual invoice."
-msgstr "Este pedido POS ya tiene una factura individual."
-
-#. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
@@ -1594,19 +1114,6 @@ msgid "This payment method does not charge with Timbro Checkout."
 msgstr "Este método de pago no cobra con Timbro Checkout."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "This return has no fiscal lines to issue a POS E34 note."
-msgstr ""
-"Esta devolución no tiene líneas fiscales para emitir una nota E34 POS."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order.py:0
-msgid "This return's fiscal source does not match its POS lines."
-msgstr "La fuente fiscal de esta devolución no corresponde a sus líneas POS."
-
-#. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
@@ -1615,16 +1122,6 @@ msgid ""
 msgstr ""
 "Esta venta todavía no tiene su factura aceptada. Espera a que esté emitida y"
 " vuelve a intentar el reembolso."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid ""
-"This sale's fiscal document is already retained. Record the change on "
-"another sale."
-msgstr ""
-"El comprobante fiscal de esta venta ya está retenido; registra el cambio en "
-"otra venta."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1657,36 +1154,6 @@ msgid "Timbro Checkout only charges positive amounts."
 msgstr "Timbro Checkout solo cobra montos positivos."
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_id
-msgid "Timbro Delivery"
-msgstr "Envío de Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_special_regime_authority_reference
-msgid "Timbro E44 authority reference"
-msgstr "Referencia de autoridad E44 Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_special_regime_basis_kind
-msgid "Timbro E44 legal basis"
-msgstr "Base legal E44 Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_export_authority_reference
-msgid "Timbro E46 authority reference"
-msgstr "Referencia de autoridad E46 Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_exporter_kind
-msgid "Timbro E46 exporter classification"
-msgstr "Clasificación de exportador E46 Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_invoice_id
-msgid "Timbro Invoice"
-msgstr "Factura en Timbro"
-
-#. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
 msgid ""
@@ -1716,30 +1183,10 @@ msgid "Timbro could not complete the request (%(code)s)."
 msgstr "Timbro no pudo completar la solicitud (%(code)s)."
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_document_code
-msgid "Timbro document type"
-msgstr "Tipo de comprobante Timbro"
-
-#. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro does not recognize this company's API key."
 msgstr "Timbro no reconoce la clave de API de esta empresa."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_fiscal_state
-msgid "Timbro fiscal status"
-msgstr "Estado fiscal Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_government_authority_reference
-msgid "Timbro government authority reference"
-msgstr "Referencia de autoridad gubernamental Timbro"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_government_entity_kind
-msgid "Timbro government entity"
-msgstr "Entidad gubernamental Timbro"
 
 #. module: pos_timbro
 #. odoo-python
@@ -1752,12 +1199,6 @@ msgstr "Timbro recibió demasiadas solicitudes."
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro rejected the request (%(code)s)."
 msgstr "Timbro rechazó la solicitud (%(code)s)."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Timbro requires the company's currency to be DOP"
-msgstr "Timbro necesita que la moneda del negocio sea DOP"
 
 #. module: pos_timbro
 #. odoo-python
@@ -1780,14 +1221,10 @@ msgstr "El tipo E%(code)s requiere un comprador identificado."
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid "Type E%(code)s requires selecting a customer with an RNC or cédula."
-msgstr "El tipo E%(code)s requiere seleccionar un cliente con RNC o cédula."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid "Type E34 is only assigned to an accepted POS fiscal return."
-msgstr "El tipo E34 solo se asigna a una devolución fiscal POS aceptada."
+msgid ""
+"Type E%(code)s requires selecting a customer with a valid RNC or cédula."
+msgstr ""
+"El tipo E%(code)s requiere elegir un cliente con un RNC o una cédula válida."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1872,37 +1309,6 @@ msgstr ""
 "adicionales."
 
 #. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Use DOP or remove the legal tip and try again."
-msgstr "Usa DOP o quita la propina legal e inténtalo otra vez."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid ""
-"Use ITBIS 18%, ITBIS 16%, zero-rated, or exempt together with the legal tip."
-msgstr ""
-"Usa ITBIS 18 %, ITBIS 16 %, tasa cero o exento junto a la propina legal."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Use a zero-rated tax on that line."
-msgstr "Usa un impuesto de tasa cero en esa línea."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Use the sale's invoice for the other document types."
-msgstr "Usa la factura de la venta para los demás tipos de comprobante."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_source_version
-msgid "Version sent to Timbro"
-msgstr "Versión enviada a Timbro"
-
-#. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__5
 msgid "Vouchers or gift certificates"
 msgstr "Bonos o certificados de regalo"
@@ -1928,12 +1334,6 @@ msgstr "No sabemos si Timbro completó la solicitud."
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
-msgid "With Timbro enabled, the tip is recorded before payment."
-msgstr "Con Timbro activo, la propina se registra antes del pago."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_config.py:0
 msgid ""
 "You cannot issue invoices yet. Sales are recorded and their invoices stay "
 "pending."
@@ -1942,22 +1342,6 @@ msgstr ""
 "quedan pendientes."
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_state
-msgid "e-CF Email"
-msgstr "Correo del e-CF"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_email
-msgid "e-CF Emailed To"
-msgstr "e-CF enviado a"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_invoice_status
-msgid "e-CF Status"
-msgstr "Estado del e-CF"
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_fiscal_number
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_view_form_timbro
 msgid "e-NCF"
 msgstr ""

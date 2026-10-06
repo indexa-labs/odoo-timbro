@@ -35,9 +35,11 @@ class AccountMove(models.Model):
     def _timbro_buyer_snapshot(self, partner):
         buyer_entity = partner.commercial_partner_id
         identity = buyer_entity.l10n_do_buyer_identity
-        if not buyer_entity.vat and identity not in ("foreign", "foreign_diplomat"):
+        # A cédula recorded only as an identifier is still the buyer's RNC.
+        tax_id = buyer_entity._l10n_do_valid_domestic_tax_id() or buyer_entity._l10n_do_domestic_tax_id()
+        if not buyer_entity.vat and not tax_id and identity not in ("foreign", "foreign_diplomat"):
             return {"identity_kind": "anonymous"}
-        if buyer_entity._timbro_is_foreign_buyer() and buyer_entity.vat:
+        if buyer_entity._l10n_do_is_foreign_buyer() and buyer_entity.vat:
             return {
                 "identity_kind": "foreign_diplomat" if identity == "foreign_diplomat" else "foreign",
                 "foreign_identifier": buyer_entity.vat,
@@ -45,7 +47,7 @@ class AccountMove(models.Model):
             }
         buyer = {
             "legal_name": buyer_entity.name,
-            "tax_id": buyer_entity.vat,
+            "tax_id": tax_id or buyer_entity.vat,
         }
         if partner.email:
             buyer["email"] = partner.email
