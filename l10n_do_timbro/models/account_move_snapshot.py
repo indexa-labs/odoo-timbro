@@ -7,6 +7,10 @@
 from decimal import Decimal
 
 from odoo import fields, models
+from odoo.addons.l10n_do_fiscal.models.account_tax import (
+    DO_BASE_TAX_CLASSIFICATIONS,
+    DO_WITHHOLDING_CLASSIFICATIONS,
+)
 
 from ..mapping import (
     TOTALS_CHECKED_DOCUMENT_TYPES,
@@ -21,17 +25,21 @@ from ..mapping import (
 )
 from ..mapping.errors import _lt
 
+# The DGII refuses a free (3) TipoPago on the documents that give fiscal credit.
+FISCAL_CREDIT_DOCUMENT_CODES = frozenset({"31", "33", "34", "45"})
+
 
 class AccountMove(models.Model):
     _inherit = "account.move"
 
     def _timbro_buyer_snapshot(self, partner):
         buyer_entity = partner.commercial_partner_id
-        if not buyer_entity.vat and buyer_entity.l10n_do_fiscal_identity_kind != "foreign":
+        identity = buyer_entity.l10n_do_buyer_identity
+        if not buyer_entity.vat and identity not in ("foreign", "foreign_diplomat"):
             return {"identity_kind": "anonymous"}
         if buyer_entity._timbro_is_foreign_buyer() and buyer_entity.vat:
             return {
-                "identity_kind": buyer_entity.l10n_do_e44_buyer_kind or "foreign",
+                "identity_kind": "foreign_diplomat" if identity == "foreign_diplomat" else "foreign",
                 "foreign_identifier": buyer_entity.vat,
                 "legal_name": buyer_entity.name,
             }
@@ -52,25 +60,29 @@ class AccountMove(models.Model):
         weights = {"itbis": [], "income_tax": []}
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
             taxes = line.tax_ids.flatten_taxes_hierarchy()
-            withholding_taxes = taxes.filtered("l10n_do_withholding")
-            base_taxes = taxes - withholding_taxes
-            if len(base_taxes) > 1 or (base_taxes and not base_taxes.l10n_do_fiscal_tax_treatment):
+            # A withholding at payment books nothing on the bill, so it is neither a base tax nor withheld here.
+            base_taxes = taxes.filtered(
+                lambda tax: tax.l10n_do_tax_classification not in DO_WITHHOLDING_CLASSIFICATIONS
+            )
+            withholding_taxes = self._timbro_bill_withholdings(taxes)
+            if len(base_taxes) > 1 or (
+                base_taxes and base_taxes.l10n_do_tax_classification not in DO_BASE_TAX_CLASSIFICATIONS
+            ):
                 raise MappingError(
                     "tax_treatment_missing",
-                    _lt("The line “%(name)s” needs a single tax with a DGII treatment, besides its withholdings"),
-                    _lt(
-                        "Open it in Invoicing › Configuration › Taxes, choose its treatment or its "
-                        "withholding, and try again."
-                    ),
+                    _lt("The line “%(name)s” needs one ITBIS, zero-rated, or exempt tax, besides its withholdings"),
+                    _lt("Open it in Invoicing › Configuration › Taxes, choose its DGII classification, and try again."),
                     name=line.name,
                 )
-            treatment = base_taxes.l10n_do_fiscal_tax_treatment or "exempt"
+            treatment = base_taxes.l10n_do_tax_classification or "exempt"
             computed = self._timbro_tax_totals(line)
             itbis_withheld = -self._timbro_tax_amount(
-                computed, withholding_taxes.filtered(lambda tax: tax.l10n_do_withholding == "itbis")
+                computed,
+                withholding_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "itbis_withholding"),
             )
             income_tax_withheld = -self._timbro_tax_amount(
-                computed, withholding_taxes.filtered(lambda tax: tax.l10n_do_withholding == "income_tax")
+                computed,
+                withholding_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "isr_withholding"),
             )
             if (
                 document_type == "41"
@@ -109,7 +121,7 @@ class AccountMove(models.Model):
                         else []
                     ),
                     "item_kind": "service" if line.product_id.type == "service" else "good",
-                    "measurement_unit": getattr(line, "l10n_do_measurement_unit", False) or "43",
+                    "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                     "quantity": line.quantity,
                     "unit_price": self._timbro_purchase_unit_price(line, base_taxes, computed),
                     "tax_treatment": treatment,
@@ -117,6 +129,10 @@ class AccountMove(models.Model):
             )
         withheld = self._timbro_withheld_totals()
         rounding = self._timbro_cash_rounding()
+        payment_type, payment_due = self._timbro_payment_terms()
+        if document_type == "43" or (document_type == "47" and payment_type != "2"):
+            # TipoPago is optional on E43 and E47, and Timbro refuses credit terms on an E43.
+            payment_type, payment_due = None, None
         if document_type == "41" and not self.currency_id.is_zero(withheld["itbis"] - self._timbro_invoiced_itbis()):
             # Norma General 05-19, art. 7, párrafo II: E41 retains all invoiced ITBIS.
             raise MappingError(
@@ -169,9 +185,8 @@ class AccountMove(models.Model):
                 self.amount_total - rounding["untaxed"] - rounding["tax"] + withheld["itbis"] + withheld["income_tax"]
             ),
             "lines": lines,
-            "payment_type": self.l10n_do_ecf_payment_type
-            or ("2" if document_type == "47" and self.invoice_payment_term_id else None),
-            "payment_due": self.invoice_date_due if document_type == "47" and self.invoice_payment_term_id else None,
+            "payment_type": payment_type,
+            "payment_due": payment_due,
             "supplier": {
                 "identity_number": self.partner_id.vat,
                 "legal_name": self.partner_id.name,
@@ -214,24 +229,6 @@ class AccountMove(models.Model):
                 _lt("The invoice has no electronic document type"),
                 _lt("Choose the document type (E31 to E47) and try again."),
             )
-        purchase_order_number = self.l10n_do_buyer_purchase_order_number
-        if purchase_order_number not in (False, None, ""):
-            if not str(purchase_order_number).strip():
-                raise MappingError(
-                    "purchase_order_number_blank",
-                    _lt("The customer PO reference cannot be blank."),
-                    _lt("Enter a customer PO reference or clear the field."),
-                )
-            if document_type not in {"31", "34"} or self.move_type != (
-                "out_refund" if document_type == "34" else "out_invoice"
-            ):
-                raise MappingError(
-                    "purchase_order_number_unsupported",
-                    _lt("A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."),
-                    _lt(
-                        "Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."
-                    ),
-                )
         if document_type in {"41", "43", "47"}:
             return self._timbro_purchase_snapshot()
         buyer = self._timbro_buyer_snapshot(self.partner_id)
@@ -244,12 +241,11 @@ class AccountMove(models.Model):
         sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
         for line in invoice_lines:
             additional_taxes = line.tax_ids.filtered(
-                lambda tax: tax.l10n_do_fiscal_additional_tax != "none" or tax.l10n_do_special_regime_additional_code
+                lambda tax: tax.l10n_do_tax_classification in {"legal_tip", "special_regime_additional"}
             )
-            if (
-                any(tax.l10n_do_fiscal_additional_tax == "legal_tip" for tax in additional_taxes)
-                and document_type == "44"
-            ):
+            legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "legal_tip")
+            special_regime_taxes = additional_taxes - legal_taxes
+            if legal_taxes and document_type == "44":
                 raise MappingError(
                     "special_regime_additional_tax_ambiguous",
                     _lt(
@@ -258,7 +254,7 @@ class AccountMove(models.Model):
                     ),
                     _lt("Choose the line's additional tax code and try again."),
                 )
-            if document_type != "44" and any(tax.l10n_do_special_regime_additional_code for tax in additional_taxes):
+            if document_type != "44" and special_regime_taxes:
                 raise MappingError(
                     "additional_tax_unsupported",
                     _lt(
@@ -267,20 +263,25 @@ class AccountMove(models.Model):
                     ),
                     _lt("Remove that code from the line and try again."),
                 )
-            legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
-            if len(legal_taxes) > 1 or any(
-                tax.l10n_do_fiscal_additional_tax != "legal_tip"
-                for tax in additional_taxes
-                if not tax.l10n_do_special_regime_additional_code
-            ):
+            if len(legal_taxes) > 1:
                 raise MappingError(
                     "additional_tax_unsupported",
                     _lt("A line has more than one legal tip"),
                     _lt("Keep a single legal tip per line and try again."),
                 )
+            sale_withholdings = line.tax_ids.flatten_taxes_hierarchy().filtered(
+                lambda tax: tax.l10n_do_tax_classification in DO_WITHHOLDING_CLASSIFICATIONS
+            )
+            if sale_withholdings:
+                raise MappingError(
+                    "sale_withholding_unsupported",
+                    _lt("Withholding taxes on sales are not supported on the e-CF yet"),
+                    _lt("Remove “%(tax)s” from the line and try again."),
+                    tax=sale_withholdings[0].name,
+                )
             base_taxes = line.tax_ids - additional_taxes
-            treatments = base_taxes.mapped("l10n_do_fiscal_tax_treatment")
-            treatment = treatments[0] if len(treatments) == 1 else None
+            treatments = base_taxes.mapped("l10n_do_tax_classification")
+            treatment = treatments[0] if len(treatments) == 1 and treatments[0] in DO_BASE_TAX_CLASSIFICATIONS else None
             legal_tip = legal_taxes[:1]
             if legal_tip:
                 if self.currency_id.name != "DOP":
@@ -327,9 +328,7 @@ class AccountMove(models.Model):
                     )
                 non_billable_net += sign * computed["total_excluded"]
                 non_billable_total += sign * computed["total_included"]
-            additional_codes = additional_taxes.filtered(lambda tax: tax.l10n_do_special_regime_additional_code).mapped(
-                "l10n_do_special_regime_additional_code"
-            )
+            additional_codes = special_regime_taxes.mapped("l10n_do_special_regime_additional_code")
             if len(additional_codes) > 2:
                 raise MappingError(
                     "special_regime_additional_tax_invalid",
@@ -340,7 +339,6 @@ class AccountMove(models.Model):
                     _lt("Keep one or two codes on the line and try again."),
                 )
             self._timbro_assert_quantity(line)
-            measurement_unit = getattr(line, "l10n_do_measurement_unit", False) or "43"
             unit_price, exact_price = discounted_unit_price(line.price_unit, line.discount)
             lines.append(
                 {
@@ -360,7 +358,7 @@ class AccountMove(models.Model):
                     "tax_treatment": treatment,
                     "additional_tax": "legal_tip" if legal_tip else None,
                     "additional_tax_codes": additional_codes,
-                    "measurement_unit": measurement_unit,
+                    "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                 }
             )
         affected_move = self.debit_origin_id or self.reversed_entry_id
@@ -397,14 +395,16 @@ class AccountMove(models.Model):
             if affected_document_type == "45":
                 affected_government_entity_kind = family_move.l10n_do_government_entity_kind
                 affected_government_authority_reference = family_move.l10n_do_government_authority_reference
-        if purchase_order_number not in (False, None, ""):
-            if buyer.get("identity_kind") not in (None, "domestic") or not buyer.get("tax_id"):
+        purchase_order_number = (self.ref or "").strip()
+        if document_type == "45" and purchase_order_number:
+            if len(purchase_order_number) > 20:
                 raise MappingError(
-                    "purchase_order_number_unsupported",
-                    _lt("A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."),
+                    "purchase_order_number_too_long",
                     _lt(
-                        "Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."
+                        "On a Factura Gubernamental (E45), the customer reference is the purchase order number and "
+                        "allows up to 20 characters"
                     ),
+                    _lt("Shorten the customer reference and try again."),
                 )
             buyer["purchase_order_number"] = purchase_order_number
         currency = self.currency_id.name
@@ -423,6 +423,7 @@ class AccountMove(models.Model):
                 self.invoice_date or fields.Date.context_today(self),
             )
         rounding = self._timbro_cash_rounding()
+        payment_type, payment_due = self._timbro_payment_terms()
         snapshot = {
             "source_id": self._timbro_source_identity(),
             "source_version": self.timbro_source_version or "v1",
@@ -432,7 +433,7 @@ class AccountMove(models.Model):
             "buyer": buyer,
             "internal_invoice_number": self.name,
             "internal_order_number": self.id,
-            "payment_due": self.invoice_date_due if self.invoice_payment_term_id else None,
+            "payment_due": payment_due,
             "tax_rounding_method": self.company_id.tax_calculation_rounding_method,
             "amount_untaxed": self.currency_id.round(self.amount_untaxed - non_billable_net - rounding["untaxed"]),
             "amount_tax": self.currency_id.round(self.amount_tax - rounding["tax"]),
@@ -453,7 +454,7 @@ class AccountMove(models.Model):
             "issued_on": self.invoice_date,
             "signed_at": fields.Datetime.now(),
             "income_type": self.l10n_do_fiscal_income_type,
-            "payment_type": self.l10n_do_ecf_payment_type or ("2" if self.invoice_payment_term_id else "1"),
+            "payment_type": payment_type,
             "withholding_basis": {
                 "basis_kind": "dominican_source_income",
                 "authority_reference": self.l10n_do_withholding_authority_reference,
@@ -470,6 +471,20 @@ class AccountMove(models.Model):
                 "authority_reference": self.l10n_do_special_regime_authority_reference,
             }
         return snapshot
+
+    def _timbro_payment_terms(self):
+        """Return the DGII TipoPago and, for credit, its due date.
+
+        A document with nothing to pay is free (3) where the DGII allows it, one due after its date is on credit (2),
+        and any other is cash (1).
+        """
+        if self._l10n_do_document_code() not in FISCAL_CREDIT_DOCUMENT_CODES and self.currency_id.is_zero(
+            self.amount_total
+        ):
+            return "3", None
+        if self.invoice_date_due and self.invoice_date_due > (self.invoice_date or fields.Date.context_today(self)):
+            return "2", self.invoice_date_due
+        return "1", None
 
     def _timbro_price_includes_tax(self, taxes):
         """Return whether Odoo reads the line price as already containing its taxes."""
@@ -498,18 +513,29 @@ class AccountMove(models.Model):
             sum(
                 self.direction_sign * tax_line.amount_currency
                 for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax")
-                if tax_line.tax_line_id.l10n_do_fiscal_tax_treatment in {"itbis_18", "itbis_16"}
+                if tax_line.tax_line_id.l10n_do_tax_classification in {"itbis_18", "itbis_16"}
             )
         )
 
     def _timbro_withheld_totals(self):
         """Return the ITBIS and ISR withheld as booked on the move's tax lines."""
         totals = {"itbis": 0.0, "income_tax": 0.0}
+        kinds = {"itbis_withholding": "itbis", "isr_withholding": "income_tax"}
         for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax"):
-            kind = tax_line.tax_line_id.l10n_do_withholding
-            if kind:
-                totals[kind] -= self.direction_sign * tax_line.amount_currency
+            if self._timbro_bill_withholdings(tax_line.tax_line_id):
+                totals[kinds[tax_line.tax_line_id.l10n_do_tax_classification]] -= (
+                    self.direction_sign * tax_line.amount_currency
+                )
         return {kind: self.currency_id.round(amount) for kind, amount in totals.items()}
+
+    def _timbro_bill_withholdings(self, taxes):
+        """Return the withholdings among `taxes` that the bill itself books, rather than its payment."""
+        return taxes.filtered(
+            lambda tax: (
+                tax.l10n_do_tax_classification in {"itbis_withholding", "isr_withholding"}
+                and not tax.is_withholding_tax
+            )
+        )
 
     def _timbro_assert_quantity(self, line):
         if line.quantity <= 0:

@@ -3,12 +3,13 @@
     <record id="account_tax_view_form" model="ir.ui.view">
         <field name="name">account.tax.form.inherit.l10n_do_timbro</field>
         <field name="model">account.tax</field>
-        <field name="inherit_id" ref="account.view_tax_form"/>
+        <field name="inherit_id" ref="l10n_do_fiscal.account_tax_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='amount_type']" position="after">
-                <field name="l10n_do_special_regime_additional_code"/>
-                <field name="l10n_do_withholding"/>
-            </xpath>
+            <field name="l10n_do_tax_classification" position="after">
+                <field name="l10n_do_special_regime_additional_code"
+                       invisible="country_code != 'DO' or l10n_do_tax_classification != 'special_regime_additional'"
+                       required="l10n_do_tax_classification == 'special_regime_additional'"/>
+            </field>
         </field>
     </record>
 </odoo>

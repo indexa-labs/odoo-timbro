@@ -3,21 +3,6 @@
 
 from odoo import fields, models
 
-WITHHOLDING_PRESETS = {
-    "ret_100_tax_security": "itbis",
-    "ret_100_tax_nonprofit": "itbis",
-    "ret_100_tax_person": "itbis",
-    "ret_30_tax_moral": "itbis",
-    "ret_30_tax_freelance": "itbis",
-    "ret_75_tax_nonformal": "itbis",
-    "ret_15_income_person": "income_tax",
-    "ret_15_income_rent": "income_tax",
-    "ret_10_income_dividend": "income_tax",
-    "ret_3_income_person": "income_tax",
-    "ret_2_income_transfer": "income_tax",
-    "ret_27_income_remittance": "income_tax",
-}
-
 
 class ResCompany(models.Model):
     _inherit = "res.company"
@@ -32,16 +17,7 @@ class ResCompany(models.Model):
 
     def _timbro_apply_presets(self):
         for company in self.filtered(lambda record: record.account_fiscal_country_id.code == "DO"):
-            company._timbro_preset_withholdings()
             company._timbro_ensure_final_consumer()
-
-    def _timbro_preset_withholdings(self):
-        self.ensure_one()
-        ChartTemplate = self.env["account.chart.template"].with_company(self)
-        for xmlid, withholding in WITHHOLDING_PRESETS.items():
-            tax = ChartTemplate.ref(xmlid, raise_if_not_found=False)
-            if tax and tax._l10n_do_fiscal_is_unclassified():
-                tax.l10n_do_withholding = withholding
 
     def _timbro_ensure_final_consumer(self):
         self.ensure_one()

@@ -6,8 +6,7 @@
         <field name="inherit_id" ref="account.view_partner_property_form"/>
         <field name="arch" type="xml">
             <xpath expr="//group[@name='fiscal_information']" position="inside">
-                <field name="l10n_do_fiscal_identity_kind" invisible="'DO' not in fiscal_country_codes or parent_id"/>
-                <field name="l10n_do_e44_buyer_kind" invisible="'DO' not in fiscal_country_codes or parent_id"/>
+                <field name="l10n_do_buyer_identity" invisible="'DO' not in fiscal_country_codes or parent_id"/>
                 <field name="l10n_do_municipality_code" placeholder="010100" invisible="'DO' not in fiscal_country_codes or parent_id"/>
                 <field name="l10n_do_province_code" placeholder="010000" invisible="'DO' not in fiscal_country_codes or parent_id"/>
             </xpath>

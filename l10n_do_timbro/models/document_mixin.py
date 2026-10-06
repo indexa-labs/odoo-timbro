@@ -146,6 +146,10 @@ class TimbroDocumentMixin(models.AbstractModel):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
         return super().write(vals)
 
+    def action_timbro_open_verification(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_url", "url": self.timbro_verification_url, "target": "new"}
+
     def _timbro_accepted(self):
         """Run once when Timbro accepts this document's e-CF."""
 

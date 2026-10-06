@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from . import controllers, models
+from . import controllers, models, wizards
 
 
 def _post_init_hook(env):

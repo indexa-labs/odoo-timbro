@@ -423,6 +423,8 @@ class PosOrder(models.Model):
             if self.l10n_do_document_code == "45":
                 vals.update(
                     {
+                        # The customer reference is the E45 purchase order number; a POS sale has none.
+                        "ref": False,
                         "l10n_do_government_entity_kind": self.l10n_do_government_entity_kind,
                         "l10n_do_government_authority_reference": self.l10n_do_government_authority_reference,
                     }

@@ -40,7 +40,8 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 # DGII IndicadorFacturacion of each tax treatment, and the Invoice API tax kind of each indicator.
 BILLING_INDICATORS = {"itbis_18": "1", "itbis_16": "2", "zero_rated": "3", "exempt": "4", "non_billable": "0"}
 TAX_KINDS = {indicator: treatment for treatment, indicator in BILLING_INDICATORS.items()}
-# DGII unit codes (Tabla de Unidades de Medida) and their names, to the Invoice API unit.
+# DGII unit codes (Tabla de Unidades de Medida) and their names, to the Invoice API unit. A line without a code is a
+# unit (43).
 UNITS = {
     "43": "unit",
     "21": "kilogram",
@@ -278,8 +279,8 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
     if treatment not in BILLING_INDICATORS:
         raise MappingError(
             "tax_treatment_missing",
-            _lt("A tax on line %(identifier)s has no DGII treatment"),
-            _lt("Open it in Invoicing › Configuration › Taxes, choose its treatment, and try again."),
+            _lt("A tax on line %(identifier)s has no DGII classification"),
+            _lt("Open it in Invoicing › Configuration › Taxes, choose its DGII classification, and try again."),
             identifier=identifier,
         )
     kind = str(entry.get("item_kind") or "good")
@@ -296,7 +297,7 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
         raise MappingError(
             "invoice_unit_unsupported",
             _lt("The unit of measure “%(unit_code)s” cannot be issued as an invoice yet"),
-            _lt("Set up a unit equivalent to unit, kilogram, litre, metre, or piece."),
+            _lt("Use a unit of measure whose DGII code is 43, 21, 24, 26, or 34, and try again."),
             unit_code=unit_code,
         )
     billing_indicator = BILLING_INDICATORS[treatment]

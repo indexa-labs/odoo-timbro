@@ -5,6 +5,7 @@ import re
 from decimal import Decimal
 
 from odoo import api, models
+from odoo.addons.l10n_do_fiscal.models.account_tax import DO_BASE_TAX_CLASSIFICATIONS
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .pos_config import ORDINARY_DOCUMENT_CODES
@@ -44,7 +45,7 @@ def _has_foreign_identifier(partner):
 
 
 def _special_regime_issue(partner, basis_kind, authority_reference):
-    buyer_kind = partner.commercial_partner_id.l10n_do_e44_buyer_kind
+    buyer_kind = partner._timbro_special_regime_buyer_kind()
     if not buyer_kind:
         return partner.env._("Type E44 requires a customer marked as a special regime buyer.")
     if buyer_kind == "domestic" and not (
@@ -69,15 +70,12 @@ def _export_issue(partner, exporter_kind, authority_reference):
 
 
 def _line_taxes_fit(taxes, code):
-    base_taxes = taxes.filtered("l10n_do_fiscal_tax_treatment")
+    base_taxes = taxes.filtered(lambda tax: tax.l10n_do_tax_classification in DO_BASE_TAX_CLASSIFICATIONS)
     additional_taxes = taxes - base_taxes
-    if base_taxes.mapped("l10n_do_fiscal_tax_treatment") != [REQUIRED_LINE_TREATMENTS[code]]:
+    if base_taxes.mapped("l10n_do_tax_classification") != [REQUIRED_LINE_TREATMENTS[code]]:
         return False
     if code == "44":
-        return all(
-            tax.l10n_do_special_regime_additional_code and tax.l10n_do_fiscal_additional_tax == "none"
-            for tax in additional_taxes
-        )
+        return all(tax.l10n_do_tax_classification == "special_regime_additional" for tax in additional_taxes)
     return not additional_taxes
 
 

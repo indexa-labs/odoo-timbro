@@ -14,20 +14,21 @@ to another issuer.
 
 The document type follows the customer. A customer with a Dominican RNC or
 cédula gives "Fiscal credit · E31"; any other customer gives "Final consumer
-· E32". The fiscal identity belongs to the customer's company (its commercial
-contact): a tax ID is Dominican when that company's fiscal identity is
-"Identidad dominicana", or when it is "Según el país" and its country is empty
-or the Dominican Republic; the browser and the server apply the same rule, and
+· E32". The buyer identity belongs to the customer's company (its commercial
+contact): a tax ID is Dominican when that company's "Identidad del comprador"
+is "Dominicano" or "Contribuyente dominicano (Regímenes Especiales, E44)", or
+when it is "Automático" and its country is empty or the Dominican Republic; the
+browser and the server apply the same rule, and
 the invoice names that company as the buyer. The type changes whenever the
 customer changes, from the product or the payment screen. "Invoice type"
 offers only the types valid for that customer, and E45 asks for the government
 entity and the authority reference.
 
-"Regímenes especiales · E44" appears only for a customer whose company has
-"Identidad del comprador E44", the same rule that offers E44 on a backend
+"Regímenes especiales · E44" appears only for a customer whose company has a
+special-regime buyer identity, the same rule that offers E44 on a backend
 invoice. It asks for the legal basis and the authority reference. A
 "Contribuyente dominicano" needs a Dominican RNC or cédula of 9 or 11 digits; a
-"Diplomático extranjero" needs a foreign identity and its identification.
+"Diplomático extranjero" needs their identification.
 "Exportación · E46" appears only for a foreign customer and asks for the
 exporter kind and the authority reference; the customer needs its foreign
 identification. Before payment the register also checks the lines: every E44

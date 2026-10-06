@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 11:29+0000\n"
-"PO-Revision-Date: 2026-10-06 11:29+0000\n"
+"POT-Creation-Date: 2026-10-06 12:19+0000\n"
+"PO-Revision-Date: 2026-10-06 12:19+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -34,20 +34,21 @@ msgid ""
 "\n"
 "The document type follows the customer. A customer with a Dominican RNC or\n"
 "cédula gives \"Fiscal credit · E31\"; any other customer gives \"Final consumer\n"
-"· E32\". The fiscal identity belongs to the customer's company (its commercial\n"
-"contact): a tax ID is Dominican when that company's fiscal identity is\n"
-"\"Identidad dominicana\", or when it is \"Según el país\" and its country is empty\n"
-"or the Dominican Republic; the browser and the server apply the same rule, and\n"
+"· E32\". The buyer identity belongs to the customer's company (its commercial\n"
+"contact): a tax ID is Dominican when that company's \"Identidad del comprador\"\n"
+"is \"Dominicano\" or \"Contribuyente dominicano (Regímenes Especiales, E44)\", or\n"
+"when it is \"Automático\" and its country is empty or the Dominican Republic; the\n"
+"browser and the server apply the same rule, and\n"
 "the invoice names that company as the buyer. The type changes whenever the\n"
 "customer changes, from the product or the payment screen. \"Invoice type\"\n"
 "offers only the types valid for that customer, and E45 asks for the government\n"
 "entity and the authority reference.\n"
 "\n"
-"\"Regímenes especiales · E44\" appears only for a customer whose company has\n"
-"\"Identidad del comprador E44\", the same rule that offers E44 on a backend\n"
+"\"Regímenes especiales · E44\" appears only for a customer whose company has a\n"
+"special-regime buyer identity, the same rule that offers E44 on a backend\n"
 "invoice. It asks for the legal basis and the authority reference. A\n"
 "\"Contribuyente dominicano\" needs a Dominican RNC or cédula of 9 or 11 digits; a\n"
-"\"Diplomático extranjero\" needs a foreign identity and its identification.\n"
+"\"Diplomático extranjero\" needs their identification.\n"
 "\"Exportación · E46\" appears only for a foreign customer and asks for the\n"
 "exporter kind and the authority reference; the customer needs its foreign\n"
 "identification. Before payment the register also checks the lines: every E44\n"
@@ -278,6 +279,23 @@ msgstr ""
 "y Pagos."
 
 #. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_res_partner__l10n_do_commercial_buyer_identity
+#: model:ir.model.fields,help:pos_timbro.field_res_users__l10n_do_commercial_buyer_identity
+msgid ""
+"Automatic treats the tax ID as foreign when the contact's country is not the"
+" Dominican Republic. Choose Foreign for a customer abroad without a country."
+" The special-regime identities also offer the Comprobante para Regímenes "
+"Especiales (E44): a Dominican taxpayer with an RNC or cédula, or a foreign "
+"diplomat with their identification."
+msgstr ""
+"Automático trata el número fiscal como extranjero cuando el país del "
+"contacto no es la República Dominicana. Elige Extranjero para un cliente en "
+"el exterior sin país. Las identidades de regímenes especiales también "
+"ofrecen el Comprobante para Regímenes Especiales (E44): un contribuyente "
+"dominicano con RNC o cédula, o un diplomático extranjero con su "
+"identificación."
+
+#. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__6
 msgid "Barter"
 msgstr "Permuta"
@@ -341,10 +359,10 @@ msgid "Company"
 msgstr "Compañía"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_res_partner__l10n_do_commercial_e44_buyer_kind
-#: model:ir.model.fields,field_description:pos_timbro.field_res_users__l10n_do_commercial_e44_buyer_kind
-msgid "Company E44 identity"
-msgstr "Identidad E44 de la empresa"
+#: model:ir.model.fields,field_description:pos_timbro.field_res_partner__l10n_do_commercial_buyer_identity
+#: model:ir.model.fields,field_description:pos_timbro.field_res_users__l10n_do_commercial_buyer_identity
+msgid "Company Buyer Identity"
+msgstr "Identidad del comprador de la empresa"
 
 #. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_document_code__44
@@ -753,7 +771,7 @@ msgstr ""
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_res_partner__l10n_do_foreign_buyer
 #: model:ir.model.fields,field_description:pos_timbro.field_res_users__l10n_do_foreign_buyer
-msgid "Foreign buyer"
+msgid "Foreign Buyer"
 msgstr "Comprador extranjero"
 
 #. module: pos_timbro
@@ -854,18 +872,6 @@ msgstr "Último error"
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_error_code
 msgid "Last Error Code"
 msgstr "Código del último error"
-
-#. module: pos_timbro
-#: model:ir.model.fields,help:pos_timbro.field_res_partner__l10n_do_commercial_e44_buyer_kind
-#: model:ir.model.fields,help:pos_timbro.field_res_users__l10n_do_commercial_e44_buyer_kind
-msgid ""
-"Marks this customer as a buyer of the Comprobante para Regímenes Especiales "
-"(E44): a Dominican taxpayer with an RNC or cédula, or a foreign diplomat "
-"with their identification."
-msgstr ""
-"Marca a este cliente como comprador del Comprobante para Regímenes "
-"Especiales (E44): un contribuyente dominicano con RNC o cédula, o un "
-"diplomático extranjero con su identificación."
 
 #. module: pos_timbro
 #: model:ir.model,name:pos_timbro.model_ir_module_module
@@ -1106,10 +1112,9 @@ msgstr ""
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "Set a tax with a Timbro fiscal treatment on the line and try again."
+msgid "Set a tax with a DGII classification on the line and try again."
 msgstr ""
-"Configura un impuesto con tratamiento fiscal Timbro en la línea e inténtalo "
-"otra vez."
+"Pon en la línea un impuesto con clasificación DGII e inténtalo otra vez."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1406,8 +1411,8 @@ msgstr ""
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_order_snapshot.py:0
-msgid "The line “%(name)s” needs a tax treatment for the DGII"
-msgstr "La línea «%(name)s» necesita un tratamiento fiscal para la DGII"
+msgid "The line “%(name)s” needs a tax with a DGII classification"
+msgstr "La línea «%(name)s» necesita un impuesto con clasificación DGII"
 
 #. module: pos_timbro
 #. odoo-python

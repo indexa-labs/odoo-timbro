@@ -29,8 +29,6 @@ class AccountMove(models.Model):
             "l10n_do_special_regime_authority_reference",
             "l10n_do_exporter_kind",
             "l10n_do_export_authority_reference",
-            "l10n_do_ecf_payment_type",
-            "l10n_do_buyer_purchase_order_number",
         }
     )
 
@@ -41,11 +39,14 @@ class AccountMove(models.Model):
     timbro_invoice_status = fields.Selection(tracking=True)
     timbro_files_status = fields.Selection(tracking=True)
     l10n_do_adjustment_correction = fields.Selection(
-        [("cancel", "Cancel"), ("correct_text", "Correct text"), ("correct_amounts", "Correct amounts")],
+        [("cancel", "Cancel"), ("correct_text", "Correct Text"), ("correct_amounts", "Correct Amounts")],
         string="Correction Type",
         copy=False,
+        help="Filled from the credit or debit note wizard. Cancel reverses the whole invoice.",
     )
-    l10n_do_adjustment_reason = fields.Char(string="Correction Reason", copy=False)
+    l10n_do_adjustment_reason = fields.Char(
+        string="Correction Reason", copy=False, help="Filled from the reason given in the credit or debit note wizard."
+    )
     l10n_do_government_entity_kind = fields.Selection(
         [
             ("central_government", "Central government"),
@@ -75,15 +76,6 @@ class AccountMove(models.Model):
         copy=False,
     )
     l10n_do_export_authority_reference = fields.Char(string="Authority Reference (Exports, E46)", copy=False)
-    l10n_do_ecf_payment_type = fields.Selection(
-        [("1", "Cash"), ("2", "Credit"), ("3", "Free")],
-        string="e-CF Payment Type",
-        copy=False,
-    )
-    l10n_do_buyer_purchase_order_number = fields.Char(
-        string="Customer PO Reference",
-        copy=False,
-    )
     l10n_do_withholding_authority_reference = fields.Char(
         string="Withholding Legal Reference (Payments Abroad, E47)",
         copy=False,
@@ -115,10 +107,19 @@ class AccountMove(models.Model):
             for move in self.filtered(lambda record: record._timbro_numbers_fiscal_document()):
                 if not re.fullmatch(rf"E{move._l10n_do_document_code()}[0-9]{{10}}", vals["timbro_fiscal_number"]):
                     raise ValidationError(self.env._("The returned e-NCF does not match the invoice document type."))
-        if self._timbro_snapshot_fields.intersection(vals):
-            accepted = self.filtered(lambda move: move.timbro_invoice_status in {"accepted", "accepted_with_findings"})
-            if accepted:
-                raise UserError(self.env._("An invoice accepted by Timbro cannot be changed."))
+        accepted = self.filtered(lambda move: move.timbro_invoice_status in {"accepted", "accepted_with_findings"})
+        if accepted and (
+            self._timbro_snapshot_fields.intersection(vals)
+            # The customer reference is the purchase order number of an E45.
+            or (
+                "ref" in vals
+                and any(
+                    move._l10n_do_document_code() == "45" and (move.ref or "").strip() != (vals["ref"] or "").strip()
+                    for move in accepted
+                )
+            )
+        ):
+            raise UserError(self.env._("An invoice accepted by Timbro cannot be changed."))
         return super().write(vals)
 
     def _must_check_constrains_date_sequence(self):
@@ -157,7 +158,7 @@ class AccountMove(models.Model):
         partner = self.partner_id.commercial_partner_id
         DocumentType = self.env["l10n_latam.document.type"]
         codes = []
-        if partner.l10n_do_e44_buyer_kind:
+        if partner._timbro_special_regime_buyer_kind():
             codes.append("44")
         if partner._l10n_do_has_rnc():
             codes.append("45")

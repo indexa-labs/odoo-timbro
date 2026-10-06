@@ -1,12 +1,12 @@
 {
     "name": "Timbro: Dominican electronic invoicing",
     "summary": "Issue Dominican e-CF with Timbro",
-    "version": "20.0.3.0.0",
+    "version": "20.0.4.0.0",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
-    "depends": ["account", "l10n_do", "l10n_do_fiscal", "l10n_latam_invoice_document"],
+    "depends": ["account", "account_debit_note", "l10n_do", "l10n_do_fiscal", "l10n_latam_invoice_document"],
     "external_dependencies": {"python": ["timbro-invoices>=0.11,<0.12"]},
     "data": [
         "security/ir.access.csv",
@@ -17,6 +17,7 @@
         "views/account_tax_views.xml",
         "views/account_move_views.xml",
         "views/uom_uom_views.xml",
+        "wizards/account_move_reversal_views.xml",
     ],
     "assets": {
         "web.assets_tests": ["l10n_do_timbro/static/tests/tours/*.js"],

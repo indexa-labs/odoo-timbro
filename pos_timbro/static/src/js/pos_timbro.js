@@ -26,6 +26,8 @@ const DOCUMENTS = [
 ];
 const IDENTIFIED_BUYER_DOCUMENTS = new Set(["31", "45"]);
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
+const SPECIAL_REGIME_BUYER_KINDS = { special_regime: "domestic", foreign_diplomat: "foreign_diplomat" };
+const BASE_TAX_CLASSIFICATIONS = new Set(["itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"]);
 const DOMESTIC_TAX_ID = /^[0-9]{9}([0-9]{2})?$/;
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
 const E_SERIES = "e";
@@ -206,7 +208,7 @@ patch(PosOrder.prototype, {
         );
     },
     getTimbroSpecialRegimeBuyerKind() {
-        return this.partner_id?.l10n_do_commercial_e44_buyer_kind || false;
+        return SPECIAL_REGIME_BUYER_KINDS[this.partner_id?.l10n_do_commercial_buyer_identity] || false;
     },
     getTimbroDocumentChoices() {
         const domestic = this.hasTimbroDomesticTaxId();
@@ -232,8 +234,8 @@ patch(PosOrder.prototype, {
             const taxes = fiscalPosition
                 ? fiscalPosition.getTaxesAfterFiscalPosition(line.tax_ids)
                 : line.tax_ids;
-            const baseTaxes = taxes.filter((tax) => tax.l10n_do_fiscal_tax_treatment);
-            const treatment = baseTaxes.length === 1 && baseTaxes[0].l10n_do_fiscal_tax_treatment;
+            const baseTaxes = taxes.filter((tax) => BASE_TAX_CLASSIFICATIONS.has(tax.l10n_do_tax_classification));
+            const treatment = baseTaxes.length === 1 && baseTaxes[0].l10n_do_tax_classification;
             if (treatment === "non_billable") {
                 nonBillable += line.priceIncl;
                 continue;
@@ -255,7 +257,7 @@ patch(PosOrder.prototype, {
                     .map(
                         (tax) =>
                             tax.l10n_do_special_regime_additional_code ||
-                            (tax.l10n_do_fiscal_additional_tax === "legal_tip" && "001")
+                            (tax.l10n_do_tax_classification === "legal_tip" && "001")
                     )
                     .filter(Boolean),
             });
@@ -273,16 +275,16 @@ patch(PosOrder.prototype, {
             const taxes = fiscalPosition
                 ? fiscalPosition.getTaxesAfterFiscalPosition(line.tax_ids)
                 : line.tax_ids;
-            const baseTaxes = taxes.filter((tax) => tax.l10n_do_fiscal_tax_treatment);
-            const additionalTaxes = taxes.filter((tax) => !tax.l10n_do_fiscal_tax_treatment);
-            if (baseTaxes.length !== 1 || baseTaxes[0].l10n_do_fiscal_tax_treatment !== treatment) {
+            const baseTaxes = taxes.filter((tax) => BASE_TAX_CLASSIFICATIONS.has(tax.l10n_do_tax_classification));
+            const additionalTaxes = taxes.filter(
+                (tax) => !BASE_TAX_CLASSIFICATIONS.has(tax.l10n_do_tax_classification)
+            );
+            if (baseTaxes.length !== 1 || baseTaxes[0].l10n_do_tax_classification !== treatment) {
                 return false;
             }
             if (code === "44") {
                 return additionalTaxes.every(
-                    (tax) =>
-                        tax.l10n_do_special_regime_additional_code &&
-                        tax.l10n_do_fiscal_additional_tax === "none"
+                    (tax) => tax.l10n_do_tax_classification === "special_regime_additional"
                 );
             }
             return additionalTaxes.length === 0;

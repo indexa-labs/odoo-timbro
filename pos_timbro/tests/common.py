@@ -37,7 +37,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 "type_tax_use": "sale",
                 "company_id": company.id,
                 "tax_group_id": tax_group.id,
-                "l10n_do_fiscal_tax_treatment": "itbis_18",
+                "l10n_do_tax_classification": "itbis_18",
             }
         )
         cls.anonymous = cls.env["res.partner"].create(

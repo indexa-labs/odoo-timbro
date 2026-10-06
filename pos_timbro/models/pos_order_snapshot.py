@@ -5,6 +5,7 @@ import json
 from decimal import Decimal
 
 from odoo import fields, models
+from odoo.addons.l10n_do_fiscal.models.account_tax import DO_BASE_TAX_CLASSIFICATIONS
 from odoo.addons.l10n_do_timbro.mapping import (
     MappingError,
     build_issue_request,
@@ -38,32 +39,32 @@ class PosOrder(models.Model):
 
         taxes = line.tax_ids_after_fiscal_position
         additional_taxes = taxes.filtered(
-            lambda tax: tax.l10n_do_fiscal_additional_tax != "none" or tax.l10n_do_special_regime_additional_code
+            lambda tax: tax.l10n_do_tax_classification in {"legal_tip", "special_regime_additional"}
         )
-        if any(tax.l10n_do_special_regime_additional_code for tax in additional_taxes):
+        legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "legal_tip")
+        if additional_taxes - legal_taxes:
             raise MappingError(
                 "additional_tax_unsupported",
                 self.env._("E44 additional codes are not supported on this E32 sale"),
                 self.env._("Remove the line's additional code and try again."),
             )
-        legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
-        if len(legal_taxes) > 1 or len(additional_taxes) != len(legal_taxes):
+        if len(legal_taxes) > 1:
             raise MappingError(
                 "additional_tax_unsupported",
                 self.env._("A POS line supports only one additional legal tip"),
                 self.env._("Keep a single legal tip per line or remove the additional tax."),
             )
         base_taxes = taxes - additional_taxes
-        treatments = base_taxes.mapped("l10n_do_fiscal_tax_treatment")
-        treatment = treatments[0] if len(treatments) == 1 else None
+        treatments = base_taxes.mapped("l10n_do_tax_classification")
+        treatment = treatments[0] if len(treatments) == 1 and treatments[0] in DO_BASE_TAX_CLASSIFICATIONS else None
         if not base_taxes or not treatment:
             raise MappingError(
                 "tax_treatment_missing",
                 self.env._(
-                    "The line “%(name)s” needs a tax treatment for the DGII",
+                    "The line “%(name)s” needs a tax with a DGII classification",
                     name=line.full_product_name or line.product_id.display_name,
                 ),
-                self.env._("Set a tax with a Timbro fiscal treatment on the line and try again."),
+                self.env._("Set a tax with a DGII classification on the line and try again."),
             )
 
         legal_tip = bool(legal_taxes)
@@ -117,7 +118,7 @@ class PosOrder(models.Model):
             "source_line_id": line.uuid or line.id,
             "description": description,
             "item_kind": "service" if line.product_id.type == "service" else "good",
-            "measurement_unit": "unit",
+            "measurement_unit": line.product_uom_id.l10n_do_unit_code,
             "quantity": line.qty,
             "unit_price": unit_price,
             "exact_unit_price": exact_price,
@@ -218,7 +219,7 @@ class PosOrder(models.Model):
             "issued_on": fields.Date.to_date(self.date_order),
             "signed_at": fields.Datetime.now(),
             "income_type": self.l10n_do_fiscal_income_type,
-            "payment_type": "1",
+            "payment_type": "3" if currency.is_zero(self.amount_total) else "1",
             "payment_allocations": payment_allocations,
             "lines": fiscal_lines,
         }

@@ -57,7 +57,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": cls.company.id,
                 "tax_group_id": tax_group.id,
-                "l10n_do_fiscal_tax_treatment": "itbis_18",
+                "l10n_do_tax_classification": "itbis_18",
                 "invoice_repartition_line_ids": tax_repartition_lines,
                 "refund_repartition_line_ids": tax_repartition_lines,
             }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_move_reversal" model="ir.ui.view">
+        <field name="name">account.move.reversal.form.inherit.l10n_do_timbro</field>
+        <field name="model">account.move.reversal</field>
+        <field name="inherit_id" ref="account.view_account_move_reversal"/>
+        <field name="arch" type="xml">
+            <field name="reason" position="attributes">
+                <attribute name="required">l10n_do_adjustment_applies</attribute>
+            </field>
+            <field name="reason" position="after">
+                <field name="l10n_do_adjustment_applies" invisible="1"/>
+                <field name="l10n_do_adjustment_correction"
+                       invisible="not l10n_do_adjustment_applies"
+                       required="l10n_do_adjustment_applies"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_account_debit_note" model="ir.ui.view">
+        <field name="name">account.debit.note.form.inherit.l10n_do_timbro</field>
+        <field name="model">account.debit.note</field>
+        <field name="inherit_id" ref="account_debit_note.view_account_debit_note"/>
+        <field name="arch" type="xml">
+            <field name="reason" position="attributes">
+                <attribute name="required">l10n_do_adjustment_applies</attribute>
+            </field>
+            <field name="reason" position="after">
+                <field name="l10n_do_adjustment_applies" invisible="1"/>
+                <field name="l10n_do_adjustment_correction"
+                       invisible="not l10n_do_adjustment_applies"
+                       required="l10n_do_adjustment_applies"/>
+            </field>
+        </field>
+    </record>
+</odoo>

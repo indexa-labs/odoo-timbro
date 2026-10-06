@@ -5,7 +5,6 @@
 from . import document_mixin
 from . import (
     account_move,
-    account_move_line,
     account_move_snapshot,
     account_move_send,
     account_tax,

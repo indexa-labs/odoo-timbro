@@ -46,7 +46,7 @@ class OdooIntegrationTests(TransactionCase):
                 "type_tax_use": "sale",
                 "price_include": False,
                 "company_id": cls.company.id,
-                "l10n_do_fiscal_tax_treatment": "itbis_18",
+                "l10n_do_tax_classification": "itbis_18",
             }
         )
         cls.account_user = (
@@ -103,12 +103,12 @@ class OdooIntegrationTests(TransactionCase):
         self.assertEqual(help_text, "Escríbelo como aparece en la DGII, sin guiones.")
 
     def test_a_mapping_error_reaches_a_spanish_user_in_spanish(self):
-        untreated = self.tax.copy({"name": "Timbro tax without treatment", "l10n_do_fiscal_tax_treatment": False})
+        untreated = self.tax.copy({"name": "Timbro tax without treatment", "l10n_do_tax_classification": False})
         move = self._invoice()
         move.invoice_line_ids.tax_ids = untreated
         with self.assertRaises(UserError) as caught:
             move.with_context(lang="es_ES").action_post()
-        self.assertIn("no tiene tratamiento para la DGII", str(caught.exception))
+        self.assertIn("no tiene clasificación DGII", str(caught.exception))
         self.assertIn("inténtalo otra vez", str(caught.exception))
 
     def test_changed_admitted_invoice_never_creates_another_source_version(self):

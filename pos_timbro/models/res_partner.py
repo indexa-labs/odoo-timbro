@@ -8,13 +8,13 @@ from odoo.exceptions import ValidationError
 class ResPartner(models.Model):
     _inherit = "res.partner"
 
-    l10n_do_commercial_e44_buyer_kind = fields.Selection(
-        related="commercial_partner_id.l10n_do_e44_buyer_kind", string="Company E44 identity"
+    l10n_do_commercial_buyer_identity = fields.Selection(
+        related="commercial_partner_id.l10n_do_buyer_identity", string="Company Buyer Identity"
     )
-    l10n_do_foreign_buyer = fields.Boolean(string="Foreign buyer", compute="_compute_l10n_do_foreign_buyer")
+    l10n_do_foreign_buyer = fields.Boolean(string="Foreign Buyer", compute="_compute_l10n_do_foreign_buyer")
 
     @api.depends(
-        "commercial_partner_id.l10n_do_fiscal_identity_kind",
+        "commercial_partner_id.l10n_do_buyer_identity",
         "commercial_partner_id.country_id",
     )
     def _compute_l10n_do_foreign_buyer(self):
@@ -34,8 +34,8 @@ class ResPartner(models.Model):
     def _load_pos_data_fields(self, config):
         return [
             *super()._load_pos_data_fields(config),
-            "l10n_do_fiscal_identity_kind",
-            "l10n_do_commercial_e44_buyer_kind",
+            "l10n_do_buyer_identity",
+            "l10n_do_commercial_buyer_identity",
             "l10n_do_foreign_buyer",
         ]
 

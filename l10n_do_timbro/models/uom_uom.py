@@ -7,17 +7,19 @@ from odoo import fields, models
 class UomUom(models.Model):
     _inherit = "uom.uom"
 
-    l10n_do_unit_code = fields.Char(
-        string="DGII Unit Code",
-        size=2,
+    # The DGII units that Timbro issues; keep in step with the mapping's UNITS table.
+    l10n_do_unit_code = fields.Selection(
+        [
+            ("43", "Unit (43)"),
+            ("21", "Kilogram (21)"),
+            ("24", "Litre (24)"),
+            ("26", "Metre (26)"),
+            ("34", "Piece (34)"),
+        ],
+        string="DGII Unit",
         copy=False,
         index=True,
-        help="DGII UnidadMedida code for this unit",
-    )
-
-    _l10n_do_unit_code_format = models.Constraint(
-        "CHECK(l10n_do_unit_code IS NULL OR l10n_do_unit_code ~ '^[0-9]{2}$')",
-        "The DGII unit code has two digits.",
+        help="DGII UnidadMedida of this unit. e-CF lines in a unit without one are reported as units (43).",
     )
     _l10n_do_unit_code_unique = models.Constraint(
         "unique(l10n_do_unit_code)",

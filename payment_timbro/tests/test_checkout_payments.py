@@ -118,7 +118,6 @@ class TimbroCheckoutPaymentTests(TransactionCase):
             .create({"journal_id": invoice.journal_id.id, "reason": "Devolución"})
         )
         note = self.env["account.move"].browse(reversal.refund_moves()["res_id"])
-        note.l10n_do_adjustment_reason = "Devolución"
         note.action_post()
         self._drain()
 
