@@ -11,8 +11,9 @@ class PaymentProvider(models.Model):
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
 
     def _compute_feature_support_fields(self):
-        super()._compute_feature_support_fields()
+        result = super()._compute_feature_support_fields()
         self.filtered(lambda provider: provider.code == "timbro").update({"support_refund": "partial"})
+        return result
 
     def _get_supported_currencies(self):
         supported = super()._get_supported_currencies()

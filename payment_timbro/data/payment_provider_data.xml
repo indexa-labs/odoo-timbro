@@ -10,9 +10,9 @@
     <record id="payment_method_card" model="payment.method">
         <field name="name">Tarjeta</field>
         <field name="code">card</field>
-        <field name="sequence">10</field>
+        <field name="sequence" eval="10"/>
         <field name="provider_id" ref="payment_provider_timbro"/>
         <field name="image" type="bytes" file="payment/static/img/card.png"/>
-        <field name="support_tokenization">False</field>
+        <field name="support_tokenization" eval="False"/>
     </record>
 </odoo>
