@@ -849,7 +849,7 @@ def _invoice_request(snapshot: dict, document_type: str) -> dict:
         if allocations:
             terms["allocations"] = allocations
     elif payment_type == "2":
-        terms = {"type": "credit", "dueOn": _date(snapshot.get("payment_due"), "fecha de vencimiento del pago")}
+        terms = {"type": "credit", "dueOn": _invoice_date(snapshot.get("payment_due"), "fecha de vencimiento del pago")}
     else:
         terms = {"type": "free"}
     request["paymentTerms"] = terms
@@ -1033,7 +1033,7 @@ def _invoice_purchase_request(snapshot: dict) -> dict:
         if allocations:
             terms["allocations"] = allocations
     elif payment_type == "2":
-        terms = {"type": "credit", "dueOn": _date(snapshot.get("payment_due"), "fecha de vencimiento del pago")}
+        terms = {"type": "credit", "dueOn": _invoice_date(snapshot.get("payment_due"), "fecha de vencimiento del pago")}
     else:
         terms = {"type": "free"}
 
@@ -1551,7 +1551,7 @@ def _invoice_foreign_payment_request(snapshot: dict) -> dict:
     elif payment_type == "2":
         request["paymentTerms"] = {
             "type": "credit",
-            "dueOn": _date(snapshot.get("payment_due"), "fecha de vencimiento del pago"),
+            "dueOn": _invoice_date(snapshot.get("payment_due"), "fecha de vencimiento del pago"),
         }
     elif payment_type == "3":
         request["paymentTerms"] = {"type": "free"}
