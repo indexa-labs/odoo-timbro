@@ -25,6 +25,8 @@
                         <field name="timbro_security_code" invisible="not timbro_security_code"/>
                         <field name="timbro_signed_at" invisible="not timbro_signed_at"/>
                         <field name="timbro_verification_url" widget="url" invisible="not timbro_verification_url"/>
+                        <field name="timbro_delivery_state" invisible="not timbro_delivery_state"/>
+                        <field name="timbro_delivery_email" invisible="not timbro_delivery_email"/>
                         <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
                     </group>
                     <group name="timbro_document_facts">

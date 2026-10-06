@@ -123,6 +123,37 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(move.name, "E310000000001")
         self.assertEqual(set(self._fiscal_files(move)), {"xml", "pdf"})
 
+    def test_timbro_emails_the_accepted_e_cf_and_odoo_never_does(self):
+        buyer = self.env["res.partner"].create(
+            {
+                "name": "Cliente con RNC",
+                "vat": "101010101",
+                "email": "compras@cliente.do",
+                "country_id": self.env.ref("base.do").id,
+            }
+        )
+        move = self._posted_sale(buyer)
+        self._drain()
+        sender = self.env["account.move.send"]
+        self.assertEqual(sender._get_default_sending_methods(move), ["timbro"])
+        with self.assertRaisesRegex(UserError, "Timbro emails the e-CF"):
+            sender._generate_and_send_invoices(move, sending_methods=["email"])
+
+        sender._generate_and_send_invoices(move, sending_methods=["timbro"])
+
+        [delivery] = self.timbro.deliveries.values()
+        self.assertEqual(delivery["recipientEmail"], "compras@cliente.do")
+        self.assertEqual(delivery["attachments"], {"pdf": True, "xml": True})
+        self.assertEqual(move.timbro_delivery_state, "submitted")
+        self.timbro.delivery_state = "delivered"
+        self.company._timbro_handle_webhook_event(
+            {
+                "type": "invoice.deliverySent",
+                "data": {"id": move.timbro_invoice_id, "deliveryId": move.timbro_delivery_id},
+            }
+        )
+        self.assertEqual(move.timbro_delivery_state, "delivered")
+
     def test_a_refused_invoice_is_blocked_and_never_resent(self):
         self.timbro.refusal = problem(422, "validation_failed")
         move = self._posted_sale()

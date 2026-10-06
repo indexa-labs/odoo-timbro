@@ -1,8 +1,16 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+import logging
+import uuid
+
 from odoo import api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, UserError
+from timbro_invoices import TimbroError
+
+from .client import error_text
+
+_logger = logging.getLogger(__name__)
 
 
 class TimbroDocumentMixin(models.AbstractModel):
@@ -20,6 +28,9 @@ class TimbroDocumentMixin(models.AbstractModel):
             "timbro_security_code",
             "timbro_signed_at",
             "timbro_verification_url",
+            "timbro_delivery_id",
+            "timbro_delivery_state",
+            "timbro_delivery_email",
             "timbro_xml_status",
             "timbro_xml_sha256",
             "timbro_pdf_status",
@@ -56,6 +67,21 @@ class TimbroDocumentMixin(models.AbstractModel):
     timbro_security_code = fields.Char(string="Security code", readonly=True, copy=False)
     timbro_signed_at = fields.Char(string="Digital signature date", readonly=True, copy=False)
     timbro_verification_url = fields.Char(string="DGII verification link", readonly=True, copy=False)
+    timbro_delivery_id = fields.Char(string="Timbro delivery", readonly=True, copy=False)
+    timbro_delivery_state = fields.Selection(
+        [
+            ("pending", "Pending"),
+            ("submitted", "Sent"),
+            ("delivered", "Delivered"),
+            ("bounced", "Bounced"),
+            ("failed", "Failed"),
+            ("suppressed", "Suppressed"),
+        ],
+        string="e-CF email",
+        readonly=True,
+        copy=False,
+    )
+    timbro_delivery_email = fields.Char(string="e-CF emailed to", readonly=True, copy=False)
     timbro_xml_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
@@ -119,3 +145,38 @@ class TimbroDocumentMixin(models.AbstractModel):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
         return super().write(vals)
+
+    def _timbro_write_delivery(self, delivery):
+        self.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {
+                "timbro_delivery_id": delivery["id"],
+                "timbro_delivery_state": delivery["state"],
+                "timbro_delivery_email": delivery["recipientEmail"],
+            }
+        )
+
+    def _timbro_deliver(self, email):
+        """Ask Timbro to email this accepted e-CF, with its PDF and signed XML, to `email`."""
+        self.ensure_one()
+        try:
+            delivery = self.company_id._timbro_client().invoices.deliver(
+                self.timbro_invoice_id,
+                {"recipientEmail": email, "attachments": {"pdf": True, "xml": True}},
+                # One key per request to send; the SDK reuses it on its own retries.
+                idempotency_key=f"odoo:{self._name}:{self.id}:delivery:{uuid.uuid4()}",
+            )
+        except TimbroError as error:
+            raise UserError(error_text(error, self.env)) from error
+        self._timbro_write_delivery(delivery)
+
+    def _timbro_refresh_delivery(self, delivery_id):
+        """Record the latest outcome of this e-CF's email, as Timbro reports it."""
+        self.ensure_one()
+        if delivery_id != self.timbro_delivery_id:
+            return
+        try:
+            delivery = self.company_id._timbro_client().invoices.retrieve_delivery(self.timbro_invoice_id, delivery_id)
+        except TimbroError as error:
+            _logger.warning("Timbro delivery %s not read: %s", delivery_id, error)
+            return
+        self._timbro_write_delivery(delivery)

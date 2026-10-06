@@ -12,6 +12,7 @@ class ResConfigSettings(models.TransientModel):
 
     timbro_api_key = fields.Char(string="API key")
     timbro_company_vat = fields.Char(related="company_id.vat", string="RNC", readonly=False)
+    timbro_ecf_sender = fields.Selection(related="company_id.timbro_ecf_sender", readonly=False)
     timbro_setup_state = fields.Selection(related="company_id.timbro_setup_state")
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
     timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")

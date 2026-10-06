@@ -43,12 +43,20 @@ class AccountMoveSend(models.AbstractModel):
         )
 
     @api.model
+    def _timbro_sends(self, move):
+        """Whether Timbro, not Odoo, emails this move's e-CF to the customer."""
+        return bool(self._timbro_fiscal_origin(move)) and move.company_id.timbro_ecf_sender == "timbro"
+
+    @api.model
     def _timbro_fiscal_delivery_blocker(self, move):
         origin = self._timbro_fiscal_origin(move)
         if not origin:
             return False
         if origin.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
             return self.env._("Timbro has not confirmed this e-CF. Check its status before sending the invoice.")
+        if self._timbro_sends(move):
+            # Timbro holds the signed files and attaches them itself.
+            return False
         if not self._timbro_delivery_artifact(move, "pdf"):
             return self.env._("Timbro accepted this e-CF, but its fiscal PDF is not archived yet.")
         if not self._timbro_delivery_artifact(move, "xml"):
@@ -64,7 +72,42 @@ class AccountMoveSend(models.AbstractModel):
         return alerts
 
     @api.model
+    def _is_applicable_to_company(self, method, company):
+        if method == "timbro":
+            return company.timbro_ecf_sender == "timbro" and company.timbro_connection_state == "connected"
+        return super()._is_applicable_to_company(method, company)
+
+    @api.model
+    def _get_default_sending_methods(self, move):
+        methods = super()._get_default_sending_methods(move)
+        if self._timbro_sends(move):
+            return ["timbro" if method == "email" else method for method in methods]
+        return methods
+
+    @api.model
+    def _is_applicable_to_move(self, method, move, **move_data):
+        if method == "timbro":
+            return self._timbro_sends(move) and bool(move.partner_id.email)
+        return super()._is_applicable_to_move(method, move, **move_data)
+
+    @api.model
+    def _hook_if_success(self, moves_data, from_cron=False):
+        result = super()._hook_if_success(moves_data, from_cron=from_cron)
+        for move, move_data in moves_data.items():
+            if "timbro" in move_data["sending_methods"] and self._is_applicable_to_move("timbro", move, **move_data):
+                self._timbro_fiscal_origin(move)._timbro_deliver(move.partner_id.email)
+        return result
+
+    @api.model
     def _check_sending_data(self, moves, **custom_settings):
+        if "email" in custom_settings.get("sending_methods", []):
+            if emailed := moves.filtered(self._timbro_sends):
+                raise UserError(
+                    self.env._(
+                        "Timbro emails the e-CF of %(invoices)s to the customer. Choose “by Timbro” instead of email.",
+                        invoices=", ".join(emailed.mapped("display_name")),
+                    )
+                )
         result = super()._check_sending_data(moves, **custom_settings)
         blockers = [
             f"{move.display_name}: {blocker}"

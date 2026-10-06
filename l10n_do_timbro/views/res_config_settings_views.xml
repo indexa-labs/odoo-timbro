@@ -42,6 +42,11 @@
                                     confirm="Odoo will stop sending invoices to Timbro until you paste an API key again. Disconnect?"/>
                         </div>
                     </setting>
+                    <setting id="timbro_ecf_sender" string="e-CF email to the customer"
+                             help="Who emails the e-CF to the customer. Timbro sends it once the DGII accepts it; only one of them sends it."
+                             invisible="timbro_setup_state not in ('ready', 'action_required')">
+                        <field name="timbro_ecf_sender" widget="radio" options="{'horizontal': true}"/>
+                    </setting>
                 </block>
             </xpath>
         </field>

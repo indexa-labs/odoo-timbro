@@ -89,6 +89,8 @@ class FakeTimbro:
     def __init__(self):
         self.business = business()
         self.webhook_endpoints = {}
+        self.deliveries = {}
+        self.delivery_state = "submitted"
         self.invoices = {}
         self.created = []
         self.refusal = None
@@ -119,6 +121,14 @@ class FakeTimbro:
             reference = request.url.params.get("invoiceReference")
             found = [invoice for invoice in self.invoices.values() if invoice["invoiceReference"] == reference]
             return httpx.Response(200, json={"object": "list", "data": found, "hasMore": False, "nextCursor": None})
+        match = re.fullmatch(r"/v1/invoices/([^/]+)/deliveries(?:/([^/]+))?", path)
+        if match and match[1] in self.invoices:
+            if method == "POST":
+                delivery_id = f"delivery_{len(self.deliveries) + 1:025d}"
+                self.deliveries[delivery_id] = {"invoiceId": match[1], **json.loads(request.content)}
+                return httpx.Response(201, json=self._delivery(delivery_id))
+            if method == "GET" and match[2] in self.deliveries:
+                return httpx.Response(200, json=self._delivery(match[2]))
         match = re.fullmatch(r"/v1/invoices/([^/]+)(?:/files/(xml|pdf))?", path)
         if method == "GET" and match and match[1] in self.invoices:
             invoice = self.invoices[match[1]]
@@ -173,6 +183,21 @@ class FakeTimbro:
         )
         self.invoices[invoice["id"]] = invoice
         return httpx.Response(201, json=invoice)
+
+    def _delivery(self, delivery_id):
+        delivery = self.deliveries[delivery_id]
+        return {
+            "id": delivery_id,
+            "invoiceId": delivery["invoiceId"],
+            "recipientEmail": delivery["recipientEmail"],
+            "attachments": {"pdf": True, "xml": True, **delivery.get("attachments", {})},
+            "state": self.delivery_state,
+            "link": f"https://timbro.do/e-cf/{delivery_id}",
+            "lastResultCode": None,
+            "providerDeliveryId": None,
+            "createdAt": "2026-10-01T12:00:00Z",
+            "updatedAt": "2026-10-01T12:00:00Z",
+        }
 
     def _file(self, invoice, kind):
         content = XML if kind == "xml" else PDF

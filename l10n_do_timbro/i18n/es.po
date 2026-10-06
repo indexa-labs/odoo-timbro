@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 08:46+0000\n"
-"PO-Revision-Date: 2026-10-06 08:46+0000\n"
+"POT-Creation-Date: 2026-10-06 08:53+0000\n"
+"PO-Revision-Date: 2026-10-06 08:53+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -235,6 +235,13 @@ msgstr "Intentos"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_invoice_status__blocked
 msgid "Blocked"
 msgstr "Bloqueado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__bounced
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__bounced
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_delivery_state__bounced
+msgid "Bounced"
+msgstr "Rebotado"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_fiscal_identity_kind__automatic
@@ -695,6 +702,13 @@ msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__delivered
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__delivered
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_delivery_state__delivered
+msgid "Delivered"
+msgstr "Entregado"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_at
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_at
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_signed_at
@@ -885,6 +899,13 @@ msgstr ""
 "Referencia legal explícita para la retención de pagos al exterior E47."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__failed
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__failed
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_delivery_state__failed
+msgid "Failed"
+msgstr "Fallido"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__failure_count
 msgid "Failure Count"
 msgstr "Número de fallos"
@@ -1041,6 +1062,12 @@ msgstr "Factura"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__timbro_invoice_id
 msgid "Invoice in Timbro"
 msgstr "Factura en Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__invoice_sending_method
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__invoice_sending_method
+msgid "Invoice sending"
+msgstr "Envío de facturas"
 
 #. module: l10n_do_timbro
 #: model:ir.actions.act_window,name:l10n_do_timbro.outbox_action
@@ -1264,6 +1291,11 @@ msgid "Not ready"
 msgstr "No listo"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_ecf_sender__odoo
+msgid "Odoo"
+msgstr ""
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/totals.py:0
 msgid ""
@@ -1419,10 +1451,13 @@ msgid "Payments"
 msgstr "Pagos"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__pending
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__pending
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__pending
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__pending
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_xml_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_delivery_state__pending
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_pdf_status__pending
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_xml_status__pending
 msgid "Pending"
@@ -1648,7 +1683,10 @@ msgstr "Enviando"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__submitted_at
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__submitted
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__submitted
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__succeeded
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_delivery_state__submitted
 msgid "Sent"
 msgstr "Enviada"
 
@@ -1736,6 +1774,13 @@ msgstr "Estado revisado"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_files_status__ready
 msgid "Stored"
 msgstr "Guardado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__suppressed
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__suppressed
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__pos_order__timbro_delivery_state__suppressed
+msgid "Suppressed"
+msgstr "Suprimido"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_account_tax
@@ -2375,6 +2420,11 @@ msgid "This version of the document is already queued."
 msgstr "Esta versión del comprobante ya está por enviar."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_ecf_sender__timbro
+msgid "Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_conflict_message
 msgid "Timbro Conflict Message"
 msgstr "Mensaje de conflicto de Timbro"
@@ -2475,6 +2525,13 @@ msgid "Timbro could not complete the request (%(code)s)"
 msgstr "Timbro no pudo completar la solicitud (%(code)s)"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_delivery_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_delivery_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_delivery_id
+msgid "Timbro delivery"
+msgstr "Envío de Timbro"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/company.py:0
 msgid ""
@@ -2511,6 +2568,16 @@ msgstr "Timbro no emite el tipo E%(document_type)s"
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Timbro does not recognize the API key"
 msgstr "Timbro no reconoce la clave de API"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_send.py:0
+msgid ""
+"Timbro emails the e-CF of %(invoices)s to the customer. Choose “by Timbro” "
+"instead of email."
+msgstr ""
+"Timbro envía al cliente el e-CF de %(invoices)s. Elige «por Timbro» en lugar"
+" del correo."
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_document_mixin
@@ -2964,6 +3031,22 @@ msgid "What is your company's RNC?"
 msgstr "¿Cuál es el RNC de tu negocio?"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_ecf_sender
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_ecf_sender
+msgid "Who emails the e-CF to the customer. Only one of them sends it."
+msgstr ""
+"Quién envía el e-CF al cliente por correo. Solo uno de los dos lo envía."
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid ""
+"Who emails the e-CF to the customer. Timbro sends it once the DGII accepts "
+"it; only one of them sends it."
+msgstr ""
+"Quién envía el e-CF al cliente por correo. Timbro lo envía cuando la DGII lo"
+" acepta; solo uno de los dos lo envía."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__l10n_do_withholding__income_tax
 msgid "Withheld ISR"
 msgstr "ISR retenido"
@@ -3012,6 +3095,11 @@ msgstr ""
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "acceptance date"
 msgstr "fecha de aceptación"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__invoice_sending_method__timbro
+msgid "by Timbro"
+msgstr "por Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3090,6 +3178,31 @@ msgstr "identificación del diplomático"
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "diplomat name"
 msgstr "nombre del diplomático"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_delivery_state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_delivery_state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_delivery_state
+msgid "e-CF email"
+msgstr "Correo del e-CF"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "e-CF email to the customer"
+msgstr "Envío del e-CF al cliente"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_delivery_email
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_delivery_email
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_delivery_email
+msgid "e-CF emailed to"
+msgstr "e-CF enviado a"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_ecf_sender
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_ecf_sender
+msgid "e-CF sender"
+msgstr "Remitente del e-CF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_unready_document_codes

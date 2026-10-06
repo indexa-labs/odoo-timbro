@@ -85,6 +85,13 @@ class ResCompany(models.Model):
         copy=False,
         help="e-CF types Timbro cannot issue yet in this mode, such as 34,45; empty when every type is ready.",
     )
+    timbro_ecf_sender = fields.Selection(
+        [("timbro", "Timbro"), ("odoo", "Odoo")],
+        string="e-CF sender",
+        default="timbro",
+        required=True,
+        help="Who emails the e-CF to the customer. Only one of them sends it.",
+    )
     timbro_status_message = fields.Text(string="Pending in Timbro", readonly=True, copy=False)
     timbro_last_checked_at = fields.Datetime(string="Last check", readonly=True, copy=False)
     timbro_webhook_endpoint_id = fields.Char(string="Timbro webhook", readonly=True, copy=False)
@@ -373,7 +380,14 @@ class ResCompany(models.Model):
 
     def _timbro_webhook_events(self):
         """The events this database handles; Timbro sends each one to the company's endpoint."""
-        return ["invoice.accepted", "invoice.rejected", "invoice.operatorRequired", "invoice.ready"]
+        return [
+            "invoice.accepted",
+            "invoice.rejected",
+            "invoice.operatorRequired",
+            "invoice.ready",
+            "invoice.deliverySent",
+            "invoice.deliveryFailed",
+        ]
 
     def _timbro_register_webhook(self):
         """Replace this company's webhook endpoint; without one, Odoo keeps polling."""
@@ -415,7 +429,13 @@ class ResCompany(models.Model):
     def _timbro_handle_webhook_event(self, event):
         """Act on a verified event; events are thin, so each handler refetches what it names."""
         self.ensure_one()
-        if event["type"].startswith("invoice."):
+        if event["type"] in {"invoice.deliverySent", "invoice.deliveryFailed"}:
+            rows = self.env["l10n_do_timbro.outbox"].search(
+                [("company_id", "=", self.id), ("timbro_invoice_id", "=", event["data"]["id"])]
+            )
+            for row in rows:
+                row._origin_record()._timbro_refresh_delivery(event["data"]["deliveryId"])
+        elif event["type"].startswith("invoice."):
             rows = self.env["l10n_do_timbro.outbox"].search(
                 [("company_id", "=", self.id), ("timbro_invoice_id", "=", event["data"]["id"])]
             )
