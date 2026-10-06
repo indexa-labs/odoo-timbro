@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import re
@@ -7,6 +8,7 @@ from unittest.mock import patch
 import httpx
 
 API_KEY = "sk_test_odoo_native"
+WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"odoo-native-webhook-secret-0001").decode()
 ISSUER_TAX_ID = "131793916"
 
 
@@ -74,6 +76,7 @@ class FakeTimbro:
 
     def __init__(self):
         self.business = business()
+        self.webhook_endpoints = {}
         self.invoices = {}
         self.created = []
         self.refusal = None
@@ -82,6 +85,22 @@ class FakeTimbro:
         path, method = request.url.path, request.method
         if method == "GET" and path == "/v1/business":
             return httpx.Response(200, json=self.business)
+        if method == "POST" and path == "/v1/webhook-endpoints":
+            endpoint = {
+                "id": f"we_{len(self.webhook_endpoints) + 1:026d}",
+                "object": "webhook_endpoint",
+                **json.loads(request.content),
+                "status": "active",
+                "secretCreatedAt": "2026-10-01T12:00:00Z",
+                "previousSecretExpiresAt": None,
+                "createdAt": "2026-10-01T12:00:00Z",
+                "secret": WEBHOOK_SECRET,
+            }
+            self.webhook_endpoints[endpoint["id"]] = endpoint
+            return httpx.Response(201, json=endpoint)
+        match = re.fullmatch(r"/v1/webhook-endpoints/([^/]+)", path)
+        if method == "DELETE" and match and self.webhook_endpoints.pop(match[1], None):
+            return httpx.Response(204)
         if method == "POST" and path == "/v1/invoices":
             return self.refusal or self._accept(json.loads(request.content))
         if method == "GET" and path == "/v1/invoices":

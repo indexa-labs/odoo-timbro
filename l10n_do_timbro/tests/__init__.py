@@ -1,4 +1,4 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from . import test_dominican_invoicing, test_invoice_tour, test_orm, test_sandbox_smoke
+from . import test_dominican_invoicing, test_invoice_tour, test_orm, test_sandbox_smoke, test_webhooks
