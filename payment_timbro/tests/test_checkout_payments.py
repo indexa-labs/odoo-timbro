@@ -70,7 +70,7 @@ class TimbroCheckoutPaymentTests(TransactionCase):
         [refund_request] = self.checkout.refunds.values()
         self.assertEqual(refund_request["amount"], {"currency": "DOP", "value": "50.00"})
         self.assertEqual(refund.state, "pending")
-        self.assertIn("Timbro revisará esta devolución", refund.state_message)
+        self.assertIn("Timbro will review this refund", refund.state_message)
 
         self.checkout.refund_status = "succeeded"
         self.company._timbro_handle_webhook_event(

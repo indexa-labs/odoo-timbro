@@ -9,40 +9,40 @@ class ResPartner(models.Model):
     _inherit = "res.partner"
 
     l10n_do_municipality_code = fields.Char(
-        string="Municipio (código DGII)",
+        string="Municipality (DGII code)",
         size=6,
         copy=False,
-        help="Código de seis dígitos de la Tabla III de la DGII del proveedor, si está disponible.",
+        help="The supplier's six-digit code from DGII Table III, if available.",
     )
     l10n_do_province_code = fields.Char(
-        string="Provincia (código DGII)",
+        string="Province (DGII code)",
         size=6,
         copy=False,
-        help="Código de seis dígitos de la Tabla III de la DGII del proveedor, si está disponible.",
+        help="The supplier's six-digit code from DGII Table III, if available.",
     )
 
     l10n_do_fiscal_identity_kind = fields.Selection(
         [
-            ("automatic", "Según el país"),
-            ("domestic", "Identidad dominicana"),
-            ("foreign", "Identidad extranjera"),
+            ("automatic", "By country"),
+            ("domestic", "Dominican identity"),
+            ("foreign", "Foreign identity"),
         ],
-        string="Identidad fiscal",
+        string="Fiscal identity",
         default="automatic",
         required=True,
         copy=False,
         help=(
-            "Marca «Identidad extranjera» para un cliente del exterior aunque no tenga país. "
-            "«Según el país» usa el país del contacto."
+            "Choose “Foreign identity” for a customer abroad even when the contact has no country. “By country” "
+            "uses the contact's country."
         ),
     )
     l10n_do_e44_buyer_kind = fields.Selection(
-        [("domestic", "Contribuyente dominicano"), ("foreign_diplomat", "Diplomático extranjero")],
-        string="Identidad del comprador E44",
+        [("domestic", "Dominican taxpayer"), ("foreign_diplomat", "Foreign diplomat")],
+        string="E44 buyer identity",
         copy=False,
         help=(
-            "Marca a este cliente como comprador del Comprobante para Regímenes Especiales (E44): "
-            "un contribuyente dominicano con RNC o cédula, o un diplomático extranjero con su identificación."
+            "Marks this customer as a buyer of the Comprobante para Regímenes Especiales (E44): a Dominican "
+            "taxpayer with an RNC or cédula, or a foreign diplomat with their identification."
         ),
     )
 

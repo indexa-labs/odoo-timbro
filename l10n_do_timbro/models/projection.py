@@ -1,6 +1,10 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+# `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
+# pylint: disable=prefer-env-translation
+
+from ..mapping.errors import _lt
 from .client import TimbroRefusal
 
 INVOICE_STATUSES = {
@@ -14,35 +18,36 @@ INVOICE_STATUSES = {
 }
 
 
-def _invalid(message: str, *, code: str = "invalid_invoice_projection") -> TimbroRefusal:
+def _invalid(message: str, *, code: str = "invalid_invoice_projection", **params) -> TimbroRefusal:
     return TimbroRefusal(
         code,
         message,
         retryable=False,
-        action="Escríbenos para revisarla; Odoo no volverá a enviar esta factura.",
+        action=_lt("Contact us to review it. Odoo will not send this invoice again."),
+        params=params,
     )
 
 
 def _resource_status(resource: dict, name: str, allowed: set[str]) -> str:
     if not isinstance(resource, dict):
-        raise _invalid(f"Timbro envió {name} en un formato que Odoo no reconoce")
+        raise _invalid(_lt("Timbro sent %(name)s in a format that Odoo does not recognize"), name=name)
     status = resource.get("status")
     if not isinstance(status, str) or status not in allowed:
-        raise _invalid(f"Timbro envió un estado desconocido para {name}")
+        raise _invalid(_lt("Timbro sent an unknown status for %(name)s"), name=name)
     return status
 
 
 def normalize_projection(projection: dict, expected_request: dict | None = None) -> dict:
     """Project one canonical Invoice resource into Odoo's retained fiscal state."""
     if not isinstance(projection, dict):
-        raise _invalid("Timbro envió un recurso de factura que Odoo no reconoce")
-    status_name = _resource_status(projection, "la factura", set(INVOICE_STATUSES))
+        raise _invalid(_lt("Timbro sent an invoice resource that Odoo does not recognize"))
+    status_name = _resource_status(projection, _lt("the invoice"), set(INVOICE_STATUSES))
     source = projection.get("source")
     if not isinstance(source, dict):
-        raise _invalid("Timbro envió la factura sin su referencia de origen")
+        raise _invalid(_lt("Timbro sent the invoice without its source reference"))
     for key in ("id", "version", "contentSha256"):
         if not isinstance(source.get(key), str) or not source[key]:
-            raise _invalid("Timbro envió una referencia de origen incompleta")
+            raise _invalid(_lt("Timbro sent an incomplete source reference"))
 
     if expected_request is not None:
         expected_source = expected_request.get("source") or {}
@@ -60,36 +65,38 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         }
         for field, value in expected.items():
             if value is None or returned[field] != value:
-                raise _invalid(f"Timbro devolvió una factura distinta al origen retenido ({field})")
+                raise _invalid(
+                    _lt("Timbro returned an invoice different from the retained source (%(field)s)"), field=field
+                )
 
     fiscal_identity = projection.get("fiscalIdentity")
     if status_name != "rejected":
         if not isinstance(fiscal_identity, dict):
-            raise _invalid("Timbro envió el estado de factura sin identidad fiscal")
+            raise _invalid(_lt("Timbro sent the invoice status without a fiscal identity"))
         if fiscal_identity.get("type") != projection.get("type"):
-            raise _invalid("Timbro envió una identidad fiscal de otro tipo de factura")
+            raise _invalid(_lt("Timbro sent a fiscal identity of another invoice type"))
     fiscal_number = fiscal_identity.get("eNcf") if isinstance(fiscal_identity, dict) else None
 
     files = projection.get("files")
     if not isinstance(files, dict):
-        raise _invalid("Timbro envió la factura sin el estado de sus archivos")
+        raise _invalid(_lt("Timbro sent the invoice without the status of its files"))
     xml = files.get("xml")
     pdf = files.get("pdf")
-    signed_status = _resource_status(xml, "el XML firmado", {"notApplicable", "pending", "ready"})
-    printed_status = _resource_status(pdf, "el PDF", {"notApplicable", "pending", "ready", "unavailable"})
+    signed_status = _resource_status(xml, _lt("the signed XML"), {"notApplicable", "pending", "ready"})
+    printed_status = _resource_status(pdf, _lt("the PDF"), {"notApplicable", "pending", "ready", "unavailable"})
     accepted_at = projection.get("acceptedAt")
     mapped_status = INVOICE_STATUSES[status_name]
     if mapped_status in {"accepted", "accepted_with_findings"} and not (
         projection.get("id") and fiscal_number and accepted_at
     ):
         raise _invalid(
-            "Timbro aceptó la factura sin identificador, e-NCF o fecha de aceptación",
+            _lt("Timbro accepted the invoice without an identifier, e-NCF, or acceptance date"),
             code="fiscal_identity_missing",
         )
 
     diagnostics = projection.get("diagnostics") or []
     if not isinstance(diagnostics, list) or any(not isinstance(item, dict) for item in diagnostics):
-        raise _invalid("Timbro envió observaciones de factura en un formato que Odoo no reconoce")
+        raise _invalid(_lt("Timbro sent invoice diagnostics in a format that Odoo does not recognize"))
     first = diagnostics[0] if diagnostics else {}
     return {
         "status": mapped_status,

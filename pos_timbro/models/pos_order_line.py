@@ -43,13 +43,11 @@ class PosOrderLine(models.Model):
         refunded = {line_id: Decimal(str(quantity)) for line_id, quantity in self.env.cr.fetchall()}
         for source_line in source_lines:
             if source_line.qty <= 0 or source_line.order_id.state not in {"paid", "done", "invoiced"}:
-                raise ValidationError(
-                    self.env._("Una devolución POS debe enlazarse a una línea de venta fiscal pagada.")
-                )
+                raise ValidationError(self.env._("A POS return must be linked to a paid fiscal sale line."))
             total_refunded = refunded.get(source_line.id, Decimal("0"))
             if source_line.product_uom_id.compare(float(total_refunded), abs(source_line.qty)) > 0:
                 raise ValidationError(
-                    self.env._("La cantidad devuelta supera la cantidad disponible de la venta fiscal.")
+                    self.env._("The returned quantity exceeds the quantity available on the fiscal sale.")
                 )
             refund_lines = source_line.refund_orderline_ids.filtered(lambda line: line.order_id.state != "cancel")
             if any(
@@ -58,9 +56,7 @@ class PosOrderLine(models.Model):
                 or line.order_id.refunded_order_id != source_line.order_id
                 for line in refund_lines
             ):
-                raise ValidationError(
-                    self.env._("Cada línea de devolución debe conservar su producto y venta de origen.")
-                )
+                raise ValidationError(self.env._("Each return line must keep its original product and sale."))
 
     def _timbro_assert_source_lines_immutable(self):
         for order in self.mapped("order_id"):
@@ -69,9 +65,7 @@ class PosOrderLine(models.Model):
                 and order.state in {"paid", "done"}
                 and order._timbro_pos_source_outbox()
             ):
-                raise UserError(
-                    self.env._("Las líneas de una orden POS con comprobante retenido no se pueden modificar.")
-                )
+                raise UserError(self.env._("The lines of a POS order with a retained document cannot be changed."))
 
     @api.model_create_multi
     def create(self, vals_list):

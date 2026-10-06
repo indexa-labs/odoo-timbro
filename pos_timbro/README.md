@@ -13,13 +13,13 @@ opened or created, so later configuration changes do not move a saved E sale
 to another issuer.
 
 The document type follows the customer. A customer with a Dominican RNC or
-cédula gives "Crédito fiscal · E31"; any other customer gives "Consumidor final
+cédula gives "Fiscal credit · E31"; any other customer gives "Final consumer
 · E32". The fiscal identity belongs to the customer's company (its commercial
 contact): a tax ID is Dominican when that company's fiscal identity is
 "Identidad dominicana", or when it is "Según el país" and its country is empty
 or the Dominican Republic; the browser and the server apply the same rule, and
 the invoice names that company as the buyer. The type changes whenever the
-customer changes, from the product or the payment screen. "Tipo de factura"
+customer changes, from the product or the payment screen. "Invoice type"
 offers only the types valid for that customer, and E45 asks for the government
 entity and the authority reference.
 
@@ -33,7 +33,7 @@ exporter kind and the authority reference; the customer needs its foreign
 identification. Before payment the register also checks the lines: every E44
 line needs an exempt tax, and every E46 line needs zero-rated ITBIS with no
 additional tax. The server checks the same rules again when the order syncs,
-before it creates the invoice. On a phone or small tablet, "Tipo de factura"
+before it creates the invoice. On a phone or small tablet, "Invoice type"
 is in the actions menu.
 
 When an E-series POS order is paid, Odoo creates or reuses one company-scoped
@@ -71,7 +71,7 @@ The API key stays on the server.
 ### Connection
 
 Checkout payments use the company's Timbro API key from `l10n_do_timbro`
-(**Invoicing › Configuration › Settings › Facturación electrónica**) through the
+(**Invoicing › Configuration › Settings › Electronic invoicing**) through the
 `timbro-payments` Python SDK (`>=0.10,<0.11`). The key needs the Payments
 capability as well as Invoices. Its prefix sets the mode: `sk_test_` for test
 payments and `sk_live_` for live ones. The `timbro_base_url` server option

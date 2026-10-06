@@ -1,6 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+# `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
+# pylint: disable=prefer-env-translation
+
 from decimal import Decimal
 
 from odoo import fields, models
@@ -16,6 +19,7 @@ from ..mapping import (
     exact_unit_price,
     net_unit_price_from_total,
 )
+from ..mapping.errors import _lt
 
 
 class AccountMove(models.Model):
@@ -53,10 +57,12 @@ class AccountMove(models.Model):
             if len(base_taxes) > 1 or (base_taxes and not base_taxes.l10n_do_fiscal_tax_treatment):
                 raise MappingError(
                     "tax_treatment_missing",
-                    f"La línea «{line.name}» necesita un solo impuesto con tratamiento para la DGII, "
-                    "además de sus retenciones",
-                    "Ábrelo en Facturación › Configuración › Impuestos, elige su tratamiento o su retención "
-                    "e inténtalo otra vez.",
+                    _lt("The line “%(name)s” needs a single tax with a DGII treatment, besides its withholdings"),
+                    _lt(
+                        "Open it in Invoicing › Configuration › Taxes, choose its treatment or its "
+                        "withholding, and try again."
+                    ),
+                    name=line.name,
                 )
             treatment = base_taxes.l10n_do_fiscal_tax_treatment or "exempt"
             computed = self._timbro_tax_totals(line)
@@ -74,20 +80,22 @@ class AccountMove(models.Model):
                 # Norma General 05-19, art. 7, párrafo II: exempt and zero-rated lines retain 0.00.
                 raise MappingError(
                     "purchase_itbis_withholding_mismatch",
-                    f"La línea «{line.name}» no lleva ITBIS y no puede tener retención de ITBIS",
-                    "Quita la retención de ITBIS de esa línea e inténtalo otra vez.",
+                    _lt("The line “%(name)s” carries no ITBIS and cannot have an ITBIS withholding"),
+                    _lt("Remove the ITBIS withholding from that line and try again."),
+                    name=line.name,
                 )
             if document_type != "41" and not line.currency_id.is_zero(itbis_withheld):
                 raise MappingError(
                     "itbis_withholding_not_applicable",
-                    f"El tipo E{document_type} no admite retención de ITBIS",
-                    "Quita la retención de ITBIS de la línea e inténtalo otra vez.",
+                    _lt("Type E%(document_type)s does not allow an ITBIS withholding"),
+                    _lt("Remove the ITBIS withholding from the line and try again."),
+                    document_type=document_type,
                 )
             if document_type == "43" and not line.currency_id.is_zero(income_tax_withheld):
                 raise MappingError(
                     "income_tax_withholding_not_applicable",
-                    "El Comprobante para Gastos Menores (E43) no admite retención de ISR",
-                    "Quita la retención de ISR de la línea e inténtalo otra vez.",
+                    _lt("The Comprobante para Gastos Menores (E43) does not allow an ISR withholding"),
+                    _lt("Remove the ISR withholding from the line and try again."),
                 )
             weights["itbis"].append(itbis_withheld)
             weights["income_tax"].append(income_tax_withheld)
@@ -113,9 +121,11 @@ class AccountMove(models.Model):
             # Norma General 05-19, art. 7, párrafo II: E41 retains all invoiced ITBIS.
             raise MappingError(
                 "purchase_itbis_withholding_mismatch",
-                "El Comprobante de Compras (E41) debe retener el 100 % del ITBIS facturado",
-                "Agrega a cada línea con ITBIS la retención del 100 %, por ejemplo «-100% ITBIS (R293-11)», "
-                "o el grupo «10% Serv.».",
+                _lt("The Comprobante de Compras (E41) must withhold 100% of the invoiced ITBIS"),
+                _lt(
+                    "Add the 100% withholding to each line with ITBIS, for example “-100% ITBIS "
+                    "(R293-11)”, or the “10% Serv.” group."
+                ),
             )
         for kind, key in (("itbis", "itbis_withheld"), ("income_tax", "income_tax_withheld")):
             total = Decimal(str(withheld[kind])).quantize(Decimal("0.01"))
@@ -123,8 +133,8 @@ class AccountMove(models.Model):
             if sum(shares, Decimal("0")) != total:
                 raise MappingError(
                     "withholding_lines_mismatch",
-                    "Las retenciones de la factura no corresponden a ninguna de sus líneas",
-                    "Pon cada retención en la línea que la origina e inténtalo otra vez.",
+                    _lt("The invoice withholdings do not match any of its lines"),
+                    _lt("Put each withholding on the line that causes it and try again."),
                 )
             for line, share in zip(lines, shares, strict=True):
                 line[key] = share
@@ -134,8 +144,8 @@ class AccountMove(models.Model):
             if self.company_currency_id.name != "DOP":
                 raise MappingError(
                     "company_currency_unsupported",
-                    "Timbro necesita que la moneda de tu negocio sea el peso dominicano (DOP)",
-                    "Cambia la moneda del negocio a DOP e inténtalo otra vez.",
+                    _lt("Timbro needs your company's currency to be the Dominican peso (DOP)"),
+                    _lt("Change the company currency to DOP and try again."),
                 )
             exchange_rate = self.currency_id._get_conversion_rate(
                 self.currency_id,
@@ -201,26 +211,24 @@ class AccountMove(models.Model):
         if document_type not in self._timbro_supported_document_codes:
             raise MappingError(
                 "document_type_missing",
-                "La factura no tiene un tipo de comprobante electrónico",
-                "Elige el tipo de comprobante (E31 a E47) e inténtalo otra vez.",
+                _lt("The invoice has no electronic document type"),
+                _lt("Choose the document type (E31 to E47) and try again."),
             )
         purchase_order_number = self.l10n_do_buyer_purchase_order_number
         if purchase_order_number not in (False, None, ""):
             if not str(purchase_order_number).strip():
                 raise MappingError(
                     "purchase_order_number_blank",
-                    self.env._("The customer PO reference cannot be blank."),
-                    self.env._("Enter a customer PO reference or clear the field."),
+                    _lt("The customer PO reference cannot be blank."),
+                    _lt("Enter a customer PO reference or clear the field."),
                 )
             if document_type not in {"31", "34"} or self.move_type != (
                 "out_refund" if document_type == "34" else "out_invoice"
             ):
                 raise MappingError(
                     "purchase_order_number_unsupported",
-                    self.env._(
-                        "A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."
-                    ),
-                    self.env._(
+                    _lt("A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."),
+                    _lt(
                         "Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."
                     ),
                 )
@@ -244,16 +252,20 @@ class AccountMove(models.Model):
             ):
                 raise MappingError(
                     "special_regime_additional_tax_ambiguous",
-                    "En un Comprobante para Regímenes Especiales (E44) la propina legal debe llevar "
-                    "su código de impuesto adicional",
-                    "Elige el código de impuesto adicional de la línea e inténtalo otra vez.",
+                    _lt(
+                        "On a Comprobante para Regímenes Especiales (E44), the legal tip must carry its "
+                        "additional tax code"
+                    ),
+                    _lt("Choose the line's additional tax code and try again."),
                 )
             if document_type != "44" and any(tax.l10n_do_special_regime_additional_code for tax in additional_taxes):
                 raise MappingError(
                     "additional_tax_unsupported",
-                    "Los códigos de impuesto adicional de regímenes especiales solo se usan "
-                    "en el Comprobante para Regímenes Especiales (E44)",
-                    "Quítale ese código a la línea e inténtalo otra vez.",
+                    _lt(
+                        "Special regime additional tax codes are used only on the Comprobante para "
+                        "Regímenes Especiales (E44)"
+                    ),
+                    _lt("Remove that code from the line and try again."),
                 )
             legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
             if len(legal_taxes) > 1 or any(
@@ -263,8 +275,8 @@ class AccountMove(models.Model):
             ):
                 raise MappingError(
                     "additional_tax_unsupported",
-                    "Una línea tiene más de una propina legal",
-                    "Deja una sola propina legal por línea e inténtalo otra vez.",
+                    _lt("A line has more than one legal tip"),
+                    _lt("Keep a single legal tip per line and try again."),
                 )
             base_taxes = line.tax_ids - additional_taxes
             treatments = base_taxes.mapped("l10n_do_fiscal_tax_treatment")
@@ -274,15 +286,17 @@ class AccountMove(models.Model):
                 if self.currency_id.name != "DOP":
                     raise MappingError(
                         "legal_tip_foreign_currency",
-                        "La propina legal solo se admite en facturas en pesos dominicanos",
-                        "Usa DOP o quita la propina legal e inténtalo otra vez.",
+                        _lt("The legal tip is allowed only on invoices in Dominican pesos"),
+                        _lt("Use DOP or remove the legal tip and try again."),
                     )
                 if len(base_taxes) != 1 or treatments[0] not in {"itbis_18", "itbis_16", "zero_rated", "exempt"}:
                     raise MappingError(
                         "legal_tip_base_unsupported",
-                        "La propina legal necesita una línea con un solo impuesto base",
-                        "Usa en la línea un solo impuesto ITBIS 18 %, ITBIS 16 %, tasa cero o exento, "
-                        "más la propina legal del 10 %, e inténtalo otra vez.",
+                        _lt("The legal tip needs a line with a single base tax"),
+                        _lt(
+                            "Use a single base tax on the line (ITBIS 18%, ITBIS 16%, zero rate, or "
+                            "exempt) plus the 10% legal tip, and try again."
+                        ),
                     )
                 legal_tax = legal_tip[0]
                 if (
@@ -294,18 +308,22 @@ class AccountMove(models.Model):
                 ):
                     raise MappingError(
                         "legal_tip_configuration_invalid",
-                        "La propina legal debe ser un impuesto de venta del 10 % que no esté incluido en el precio "
-                        "ni cambie la base",
-                        "Configura la propina legal como impuesto del 10 % sin incluir en el precio "
-                        "ni afectar la base, e inténtalo otra vez.",
+                        _lt(
+                            "The legal tip must be a 10% sales tax that is not included in the price and "
+                            "does not change the base"
+                        ),
+                        _lt(
+                            "Set up the legal tip as a 10% tax that is not price-included and does not "
+                            "affect the base, and try again."
+                        ),
                     )
             if treatment == "non_billable":
                 computed = self._timbro_tax_totals(line, base_taxes)
                 if not line.currency_id.is_zero(computed["total_included"] - computed["total_excluded"]):
                     raise MappingError(
                         "non_billable_tax_mismatch",
-                        "Una línea no facturable no puede llevar impuestos",
-                        "Usa un impuesto de tasa cero en esa línea e inténtalo otra vez.",
+                        _lt("A non-billable line cannot carry taxes"),
+                        _lt("Use a zero-rate tax on that line and try again."),
                     )
                 non_billable_net += sign * computed["total_excluded"]
                 non_billable_total += sign * computed["total_included"]
@@ -315,9 +333,11 @@ class AccountMove(models.Model):
             if len(additional_codes) > 2:
                 raise MappingError(
                     "special_regime_additional_tax_invalid",
-                    "Una línea del Comprobante para Regímenes Especiales (E44) admite hasta dos códigos "
-                    "de impuesto adicional",
-                    "Deja uno o dos códigos en la línea e inténtalo otra vez.",
+                    _lt(
+                        "A line of the Comprobante para Regímenes Especiales (E44) allows up to two "
+                        "additional tax codes"
+                    ),
+                    _lt("Keep one or two codes on the line and try again."),
                 )
             self._timbro_assert_quantity(line)
             measurement_unit = getattr(line, "l10n_do_measurement_unit", False) or "43"
@@ -354,8 +374,8 @@ class AccountMove(models.Model):
             if not affected_move or affected_move.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
                 raise MappingError(
                     "affected_invoice_not_accepted",
-                    "La nota no está ligada a una factura aceptada por Timbro",
-                    "Confirma la factura original, espera a que la acepten e inténtalo otra vez.",
+                    _lt("The note is not linked to an invoice accepted by Timbro"),
+                    _lt("Confirm the original invoice, wait for it to be accepted, and try again."),
                 )
             affected_invoice_id = affected_move.timbro_invoice_id
             family_move = self._timbro_affected_family_move(affected_move)
@@ -365,8 +385,8 @@ class AccountMove(models.Model):
             if affected_document_type not in {"31", "32", "44", "45", "46"}:
                 raise MappingError(
                     "affected_document_family_unsupported",
-                    "La factura original no es una factura de venta que se pueda corregir",
-                    "Relaciona la nota con una factura aceptada (E31, E32, E44, E45 o E46) e inténtalo otra vez.",
+                    _lt("The original invoice is not a sales invoice that can be corrected"),
+                    _lt("Link the note to an accepted invoice (E31, E32, E44, E45, or E46) and try again."),
                 )
             buyer = self._timbro_buyer_snapshot(family_move.partner_id)
             # E44 distinguishes a foreign diplomat on the original document.
@@ -381,10 +401,8 @@ class AccountMove(models.Model):
             if buyer.get("identity_kind") not in (None, "domestic") or not buyer.get("tax_id"):
                 raise MappingError(
                     "purchase_order_number_unsupported",
-                    self.env._(
-                        "A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."
-                    ),
-                    self.env._(
+                    _lt("A customer PO reference is supported only for domestic E31 invoices and E34 credit notes."),
+                    _lt(
                         "Remove the customer PO reference or use a domestic buyer on an E31 invoice or E34 credit note."
                     ),
                 )
@@ -395,8 +413,8 @@ class AccountMove(models.Model):
             if self.company_currency_id.name != "DOP":
                 raise MappingError(
                     "company_currency_unsupported",
-                    "Timbro necesita que la moneda de tu negocio sea el peso dominicano (DOP)",
-                    "Cambia la moneda del negocio a DOP e inténtalo otra vez.",
+                    _lt("Timbro needs your company's currency to be the Dominican peso (DOP)"),
+                    _lt("Change the company currency to DOP and try again."),
                 )
             exchange_rate = self.currency_id._get_conversion_rate(
                 self.currency_id,
@@ -497,8 +515,8 @@ class AccountMove(models.Model):
         if line.quantity <= 0:
             raise MappingError(
                 "invalid_quantity",
-                "La cantidad de la línea debe ser mayor que cero",
-                "Corrige la cantidad e inténtalo otra vez.",
+                _lt("The line quantity must be greater than zero"),
+                _lt("Correct the quantity and try again."),
             )
 
     def _timbro_tax_totals(self, line, taxes=None):

@@ -46,25 +46,25 @@ def _has_foreign_identifier(partner):
 def _special_regime_issue(partner, basis_kind, authority_reference):
     buyer_kind = partner.commercial_partner_id.l10n_do_e44_buyer_kind
     if not buyer_kind:
-        return partner.env._("El tipo E44 requiere un cliente marcado como comprador de regímenes especiales.")
+        return partner.env._("Type E44 requires a customer marked as a special regime buyer.")
     if buyer_kind == "domestic" and not (
         partner._timbro_has_domestic_tax_id() and DOMESTIC_TAX_ID_RE.fullmatch(_normalized_domestic_tax_id(partner.vat))
     ):
-        return partner.env._("El tipo E44 para un contribuyente dominicano requiere su RNC o cédula.")
+        return partner.env._("Type E44 for a Dominican taxpayer requires their RNC or cédula.")
     if buyer_kind == "foreign_diplomat" and not _has_foreign_identifier(partner):
         return partner.env._(
-            "El tipo E44 para un diplomático requiere un cliente con identidad extranjera y su identificación."
+            "Type E44 for a diplomat requires a customer with a foreign identity and their identification."
         )
     if basis_kind not in SPECIAL_REGIME_BASIS_KINDS or not _is_explicit_reference(authority_reference):
-        return partner.env._("El tipo E44 requiere una base legal y referencia de autoridad explícitas.")
+        return partner.env._("Type E44 requires an explicit legal basis and authority reference.")
     return False
 
 
 def _export_issue(partner, exporter_kind, authority_reference):
     if not _has_foreign_identifier(partner):
-        return partner.env._("El tipo E46 requiere un cliente del exterior con su identificación.")
+        return partner.env._("Type E46 requires a customer abroad with their identification.")
     if exporter_kind not in EXPORTER_KINDS or not _is_explicit_reference(authority_reference):
-        return partner.env._("El tipo E46 requiere la clasificación de exportador y la referencia de autoridad.")
+        return partner.env._("Type E46 requires the exporter classification and the authority reference.")
     return False
 
 
@@ -97,23 +97,23 @@ class PosOrder(models.Model):
             payment_method_id = command[2].get("payment_method_id")
             payment_method = self.env["pos.payment.method"].browse(payment_method_id).exists()
             if not payment_method:
-                raise ValidationError(self.env._("El método de pago de la orden POS no existe."))
+                raise ValidationError(self.env._("The POS order's payment method does not exist."))
             if payment_method.company_id != config.company_id or payment_method not in allowed_methods:
                 raise ValidationError(
-                    self.env._("El método de pago no pertenece a la sesión y configuración POS autoritativas.")
+                    self.env._("The payment method does not belong to the authoritative POS session and configuration.")
                 )
 
     @api.model
     def _timbro_authoritative_session(self, order):
         session = self.env["pos.session"].browse(order.get("session_id") or 0).exists()
         if not session:
-            raise ValidationError(self.env._("La sesión POS de la orden no existe."))
+            raise ValidationError(self.env._("The order's POS session does not exist."))
         client_config_id = order.get("config_id")
         if client_config_id and int(client_config_id) != session.config_id.id:
-            raise ValidationError(self.env._("La configuración POS enviada no coincide con la sesión POS."))
+            raise ValidationError(self.env._("The submitted POS configuration does not match the POS session."))
         client_company_id = order.get("company_id")
         if client_company_id and int(client_company_id) != session.company_id.id:
-            raise AccessError(self.env._("La empresa enviada no coincide con la sesión POS."))
+            raise AccessError(self.env._("The submitted company does not match the POS session."))
         return session, session.config_id
 
     @api.model
@@ -130,21 +130,21 @@ class PosOrder(models.Model):
         self._timbro_payment_values(order, session, config)
         anonymous_partner = config.company_id.l10n_do_final_consumer_partner_id
         if not anonymous_partner:
-            raise ValidationError(self.env._("Configure el consumidor final anónimo antes de usar este POS."))
+            raise ValidationError(self.env._("Set up the anonymous final consumer before using this POS."))
         partner_id = order.get("partner_id") or anonymous_partner.id
         partner = self.env["res.partner"].browse(partner_id).exists()
         if not partner or (partner.company_id and partner.company_id != config.company_id):
-            raise ValidationError(self.env._("El comprador de la orden POS no pertenece a la empresa del POS."))
+            raise ValidationError(self.env._("The POS order's buyer does not belong to the POS company."))
         if not order.get("partner_id"):
             order["partner_id"] = anonymous_partner.id
         if anonymous_partner.vat:
-            raise ValidationError(self.env._("El consumidor final anónimo no puede tener identificador fiscal."))
+            raise ValidationError(self.env._("The anonymous final consumer cannot have a tax ID."))
         if refund_candidate:
             order["is_refund"] = True
             requested_refund_code = order.get("l10n_do_document_code")
             if requested_refund_code not in (False, None, "", "34"):
                 raise ValidationError(
-                    self.env._("Una devolución POS nativa no permite elegir un código fiscal ordinario.")
+                    self.env._("A native POS return does not allow choosing an ordinary fiscal code.")
                 )
             self._timbro_clear_other_eligibility(order, None)
             refunded_line_ids = [
@@ -159,16 +159,16 @@ class PosOrder(models.Model):
                 if original._timbro_direct_e32_source_outbox():
                     order["l10n_do_document_code"] = "34"
             if requested_refund_code == "34" and order.get("l10n_do_document_code") != "34":
-                raise ValidationError(self.env._("El tipo E34 solo se asigna a una devolución fiscal POS aceptada."))
+                raise ValidationError(self.env._("Type E34 is only assigned to an accepted POS fiscal return."))
             order["to_invoice"] = True
             return order
         code = order.get("l10n_do_document_code") or _document_code_for_partner(partner)
         if code not in ORDINARY_DOCUMENT_CODES:
-            raise ValidationError(self.env._("El tipo de comprobante POS no está habilitado para este flujo."))
+            raise ValidationError(self.env._("This POS document type is not enabled for this flow."))
         self._timbro_clear_other_eligibility(order, code)
         if code in {"31", "45"} and not partner._timbro_has_domestic_tax_id():
             raise ValidationError(
-                self.env._("El tipo E%(code)s requiere seleccionar un cliente con RNC o cédula.", code=code)
+                self.env._("Type E%(code)s requires selecting a customer with an RNC or cédula.", code=code)
             )
         if code == "45" and (
             order.get("l10n_do_government_entity_kind") not in GOVERNMENT_ENTITY_KINDS
@@ -177,8 +177,7 @@ class PosOrder(models.Model):
         ):
             raise ValidationError(
                 self.env._(
-                    "El tipo E45 requiere una clasificación gubernamental y referencia de autoridad "
-                    "explícitas antes de cobrar."
+                    "Type E45 requires an explicit government classification and authority reference before payment."
                 )
             )
         issue = self._timbro_eligibility_issue(code, partner, order)
@@ -228,8 +227,8 @@ class PosOrder(models.Model):
         if all(_line_taxes_fit(line.tax_ids_after_fiscal_position, code) for line in self.lines):
             return False
         if code == "44":
-            return self.env._("El tipo E44 requiere un impuesto exento en todas las líneas.")
-        return self.env._("El tipo E46 requiere ITBIS tasa cero en todas las líneas, sin impuestos adicionales.")
+            return self.env._("Type E44 requires an exempt tax on every line.")
+        return self.env._("Type E46 requires zero-rated ITBIS on every line, with no additional taxes.")
 
     def _timbro_validate_persisted_payment_methods(self):
         for order in self:
@@ -240,7 +239,8 @@ class PosOrder(models.Model):
                 if method.company_id != order.company_id or method not in allowed_methods:
                     raise ValidationError(
                         self.env._(
-                            "El método de pago persistido no pertenece a la sesión y configuración POS autoritativas."
+                            "The stored payment method does not belong to the authoritative POS "
+                            "session and configuration."
                         )
                     )
 
@@ -248,11 +248,11 @@ class PosOrder(models.Model):
         for order in self.filtered(lambda record: record.l10n_do_pos_fiscal_family == "e"):
             order._compute_prices()
             if not order._is_pos_order_paid():
-                raise UserError(self.env._("La orden POS no está totalmente pagada después de recalcular sus totales."))
+                raise UserError(self.env._("The POS order is not fully paid after its totals were recalculated."))
             config = order.config_id
             partner = order.partner_id
             if not partner or (partner.company_id and partner.company_id != order.company_id):
-                raise ValidationError(self.env._("La orden POS no tiene un comprador válido para su empresa."))
+                raise ValidationError(self.env._("The POS order has no valid buyer for its company."))
             if order.is_refund:
                 original = order.refunded_order_id
                 direct_source = original._timbro_direct_e32_source_outbox() if original else False
@@ -266,41 +266,35 @@ class PosOrder(models.Model):
                 )
                 if not direct_source and not invoice_accepted:
                     raise ValidationError(
-                        self.env._("La devolución POS requiere una venta original con operación fiscal aceptada.")
+                        self.env._("The POS return requires an original sale with an accepted fiscal operation.")
                     )
                 if order.amount_total >= 0 or not order.lines.filtered("refunded_orderline_id"):
                     raise ValidationError(
-                        self.env._("La devolución POS debe tener líneas nativas enlazadas y un total negativo.")
+                        self.env._("The POS return must have linked native lines and a negative total.")
                     )
                 order._timbro_validate_persisted_payment_methods()
                 continue
             anonymous_partner = config.company_id.l10n_do_final_consumer_partner_id
             if not anonymous_partner or anonymous_partner.vat:
-                raise ValidationError(
-                    self.env._("El consumidor final anónimo debe existir y permanecer sin identificador fiscal.")
-                )
+                raise ValidationError(self.env._("The anonymous final consumer must exist and have no tax ID."))
             if order.l10n_do_document_code not in ORDINARY_DOCUMENT_CODES:
-                raise ValidationError(self.env._("La orden POS no tiene un tipo de comprobante ordinario válido."))
+                raise ValidationError(self.env._("The POS order has no valid ordinary document type."))
             if order.l10n_do_document_code in {"31", "45"} and not partner._timbro_has_domestic_tax_id():
                 raise ValidationError(
                     self.env._(
-                        "El tipo E%(code)s requiere un comprador identificado.",
+                        "Type E%(code)s requires an identified buyer.",
                         code=order.l10n_do_document_code,
                     )
                 )
             if order.l10n_do_document_code == "32" and not partner.vat and order._timbro_requires_consumer_identity():
-                raise ValidationError(
-                    self.env._("Para ventas de RD$250,000 o más, agrega el RNC o la cédula del cliente.")
-                )
+                raise ValidationError(self.env._("For sales of RD$250,000 or more, add the customer's RNC or cédula."))
             if order.l10n_do_document_code == "45" and (
                 order.l10n_do_government_entity_kind not in GOVERNMENT_ENTITY_KINDS
                 or not isinstance(order.l10n_do_government_authority_reference, str)
                 or not order.l10n_do_government_authority_reference.strip()
             ):
                 raise ValidationError(
-                    self.env._(
-                        "El tipo E45 requiere una clasificación gubernamental y referencia de autoridad explícitas."
-                    )
+                    self.env._("Type E45 requires an explicit government classification and authority reference.")
                 )
             issue = (
                 order._timbro_eligibility_issue(
@@ -447,16 +441,12 @@ class PosOrder(models.Model):
             if currency.compare_amounts(order.get("amount_total", 0.0), existing_order.amount_total) or (
                 currency.compare_amounts(order.get("amount_paid", 0.0), existing_order.amount_paid)
             ):
-                raise UserError(
-                    self.env._("La factura de esta venta ya se emitió. Registra la propina en una venta nueva.")
-                )
+                raise UserError(self.env._("This sale's invoice was already issued. Record the tip on a new sale."))
             return
         if existing_order.l10n_do_pos_fiscal_family == "e" and existing_order._timbro_pos_source_outbox():
             if not self._timbro_pos_replay_matches_source(order, existing_order):
                 raise UserError(
-                    self.env._(
-                        "El comprobante fiscal de esta venta ya está retenido; registra el cambio en otra venta."
-                    )
+                    self.env._("This sale's fiscal document is already retained. Record the change on another sale.")
                 )
             return
         super().process_saved_payments(order, existing_order)

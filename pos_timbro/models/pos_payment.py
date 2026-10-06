@@ -33,5 +33,5 @@ class PosPayment(models.Model):
                 != {"currency": currency.name, "value": checkout_amount(currency, payment.amount)}
             ):
                 raise UserError(
-                    self.env._("Timbro Checkout no confirma este cobro. Revísalo antes de registrar la venta.")
+                    self.env._("Timbro Checkout has not confirmed this payment. Review it before recording the sale.")
                 )

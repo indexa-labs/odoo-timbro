@@ -8,18 +8,18 @@ class UomUom(models.Model):
     _inherit = "uom.uom"
 
     l10n_do_unit_code = fields.Char(
-        string="Código de unidad para la DGII",
+        string="DGII unit code",
         size=2,
         copy=False,
         index=True,
-        help="Código de UnidadMedida de la DGII para esta unidad",
+        help="DGII UnidadMedida code for this unit",
     )
 
     _l10n_do_unit_code_format = models.Constraint(
         "CHECK(l10n_do_unit_code IS NULL OR l10n_do_unit_code ~ '^[0-9]{2}$')",
-        "El código de unidad de la DGII tiene dos dígitos.",
+        "The DGII unit code has two digits.",
     )
     _l10n_do_unit_code_unique = models.Constraint(
         "unique(l10n_do_unit_code)",
-        "Ese código de unidad de la DGII ya está en otra unidad de medida.",
+        "That DGII unit code is already on another unit of measure.",
     )

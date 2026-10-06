@@ -19,12 +19,11 @@ from .projection import normalize_projection
 from .retry import retry_delay
 
 _logger = logging.getLogger(__name__)
-FILE_NAMES = {"xml": "XML firmado", "pdf": "PDF"}
 
 
 class TimbroOutbox(models.Model):
     _name = "l10n_do_timbro.outbox"
-    _description = "Comprobante por enviar a Timbro"
+    _description = "Document queued for Timbro"
     _order = "next_attempt_at, id"
     _check_company_auto = True
     _admitted_source_fields = frozenset(
@@ -40,49 +39,49 @@ class TimbroOutbox(models.Model):
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="restrict")
     move_id = fields.Many2one(
         "account.move",
-        string="Factura",
+        string="Invoice",
         required=True,
         index=True,
         ondelete="restrict",
         check_company=True,
     )
-    source_id = fields.Char(string="Referencia enviada a Timbro", required=True, index=True, readonly=True)
-    source_version = fields.Char(string="Versión enviada a Timbro", required=True, index=True, readonly=True)
-    payload_json = fields.Text(string="Datos enviados", required=True, readonly=True)
-    mode = fields.Selection(MODES, string="Modo", readonly=True, copy=False)
-    timbro_invoice_id = fields.Char(string="Factura en Timbro", readonly=True, index=True)
+    source_id = fields.Char(string="Reference sent to Timbro", required=True, index=True, readonly=True)
+    source_version = fields.Char(string="Version sent to Timbro", required=True, index=True, readonly=True)
+    payload_json = fields.Text(string="Data sent", required=True, readonly=True)
+    mode = fields.Selection(MODES, readonly=True, copy=False)
+    timbro_invoice_id = fields.Char(string="Invoice in Timbro", readonly=True, index=True)
     state = fields.Selection(
         [
-            ("pending", "Por enviar"),
-            ("processing", "Enviando"),
-            ("retry", "Esperando otro intento"),
-            ("succeeded", "Enviada"),
-            ("blocked", "Requiere atención"),
+            ("pending", "To send"),
+            ("processing", "Sending"),
+            ("retry", "Waiting for another attempt"),
+            ("succeeded", "Sent"),
+            ("blocked", "Action required"),
         ],
-        string="Estado",
+        string="Status",
         required=True,
         default="pending",
         index=True,
         readonly=True,
     )
-    attempt_count = fields.Integer(string="Intentos", default=0, readonly=True)
+    attempt_count = fields.Integer(string="Attempts", default=0, readonly=True)
     failure_count = fields.Integer(default=0, readonly=True)
-    next_attempt_at = fields.Datetime(string="Próximo intento", default=fields.Datetime.now, readonly=True, index=True)
+    next_attempt_at = fields.Datetime(string="Next attempt", default=fields.Datetime.now, readonly=True, index=True)
     # A crashed worker's claim expires, so another drain retries the row; a repeated send finds the same invoice.
     lease_until = fields.Datetime(readonly=True)
-    last_error_code = fields.Char(string="Código del último problema", readonly=True)
-    last_error_message = fields.Text(string="Último problema", readonly=True)
-    submitted_at = fields.Datetime(string="Enviada", readonly=True)
-    completed_at = fields.Datetime(string="Terminada", readonly=True)
+    last_error_code = fields.Char(string="Last problem code", readonly=True)
+    last_error_message = fields.Text(string="Last problem", readonly=True)
+    submitted_at = fields.Datetime(string="Sent", readonly=True)
+    completed_at = fields.Datetime(string="Completed", readonly=True)
 
     _source_version_company_unique = models.Constraint(
         "unique(company_id, source_id, source_version)",
-        "Esta versión del comprobante ya está por enviar.",
+        "This version of the document is already queued.",
     )
 
     _timbro_invoice_company_unique = models.Constraint(
         "unique(company_id, timbro_invoice_id)",
-        "Esta emisión de Timbro ya pertenece a otro comprobante.",
+        "This Timbro issuance already belongs to another document.",
     )
 
     @api.model
@@ -144,12 +143,12 @@ class TimbroOutbox(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
-            raise AccessError(self.env._("Los comprobantes por enviar se crean solo al confirmar su origen."))
+            raise AccessError(self.env._("Queued documents are created only when their source is confirmed."))
         return super().create(vals_list)
 
     def write(self, vals):
         if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
-            raise AccessError(self.env._("Los comprobantes por enviar los actualiza solo la conexión con Timbro."))
+            raise AccessError(self.env._("Queued documents are updated only by the Timbro connection."))
         if self._admitted_source_fields.intersection(vals):
             raise AccessError(self.env._("The admitted document and its fiscal content cannot be changed"))
         return super().write(vals)
@@ -158,7 +157,7 @@ class TimbroOutbox(models.Model):
     def _unlink_except_retained_fiscal_source(self):
         if not self:
             return
-        raise AccessError(self.env._("Los comprobantes por enviar no se pueden borrar."))
+        raise AccessError(self.env._("Queued documents cannot be deleted."))
 
     def _request_reconciliation(self):
         self.ensure_one()
@@ -179,9 +178,9 @@ class TimbroOutbox(models.Model):
         if self.mode != self.company_id.timbro_mode:
             raise TimbroRefusal(
                 "connection_mode_changed",
-                "La conexión con Timbro cambió de modo desde que se guardó el comprobante",
+                self.env._("The Timbro connection changed mode since the document was saved"),
                 retryable=False,
-                action="Conecta otra vez una clave del modo original para enviarlo.",
+                action=self.env._("Connect a key of the original mode again to send it."),
             )
         return self.company_id._timbro_client()
 
@@ -217,7 +216,7 @@ class TimbroOutbox(models.Model):
     def _hold_for_review(self, error):
         """Block a row that must not be sent as built, recording why on the row and its native origin."""
         self._write_error(
-            TimbroRefusal(error.code, str(error), action=error.action),
+            TimbroRefusal(error.code, error.message, action=error.action, params=error.params),
             blocked=True,
         )
 
@@ -232,30 +231,30 @@ class TimbroOutbox(models.Model):
             missing = [
                 name
                 for value, name in (
-                    (invoice_id, "identificador"),
+                    (invoice_id, self.env._("identifier")),
                     (fiscal_number, "e-NCF"),
-                    (normalized["accepted_at"], "fecha de aceptación"),
+                    (normalized["accepted_at"], self.env._("acceptance date")),
                 )
                 if not value
             ]
             if missing:
                 raise TimbroRefusal(
                     "fiscal_identity_missing",
-                    f"Timbro aceptó el comprobante sin enviar: {', '.join(missing)}",
+                    self.env._("Timbro accepted the document without sending: %(missing)s", missing=", ".join(missing)),
                     retryable=False,
-                    action="Revisa el comprobante en Timbro; Odoo la mantiene pendiente.",
+                    action=self.env._("Check the document in Timbro. Odoo keeps it pending."),
                 )
         for stored, returned, name in (
-            (origin.timbro_invoice_id, invoice_id, "identificador"),
+            (origin.timbro_invoice_id, invoice_id, self.env._("identifier")),
             (origin.timbro_fiscal_number, fiscal_number, "e-NCF"),
-            (origin.timbro_accepted_at, normalized["accepted_at"], "fecha de aceptación"),
+            (origin.timbro_accepted_at, normalized["accepted_at"], self.env._("acceptance date")),
         ):
             if stored and returned and str(stored) != str(returned):
                 raise TimbroRefusal(
                     "fiscal_identity_conflict",
-                    f"Timbro cambió el dato «{name}» que ya tenía el comprobante",
+                    self.env._("Timbro changed the “%(name)s” value that the document already had", name=name),
                     retryable=False,
-                    action="Revisa el comprobante en Timbro; Odoo no la cambió.",
+                    action=self.env._("Check the document in Timbro. Odoo did not change it."),
                 )
         values = {
             "timbro_invoice_status": status,
@@ -282,7 +281,7 @@ class TimbroOutbox(models.Model):
                 {
                     "timbro_last_error_code": normalized["outcome_name"],
                     "timbro_last_error_message": (
-                        "La DGII o Timbro necesitan que revises este comprobante en Timbro antes de continuar."
+                        self.env._("The DGII or Timbro need you to review this document in Timbro before continuing.")
                     ),
                 }
             )
@@ -311,6 +310,9 @@ class TimbroOutbox(models.Model):
         origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
         return normalized
 
+    def _file_label(self, kind):
+        return self.env._("signed XML") if kind == "xml" else self.env._("PDF")
+
     def _prepare_artifacts(self, client, invoice_id, normalized):
         prepared = {}
         if normalized["status"] not in {"accepted", "accepted_with_findings"}:
@@ -329,9 +331,9 @@ class TimbroOutbox(models.Model):
                 if artifact.headers.file_sha256 != normalized[digest_key]:
                     raise TimbroRefusal(
                         "artifact_projection_mismatch",
-                        f"El {FILE_NAMES[kind]} no coincide con su huella",
+                        self.env._("The %(file)s does not match its hash", file=self._file_label(kind)),
                         retryable=True,
-                        action="Lo intentaremos otra vez automáticamente.",
+                        action=self.env._("We will try again automatically."),
                     )
                 prepared[kind] = artifact
             except TimbroError as error:
@@ -366,13 +368,18 @@ class TimbroOutbox(models.Model):
             if status == "not_applicable":
                 continue
             if status == "pending":
-                failures.append(("artifact_pending", f"El {FILE_NAMES[kind]} todavía no está listo."))
+                failures.append(
+                    ("artifact_pending", self.env._("The %(file)s is not ready yet.", file=self._file_label(kind)))
+                )
                 continue
             if status == "unavailable":
                 failures.append(
                     (
                         "artifact_unavailable",
-                        f"El comprobante fue aceptado, pero su {FILE_NAMES[kind]} todavía no está disponible.",
+                        self.env._(
+                            "The document was accepted, but its %(file)s is not available yet.",
+                            file=self._file_label(kind),
+                        ),
                     )
                 )
                 continue
@@ -380,7 +387,7 @@ class TimbroOutbox(models.Model):
                 failures.append(
                     (
                         "artifact_status_invalid",
-                        f"Timbro envió un estado desconocido para el {FILE_NAMES[kind]}.",
+                        self.env._("Timbro sent an unknown status for the %(file)s.", file=self._file_label(kind)),
                     )
                 )
                 continue
@@ -398,7 +405,7 @@ class TimbroOutbox(models.Model):
                     failures.append(
                         (
                             "artifact_archive_failed",
-                            f"No pudimos guardar el {FILE_NAMES[kind]} en el comprobante.",
+                            self.env._("We could not save the %(file)s on the document.", file=self._file_label(kind)),
                         )
                     )
             except TimbroError as error:
@@ -441,9 +448,9 @@ class TimbroOutbox(models.Model):
         ):
             raise TimbroRefusal(
                 "artifact_identity_conflict",
-                "Este archivo fiscal ya está guardado en otro comprobante",
+                self.env._("This fiscal file is already saved on another document"),
                 retryable=False,
-                action="Revisa el archivo adjunto y el comprobante en Timbro antes de intentarlo otra vez.",
+                action=self.env._("Check the attachment and the document in Timbro before trying again."),
             )
         domain = self._artifact_attachment_domain(artifact.headers.invoice_id, artifact.headers.file_sha256, kind)
         existing = Attachment.search(domain, limit=1)
@@ -477,9 +484,9 @@ class TimbroOutbox(models.Model):
             ):
                 raise TimbroRefusal(
                     "artifact_identity_conflict",
-                    "Este archivo fiscal ya está guardado en otro comprobante",
+                    self.env._("This fiscal file is already saved on another document"),
                     retryable=False,
-                    action="Revisa el archivo adjunto y el comprobante en Timbro antes de intentarlo otra vez.",
+                    action=self.env._("Check the attachment and the document in Timbro before trying again."),
                 ) from exc
             if identity_existing:
                 return identity_existing
@@ -562,7 +569,7 @@ class TimbroOutbox(models.Model):
                         artifact_failures[0][1]
                         if artifact_failures
                         else (
-                            "El comprobante fue aceptado, pero su XML firmado o su PDF no está disponible."
+                            self.env._("The document was accepted, but its signed XML or PDF is not available.")
                             if artifact_unavailable
                             else None
                         )
@@ -585,11 +592,10 @@ class TimbroOutbox(models.Model):
                 _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
                 internal = TimbroRefusal(
                     "worker_failure",
-                    "Algo falló al enviar el comprobante a Timbro",
+                    self.env._("Something went wrong while sending the document to Timbro"),
                     retryable=True,
                     action=(
-                        "Lo intentaremos otra vez automáticamente; si se repite, revisa el registro del "
-                        "servidor de Odoo."
+                        self.env._("We will try again automatically. If it keeps happening, check the Odoo server log.")
                     ),
                 )
                 self._write_error(internal)

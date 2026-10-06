@@ -10,14 +10,14 @@ class AccountTax(models.Model):
 
     l10n_do_special_regime_additional_code = fields.Selection(
         [(code, code) for code in ("001", "002", "003", "004", "005")],
-        string="Código de impuesto adicional E44",
-        help="Código de la DGII de otro impuesto adicional del Comprobante para Regímenes Especiales (E44).",
+        string="E44 additional tax code",
+        help="DGII code of another additional tax of the Comprobante para Regímenes Especiales (E44).",
     )
 
     l10n_do_withholding = fields.Selection(
-        [("itbis", "ITBIS retenido"), ("income_tax", "ISR retenido")],
-        string="Retención para la DGII",
-        help="Marca un impuesto negativo de compras como la retención de ITBIS o de ISR que reporta el comprobante.",
+        [("itbis", "Withheld ITBIS"), ("income_tax", "Withheld ISR")],
+        string="DGII withholding",
+        help="Marks a negative purchase tax as the ITBIS or ISR withholding that the document reports.",
     )
 
     def _l10n_do_fiscal_is_unclassified(self):
@@ -44,11 +44,11 @@ class AccountTax(models.Model):
             )
             for tax in self
         ):
-            raise ValidationError(self.env._("Una retención no puede ser también impuesto base ni impuesto adicional."))
+            raise ValidationError(self.env._("A withholding cannot also be a base tax or an additional tax."))
         if any(tax.l10n_do_special_regime_additional_code and tax.l10n_do_fiscal_tax_treatment for tax in self):
             raise ValidationError(
                 self.env._(
-                    "Un impuesto adicional del Comprobante para Regímenes Especiales (E44) no puede tener también "
-                    "tratamiento de impuesto base."
+                    "An additional tax of the Comprobante para Regímenes Especiales (E44) cannot also have a "
+                    "base tax treatment."
                 )
             )

@@ -18,11 +18,11 @@ import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_sc
 import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const DOCUMENTS = [
-    { id: "32", label: _t("Consumidor final · E32") },
-    { id: "31", label: _t("Crédito fiscal · E31") },
-    { id: "45", label: _t("Gubernamental · E45") },
-    { id: "44", label: _t("Regímenes especiales · E44") },
-    { id: "46", label: _t("Exportación · E46") },
+    { id: "32", label: _t("Final consumer · E32") },
+    { id: "31", label: _t("Fiscal credit · E31") },
+    { id: "45", label: _t("Government · E45") },
+    { id: "44", label: _t("Special regimes · E44") },
+    { id: "46", label: _t("Export · E46") },
 ];
 const IDENTIFIED_BUYER_DOCUMENTS = new Set(["31", "45"]);
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
@@ -35,47 +35,47 @@ function hasESeriesRoute(record) {
 }
 
 const EXPORTER_KINDS = [
-    { id: "national_exporter", label: _t("Exportador nacional") },
-    { id: "free_zone_business", label: _t("Empresa de zona franca") },
+    { id: "national_exporter", label: _t("National exporter") },
+    { id: "free_zone_business", label: _t("Free zone company") },
 ];
 
 const SPECIAL_REGIME_BASIS_KINDS = [
-    { id: "special_law", label: _t("Ley especial") },
-    { id: "ratified_contract", label: _t("Contrato ratificado") },
-    { id: "ratified_agreement", label: _t("Acuerdo ratificado") },
+    { id: "special_law", label: _t("Special law") },
+    { id: "ratified_contract", label: _t("Ratified contract") },
+    { id: "ratified_agreement", label: _t("Ratified agreement") },
 ];
 
 const GOVERNMENT_ENTITY_KINDS = [
-    { id: "central_government", label: _t("Gobierno central") },
-    { id: "decentralized_or_autonomous", label: _t("Descentralizada o autónoma") },
-    { id: "social_security", label: _t("Seguridad social") },
-    { id: "other_noncommercial_government", label: _t("Otra entidad gubernamental no comercial") },
+    { id: "central_government", label: _t("Central government") },
+    { id: "decentralized_or_autonomous", label: _t("Decentralized or autonomous") },
+    { id: "social_security", label: _t("Social security") },
+    { id: "other_noncommercial_government", label: _t("Other non-commercial government entity") },
 ];
 
 const ELIGIBILITY_PROMPTS = {
     44: {
         kinds: SPECIAL_REGIME_BASIS_KINDS,
         kindField: "l10n_do_special_regime_basis_kind",
-        kindTitle: _t("Base legal del régimen especial"),
+        kindTitle: _t("Special regime legal basis"),
         referenceField: "l10n_do_special_regime_authority_reference",
-        referenceTitle: _t("Referencia de autoridad del régimen especial"),
-        referencePlaceholder: _t("Referencia requerida para E44"),
+        referenceTitle: _t("Special regime authority reference"),
+        referencePlaceholder: _t("Reference required for E44"),
     },
     45: {
         kinds: GOVERNMENT_ENTITY_KINDS,
         kindField: "l10n_do_government_entity_kind",
-        kindTitle: _t("Entidad gubernamental"),
+        kindTitle: _t("Government entity"),
         referenceField: "l10n_do_government_authority_reference",
-        referenceTitle: _t("Referencia de autoridad gubernamental"),
-        referencePlaceholder: _t("Referencia requerida para E45"),
+        referenceTitle: _t("Government authority reference"),
+        referencePlaceholder: _t("Reference required for E45"),
     },
     46: {
         kinds: EXPORTER_KINDS,
         kindField: "l10n_do_exporter_kind",
-        kindTitle: _t("Clasificación de exportador"),
+        kindTitle: _t("Exporter classification"),
         referenceField: "l10n_do_export_authority_reference",
-        referenceTitle: _t("Referencia de autoridad de exportación"),
-        referencePlaceholder: _t("Referencia requerida para E46"),
+        referenceTitle: _t("Export authority reference"),
+        referencePlaceholder: _t("Reference required for E46"),
     },
 };
 
@@ -119,7 +119,7 @@ patch(PosStore.prototype, {
             ]);
         } catch (error) {
             this.dialog.add(AlertDialog, {
-                title: _t("Revisa la factura"),
+                title: _t("Review the invoice"),
                 body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment"),
             });
             return false;
@@ -146,7 +146,7 @@ patch(PosStore.prototype, {
         const warning = this.config._timbro_readiness_warning;
         if (warning) {
             this.notification.add(warning, {
-                title: _t("Facturación electrónica"),
+                title: _t("Electronic invoicing"),
                 type: "warning",
                 sticky: true,
             });
@@ -306,7 +306,7 @@ patch(PosOrder.prototype, {
         }
     },
     getTimbroDocumentLabel() {
-        return DOCUMENTS.find((item) => item.id === this.l10n_do_document_code)?.label || _t("Tipo de factura");
+        return DOCUMENTS.find((item) => item.id === this.l10n_do_document_code)?.label || _t("Invoice type");
     },
     setTimbroDocumentCode(code) {
         this.assertEditable();
@@ -328,28 +328,28 @@ patch(PosOrder.prototype, {
     getTimbroBlockingIssue() {
         const code = this.l10n_do_document_code;
         if (!code) {
-            return _t("Elige el tipo de factura antes de cobrar.");
+            return _t("Choose the invoice type before collecting payment.");
         }
         if (code === "31" && !this.hasTimbroDomesticTaxId()) {
             return _t(
-                "Para crédito fiscal, el cliente necesita un RNC o una cédula. Búscalo o elige Consumidor final."
+                "For a fiscal credit invoice, the customer needs an RNC or cédula. Look them up or choose Final consumer."
             );
         }
         if (code === "45" && !this.hasTimbroDomesticTaxId()) {
             return _t(
-                "Para una factura gubernamental, el cliente necesita el RNC de la entidad. Búscalo o elige Consumidor final."
+                "For a government invoice, the customer needs the entity's RNC. Look it up or choose Final consumer."
             );
         }
         if (
             code === "45" &&
             !(this.l10n_do_government_entity_kind && this.l10n_do_government_authority_reference?.trim())
         ) {
-            return _t("Para una factura gubernamental, elige la entidad y escribe la referencia de autoridad.");
+            return _t("For a government invoice, choose the entity and enter the authority reference.");
         }
         const specialRegimeBuyerKind = this.getTimbroSpecialRegimeBuyerKind();
         if (code === "44" && !specialRegimeBuyerKind) {
             return _t(
-                "Para regímenes especiales, el cliente debe estar marcado como comprador E44. Búscalo o elige Consumidor final."
+                "For special regimes, the customer must be marked as an E44 buyer. Look them up or choose Final consumer."
             );
         }
         if (
@@ -357,7 +357,7 @@ patch(PosOrder.prototype, {
             specialRegimeBuyerKind === "domestic" &&
             !this.hasTimbroValidDomesticTaxId()
         ) {
-            return _t("Para regímenes especiales, el cliente necesita un RNC o una cédula dominicana.");
+            return _t("For special regimes, the customer needs a Dominican RNC or cédula.");
         }
         if (
             code === "44" &&
@@ -365,7 +365,7 @@ patch(PosOrder.prototype, {
             !this.hasTimbroForeignIdentifier()
         ) {
             return _t(
-                "Para regímenes especiales a un diplomático, el cliente necesita identidad extranjera y su identificación."
+                "For special regimes with a diplomat, the customer needs a foreign identity and their identification."
             );
         }
         if (
@@ -375,31 +375,31 @@ patch(PosOrder.prototype, {
                 this.l10n_do_special_regime_authority_reference?.trim()
             )
         ) {
-            return _t("Para regímenes especiales, elige la base legal y escribe la referencia de autoridad.");
+            return _t("For special regimes, choose the legal basis and enter the authority reference.");
         }
         if (code === "46" && !this.hasTimbroForeignIdentifier()) {
             return _t(
-                "Para exportación, el cliente debe ser del exterior y tener su identificación. Búscalo o elige Consumidor final."
+                "For exports, the customer must be from abroad and have their identification. Look them up or choose Final consumer."
             );
         }
         if (
             code === "46" &&
             !(this.l10n_do_exporter_kind && this.l10n_do_export_authority_reference?.trim())
         ) {
-            return _t("Para exportación, elige la clasificación de exportador y escribe la referencia de autoridad.");
+            return _t("For exports, choose the exporter classification and enter the authority reference.");
         }
         if (code === "44" && !this.hasTimbroLineTaxesFor(code)) {
-            return _t("Para regímenes especiales, todas las líneas deben llevar un impuesto exento.");
+            return _t("For special regimes, every line must have an exempt tax.");
         }
         if (code === "46" && !this.hasTimbroLineTaxesFor(code)) {
-            return _t("Para exportación, todas las líneas deben llevar ITBIS tasa cero, sin impuestos adicionales.");
+            return _t("For exports, every line must have zero-rated ITBIS, with no additional taxes.");
         }
         if (
             code === "32" &&
             !this.hasTimbroBuyerTaxId() &&
             this.priceIncl >= this.config._timbro_consumer_identity_threshold
         ) {
-            return _t("Para ventas de RD$250,000 o más, agrega el RNC o la cédula del cliente.");
+            return _t("For sales of RD$250,000 or more, add the customer's RNC or cédula.");
         }
         return this.getTimbroTotalsIssue();
     },
@@ -407,7 +407,7 @@ patch(PosOrder.prototype, {
         const inexactLine = this.lines.find((line) => !hasExactUnitPrice(line.price_unit, line.discount));
         if (inexactLine) {
             return _t(
-                "El precio de «%s» con su descuento necesita más de cuatro decimales por unidad. La DGII admite cuatro decimales por unidad. Ajusta el precio o el descuento de la línea e inténtalo otra vez.",
+                "The price of “%s” with its discount needs more than four decimals per unit. The DGII allows four decimals per unit. Adjust the line's price or discount and try again.",
                 inexactLine.getFullProductName()
             );
         }
@@ -416,11 +416,11 @@ patch(PosOrder.prototype, {
         }
         if (this.company.tax_calculation_rounding_method === "round_per_line") {
             return _t(
-                "Esta empresa redondea el impuesto en cada línea y Timbro lo redondea una sola vez por impuesto, como el método «Redondeo por impuesto». Pide a un administrador que lo cambie en Facturación › Configuración › Ajustes, en «Método de redondeo», eligiendo «Redondeo por impuesto»."
+                "This company rounds tax on each line, while Timbro rounds it once per tax, like the “Round per Tax” method. Ask an administrator to change it in Invoicing › Configuration › Settings, under “Tax Calculation Rounding Method”, by choosing “Round per Tax”."
             );
         }
         return _t(
-            "Odoo redondea una sola vez por documento y Timbro una sola vez por impuesto, así que una venta con varios impuestos e importes de línea con fracciones de centavo puede diferir un centavo. Ajusta la cantidad o el precio para que el importe de cada impuesto sea de centavos exactos, o divide la venta, e inténtalo otra vez."
+            "Odoo rounds once per document and Timbro rounds once per tax, so a sale with several taxes and line amounts with fractions of a cent can differ by one cent. Adjust the quantity or price so each tax amount is in exact cents, or split the sale, and try again."
         );
     },
     get hasTimbroCapturedPayment() {
@@ -432,7 +432,7 @@ patch(ControlButtons.prototype, {
     async clickTimbroDocument() {
         const order = this.currentOrder;
         const selected = await makeAwaitable(this.dialog, SelectionPopup, {
-            title: _t("Tipo de factura"),
+            title: _t("Invoice type"),
             list: order.getTimbroDocumentChoices().map((item) => ({
                 id: item.id,
                 label: item.label,
@@ -504,7 +504,7 @@ patch(OrderPaymentValidation.prototype, {
             hasESeriesRoute(this.order) && !this.order.isRefund && this.order.getTimbroBlockingIssue();
         if (issue) {
             this.pos.dialog.add(AlertDialog, {
-                title: _t("Revisa la factura"),
+                title: _t("Review the invoice"),
                 body: issue,
             });
             return false;
@@ -534,9 +534,9 @@ patch(TicketScreen.prototype, {
             sale.timbro_fiscal_state !== "fiscal_issued"
         ) {
             this.dialog.add(AlertDialog, {
-                title: _t("Reembolso"),
+                title: _t("Refund"),
                 body: _t(
-                    "Esta venta todavía no tiene su factura aceptada. Espera a que esté emitida y vuelve a intentar el reembolso."
+                    "This sale does not have an accepted invoice yet. Wait until it is issued and try the refund again."
                 ),
             });
             return;

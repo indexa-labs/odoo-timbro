@@ -24,10 +24,10 @@ class ResCompany(models.Model):
 
     l10n_do_final_consumer_partner_id = fields.Many2one(
         "res.partner",
-        string="Consumidor final",
+        string="Final consumer",
         readonly=True,
         copy=False,
-        help="Contacto sin RNC para facturas de consumo y ventas del punto de venta.",
+        help="Contact without an RNC for consumer invoices and point-of-sale sales.",
     )
 
     def _timbro_apply_presets(self):

@@ -75,7 +75,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
         self.company._timbro_connect(API_KEY)
         self.assertEqual(self.company.timbro_setup_state, "action_required")
-        with self.assertRaisesRegex(UserError, "Te falta completar la configuración"):
+        with self.assertRaisesRegex(UserError, "You still need to finish your company setup"):
             self._posted_sale()
 
         self.timbro.business = business()
@@ -120,7 +120,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         row = self._row(move)
         self.assertEqual(row.state, "blocked")
         self.assertEqual(row.last_error_code, "validation_failed")
-        self.assertIn("Timbro rechazó estos campos (validation_failed): /x", row.last_error_message)
+        self.assertIn("Timbro rejected these fields (validation_failed): /x", row.last_error_message)
         self.assertEqual(move.timbro_invoice_status, "blocked")
         attempts = row.attempt_count
         self._drain()

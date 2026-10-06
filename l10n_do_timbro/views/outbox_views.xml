@@ -28,7 +28,7 @@
                         <field name="next_attempt_at"/>
                         <field name="last_error_message"/>
                     </group>
-                    <group string="Detalles técnicos" groups="base.group_no_one">
+                    <group string="Technical details" groups="base.group_no_one">
                         <field name="source_id"/>
                         <field name="source_version"/>
                         <field name="timbro_invoice_id"/>
@@ -40,9 +40,9 @@
         </field>
     </record>
     <record id="outbox_action" model="ir.actions.act_window">
-        <field name="name">Facturas por enviar a Timbro</field>
+        <field name="name">Invoices queued for Timbro</field>
         <field name="res_model">l10n_do_timbro.outbox</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_timbro_outbox" name="Facturas por enviar a Timbro" parent="account.menu_finance_configuration" action="outbox_action" groups="base.group_no_one"/>
+    <menuitem id="menu_timbro_outbox" name="Invoices queued for Timbro" parent="account.menu_finance_configuration" action="outbox_action" groups="base.group_no_one"/>
 </odoo>

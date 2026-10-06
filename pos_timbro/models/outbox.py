@@ -17,7 +17,7 @@ class TimbroPosOutbox(models.Model):
     move_id = fields.Many2one(required=False, ondelete="restrict")
     pos_order_id = fields.Many2one(
         "pos.order",
-        string="Pedido POS",
+        string="POS order",
         required=False,
         index=True,
         ondelete="restrict",
@@ -26,7 +26,7 @@ class TimbroPosOutbox(models.Model):
 
     _exactly_one_origin = models.Constraint(
         "CHECK ((move_id IS NOT NULL AND pos_order_id IS NULL) OR (move_id IS NULL AND pos_order_id IS NOT NULL))",
-        "Cada envío fiscal debe pertenecer a una factura o a un pedido POS, pero no a ambos.",
+        "Each fiscal submission must belong to an invoice or to a POS order, but not both.",
     )
 
     @api.model
@@ -34,16 +34,14 @@ class TimbroPosOutbox(models.Model):
         order.ensure_one()
         order.check_access("write")
         if not order.try_lock_for_update(allow_referencing=True):
-            raise UserError(self.env._("La venta POS se está procesando. Inténtalo otra vez en unos segundos."))
+            raise UserError(self.env._("The POS sale is being processed. Try again in a few seconds."))
         order.invalidate_recordset()
         if (
             order.company_id != order.session_id.company_id
             or order.company_id != order.config_id.company_id
             or order.session_id.config_id != order.config_id
         ):
-            raise UserError(
-                self.env._("La venta, la sesión y la configuración POS deben pertenecer a la misma empresa.")
-            )
+            raise UserError(self.env._("The sale, session, and POS configuration must belong to the same company."))
         if order.l10n_do_pos_fiscal_family != "e":
             raise UserError(self.env._("Only an E-series POS sale can create a Timbro fiscal submission."))
         if order.is_refund:
@@ -67,9 +65,7 @@ class TimbroPosOutbox(models.Model):
                 or str(request_source.get("version")) != expected_source_version
                 or order.payment_ids.filtered(lambda payment: payment.payment_method_id.type == "pay_later")
             ):
-                raise UserError(
-                    self.env._("Solo una devolución POS E34 ligada a una venta E32 aceptada puede crear una fuente.")
-                )
+                raise UserError(self.env._("Only a POS E34 return linked to an accepted E32 sale can create a source."))
         elif (
             order.state not in {"paid", "done"}
             or order.is_singly_invoiced
@@ -77,12 +73,12 @@ class TimbroPosOutbox(models.Model):
             or order.l10n_do_document_code != "32"
             or order.payment_ids.filtered(lambda payment: payment.payment_method_id.type == "pay_later")
         ):
-            raise UserError(self.env._("Solo una venta E32 pagada y sin factura puede ser origen directo de Timbro."))
+            raise UserError(self.env._("Only a paid E32 sale without an invoice can be a direct Timbro source."))
         source_id, source_version = request_source_coordinate(request)
         if source_id != order._timbro_pos_source_identity() or source_version != str(
             order.timbro_source_version or "v1"
         ):
-            raise UserError(self.env._("La referencia fiscal no corresponde a este pedido POS."))
+            raise UserError(self.env._("The fiscal reference does not belong to this POS order."))
         return self._admit_request(
             request,
             {"company_id": order.company_id.id, "pos_order_id": order.id},

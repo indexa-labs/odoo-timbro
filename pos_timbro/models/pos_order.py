@@ -10,6 +10,7 @@ from odoo.addons.l10n_do_timbro.mapping import (
     MappingError,
     request_source_coordinate,
 )
+from odoo.addons.l10n_do_timbro.models.client import mapping_error_text
 from odoo.exceptions import UserError, ValidationError
 
 from .pos_config import CONSUMER_IDENTITY_THRESHOLD_DOP
@@ -26,9 +27,9 @@ class PosOrder(models.Model):
 
     _timbro_additional_projected_fields = frozenset({"timbro_source_id", "timbro_source_version"})
 
-    timbro_source_id = fields.Char(string="Referencia enviada a Timbro", readonly=True, copy=False, index=True)
+    timbro_source_id = fields.Char(string="Reference sent to Timbro", readonly=True, copy=False, index=True)
     timbro_source_version = fields.Char(
-        string="Versión enviada a Timbro",
+        string="Version sent to Timbro",
         readonly=True,
         copy=False,
         default="v1",
@@ -43,70 +44,70 @@ class PosOrder(models.Model):
             ("45", "Factura Gubernamental (E45)"),
             ("46", "Factura de Exportación (E46)"),
         ],
-        string="Tipo de comprobante Timbro",
+        string="Timbro document type",
         copy=False,
         readonly=True,
     )
     l10n_do_government_entity_kind = fields.Selection(
         selection=[
-            ("central_government", "Gobierno central"),
-            ("decentralized_or_autonomous", "Descentralizada o autónoma"),
-            ("social_security", "Seguridad social"),
-            ("other_noncommercial_government", "Otra entidad gubernamental no comercial"),
+            ("central_government", "Central government"),
+            ("decentralized_or_autonomous", "Decentralized or autonomous"),
+            ("social_security", "Social security"),
+            ("other_noncommercial_government", "Other non-commercial government entity"),
         ],
-        string="Entidad gubernamental Timbro",
+        string="Timbro government entity",
         copy=False,
         readonly=True,
     )
     l10n_do_government_authority_reference = fields.Char(
-        string="Referencia de autoridad gubernamental Timbro",
+        string="Timbro government authority reference",
         copy=False,
         readonly=True,
     )
     l10n_do_special_regime_basis_kind = fields.Selection(
         selection=[
-            ("special_law", "Ley especial"),
-            ("ratified_contract", "Contrato ratificado"),
-            ("ratified_agreement", "Acuerdo ratificado"),
+            ("special_law", "Special law"),
+            ("ratified_contract", "Ratified contract"),
+            ("ratified_agreement", "Ratified agreement"),
         ],
-        string="Base legal E44 Timbro",
+        string="Timbro E44 legal basis",
         copy=False,
         readonly=True,
     )
     l10n_do_special_regime_authority_reference = fields.Char(
-        string="Referencia de autoridad E44 Timbro",
+        string="Timbro E44 authority reference",
         copy=False,
         readonly=True,
     )
     l10n_do_exporter_kind = fields.Selection(
         selection=[
-            ("national_exporter", "Exportador nacional"),
-            ("free_zone_business", "Empresa de zona franca"),
+            ("national_exporter", "National exporter"),
+            ("free_zone_business", "Free zone company"),
         ],
-        string="Clasificación de exportador E46 Timbro",
+        string="Timbro E46 exporter classification",
         copy=False,
         readonly=True,
     )
     l10n_do_export_authority_reference = fields.Char(
-        string="Referencia de autoridad E46 Timbro",
+        string="Timbro E46 authority reference",
         copy=False,
         readonly=True,
     )
     timbro_fiscal_state = fields.Selection(
         selection=[
-            ("commercial_paid", "Pagado comercialmente"),
-            ("fiscal_pending", "Factura en proceso"),
-            ("fiscal_issued", "Factura emitida"),
-            ("fiscal_unknown", "Factura sin confirmar"),
-            ("action_required", "Factura con problema"),
+            ("commercial_paid", "Paid commercially"),
+            ("fiscal_pending", "Invoice in progress"),
+            ("fiscal_issued", "Invoice issued"),
+            ("fiscal_unknown", "Invoice unconfirmed"),
+            ("action_required", "Invoice with a problem"),
         ],
-        string="Estado fiscal Timbro",
+        string="Timbro fiscal status",
         compute="_compute_timbro_fiscal_state",
         store=True,
         readonly=True,
     )
     timbro_receipt_fiscal_number = fields.Char(
-        string="e-NCF del comprobante",
+        string="Document e-NCF",
         compute="_compute_timbro_receipt_fiscal_number",
         readonly=True,
         copy=False,
@@ -202,7 +203,7 @@ class PosOrder(models.Model):
         for order in self:
             order.check_access("write")
             if not order.try_lock_for_update(allow_referencing=True):
-                raise UserError(self.env._("La venta POS se está procesando. Inténtalo otra vez en unos segundos."))
+                raise UserError(self.env._("The POS sale is being processed. Try again in a few seconds."))
             order.invalidate_recordset()
             if order.is_refund:
                 order.refunded_order_id._timbro_direct_e32_source_outbox()
@@ -211,9 +212,8 @@ class PosOrder(models.Model):
                 request = order._timbro_pos_issue_request()
             except MappingError as error:
                 if error.code not in HELD_FOR_REVIEW_ERROR_CODES:
-                    raise UserError(
-                        self.env._("%(message)s. %(action)s", message=str(error), action=error.action)
-                    ) from error
+                    message, action = mapping_error_text(error, self.env)
+                    raise UserError(self.env._("%(message)s. %(action)s", message=message, action=action)) from error
                 held = error
                 request = order._timbro_pos_issue_request(reconcile_totals=False)
 
@@ -258,7 +258,7 @@ class PosOrder(models.Model):
             for order in self.filtered(lambda record: record.state != "draft"):
                 current = order._convert_to_write({field: order[field] for field in requested})
                 if any(current[field] != (vals[field] or False) for field in requested):
-                    raise UserError(self.env._("Los datos fiscales de una orden POS pagada no se pueden modificar."))
+                    raise UserError(self.env._("A paid POS order's fiscal data cannot be changed."))
         return super().write(vals)
 
     def _timbro_pos_source_outbox(self):
@@ -271,7 +271,7 @@ class PosOrder(models.Model):
         outbox = self._timbro_pos_source_outbox()
         if not outbox:
             if self.timbro_source_id:
-                raise ValidationError(self.env._("La referencia fiscal POS no tiene un comprobante retenido."))
+                raise ValidationError(self.env._("The POS fiscal reference has no retained document."))
             return outbox
         namespace = self.company_id._timbro_source_namespace()
         try:
@@ -283,7 +283,7 @@ class PosOrder(models.Model):
             payment_terms = request.get("paymentTerms")
         except (TypeError, ValueError, KeyError) as error:
             raise ValidationError(
-                self.env._("El comprobante original POS no conserva su solicitud fiscal completa.")
+                self.env._("The original POS document does not keep its complete fiscal request.")
             ) from error
         if (
             self.is_refund
@@ -308,16 +308,14 @@ class PosOrder(models.Model):
             or payment_terms.get("type") != "immediate"
             or any(getattr(outbox, field_name) != value for field_name, value in namespace.items())
         ):
-            raise ValidationError(self.env._("La venta original no es una fuente E32 directa de esta empresa."))
+            raise ValidationError(self.env._("The original sale is not a direct E32 source of this company."))
         if (
             self.timbro_invoice_status not in {"accepted", "accepted_with_findings"}
             or not self._timbro_has_accepted_fiscal_identity()
             or outbox.timbro_invoice_id != self.timbro_invoice_id
             or not re.fullmatch(r"E32[0-9]{10}", self.timbro_fiscal_number or "")
         ):
-            raise ValidationError(
-                self.env._("La operación fiscal original E32 debe estar aceptada antes de la devolución.")
-            )
+            raise ValidationError(self.env._("The original E32 fiscal operation must be accepted before the return."))
         return outbox
 
     def action_pos_order_paid(self):
@@ -375,12 +373,10 @@ class PosOrder(models.Model):
                         or direct_refund_source.source_version != self.timbro_source_version
                     ):
                         raise ValidationError(
-                            self.env._("La devolución necesita conservar su única fuente E34 antes del crédito.")
+                            self.env._("The return must keep its single E34 source before the credit.")
                         )
                     if direct_refund_source and not direct_snapshot:
-                        raise ValidationError(
-                            self.env._("La fuente fiscal de esta devolución no corresponde a sus líneas POS.")
-                        )
+                        raise ValidationError(self.env._("This return's fiscal source does not match its POS lines."))
                     vals.update(
                         {
                             "l10n_latam_document_type_id": False,
@@ -400,8 +396,7 @@ class PosOrder(models.Model):
                 ):
                     raise ValidationError(
                         self.env._(
-                            "La nota E34 solo puede prepararse desde una devolución POS enlazada "
-                            "a una operación aceptada."
+                            "The E34 note can only be prepared from a POS return linked to an accepted operation."
                         )
                     )
                 fiscal_lines = self._timbro_refund_fiscal_lines()
@@ -459,12 +454,10 @@ class PosOrder(models.Model):
         direct_fiscal_sources = self.filtered(lambda order: order.id in direct_source_order_ids)
         if direct_fiscal_sources:
             if len(self) != 1 or len(direct_fiscal_sources) != 1:
-                raise ValidationError(
-                    self.env._("Una factura POS tardía solo puede conservar un origen fiscal directo.")
-                )
+                raise ValidationError(self.env._("A late POS invoice can only keep one direct fiscal source."))
             source_order = direct_fiscal_sources.ensure_one()
             if source_order.is_singly_invoiced:
-                raise ValidationError(self.env._("Este pedido POS ya tiene una factura individual."))
+                raise ValidationError(self.env._("This POS order already has an individual invoice."))
             vals.update(
                 {
                     "timbro_pos_fiscal_origin_id": source_order.id,

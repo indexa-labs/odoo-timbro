@@ -12,8 +12,8 @@ registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
             Dialog.confirm("Open Register"),
             ProductScreen.clickDisplayedProduct("Timbro POS good"),
             {
-                content: "the invoice type starts on Consumidor final",
-                trigger: ".control-buttons .timbro-document-button:contains('Consumidor final · E32')",
+                content: "the invoice type starts on Final consumer",
+                trigger: ".control-buttons .timbro-document-button:contains('Final consumer · E32')",
             },
             ProductScreen.clickPayButton(),
             PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),

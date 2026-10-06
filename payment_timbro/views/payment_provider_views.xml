@@ -9,7 +9,7 @@
                 <div colspan="2" invisible="code != 'timbro'">
                     <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
                     <div class="text-muted">
-                        Timbro Checkout usa la clave de API de la compañía, en Facturación › Configuración › Ajustes › Facturación electrónica.
+                        Timbro Checkout uses the company's API key, in Invoicing › Configuration › Settings › Electronic invoicing.
                     </div>
                 </div>
             </group>

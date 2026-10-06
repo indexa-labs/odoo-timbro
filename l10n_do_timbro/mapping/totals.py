@@ -1,6 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+# `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
+# pylint: disable=prefer-env-translation
+
 """The amounts Timbro computes for a document, and the unit prices it can carry."""
 
 from __future__ import annotations
@@ -9,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from typing import NamedTuple
 
-from .errors import MappingError
+from .errors import MappingError, _lt
 from .values import document_type, fiscal_line, money, payment_allocations, snapshot_money
 
 ITBIS_RATES = {"1": Decimal("0.18"), "2": Decimal("0.16")}
@@ -41,9 +44,10 @@ def discounted_unit_price(price_unit, discount) -> tuple[Decimal, Decimal]:
 def _unit_price_precision_error(description, exact_price: Decimal) -> MappingError:
     return MappingError(
         "unit_price_precision_unsupported",
-        f"El precio de «{description}» con su descuento ({format(exact_price.normalize(), 'f')}) "
-        "necesita más de cuatro decimales por unidad",
-        "La DGII admite cuatro decimales por unidad. Ajusta el precio o el descuento de la línea e inténtalo otra vez.",
+        _lt("The price of “%(description)s” with its discount (%(price)s) needs more than four decimals per unit"),
+        _lt("The DGII allows four decimals per unit. Adjust the line's price or discount and try again."),
+        description=description,
+        price=format(exact_price.normalize(), "f"),
     )
 
 
@@ -75,8 +79,8 @@ def net_unit_price_from_total(total_excluded, quantity, currency_rounding) -> De
     ) or round_to_quantum(reconstructed_total, Decimal("0.01")) != round_to_quantum(total, Decimal("0.01")):
         raise MappingError(
             "net_unit_price_unrepresentable",
-            "La base neta no se puede representar con cuatro decimales por unidad sin alterar el total",
-            "Usa una cantidad y un precio que concilien al redondear el precio unitario a cuatro decimales",
+            _lt("The net base cannot be represented with four decimals per unit without changing the total"),
+            _lt("Use a quantity and a price that reconcile when the unit price is rounded to four decimals"),
         )
     return unit_price
 
@@ -193,29 +197,34 @@ def check_fiscal_totals(snapshot: dict) -> None:
     expected = (snapshot_money(snapshot.get("amount_tax")), snapshot_money(snapshot.get("amount_total")))
     if (totals.tax, totals.total) != expected:
         if snapshot.get("tax_rounding_method") == "round_per_line":
-            action = (
-                "Esta empresa redondea el impuesto en cada línea y Timbro lo redondea una sola vez por impuesto, "
-                "como el método «Redondeo por impuesto», el predeterminado de Odoo. "
-                "Cámbialo en Facturación › Configuración › Ajustes, en «Método de redondeo», "
-                "elige «Redondeo por impuesto» e inténtalo otra vez."
+            action = _lt(
+                "This company rounds tax on each line, and Timbro rounds once per tax, like the “Round per Tax” "
+                "method, which is Odoo's default. Change it in Invoicing › Configuration › Settings, under "
+                "“Rounding Method”, choose “Round per Tax”, and try again."
             )
         else:
-            action = (
-                "Odoo redondea una sola vez por documento y Timbro una sola vez por impuesto, así que una venta "
-                "con varios impuestos e importes de línea con fracciones de centavo puede diferir un centavo. "
-                "Ajusta la cantidad o el precio para que el importe de cada impuesto sea de centavos exactos, "
-                "o divide la venta, e inténtalo otra vez."
+            action = _lt(
+                "Odoo rounds once per document and Timbro once per tax, so a sale with several taxes and line "
+                "amounts with fractions of a cent can differ by one cent. Adjust the quantity or the price so "
+                "that each tax amount is a whole number of cents, or split the sale, and try again."
             )
         raise MappingError(
             "fiscal_totals_mismatch",
-            f"Timbro calcularía impuestos de {totals.tax} y un total de {totals.total}, "
-            f"pero la factura tiene impuestos de {expected[0]} y un total de {expected[1]}",
+            _lt(
+                "Timbro would compute taxes of %(tax)s and a total of %(total)s, but the invoice has taxes of "
+                "%(invoice_tax)s and a total of %(invoice_total)s"
+            ),
             action,
+            tax=totals.tax,
+            total=totals.total,
+            invoice_tax=expected[0],
+            invoice_total=expected[1],
         )
     allocations = payment_allocations(snapshot) if document_type(snapshot) != "34" else []
     if allocations and sum((allocation["amount"] for allocation in allocations), Decimal("0")) != totals.total:
         raise MappingError(
             "payment_allocation_total_mismatch",
-            f"Los pagos no suman el total del comprobante ({totals.total})",
-            "Corrige los pagos de la factura e inténtalo otra vez.",
+            _lt("The payments do not add up to the document total (%(total)s)"),
+            _lt("Correct the invoice payments and try again."),
+            total=totals.total,
         )

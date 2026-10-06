@@ -12,6 +12,7 @@ from ..mapping import (
     MappingError,
     request_source_coordinate,
 )
+from .client import mapping_error_text
 
 _FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
 
@@ -35,8 +36,8 @@ class AccountMove(models.Model):
 
     _timbro_additional_projected_fields = frozenset({"timbro_source_id", "timbro_source_version"})
 
-    timbro_source_id = fields.Char(string="Referencia enviada a Timbro", readonly=True, copy=False, index=True)
-    timbro_source_version = fields.Char(string="Versión enviada a Timbro", readonly=True, copy=False, default="v1")
+    timbro_source_id = fields.Char(string="Reference sent to Timbro", readonly=True, copy=False, index=True)
+    timbro_source_version = fields.Char(string="Version sent to Timbro", readonly=True, copy=False, default="v1")
     timbro_invoice_status = fields.Selection(tracking=True)
     timbro_files_status = fields.Selection(tracking=True)
     l10n_do_adjustment_correction = fields.Selection(
@@ -47,34 +48,34 @@ class AccountMove(models.Model):
     l10n_do_adjustment_reason = fields.Char(string="Correction reason", copy=False)
     l10n_do_government_entity_kind = fields.Selection(
         [
-            ("central_government", "Gobierno central"),
-            ("decentralized_or_autonomous", "Descentralizada o autónoma"),
-            ("social_security", "Seguridad social"),
-            ("other_noncommercial_government", "Otra entidad gubernamental no comercial"),
+            ("central_government", "Central government"),
+            ("decentralized_or_autonomous", "Decentralized or autonomous"),
+            ("social_security", "Social security"),
+            ("other_noncommercial_government", "Other noncommercial government entity"),
         ],
-        string="Entidad gubernamental",
+        string="Government entity",
         copy=False,
     )
-    l10n_do_government_authority_reference = fields.Char(string="Referencia de autoridad gubernamental", copy=False)
+    l10n_do_government_authority_reference = fields.Char(string="Government authority reference", copy=False)
     l10n_do_special_regime_basis_kind = fields.Selection(
         [
-            ("special_law", "Ley especial"),
-            ("ratified_contract", "Contrato ratificado"),
-            ("ratified_agreement", "Acuerdo ratificado"),
+            ("special_law", "Special law"),
+            ("ratified_contract", "Ratified contract"),
+            ("ratified_agreement", "Ratified agreement"),
         ],
-        string="Base legal E44",
+        string="E44 legal basis",
         copy=False,
     )
-    l10n_do_special_regime_authority_reference = fields.Char(string="Referencia de autoridad E44", copy=False)
+    l10n_do_special_regime_authority_reference = fields.Char(string="E44 authority reference", copy=False)
     l10n_do_exporter_kind = fields.Selection(
-        [("national_exporter", "Exportador nacional"), ("free_zone_business", "Empresa de zona franca")],
-        string="Clasificación de exportador E46",
+        [("national_exporter", "National exporter"), ("free_zone_business", "Free zone company")],
+        string="E46 exporter classification",
         copy=False,
     )
-    l10n_do_export_authority_reference = fields.Char(string="Referencia de autoridad E46", copy=False)
+    l10n_do_export_authority_reference = fields.Char(string="E46 authority reference", copy=False)
     l10n_do_ecf_payment_type = fields.Selection(
-        [("1", "Efectivo"), ("2", "Crédito"), ("3", "Gratuito")],
-        string="Tipo de pago Timbro",
+        [("1", "Cash"), ("2", "Credit"), ("3", "Free")],
+        string="Timbro payment type",
         copy=False,
     )
     l10n_do_buyer_purchase_order_number = fields.Char(
@@ -82,18 +83,18 @@ class AccountMove(models.Model):
         copy=False,
     )
     l10n_do_withholding_authority_reference = fields.Char(
-        string="Referencia legal de retención",
+        string="Withholding legal reference",
         copy=False,
-        help="Referencia legal explícita para la retención de pagos al exterior E47.",
+        help="Explicit legal reference for the withholding on E47 payments abroad.",
     )
 
     _timbro_fiscal_number_company_unique = models.Constraint(
         "UNIQUE(company_id, timbro_fiscal_number)",
-        "Ese e-NCF ya está en otra factura de este negocio.",
+        "That e-NCF is already on another invoice of this company.",
     )
     _timbro_invoice_company_unique = models.Constraint(
         "UNIQUE(company_id, timbro_invoice_id)",
-        "Esa emisión de Timbro ya pertenece a otra factura de este negocio.",
+        "That Timbro issuance already belongs to another invoice of this company.",
     )
 
     def write(self, vals):
@@ -115,7 +116,7 @@ class AccountMove(models.Model):
         if self._timbro_snapshot_fields.intersection(vals):
             accepted = self.filtered(lambda move: move.timbro_invoice_status in {"accepted", "accepted_with_findings"})
             if accepted:
-                raise UserError(self.env._("Una factura aceptada por Timbro no se puede cambiar."))
+                raise UserError(self.env._("An invoice accepted by Timbro cannot be changed."))
         return super().write(vals)
 
     def _must_check_constrains_date_sequence(self):
@@ -244,9 +245,8 @@ class AccountMove(models.Model):
                 if error.code not in HELD_FOR_REVIEW_ERROR_CODES or not self.env.context.get(
                     "l10n_do_timbro_hold_unreconciled_totals"
                 ):
-                    raise UserError(
-                        self.env._("%(message)s. %(action)s", message=str(error), action=error.action)
-                    ) from error
+                    message, action = mapping_error_text(error, self.env)
+                    raise UserError(self.env._("%(message)s. %(action)s", message=message, action=action)) from error
                 held = error
                 request = move._timbro_issue_request(reconcile_totals=False)
             outbox = Outbox.sudo()._create_from_move(move, request)
@@ -259,7 +259,7 @@ class AccountMove(models.Model):
                 }
             )
             if outbox.move_id != move:
-                raise UserError(self.env._("La factura por enviar no pertenece a este negocio."))
+                raise UserError(self.env._("The queued invoice does not belong to this company."))
             if held:
                 outbox._hold_for_review(held)
 
@@ -282,7 +282,7 @@ class AccountMove(models.Model):
             if not company._timbro_can_issue():
                 raise UserError(
                     company.timbro_status_message
-                    or self.env._("Completa la configuración de Timbro antes de confirmar facturas electrónicas.")
+                    or self.env._("Finish the Timbro setup before confirming electronic invoices.")
                 )
 
     def _post(self, soft=True):
@@ -331,12 +331,10 @@ class AccountMove(models.Model):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""
         for move in self:
             if move.timbro_fiscal_number or move.timbro_invoice_status in {"accepted", "accepted_with_findings"}:
-                raise UserError(self.env._("Una factura aceptada no se puede emitir otra vez."))
+                raise UserError(self.env._("An accepted invoice cannot be issued again."))
             if move.timbro_invoice_status == "outcome_unknown":
                 raise UserError(
-                    self.env._(
-                        "Esta factura está sin confirmar; revisa su estado en Timbro antes de intentarlo otra vez."
-                    )
+                    self.env._("This invoice is unconfirmed. Check its status in Timbro before trying again.")
                 )
         self._timbro_enqueue_issue()
         return True

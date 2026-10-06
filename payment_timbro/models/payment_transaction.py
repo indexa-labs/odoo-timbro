@@ -99,12 +99,12 @@ class PaymentTransaction(models.Model):
                 self._set_done()
             elif status == "declined":
                 self._set_error(
-                    (payment_data.get("decline") or {}).get("message") or self.env._("Checkout rechazó la devolución.")
+                    (payment_data.get("decline") or {}).get("message") or self.env._("Checkout declined the refund.")
                 )
             elif status == "operator_required":
                 self._set_pending(
                     state_message=self.env._(
-                        "Timbro revisará esta devolución; el dinero vuelve al cliente cuando la apruebe."
+                        "Timbro will review this refund. The money returns to the customer once it is approved."
                     )
                 )
             else:

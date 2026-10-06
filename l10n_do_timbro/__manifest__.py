@@ -1,6 +1,6 @@
 {
-    "name": "Timbro: facturación electrónica dominicana",
-    "summary": "Emite los e-CF dominicanos con Timbro",
+    "name": "Timbro: Dominican electronic invoicing",
+    "summary": "Issue Dominican e-CF with Timbro",
     "version": "20.0.2.0.0",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",

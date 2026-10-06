@@ -10,7 +10,7 @@ from .company import TIMBRO_WORKSPACE_URL
 class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
-    timbro_api_key = fields.Char(string="Clave de API")
+    timbro_api_key = fields.Char(string="API key")
     timbro_company_vat = fields.Char(related="company_id.vat", string="RNC", readonly=False)
     timbro_setup_state = fields.Selection(related="company_id.timbro_setup_state")
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
@@ -34,7 +34,7 @@ class ResConfigSettings(models.TransientModel):
                 "type": "ir.actions.client",
                 "tag": "display_notification",
                 "params": {
-                    "title": self.env._("No pudimos conectar Timbro"),
+                    "title": self.env._("We could not connect to Timbro"),
                     "message": str(error),
                     "type": "danger",
                     "sticky": True,

@@ -1,6 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+# `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
+# pylint: disable=prefer-env-translation
+
 """Odoo's connection to the Timbro API: the Invoices SDK bound to a company's API key."""
 
 from __future__ import annotations
@@ -22,6 +25,8 @@ from timbro_invoices import (
     TimbroError,
     TimbroInvoices,
 )
+
+from ..mapping.errors import Source, _lt, render
 
 _logger = logging.getLogger(__name__)
 
@@ -69,14 +74,32 @@ def api_key_mode(api_key) -> str | None:
 
 
 class TimbroRefusal(TimbroError):
-    """A Timbro answer or connection state that Odoo refuses to act on."""
+    """A Timbro answer or connection state that Odoo refuses to act on.
 
-    def __init__(self, code: str, message: str, *, action: str, retryable: bool = False):
-        super().__init__(message, code=code, retryable=retryable)
+    `message` and `action` are templates filled by `params`; `describe_error` translates them.
+    """
+
+    def __init__(self, code: str, message: str, *, action: str, retryable: bool = False, params: dict | None = None):
+        self.params = params or {}
+        super().__init__(render(message, self.params), code=code, retryable=retryable)
+        self.template = message
         self.action = action
 
     def __str__(self) -> str:
         return self.message
+
+
+def localized_text(env, template: str, params: dict) -> str:
+    """Translate a template and its marked parameters, then fill it in."""
+    values = {
+        key: env._(value, **value.params) if isinstance(value, Source) else value for key, value in params.items()
+    }
+    return env._(template, **values)
+
+
+def mapping_error_text(error, env) -> tuple[str, str]:
+    """Return the translated message and next action of a `MappingError`."""
+    return localized_text(env, error.message, error.params), localized_text(env, error.action, error.params)
 
 
 def recoverable(error: TimbroError) -> bool:
@@ -85,35 +108,33 @@ def recoverable(error: TimbroError) -> bool:
 
 
 def describe_error(error: TimbroError, env) -> tuple[str, str]:
-    """Return the Spanish message and next action for an SDK error, keyed by its code and class.
+    """Return the message and next action for an SDK error, keyed by its code and class.
 
     The SDK's own text is English and goes only to the server log; see `error_text`.
     """
     if isinstance(error, TimbroRefusal):
-        return error.message, error.action
-    message, action = _spanish_copy(error, env)
+        return localized_text(env, error.template, error.params), localized_text(env, error.action, error.params)
+    message, action = _error_copy(error, env)
     if error.request_id:
-        action = env._(
-            "%(action)s Referencia para soporte: %(request_id)s.", action=action, request_id=error.request_id
-        )
+        action = env._("%(action)s Support reference: %(request_id)s.", action=action, request_id=error.request_id)
     return message, action
 
 
-def _spanish_copy(error: TimbroError, env) -> tuple[str, str]:
-    retry = env._("Lo intentaremos otra vez automáticamente.")
+def _error_copy(error: TimbroError, env) -> tuple[str, str]:
+    retry = env._("We will try again automatically.")
     by_code = {
         "connection_failed": (
-            env._("No pudimos comunicarnos con Timbro"),
-            env._("Revisa la conexión a Internet del servidor de Odoo; lo intentaremos otra vez automáticamente."),
+            env._("We could not reach Timbro"),
+            env._("Check the Internet connection of the Odoo server. We will try again automatically."),
         ),
-        "request_timed_out": (env._("Timbro tardó demasiado en responder"), retry),
+        "request_timed_out": (env._("Timbro took too long to respond"), retry),
         "outcome_unknown": (
-            env._("No sabemos si Timbro recibió la solicitud"),
-            env._("Timbro pudo haberla recibido; Odoo la buscará antes de repetirla."),
+            env._("We do not know whether Timbro received the request"),
+            env._("Timbro may have received it. Odoo will look for it before sending it again."),
         ),
         "response_identity_mismatch": (
-            env._("Timbro respondió por un recurso distinto del solicitado"),
-            env._("Revísalo en Timbro antes de intentarlo otra vez."),
+            env._("Timbro answered for a different resource than the one requested"),
+            env._("Check it in Timbro before trying again."),
         ),
     }
     # A server failure after an earlier attempt reached Timbro keeps the server's code.
@@ -122,35 +143,35 @@ def _spanish_copy(error: TimbroError, env) -> tuple[str, str]:
         return copy
     if isinstance(error, AuthenticationError):
         return (
-            env._("Timbro no reconoce la clave de API"),
-            env._("Pega una clave de API vigente en Facturación › Configuración › Ajustes."),
+            env._("Timbro does not recognize the API key"),
+            env._("Paste a current API key in Invoicing › Configuration › Settings."),
         )
     if isinstance(error, PermissionDeniedError):
         return (
-            env._("La clave de API no tiene permiso para esta operación"),
-            env._("Crea en Timbro una clave de API con acceso a Facturas y Pagos y pégala en Ajustes."),
+            env._("The API key does not have permission for this operation"),
+            env._("Create an API key in Timbro with access to Invoices and Payments and paste it in Settings."),
         )
     if isinstance(error, RateLimitError):
-        return env._("Timbro recibió demasiadas solicitudes"), retry
+        return env._("Timbro received too many requests"), retry
     if isinstance(error, APIError) and not error.retryable:
         paths = ", ".join(problem["path"] for problem in error.problems if problem.get("path"))
         if paths:
             return (
-                env._("Timbro rechazó estos campos (%(code)s): %(paths)s", code=error.code, paths=paths),
-                env._("Corrígelos e inténtalo otra vez."),
+                env._("Timbro rejected these fields (%(code)s): %(paths)s", code=error.code, paths=paths),
+                env._("Correct them and try again."),
             )
         return (
-            env._("Timbro rechazó la solicitud (%(code)s)", code=error.code),
-            env._("Revísala en Timbro antes de intentarlo otra vez; si se repite, escríbenos."),
+            env._("Timbro rejected the request (%(code)s)", code=error.code),
+            env._("Check it in Timbro before trying again; if it keeps happening, contact us."),
         )
     return (
-        env._("Timbro no pudo completar la solicitud (%(code)s)", code=error.code),
-        retry if recoverable(error) else env._("Si se repite, escríbenos."),
+        env._("Timbro could not complete the request (%(code)s)", code=error.code),
+        retry if recoverable(error) else env._("If it keeps happening, contact us."),
     )
 
 
 def error_text(error: TimbroError, env) -> str:
-    """The Spanish sentence Odoo shows or stores for an error; the SDK's English text goes to the server log."""
+    """The translated sentence Odoo shows or stores for an error; the SDK's own text goes to the server log."""
     if not isinstance(error, TimbroRefusal):
         _logger.warning("Timbro call failed: %s", error)
     message, action = describe_error(error, env)
@@ -169,8 +190,8 @@ class TimbroClient(TimbroInvoices):
         except ValueError as error:
             raise TimbroRefusal(
                 "invalid_base_url",
-                "La dirección de la API de Timbro debe empezar con https://",
-                action="Corrige timbro_base_url en el archivo de configuración de Odoo.",
+                _lt("The Timbro API address must start with https://"),
+                action=_lt("Fix timbro_base_url in the Odoo configuration file."),
             ) from error
 
     def find_invoice(self, invoice_reference: str) -> dict | None:
@@ -178,14 +199,14 @@ class TimbroClient(TimbroInvoices):
         if len(invoices) > 1:
             raise TimbroRefusal(
                 "invoice_reference_response_invalid",
-                "Timbro envió una búsqueda de factura que Odoo no reconoce",
+                _lt("Timbro sent an invoice lookup that Odoo does not recognize"),
                 retryable=True,
-                action="Inténtalo otra vez; si se repite, escríbenos.",
+                action=_lt("Try again; if it keeps happening, contact us."),
             )
         if invoices and invoices[0].get("invoiceReference") != invoice_reference:
             raise TimbroRefusal(
                 "invoice_reference_response_invalid",
-                "La factura recibida no corresponde a la referencia solicitada",
-                action="Revísalo en Timbro antes de intentarlo otra vez.",
+                _lt("The received invoice does not match the requested reference"),
+                action=_lt("Check it in Timbro before trying again."),
             )
         return invoices[0] if invoices else None

@@ -9,9 +9,9 @@ class ResPartner(models.Model):
     _inherit = "res.partner"
 
     l10n_do_commercial_e44_buyer_kind = fields.Selection(
-        related="commercial_partner_id.l10n_do_e44_buyer_kind", string="Identidad E44 de la empresa"
+        related="commercial_partner_id.l10n_do_e44_buyer_kind", string="Company E44 identity"
     )
-    l10n_do_foreign_buyer = fields.Boolean(compute="_compute_l10n_do_foreign_buyer")
+    l10n_do_foreign_buyer = fields.Boolean(string="Foreign buyer", compute="_compute_l10n_do_foreign_buyer")
 
     @api.depends(
         "commercial_partner_id.l10n_do_fiscal_identity_kind",
@@ -26,7 +26,7 @@ class ResPartner(models.Model):
             companies = self.env["res.company"].search([("l10n_do_final_consumer_partner_id", "in", self.ids)])
             if companies:
                 raise ValidationError(
-                    self.env._("El consumidor final anónimo de Timbro debe permanecer sin RNC ni identificador fiscal.")
+                    self.env._("The anonymous Timbro final consumer must have no RNC or other tax ID.")
                 )
         return super().write(vals)
 

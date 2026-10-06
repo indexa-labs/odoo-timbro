@@ -61,7 +61,7 @@ export class PaymentTimbroCheckout extends PaymentInterface {
         try {
             await this.callPaymentMethod("cancel_timbro_payment", [[this.payment_method_id.id], line.transaction_id]);
         } catch (error) {
-            this._showError(error?.data?.message || error?.message || _t("Checkout no aceptó la cancelación."));
+            this._showError(error?.data?.message || error?.message || _t("Checkout did not accept the cancellation."));
             return false;
         }
         // Cancelling only asks Checkout; the payer may still finish first, so wait for the outcome.
@@ -69,7 +69,7 @@ export class PaymentTimbroCheckout extends PaymentInterface {
             try {
                 const payment = await statusOf(this.payment_method_id, line.transaction_id);
                 if (payment.status === "succeeded") {
-                    this._showError(_t("El cliente ya pagó este cobro; no se canceló."));
+                    this._showError(_t("The customer already paid this charge, so it was not canceled."));
                     return false;
                 }
                 if (FINAL_STATUSES.has(payment.status)) {
@@ -108,7 +108,7 @@ patch(PosPaymentMethod.prototype, {
             return super._checkOrder(...arguments);
         }
         if (paymentline && paymentline.getAmount() <= 0) {
-            return { status: false, message: _t("Timbro Checkout solo cobra montos positivos.") };
+            return { status: false, message: _t("Timbro Checkout only charges positive amounts.") };
         }
         // Each Checkout payment has its own QR, so several orders can wait for payment at once.
         return { status: true, message: "" };
@@ -187,14 +187,14 @@ patch(PosStore.prototype, {
             line.transaction_id = false;
             line.setPaymentStatus("retry");
             this.notification.add(
-                payment.status === "expired" ? _t("El cobro con Checkout venció.") : _t("El cobro con Checkout se canceló."),
+                payment.status === "expired" ? _t("The Checkout payment expired.") : _t("The Checkout payment was canceled."),
                 { type: "warning" }
             );
             return;
         }
         line.setPaymentStatus("done");
         if (order !== this.getOrder()) {
-            this.notification.add(_t("La orden %s quedó pagada con Checkout.", order.floatingOrderName), {
+            this.notification.add(_t("Order %s was paid with Checkout.", order.floatingOrderName), {
                 type: "success",
             });
             return;
@@ -211,7 +211,7 @@ patch(PaymentScreen.prototype, {
         // Only Checkout can say a payment succeeded; ask it now instead of marking the line paid.
         await this.pos.settleTimbroCheckoutLine(line);
         if (line.payment_status === "waitingScan") {
-            this.notification.add(_t("Checkout todavía no confirma este pago."), { type: "warning" });
+            this.notification.add(_t("Checkout has not confirmed this payment yet."), { type: "warning" });
         }
     },
 });

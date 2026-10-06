@@ -1,6 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+# `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
+# pylint: disable=prefer-env-translation
+
 """Validate the values of an Odoo snapshot and normalize them for the Invoice API."""
 
 from __future__ import annotations
@@ -9,7 +12,7 @@ import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from .errors import MappingError
+from .errors import MappingError, _lt
 
 SUPPORTED_DOCUMENT_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
 FOREIGN_CURRENCIES = frozenset(
@@ -85,19 +88,27 @@ def decimal_text(value, places: int, field: str, *, absolute: bool = False) -> s
         number = Decimal(str(value if value is not None else "0"))
     except (InvalidOperation, ValueError) as exc:
         raise MappingError(
-            "invalid_decimal", f"«{field}» no es un número", f"Corrige «{field}» antes de confirmar."
+            "invalid_decimal",
+            _lt("“%(field)s” is not a number"),
+            _lt("Correct “%(field)s” before confirming."),
+            field=field,
         ) from exc
     if absolute:
         number = abs(number)
     if number < 0:
         raise MappingError(
-            "negative_decimal", f"«{field}» no puede ser negativo", f"Corrige «{field}» e inténtalo otra vez."
+            "negative_decimal",
+            _lt("“%(field)s” cannot be negative"),
+            _lt("Correct “%(field)s” and try again."),
+            field=field,
         )
     if number.as_tuple().exponent < -places:
         raise MappingError(
             "decimal_precision",
-            f"«{field}» tiene más de {places} decimales",
-            f"Redondea «{field}» e inténtalo otra vez.",
+            _lt("“%(field)s” has more than %(places)s decimals"),
+            _lt("Round “%(field)s” and try again."),
+            field=field,
+            places=places,
         )
     return format(number.quantize(Decimal(1).scaleb(-places)), "f")
 
@@ -106,7 +117,10 @@ def positive_decimal_text(value, places: int, field: str) -> str:
     result = decimal_text(value, places, field)
     if Decimal(result) <= 0:
         raise MappingError(
-            "non_positive_decimal", f"«{field}» debe ser mayor que cero", f"Corrige «{field}» e inténtalo otra vez."
+            "non_positive_decimal",
+            _lt("“%(field)s” must be greater than zero"),
+            _lt("Correct “%(field)s” and try again."),
+            field=field,
         )
     return result
 
@@ -116,8 +130,10 @@ def text(value, field: str, maximum: int) -> str:
     if not result.strip() or len(result) > maximum:
         raise MappingError(
             "text_invalid",
-            f"«{field}» no puede estar vacío ni pasar de {maximum} caracteres",
-            f"Corrige «{field}» e inténtalo otra vez.",
+            _lt("“%(field)s” cannot be empty or longer than %(maximum)s characters"),
+            _lt("Correct “%(field)s” and try again."),
+            field=field,
+            maximum=maximum,
         )
     return result
 
@@ -125,17 +141,25 @@ def text(value, field: str, maximum: int) -> str:
 def iso_date(value, field: str) -> str:
     """Validate a date and return the ISO form the Invoice API uses."""
     if not value:
-        raise MappingError("missing_date", f"Falta «{field}»", f"Escribe «{field}» e inténtalo otra vez.")
+        raise MappingError(
+            "missing_date", _lt("“%(field)s” is missing"), _lt("Enter “%(field)s” and try again."), field=field
+        )
     result = value.isoformat() if hasattr(value, "isoformat") else str(value)
     try:
         parsed = datetime.strptime(result, "%Y-%m-%d").date()
     except (TypeError, ValueError) as exc:
         raise MappingError(
-            "invalid_date", f"«{field}» no es una fecha válida", f"Corrige «{field}» e inténtalo otra vez."
+            "invalid_date",
+            _lt("“%(field)s” is not a valid date"),
+            _lt("Correct “%(field)s” and try again."),
+            field=field,
         ) from exc
     if parsed.isoformat() != result or not 1900 <= parsed.year <= 2099:
         raise MappingError(
-            "invalid_date", f"«{field}» no es una fecha válida", f"Corrige «{field}» e inténtalo otra vez."
+            "invalid_date",
+            _lt("“%(field)s” is not a valid date"),
+            _lt("Correct “%(field)s” and try again."),
+            field=field,
         )
     return result
 
@@ -145,8 +169,9 @@ def document_type(snapshot: dict) -> str:
     if code not in SUPPORTED_DOCUMENT_TYPES:
         raise MappingError(
             "document_type_unknown",
-            f"Timbro no emite el tipo E{code}",
-            "Elige un tipo de comprobante entre E31 y E47.",
+            _lt("Timbro does not issue type E%(document_type)s"),
+            _lt("Choose a document type between E31 and E47."),
+            document_type=code,
         )
     return code
 
@@ -155,7 +180,10 @@ def tax_id(value, field: str) -> str:
     normalized = re.sub(r"[- ]", "", str(value or ""))
     if not re.fullmatch(r"[0-9]{9}(?:[0-9]{2})?", normalized):
         raise MappingError(
-            "tax_id_invalid", f"«{field}» no es un RNC ni una cédula", f"Corrige «{field}» e inténtalo otra vez."
+            "tax_id_invalid",
+            _lt("“%(field)s” is not an RNC or a cédula"),
+            _lt("Correct “%(field)s” and try again."),
+            field=field,
         )
     return normalized
 
@@ -167,8 +195,9 @@ def location_code(value, field: str) -> str | None:
     if not re.fullmatch(r"[0-9]{6}", code):
         raise MappingError(
             "supplier_location_code_invalid",
-            f"El código DGII de «{field}» del proveedor debe tener seis dígitos",
-            "Copia el código de seis dígitos de la Tabla III de provincias y municipios de la DGII.",
+            _lt("The DGII code of the supplier's “%(field)s” must have six digits"),
+            _lt("Copy the six-digit code from the DGII Table III of provinces and municipalities."),
+            field=field,
         )
     return code
 
@@ -190,19 +219,21 @@ def exchange(snapshot: dict) -> tuple[Decimal, dict | None]:
     if code not in FOREIGN_CURRENCIES:
         raise MappingError(
             "currency_unsupported",
-            f"La DGII no admite la moneda {code}",
-            "Usa pesos dominicanos u otra moneda que admita la DGII.",
+            _lt("The DGII does not accept the currency %(currency)s"),
+            _lt("Use Dominican pesos or another currency that the DGII accepts."),
+            currency=code,
         )
-    rate = positive_decimal_text(snapshot.get("exchange_rate"), 4, "tasa de cambio")
+    rate = positive_decimal_text(snapshot.get("exchange_rate"), 4, _lt("exchange rate"))
     return Decimal(rate), {"currencyCode": code, "exchangeRate": rate}
 
 
-def require_dop(snapshot: dict, documents: str = "facturas") -> None:
+def require_dop(snapshot: dict, documents: str = _lt("invoices")) -> None:
     if snapshot.get("currency", "DOP") != "DOP":
         raise MappingError(
             "invoice_currency_unsupported",
-            f"La emisión canónica de {documents} solo admite pesos dominicanos",
-            f"Usa pesos dominicanos hasta que Timbro admita {documents} en otra moneda.",
+            _lt("Canonical issuance of %(documents)s supports only Dominican pesos"),
+            _lt("Use Dominican pesos until Timbro supports %(documents)s in another currency."),
+            documents=documents,
         )
 
 
@@ -219,8 +250,8 @@ def _xml_10_text(value: str) -> bool:
 def _item_codes(value) -> list[dict[str, str]]:
     error = MappingError(
         "item_codes_invalid",
-        "The e-CF item-code list is invalid.",
-        "Use up to five codes per line, with type codes up to 14 characters and values up to 35.",
+        _lt("The e-CF item-code list is invalid."),
+        _lt("Use up to five codes per line, with type codes up to 14 characters and values up to 35."),
     )
     if not isinstance(value, list) or len(value) > 5:
         raise error
@@ -242,46 +273,51 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
 
     Credit and debit notes carry the absolute unit price of the lines they adjust.
     """
-    identifier = text(entry.get("source_line_id"), "referencia de la línea", 128)
+    identifier = text(entry.get("source_line_id"), _lt("line reference"), 128)
     treatment = str(entry.get("tax_treatment") or "")
     if treatment not in BILLING_INDICATORS:
         raise MappingError(
             "tax_treatment_missing",
-            f"Un impuesto de la línea {identifier} no tiene tratamiento para la DGII",
-            "Ábrelo en Facturación › Configuración › Impuestos, elige su tratamiento e inténtalo otra vez.",
+            _lt("A tax on line %(identifier)s has no DGII treatment"),
+            _lt("Open it in Invoicing › Configuration › Taxes, choose its treatment, and try again."),
+            identifier=identifier,
         )
     kind = str(entry.get("item_kind") or "good")
     if kind not in {"good", "service"}:
         raise MappingError(
             "item_kind_invalid",
-            f"La línea {identifier} no dice si es un bien o un servicio",
-            "Revisa el tipo del producto e inténtalo otra vez.",
+            _lt("Line %(identifier)s does not say whether it is a good or a service"),
+            _lt("Check the product type and try again."),
+            identifier=identifier,
         )
     unit_code = str(entry.get("measurement_unit") or "43")
     unit = UNITS.get(unit_code)
     if unit is None:
         raise MappingError(
             "invoice_unit_unsupported",
-            f"La unidad de medida «{unit_code}» todavía no se puede emitir como factura",
-            "Configura una unidad equivalente a unidad, kilogramo, litro, metro o pieza.",
+            _lt("The unit of measure “%(unit_code)s” cannot be issued as an invoice yet"),
+            _lt("Set up a unit equivalent to unit, kilogram, litre, metre, or piece."),
+            unit_code=unit_code,
         )
     billing_indicator = BILLING_INDICATORS[treatment]
     if document_type == "41" and billing_indicator == "0":
         raise MappingError(
             "purchase_line_non_billable",
-            "El Comprobante de Compras (E41) no admite líneas no facturables",
-            "Usa una línea facturable o exenta e inténtalo otra vez.",
+            _lt("The Comprobante de Compras (E41) does not allow non-billable lines"),
+            _lt("Use a billable or exempt line and try again."),
         )
     result = {
         "source_line_id": identifier,
-        "name": text(entry.get("description"), "descripción de la línea", 80),
-        "quantity": positive_decimal_text(entry.get("quantity"), 2, f"cantidad de la línea {identifier}"),
+        "name": text(entry.get("description"), _lt("line description"), 80),
+        "quantity": positive_decimal_text(
+            entry.get("quantity"), 2, _lt("quantity of line %(identifier)s", identifier=identifier)
+        ),
         "unit": unit,
         "kind": kind,
         "unit_price": decimal_text(
             entry.get("unit_price"),
             4,
-            f"precio de la línea {identifier}",
+            _lt("price of line %(identifier)s", identifier=identifier),
             absolute=document_type in {"33", "34"},
         ),
         "billing_indicator": billing_indicator,
@@ -295,8 +331,9 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
         if document_type in {"43", "46", "47"}:
             raise MappingError(
                 "additional_tax_unsupported",
-                f"El tipo E{document_type} no admite impuestos adicionales",
-                "Quita el impuesto adicional de la línea e inténtalo otra vez.",
+                _lt("Type E%(document_type)s does not allow additional taxes"),
+                _lt("Remove the additional tax from the line and try again."),
+                document_type=document_type,
             )
         codes = []
         for code in additional:
@@ -305,8 +342,8 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
             if code not in ADDITIONAL_TAX_CODES:
                 raise MappingError(
                     "additional_tax_invalid",
-                    "La DGII no admite ese impuesto adicional",
-                    "Usa la propina legal o quita el impuesto e inténtalo otra vez.",
+                    _lt("The DGII does not accept that additional tax"),
+                    _lt("Use the legal tip or remove the tax and try again."),
                 )
             codes.append(code)
         result["additional_tax_codes"] = codes
@@ -318,8 +355,9 @@ def fiscal_lines(snapshot: dict, document_type: str) -> list[dict]:
     if not result:
         raise MappingError(
             "empty_invoice",
-            f"El comprobante E{document_type} necesita al menos una línea",
-            "Añade una línea e inténtalo otra vez.",
+            _lt("The document E%(document_type)s needs at least one line"),
+            _lt("Add a line and try again."),
+            document_type=document_type,
         )
     return result
 
@@ -330,8 +368,8 @@ def payment_allocations(snapshot: dict) -> list[dict]:
     if not isinstance(allocations, list):
         raise MappingError(
             "payment_allocations_invalid",
-            "Las formas de pago no son válidas",
-            "Revisa los pagos de la factura e inténtalo otra vez.",
+            _lt("The payment methods are not valid"),
+            _lt("Check the invoice payments and try again."),
         )
     grouped: dict[str, Decimal] = {}
     for allocation in allocations:
@@ -339,22 +377,22 @@ def payment_allocations(snapshot: dict) -> list[dict]:
         if method is None:
             raise MappingError(
                 "payment_method_invalid",
-                "Una forma de pago no tiene código de la DGII (del 1 al 8)",
-                "Elige la forma de pago para la DGII del método de pago e inténtalo otra vez.",
+                _lt("A payment method has no DGII code (1 to 8)"),
+                _lt("Choose the DGII payment form on the payment method and try again."),
             )
-        amount = decimal_text(allocation.get("amount"), 2, "monto del pago")
+        amount = decimal_text(allocation.get("amount"), 2, _lt("payment amount"))
         if Decimal(amount) <= 0:
             raise MappingError(
                 "payment_allocation_invalid",
-                "Cada pago debe ser mayor que cero",
-                "Corrige el pago e inténtalo otra vez.",
+                _lt("Each payment must be greater than zero"),
+                _lt("Correct the payment and try again."),
             )
         grouped[method] = grouped.get(method, Decimal("0")) + Decimal(amount)
     if len(grouped) > 7:
         raise MappingError(
             "payment_allocations_invalid",
-            "La DGII admite hasta siete formas de pago por factura",
-            "Junta los pagos en menos formas de pago e inténtalo otra vez.",
+            _lt("The DGII allows up to seven payment forms per invoice"),
+            _lt("Combine the payments into fewer payment forms and try again."),
         )
     return [{"method": method, "amount": money(amount)} for method, amount in sorted(grouped.items())]
 
@@ -368,8 +406,8 @@ def payment_type(snapshot: dict, *, optional: bool = False) -> str | None:
         elif snapshot.get("payment_due"):
             raise MappingError(
                 "payment_due_unexpected",
-                "Solo un pago a crédito lleva fecha de vencimiento",
-                "Usa un plazo de pago a crédito o quita la fecha.",
+                _lt("Only a credit payment has a due date"),
+                _lt("Use a credit payment term or remove the date."),
             )
         else:
             return None
@@ -377,19 +415,19 @@ def payment_type(snapshot: dict, *, optional: bool = False) -> str | None:
     if value not in {"1", "2", "3"}:
         raise MappingError(
             "payment_type_invalid",
-            "El tipo de pago debe ser contado (1), crédito (2) o gratuito (3)",
-            "Corrige el plazo de pago e inténtalo otra vez.",
+            _lt("The payment type must be cash (1), credit (2), or free (3)"),
+            _lt("Correct the payment term and try again."),
         )
     if value == "2" and not snapshot.get("payment_due"):
         raise MappingError(
             "payment_due_missing",
-            "Una venta a crédito necesita fecha de vencimiento",
-            "Escribe la fecha de vencimiento e inténtalo otra vez.",
+            _lt("A credit sale needs a due date"),
+            _lt("Enter the due date and try again."),
         )
     if value != "2" and snapshot.get("payment_due"):
         raise MappingError(
             "payment_due_unexpected",
-            "Solo una venta a crédito lleva fecha de vencimiento",
-            "Usa un plazo de pago a crédito o quita la fecha.",
+            _lt("Only a credit sale has a due date"),
+            _lt("Use a credit payment term or remove the date."),
         )
     return value

@@ -15,13 +15,9 @@ class ResCompany(models.Model):
             if not partner and self.env["pos.config"].search_count(
                 [("company_id", "=", company.id), ("l10n_do_pos_fiscal_family", "=", "e")]
             ):
-                raise ValidationError(self.env._("La empresa necesita un consumidor final mientras use POS Timbro."))
+                raise ValidationError(self.env._("The company needs a final consumer while it uses Timbro POS."))
             if partner and (partner.vat or (partner.company_id and partner.company_id != company)):
-                raise ValidationError(
-                    self.env._(
-                        "El consumidor final debe pertenecer a la empresa y permanecer sin identificador fiscal."
-                    )
-                )
+                raise ValidationError(self.env._("The final consumer must belong to the company and have no tax ID."))
 
     @api.model
     def _load_pos_data_fields(self, config):

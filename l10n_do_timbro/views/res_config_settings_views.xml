@@ -6,40 +6,40 @@
         <field name="inherit_id" ref="account.res_config_settings_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//app[@name='account']" position="inside">
-                <block title="Facturación electrónica" name="timbro_connector">
+                <block title="Electronic invoicing" name="timbro_connector">
                     <setting id="timbro_connection">
                         <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
                         <div class="text-muted"><field name="timbro_setup_help" readonly="1"/></div>
                         <div class="mt-2" invisible="timbro_setup_state != 'rnc_missing'">
                             <field name="timbro_company_vat" placeholder="131793916"/>
-                            <button name="execute" type="object" string="Guardar RNC" class="btn-primary ms-2"/>
+                            <button name="execute" type="object" string="Save RNC" class="btn-primary ms-2"/>
                         </div>
                         <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'database_copy')">
-                            <field name="timbro_api_key" password="True" placeholder="sk_test_… o sk_live_…"/>
-                            <button name="action_timbro_connect" type="object" string="Conectar"
+                            <field name="timbro_api_key" password="True" placeholder="sk_test_… or sk_live_…"/>
+                            <button name="action_timbro_connect" type="object" string="Connect"
                                     class="btn-primary ms-2" noSaveDialog="true"
                                     invisible="timbro_setup_state == 'database_copy'"/>
-                            <button name="action_timbro_connect" type="object" string="Conectar esta copia"
+                            <button name="action_timbro_connect" type="object" string="Connect this copy"
                                     class="btn-primary ms-2" noSaveDialog="true"
                                     invisible="timbro_setup_state != 'database_copy'"/>
                         </div>
                         <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required')">
-                            <button name="action_timbro_open_invoices" type="object" string="Ver facturas"
+                            <button name="action_timbro_open_invoices" type="object" string="View invoices"
                                     class="btn-primary" noSaveDialog="true"
                                     invisible="timbro_setup_state != 'ready'"/>
-                            <button name="action_timbro_open_workspace" type="object" string="Terminar en Timbro"
+                            <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
                                     class="btn-primary" noSaveDialog="true"
                                     invisible="timbro_setup_state != 'action_required'"/>
-                            <button name="action_timbro_refresh_readiness" type="object" string="Revisar ahora"
+                            <button name="action_timbro_refresh_readiness" type="object" string="Check now"
                                     class="btn-secondary ms-2" noSaveDialog="true"/>
                         </div>
                         <div class="mt-2 text-muted" invisible="not timbro_last_checked_at or timbro_setup_state not in ('ready', 'action_required')">
-                            Última revisión: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
+                            Last check: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
                         </div>
                         <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required', 'key_rejected')">
-                            <button name="action_timbro_disconnect" type="object" string="Desconectar"
+                            <button name="action_timbro_disconnect" type="object" string="Disconnect"
                                     class="btn-link p-0" noSaveDialog="true"
-                                    confirm="Odoo dejará de enviar facturas a Timbro hasta que pegues una clave de API otra vez. ¿Desconectar?"/>
+                                    confirm="Odoo will stop sending invoices to Timbro until you paste an API key again. Disconnect?"/>
                         </div>
                     </setting>
                 </block>

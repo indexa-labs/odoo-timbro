@@ -32,23 +32,23 @@ def is_refused(error: Exception) -> bool:
 
 
 def describe_error(error: TimbroError, env) -> tuple[str, str]:
-    """Return the Spanish message and next action for an SDK error, keyed by its code."""
+    """Return the translated message and next action for an SDK error, keyed by its code."""
     by_code = {
         "connection_failed": (
-            env._("No pudimos comunicarnos con Timbro."),
-            env._("Revisa la conexión del servidor de Odoo; el cobro se revisará otra vez."),
+            env._("We could not reach Timbro."),
+            env._("Check the Odoo server's connection. The payment will be checked again."),
         ),
         "request_timed_out": (
-            env._("Timbro tardó demasiado en responder."),
-            env._("El cobro se revisará otra vez."),
+            env._("Timbro took too long to respond."),
+            env._("The payment will be checked again."),
         ),
         "outcome_unknown": (
-            env._("No sabemos si Timbro completó la solicitud."),
-            env._("No cobres otra vez; el cobro se revisará otra vez con la misma solicitud."),
+            env._("We do not know whether Timbro completed the request."),
+            env._("Do not charge again. The payment will be checked again with the same request."),
         ),
         "response_identity_mismatch": (
-            env._("Timbro respondió por otro recurso distinto del solicitado."),
-            env._("No cobres otra vez; el cobro se revisará otra vez."),
+            env._("Timbro responded with a different resource than the one requested."),
+            env._("Do not charge again. The payment will be checked again."),
         ),
     }
     # A server failure after an earlier attempt reached Timbro keeps the server's code.
@@ -57,27 +57,27 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
         return copy
     if isinstance(error, AuthenticationError):
         return (
-            env._("Timbro no reconoce la clave de API de esta empresa."),
-            env._("Pide a quien administra Odoo que pegue una clave de API vigente en Facturación › Ajustes."),
+            env._("Timbro does not recognize this company's API key."),
+            env._("Ask your Odoo administrator to paste a valid API key in Invoicing › Configuration › Settings."),
         )
     if isinstance(error, PermissionDeniedError):
         return (
-            env._("La clave de API no tiene permiso para cobrar."),
-            env._("Pide a quien administra Odoo que use una clave de API con acceso a Facturas y Pagos."),
+            env._("The API key is not allowed to collect payments."),
+            env._("Ask your Odoo administrator to use an API key with access to Invoices and Payments."),
         )
     if is_refused(error):
         return (
-            env._("Timbro rechazó la solicitud (%(code)s).", code=error.code),
-            env._("Corrige la cuenta y cobra otra vez; esta solicitud no se repetirá."),
+            env._("Timbro rejected the request (%(code)s).", code=error.code),
+            env._("Fix the account and charge again. This request will not be retried."),
         )
     if isinstance(error, RateLimitError):
         return (
-            env._("Timbro recibió demasiadas solicitudes."),
-            env._("Espera un momento; el cobro se revisará otra vez."),
+            env._("Timbro received too many requests."),
+            env._("Wait a moment. The payment will be checked again."),
         )
     return (
-        env._("Timbro no pudo completar la solicitud (%(code)s).", code=error.code),
-        env._("El cobro se revisará otra vez."),
+        env._("Timbro could not complete the request (%(code)s).", code=error.code),
+        env._("The payment will be checked again."),
     )
 
 

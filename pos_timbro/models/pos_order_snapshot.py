@@ -26,14 +26,14 @@ class PosOrder(models.Model):
         if line.qty <= 0:
             raise MappingError(
                 "invalid_quantity",
-                "La cantidad de una línea POS debe ser mayor que cero",
-                "Corrige la cantidad e inténtalo otra vez.",
+                self.env._("A POS line quantity must be greater than zero"),
+                self.env._("Fix the quantity and try again."),
             )
         if line.discount < 0 or line.discount > 100:
             raise MappingError(
                 "discount_invalid",
-                "El descuento de una línea POS debe estar entre 0 % y 100 %",
-                "Corrige el descuento e inténtalo otra vez.",
+                self.env._("A POS line discount must be between 0% and 100%"),
+                self.env._("Fix the discount and try again."),
             )
 
         taxes = line.tax_ids_after_fiscal_position
@@ -43,15 +43,15 @@ class PosOrder(models.Model):
         if any(tax.l10n_do_special_regime_additional_code for tax in additional_taxes):
             raise MappingError(
                 "additional_tax_unsupported",
-                "Los códigos adicionales de E44 no se admiten en esta venta E32",
-                "Quita el código adicional de la línea e inténtalo otra vez.",
+                self.env._("E44 additional codes are not supported on this E32 sale"),
+                self.env._("Remove the line's additional code and try again."),
             )
         legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_fiscal_additional_tax == "legal_tip")
         if len(legal_taxes) > 1 or len(additional_taxes) != len(legal_taxes):
             raise MappingError(
                 "additional_tax_unsupported",
-                "Una línea POS solo admite una propina legal adicional",
-                "Deja una sola propina legal por línea o quita el impuesto adicional.",
+                self.env._("A POS line supports only one additional legal tip"),
+                self.env._("Keep a single legal tip per line or remove the additional tax."),
             )
         base_taxes = taxes - additional_taxes
         treatments = base_taxes.mapped("l10n_do_fiscal_tax_treatment")
@@ -59,9 +59,11 @@ class PosOrder(models.Model):
         if not base_taxes or not treatment:
             raise MappingError(
                 "tax_treatment_missing",
-                f"La línea «{line.full_product_name or line.product_id.display_name}» "
-                "necesita un tratamiento fiscal para la DGII",
-                "Configura un impuesto con tratamiento fiscal Timbro en la línea e inténtalo otra vez.",
+                self.env._(
+                    "The line “%(name)s” needs a tax treatment for the DGII",
+                    name=line.full_product_name or line.product_id.display_name,
+                ),
+                self.env._("Set a tax with a Timbro fiscal treatment on the line and try again."),
             )
 
         legal_tip = bool(legal_taxes)
@@ -70,14 +72,14 @@ class PosOrder(models.Model):
             if self.currency_id.name != "DOP":
                 raise MappingError(
                     "legal_tip_foreign_currency",
-                    "La propina legal solo se admite en ventas en pesos dominicanos",
-                    "Usa DOP o quita la propina legal e inténtalo otra vez.",
+                    self.env._("The legal tip is only supported on sales in Dominican pesos"),
+                    self.env._("Use DOP or remove the legal tip and try again."),
                 )
             if len(base_taxes) != 1 or treatment not in {"itbis_18", "itbis_16", "zero_rated", "exempt"}:
                 raise MappingError(
                     "legal_tip_base_unsupported",
-                    "La propina legal necesita una línea con un solo impuesto base admitido",
-                    "Usa ITBIS 18 %, ITBIS 16 %, tasa cero o exento junto a la propina legal.",
+                    self.env._("The legal tip needs a line with a single supported base tax"),
+                    self.env._("Use ITBIS 18%, ITBIS 16%, zero-rated, or exempt together with the legal tip."),
                 )
             if (
                 legal_tax.amount_type != "percent"
@@ -88,8 +90,8 @@ class PosOrder(models.Model):
             ):
                 raise MappingError(
                     "legal_tip_configuration_invalid",
-                    "La propina legal debe ser un impuesto de venta del 10 % no incluido en el precio",
-                    "Configura la propina legal como impuesto del 10 % sin incluirla en el precio ni en la base.",
+                    self.env._("The legal tip must be a 10% sales tax that is not included in the price"),
+                    self.env._("Set the legal tip as a 10% tax that is not included in the price or in the base."),
                 )
 
         discounted_unit = line.price_unit * (1 - line.discount / 100)
@@ -105,8 +107,8 @@ class PosOrder(models.Model):
         ):
             raise MappingError(
                 "non_billable_tax_mismatch",
-                "Una línea no facturable no puede llevar impuestos",
-                "Usa un impuesto de tasa cero en esa línea.",
+                self.env._("A non-billable line cannot carry taxes"),
+                self.env._("Use a zero-rated tax on that line."),
             )
 
         description = line.full_product_name or line.product_id.display_name
@@ -131,20 +133,20 @@ class PosOrder(models.Model):
         if self.l10n_do_document_code != "32" or self.is_refund:
             raise MappingError(
                 "pos_source_unsupported",
-                "La emisión directa desde POS solo admite ventas E32 ordinarias",
-                "Usa la factura de la venta para los demás tipos de comprobante.",
+                self.env._("Direct issuance from the POS only supports ordinary E32 sales"),
+                self.env._("Use the sale's invoice for the other document types."),
             )
         if self.state not in {"paid", "done"} or self.is_singly_invoiced:
             raise MappingError(
                 "pos_source_state_invalid",
-                "La venta POS necesita estar pagada y no tener una factura",
-                "Confirma el pago de la venta o usa su factura como origen fiscal.",
+                self.env._("The POS sale must be paid and have no invoice"),
+                self.env._("Confirm the sale's payment or use its invoice as the fiscal source."),
             )
         if not self.lines:
             raise MappingError(
                 "empty_invoice",
-                "El comprobante E32 necesita al menos una línea",
-                "Añade una línea e inténtalo otra vez.",
+                self.env._("The E32 document needs at least one line"),
+                self.env._("Add a line and try again."),
             )
 
         fiscal_lines = []
@@ -171,8 +173,8 @@ class PosOrder(models.Model):
             if self.company_id.currency_id.name != "DOP":
                 raise MappingError(
                     "company_currency_unsupported",
-                    "Timbro necesita que la moneda del negocio sea DOP",
-                    "Cambia la moneda del negocio a DOP e inténtalo otra vez.",
+                    self.env._("Timbro requires the company's currency to be DOP"),
+                    self.env._("Change the company's currency to DOP and try again."),
                 )
             exchange_rate = currency._get_conversion_rate(
                 currency,
@@ -193,7 +195,7 @@ class PosOrder(models.Model):
         except PaymentProjectionError as error:
             raise UserError(
                 self.env._(
-                    "Los pagos de la orden no se pueden representar en la tabla fiscal: %(error)s",
+                    "The order's payments cannot be shown in the fiscal payment table: %(error)s",
                     error=str(error),
                 )
             ) from error
@@ -226,7 +228,7 @@ class PosOrder(models.Model):
         if self.is_refund:
             snapshot = self._timbro_direct_refund_snapshot()
             if snapshot is None:
-                raise UserError(self.env._("Esta devolución no tiene líneas fiscales para emitir una nota E34 POS."))
+                raise UserError(self.env._("This return has no fiscal lines to issue a POS E34 note."))
         else:
             snapshot = self._timbro_pos_snapshot()
         if reconcile_totals:
@@ -254,9 +256,7 @@ class PosOrder(models.Model):
             or original.l10n_do_pos_fiscal_family != "e"
         ):
             raise ValidationError(
-                self.env._(
-                    "La devolución E34 debe conservar la empresa, el cliente y la configuración POS de su venta E32."
-                )
+                self.env._("The E34 return must keep the company, customer, and POS configuration of its E32 sale.")
             )
         try:
             original_request = json.loads(original_outbox.payload_json)
@@ -266,11 +266,11 @@ class PosOrder(models.Model):
             if not isinstance(original_items, list):
                 raise TypeError("The retained Invoice items are not a list")
         except (TypeError, ValueError, KeyError) as error:
-            raise ValidationError(self.env._("La venta original no conserva las líneas fiscales firmadas.")) from error
+            raise ValidationError(self.env._("The original sale does not keep its signed fiscal lines.")) from error
         wire_buyer = original_request.get("buyer") or {}
         identity_kind = wire_buyer.get("kind", "anonymous")
         if identity_kind not in {"anonymous", "domestic"}:
-            raise ValidationError(self.env._("No se admite una devolución E34 para una identidad extranjera en POS."))
+            raise ValidationError(self.env._("An E34 return for a foreign identity is not supported in the POS."))
         buyer = {"identity_kind": identity_kind}
         if identity_kind == "domestic":
             buyer.update({"tax_id": wire_buyer.get("taxId"), "legal_name": wire_buyer.get("legalName")})
@@ -279,12 +279,12 @@ class PosOrder(models.Model):
         for source_item in original_items:
             if not isinstance(source_item, dict):
                 raise ValidationError(
-                    self.env._("Las líneas fiscales de la venta original no tienen referencias únicas.")
+                    self.env._("The fiscal lines of the original sale do not have unique references.")
                 )
             source_id = source_item.get("id")
             if not isinstance(source_id, str) or source_id in originals_by_id:
                 raise ValidationError(
-                    self.env._("Las líneas fiscales de la venta original no tienen referencias únicas.")
+                    self.env._("The fiscal lines of the original sale do not have unique references.")
                 )
             originals_by_id[source_id] = source_item
 
@@ -304,22 +304,18 @@ class PosOrder(models.Model):
                 or line.discount != original_line.discount
                 or set(line.tax_ids_after_fiscal_position.ids) != set(original_line.tax_ids_after_fiscal_position.ids)
             ):
-                raise ValidationError(
-                    self.env._("Cada línea de la devolución debe conservar su producto, precio e impuestos originales.")
-                )
+                raise ValidationError(self.env._("Each return line must keep its original product, price, and taxes."))
             source_id = original_line.uuid or str(original_line.id)
             source_item = originals_by_id.get(str(source_id))
             if not source_item or source_item.get("kind") not in {"good", "service"}:
-                raise ValidationError(
-                    self.env._("Cada línea de la devolución debe corresponder a una línea de la venta E32.")
-                )
+                raise ValidationError(self.env._("Each return line must match a line of the E32 sale."))
             source_tax = source_item.get("tax") or {}
             treatment = source_tax.get("kind")
             if treatment not in {"itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"}:
                 treatment = None
             if not treatment:
                 raise ValidationError(
-                    self.env._("La venta original tiene una clasificación de línea no compatible con E34.")
+                    self.env._("The original sale has a line classification that is not compatible with E34.")
                 )
             quantity = Decimal(str(abs(line.qty)))
             source_quantity = Decimal(str(source_item.get("quantity") or "0"))
@@ -327,7 +323,7 @@ class PosOrder(models.Model):
             returned_quantity += quantity
             returned_quantity_by_source[str(source_item["id"])] = returned_quantity
             if quantity <= 0 or returned_quantity > source_quantity:
-                raise ValidationError(self.env._("La cantidad devuelta no puede superar la cantidad fiscal original."))
+                raise ValidationError(self.env._("The returned quantity cannot exceed the original fiscal quantity."))
             fiscal_line = {
                 "source_line_id": str(source_item["id"]),
                 "description": source_item.get("description"),

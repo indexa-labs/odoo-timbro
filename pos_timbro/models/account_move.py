@@ -18,7 +18,7 @@ class AccountMove(models.Model):
 
     timbro_pos_fiscal_origin_id = fields.Many2one(
         "pos.order",
-        string="Origen fiscal POS",
+        string="POS fiscal source",
         readonly=True,
         copy=False,
         index=True,
@@ -28,7 +28,7 @@ class AccountMove(models.Model):
 
     _timbro_pos_fiscal_origin_unique = models.Constraint(
         "UNIQUE(timbro_pos_fiscal_origin_id)",
-        "Una operación fiscal POS solo puede enlazarse a una factura tardía.",
+        "A POS fiscal operation can only be linked to a late invoice.",
     )
 
     def _timbro_requires_posting_readiness(self):
@@ -41,9 +41,9 @@ class AccountMove(models.Model):
             if not origin_id:
                 continue
             if not self.env.su or not self.env.context.get("linked_to_pos"):
-                raise AccessError(self.env._("Solo el flujo nativo de facturación POS puede enlazar el origen fiscal."))
+                raise AccessError(self.env._("Only the native POS invoicing flow can link the fiscal source."))
             if not isinstance(origin_id, int):
-                raise ValidationError(self.env._("El origen fiscal POS debe ser una orden POS existente."))
+                raise ValidationError(self.env._("The POS fiscal source must be an existing POS order."))
             origin = self.env["pos.order"].browse(origin_id).with_user(self.env.uid).exists()
             origin.check_access("read")
             origin.check_access("write")
@@ -64,9 +64,7 @@ class AccountMove(models.Model):
                     or source.source_version != origin.timbro_source_version
                 ):
                     raise ValidationError(
-                        self.env._(
-                            "La factura tardía requiere el origen E32 directo de este pedido POS y la misma empresa."
-                        )
+                        self.env._("A late invoice requires this POS order's direct E32 source and the same company.")
                     )
             elif vals.get("move_type") == "out_refund" and origin.is_refund:
                 original = origin.refunded_order_id
@@ -113,17 +111,17 @@ class AccountMove(models.Model):
                 ):
                     raise ValidationError(
                         self.env._(
-                            "El crédito POS debe quedar enlazado a la devolución nativa y no puede emitir otra "
-                            "fuente fiscal."
+                            "The POS credit must stay linked to the native return "
+                            "and cannot issue another fiscal source."
                         )
                     )
             else:
-                raise ValidationError(self.env._("El origen fiscal POS no admite este tipo de movimiento contable."))
+                raise ValidationError(self.env._("The POS fiscal source does not support this type of journal entry."))
         return super().create(vals_list)
 
     def write(self, vals):
         if "timbro_pos_fiscal_origin_id" in vals:
-            raise AccessError(self.env._("El origen fiscal POS de una factura no se puede cambiar."))
+            raise AccessError(self.env._("An invoice's POS fiscal source cannot be changed."))
         return super().write(vals)
 
     def _timbro_is_pos_session_aggregate(self):
@@ -245,7 +243,7 @@ class AccountMove(models.Model):
             except PaymentProjectionError as error:
                 raise UserError(
                     self.env._(
-                        "Los pagos de la orden no se pueden representar en la tabla fiscal: %(error)s",
+                        "The order's payments cannot be shown in the fiscal payment table: %(error)s",
                         error=str(error),
                     )
                 ) from error

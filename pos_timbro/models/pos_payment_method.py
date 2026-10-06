@@ -13,13 +13,13 @@ from .checkout_client import (
 )
 
 DGII_PAYMENT_FORMS = [
-    ("1", "Efectivo"),
-    ("2", "Cheque, transferencia o depósito"),
-    ("3", "Tarjeta de crédito o débito"),
-    ("4", "Venta a crédito"),
-    ("5", "Bonos o certificados de regalo"),
-    ("6", "Permuta"),
-    ("8", "Otras formas de pago"),
+    ("1", "Cash"),
+    ("2", "Check, transfer, or deposit"),
+    ("3", "Credit or debit card"),
+    ("4", "Credit sale"),
+    ("5", "Vouchers or gift certificates"),
+    ("6", "Barter"),
+    ("8", "Other payment forms"),
 ]
 DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
 
@@ -29,13 +29,13 @@ class PosPaymentMethod(models.Model):
 
     l10n_do_payment_form = fields.Selection(
         DGII_PAYMENT_FORMS,
-        string="Forma de pago para la DGII",
+        string="DGII payment form",
         compute="_compute_l10n_do_payment_form",
         store=True,
         precompute=True,
         readonly=False,
         required=True,
-        help="Forma de pago que la factura electrónica declara para este método.",
+        help="Payment form the electronic invoice declares for this method.",
     )
 
     @api.depends("type")
@@ -55,7 +55,7 @@ class PosPaymentMethod(models.Model):
         """
         self._timbro_checkout_check_access()
         if not isinstance(send_key, int) or send_key < 1:
-            raise UserError(self.env._("El intento de cobro con Checkout no es válido."))
+            raise UserError(self.env._("The Checkout payment attempt is not valid."))
         currency = self.company_id.currency_id
         request = {
             "paymentReference": checkout_payment_reference(payment_uuid, send_key),
@@ -79,7 +79,7 @@ class PosPaymentMethod(models.Model):
         self.ensure_one()
         self.check_access("read")
         if self.payment_provider != "timbro" or not self.env.user.has_group("point_of_sale.group_pos_user"):
-            raise AccessError(self.env._("Este método de pago no cobra con Timbro Checkout."))
+            raise AccessError(self.env._("This payment method does not charge with Timbro Checkout."))
 
     def _timbro_checkout_payment(self, payment_id):
         """Return Checkout's current Payment, read with the company key."""

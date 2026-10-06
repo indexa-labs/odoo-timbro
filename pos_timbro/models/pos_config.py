@@ -28,15 +28,15 @@ class PosConfig(models.Model):
         for config in self.filtered(lambda record: record.l10n_do_pos_fiscal_family == "e"):
             if config.company_id.country_id.code != "DO":
                 raise ValidationError(
-                    self.env._("Timbro POS solo puede activarse para una empresa de República Dominicana.")
+                    self.env._("Timbro POS can only be enabled for a company in the Dominican Republic.")
                 )
             if not config.company_id.l10n_do_final_consumer_partner_id:
-                raise ValidationError(self.env._("Configure el consumidor final anónimo antes de activar Timbro."))
+                raise ValidationError(self.env._("Set up the anonymous final consumer before enabling Timbro."))
 
     @api.constrains("l10n_do_pos_fiscal_family", "set_tip_after_payment")
     def _check_timbro_tip_timing(self):
         if self.filtered(lambda config: config.l10n_do_pos_fiscal_family == "e" and config.set_tip_after_payment):
-            raise ValidationError(self.env._("Con Timbro activo, la propina se registra antes del pago."))
+            raise ValidationError(self.env._("With Timbro enabled, the tip is recorded before payment."))
 
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)
@@ -101,9 +101,7 @@ class PosConfig(models.Model):
         self.ensure_one()
         if not self._timbro_pos_route_is_e() or self.company_id.sudo()._timbro_can_issue():
             return False
-        return self.env._(
-            "Todavía no puedes emitir facturas. Las ventas se registran y sus facturas quedan pendientes."
-        )
+        return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
 
     @api.model
     def _load_pos_data_read(self, records, config):
