@@ -1,82 +1,73 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dominican tax compliance with Timbro</title>
-  <style>
-    :root { --ink: #172033; --muted: #52627a; --blue: #2463eb; --mint: #dff7ee; --line: #dbe4f0; --paper: #f7faff; }
-    * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: #fff; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 38px 28px 54px; }
-    .hero { display: grid; grid-template-columns: 108px 1fr; gap: 24px; align-items: center; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(135deg, #f7faff 0%, #eef5ff 100%); }
-    .hero img { width: 108px; height: 108px; border-radius: 25px; box-shadow: 0 12px 28px rgba(36, 99, 235, .18); }
-    h1, h2 { letter-spacing: -.02em; line-height: 1.18; }
-    h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 42px); }
-    h2 { margin: 36px 0 14px; font-size: 25px; }
-    p { margin: 0 0 14px; }
-    .lead { color: var(--muted); font-size: 18px; max-width: 700px; }
-    .badge { display: inline-block; margin-bottom: 14px; padding: 5px 10px; border-radius: 999px; color: #1748b0; background: #dce9ff; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .card { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-    .card h3 { margin: 0 0 8px; font-size: 17px; }
-    .card p { margin: 0; color: var(--muted); }
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
-    .step { position: relative; padding: 20px 20px 20px 58px; border-radius: 14px; background: var(--paper); }
-    .step::before { position: absolute; top: 20px; left: 20px; width: 24px; height: 24px; border-radius: 50%; color: #fff; background: var(--blue); content: counter(step); counter-increment: step; font-weight: 700; line-height: 24px; text-align: center; }
-    .step h3 { margin: 0 0 6px; font-size: 16px; }
-    .step p { margin: 0; color: var(--muted); }
-    .notice { margin-top: 30px; padding: 20px 22px; border-left: 4px solid #20a36a; border-radius: 8px; background: var(--mint); }
-    .notice h2 { margin: 0 0 10px; font-size: 21px; }
-    .notice ul { margin: 0; padding-left: 20px; }
-    .screenshot { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 28px rgba(23, 32, 51, .10); }
-    figcaption { margin-top: 8px; color: var(--muted); font-size: 13px; }
-    .fine { color: var(--muted); font-size: 13px; }
-    code { padding: 2px 5px; border-radius: 4px; background: #edf1f7; font-size: .92em; }
-    @media (max-width: 700px) { .hero, .grid, .steps { grid-template-columns: 1fr; } .hero { text-align: center; } .hero img { margin: 0 auto; } }
-  </style>
-</head>
-<body>
-  <main class="wrap">
-    <section class="hero">
-      <img src="icon.png" alt="Timbro icon">
-      <div>
-        <span class="badge">Odoo Community 20.0 · LGPL-3</span>
-        <h1>Dominican tax compliance with Timbro</h1>
-        <p class="lead">Issue and receive Dominican electronic documents from Odoo Invoicing with Timbro, a product of INDEXA SRL. Paste a key and you are done.</p>
-        <p>For a new Odoo Community 20.0 database only; there is no upgrade path from earlier versions.</p>
+<div style="color: #0c0c09; font-size: 16px; font-weight: 400; line-height: 1.5;">
+
+  <div style="padding-top: 8px;">
+    <p style="margin: 0 0 8px; color: #66548c; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">Timbro Invoicing for Odoo</p>
+    <h2 style="margin: 0 0 12px; color: #311964; font-size: 32px; font-weight: 600; line-height: 1.2;">Issue your e-CF from Odoo invoices</h2>
+    <p style="margin: 0; max-width: 680px; color: #6b6a56; font-size: 19px; line-height: 1.5;">Confirm an invoice as you do today. Timbro signs it and sends it to the DGII, and the invoice shows the answer, takes its e-NCF as its number, and keeps the signed XML and PDF.</p>
+  </div>
+
+  <div style="max-width: 911px; margin-top: 32px; padding: 12px; background-color: #f2f2f2; border-radius: 16px;">
+    <img class="img-fluid" src="invoice-ecf.png" alt="An accepted Tax Credit Invoice in Odoo with its e-CF status and e-CF tab" style="width: 100%; border: 1px solid #e8e8e3; border-radius: 10px;"/>
+  </div>
+
+  <div style="margin-top: 48px;">
+    <h3 style="margin: 0 0 16px; color: #311964; font-size: 24px; font-weight: 600; line-height: 1.25;">Connect your company with one API key</h3>
+    <div class="row">
+      <div class="col-md-4" style="margin-bottom: 20px;">
+        <p style="margin: 0 0 4px; color: #311964; font-size: 14px; font-weight: 600;">1</p>
+        <p style="margin: 0;">In Timbro, confirm your business and upload your digital certificate. The certificate stays in Timbro; Odoo never receives it.</p>
       </div>
-    </section>
+      <div class="col-md-4" style="margin-bottom: 20px;">
+        <p style="margin: 0 0 4px; color: #311964; font-size: 14px; font-weight: 600;">2</p>
+        <p style="margin: 0;">Create an API key with access to Invoices. A <code style="color: #311964;">sk_test_</code> key invoices in the DGII test environment, TesteCF, with no fiscal value. A <code style="color: #311964;">sk_live_</code> key invoices for real.</p>
+      </div>
+      <div class="col-md-4" style="margin-bottom: 20px;">
+        <p style="margin: 0 0 4px; color: #311964; font-size: 14px; font-weight: 600;">3</p>
+        <p style="margin: 0;">In Invoicing › Configuration › Settings › Dominican Republic (DGII), paste the key and click Connect. Odoo accepts only a key from the business with your company's RNC.</p>
+      </div>
+    </div>
+    <div style="max-width: 980px; margin-top: 8px; padding: 12px; background-color: #f2f2f2; border-radius: 16px;">
+      <img class="img-fluid" src="settings-dgii.png" alt="Dominican Republic (DGII) settings in Odoo, ready to invoice in test mode" style="width: 100%; border: 1px solid #e8e8e3; border-radius: 10px;"/>
+    </div>
+    <p style="margin: 12px 0 0; color: #6b6a56;">Until Timbro activates your electronic invoices, this setting says what is missing.</p>
+  </div>
 
-    <h2>What is included</h2>
-    <section class="grid" aria-label="Main features">
-      <article class="card"><h3>Issue and receive</h3><p>All ten e-CF types. Odoo attaches the signed XML and the PDF to each invoice, and shows you the documents your suppliers send you.</p></article>
-      <article class="card"><h3>No duplicate invoices</h3><p>If the network fails, Odoo asks for the result instead of sending the invoice again.</p></article>
-      <article class="card"><h3>Ready on install</h3><p>Journals with fiscal documents, the chart of accounts ITBIS, “Consumidor final”, and the Factura de Consumo (E32) by default.</p></article>
-    </section>
+  <div style="margin-top: 40px; padding: 24px; background-color: #f2f2f2; border-radius: 16px;">
+    <h3 style="margin: 0 0 8px; color: #311964; font-size: 24px; font-weight: 600; line-height: 1.25;">Ten e-CF types from the documents you already use</h3>
+    <p style="margin: 0 0 16px; max-width: 680px; color: #6b6a56;">Sales are customer invoices, and purchases, minor expenses, and payments abroad are vendor bills. Credit and debit notes come from Odoo's Credit Note and Debit Note buttons, which ask for the reason.</p>
+    <div class="row">
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E31</strong> Factura de Crédito Fiscal</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E32</strong> Factura de Consumo</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E33</strong> Nota de Débito</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E34</strong> Nota de Crédito</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E41</strong> Compras</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E43</strong> Gastos Menores</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E44</strong> Regímenes Especiales</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E45</strong> Gubernamental</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E46</strong> Exportaciones</div>
+      <div class="col-sm-6 col-lg-4" style="padding-top: 6px; padding-bottom: 6px;"><strong style="color: #311964;">E47</strong> Pagos al Exterior</div>
+    </div>
+  </div>
 
-    <h2>Setup built into Odoo</h2>
-    <figure>
-      <img class="screenshot" src="screenshot-accounting-settings.png" width="1440" height="1000" alt="Dominican Republic (DGII) settings in Odoo Community">
-      <figcaption>Invoicing › Configuration › Settings › Dominican Republic (DGII).</figcaption>
-    </figure>
+  <div class="row" style="margin-top: 40px;">
+    <div class="col-md-4" style="margin-bottom: 24px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Follow the DGII's answer on the invoice</h4>
+      <p style="margin: 0; color: #6b6a56;">The e-CF status sits in the invoice header, and the e-NCF, security code, and signature date in its e-CF tab. Filters list the invoices waiting for the DGII or needing your action.</p>
+    </div>
+    <div class="col-md-4" style="margin-bottom: 24px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Choose who emails the e-CF</h4>
+      <p style="margin: 0; color: #6b6a56;">Timbro emails it to your customer once the DGII accepts it, or Odoo sends it with Send &amp; Print, with the signed XML and PDF attached. Only one of them sends it.</p>
+    </div>
+    <div class="col-md-4" style="margin-bottom: 24px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Find the taxpayer by RNC or name</h4>
+      <p style="margin: 0; color: #6b6a56;">Type an RNC, cédula, or name on a contact and pick the taxpayer from Indexa's public directory. Odoo fills the name, the tax ID, and the DGII status.</p>
+    </div>
+  </div>
 
-    <h2>Quick install</h2>
-    <section class="steps" aria-label="Installation steps">
-      <article class="step"><h3>Install the dependencies</h3><p>Use Odoo Community 20.0 with <code>account</code>, <code>l10n_do</code>, and <code>l10n_latam_invoice_document</code>.</p></article>
-      <article class="step"><h3>Install the module</h3><p>Copy <code>l10n_do_timbro</code> to your add-ons path, update the apps list, and install it.</p></article>
-      <article class="step"><h3>Paste your key</h3><p>In Timbro, confirm your business and upload your signing certificate. When the DGII accepts your test invoice, the business owner creates the key in Business settings › Invoice key. Paste it in Invoicing › Configuration › Settings and click “Connect”. Odoo only accepts a key from the business with the same RNC as your company.</p></article>
-    </section>
+  <div style="margin-top: 16px; padding-top: 20px; border-top: 1px solid #e8e8e3; color: #6b6a56; font-size: 14px;">
+    <p style="margin: 0 0 8px;">Installing it also sets up your Dominican journals for fiscal documents, classifies the chart of accounts' ITBIS taxes for the DGII, and creates the "Consumidor final" contact.</p>
+    <p style="margin: 0 0 8px;">Requires Odoo Community 20.0 and the <code style="color: #311964;">timbro-invoices</code> Python package. It installs on a new database only: there is no upgrade path from earlier versions of these add-ons. Timbro does not connect while another Dominican electronic invoicing module is installed.</p>
+    <p style="margin: 0;">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021.</p>
+  </div>
 
-    <section class="notice">
-      <h2>Scope and evidence</h2>
-      <ul>
-        <li>The package targets Odoo Community 20.0.</li>
-        <li>For now Timbro invoices in the DGII test environment (TesteCF), so invoices have no fiscal value.</li>
-        <li>Timbro validates, signs, and sends each invoice to the DGII. The signing certificate is uploaded only in Timbro, never in Odoo.</li>
-      </ul>
-    </section>
-    <p class="fine" style="margin-top: 24px">Installation and configuration documentation: <code>docs/marketplace-community-20.md</code></p>
-  </main>
-</body>
-</html>
+</div>

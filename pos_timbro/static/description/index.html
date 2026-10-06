@@ -1,82 +1,46 @@
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>POS fiscal con Timbro</title>
-  <style>
-    :root { --ink: #172033; --muted: #52627a; --blue: #2463eb; --mint: #dff7ee; --line: #dbe4f0; --paper: #f7faff; }
-    * { box-sizing: border-box; }
-    body { margin: 0; color: var(--ink); background: #fff; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    .wrap { max-width: 980px; margin: 0 auto; padding: 38px 28px 54px; }
-    .hero { display: grid; grid-template-columns: 108px 1fr; gap: 24px; align-items: center; padding: 28px; border: 1px solid var(--line); border-radius: 20px; background: linear-gradient(135deg, #f7faff 0%, #eef5ff 100%); }
-    .hero img { width: 108px; height: 108px; border-radius: 25px; box-shadow: 0 12px 28px rgba(36, 99, 235, .18); }
-    h1, h2 { letter-spacing: -.02em; line-height: 1.18; }
-    h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 42px); }
-    h2 { margin: 36px 0 14px; font-size: 25px; }
-    p { margin: 0 0 14px; }
-    .lead { color: var(--muted); font-size: 18px; max-width: 700px; }
-    .badge { display: inline-block; margin-bottom: 14px; padding: 5px 10px; border-radius: 999px; color: #1748b0; background: #dce9ff; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-    .card { padding: 20px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-    .card h3 { margin: 0 0 8px; font-size: 17px; }
-    .card p { margin: 0; color: var(--muted); }
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
-    .step { position: relative; padding: 20px 20px 20px 58px; border-radius: 14px; background: var(--paper); }
-    .step::before { position: absolute; top: 20px; left: 20px; width: 24px; height: 24px; border-radius: 50%; color: #fff; background: var(--blue); content: counter(step); counter-increment: step; font-weight: 700; line-height: 24px; text-align: center; }
-    .step h3 { margin: 0 0 6px; font-size: 16px; }
-    .step p { margin: 0; color: var(--muted); }
-    .notice { margin-top: 30px; padding: 20px 22px; border-left: 4px solid #20a36a; border-radius: 8px; background: var(--mint); }
-    .notice h2 { margin: 0 0 10px; font-size: 21px; }
-    .notice ul { margin: 0; padding-left: 20px; }
-    .screenshot { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 28px rgba(23, 32, 51, .10); }
-    figcaption { margin-top: 8px; color: var(--muted); font-size: 13px; }
-    .fine { color: var(--muted); font-size: 13px; }
-    code { padding: 2px 5px; border-radius: 4px; background: #edf1f7; font-size: .92em; }
-    @media (max-width: 700px) { .hero, .grid, .steps { grid-template-columns: 1fr; } .hero { text-align: center; } .hero img { margin: 0 auto; } }
-  </style>
-</head>
-<body>
-  <main class="wrap">
-    <section class="hero">
-      <img src="icon.png" alt="Icono de Timbro POS">
-      <div>
-        <span class="badge">Odoo Community 20.0 · LGPL-3</span>
-        <h1>POS fiscal con Timbro</h1>
-        <p class="lead">Añade el flujo fiscal de Timbro, un producto de INDEXA SRL, a las ventas POS de Odoo sin mezclar el estado comercial con la emisión fiscal.</p>
-        <p>Solo para una base de datos nueva de Odoo Community 20.0; no hay ruta de actualización desde versiones anteriores.</p>
+<div style="color: #0c0c09; font-size: 16px; font-weight: 400; line-height: 1.5;">
+
+  <div style="padding-top: 8px;">
+    <p style="margin: 0 0 8px; color: #66548c; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">Timbro for Odoo Point of Sale</p>
+    <h2 style="margin: 0 0 12px; color: #311964; font-size: 32px; font-weight: 600; line-height: 1.2;">Issue an e-CF with every register sale</h2>
+    <p style="margin: 0; max-width: 680px; color: #6b6a56; font-size: 19px; line-height: 1.5;">Every sale is an Odoo invoice, an anonymous sale to the final consumer too. The cashier chooses the fiscal document on the payment screen, and the ticket prints the e-NCF and the DGII QR once the e-CF is accepted.</p>
+  </div>
+
+  <div style="max-width: 1239px; margin-top: 32px; padding: 12px; background-color: #f2f2f2; border-radius: 16px;">
+    <img class="img-fluid" src="pos-fiscal-document.png" alt="The fiscal document choices on the Odoo point of sale payment screen: Consumer E32, Fiscal credit E31, Government E45, Special regimes E44, and Export E46" style="width: 100%; border: 1px solid #e8e8e3; border-radius: 10px;"/>
+  </div>
+
+  <div class="row" style="margin-top: 40px;">
+    <div class="col-md-6" style="margin-bottom: 28px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">The right document for each customer</h4>
+      <p style="margin: 0; color: #6b6a56;">The button starts at Consumer · E32. Fiscal credit E31, Government E45, Special regimes E44, and Export E46 open the customer list, where the cashier searches by RNC, cédula, or name, including taxpayers from the public directory who are not customers yet. Before taking money, the register asks for a missing RNC or government entity.</p>
+    </div>
+    <div class="col-md-6" style="margin-bottom: 28px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Collect by QR with Timbro Checkout</h4>
+      <p style="margin: 0; color: #6b6a56;">With a Quick Pay (QR Code) payment method, the register and the customer display show a QR. The customer pays from their phone, the sale validates when Checkout approves it, and the cashier keeps serving other orders. After a declined card, the customer can try another until the payment expires after 10 minutes.</p>
+    </div>
+  </div>
+
+  <div style="margin-top: 12px; padding: 24px; background-color: #f2f2f2; border-radius: 16px;">
+    <div class="row">
+      <div class="col-md-5 col-lg-4" style="margin-bottom: 20px;">
+        <img class="img-fluid" src="pos-receipt.png" alt="The fiscal block of a point of sale ticket with the e-NCF, the DGII QR code, the security code, and the digital signature date" style="width: 100%; max-width: 324px; border: 1px solid #e8e8e3; border-radius: 10px; background-color: #ffffff;"/>
       </div>
-    </section>
+      <div class="col-md-7 col-lg-8">
+        <h3 style="margin: 0 0 8px; color: #311964; font-size: 24px; font-weight: 600; line-height: 1.25;">The ticket carries the e-CF</h3>
+        <p style="margin: 0 0 20px; max-width: 620px; color: #6b6a56;">Once the DGII accepts the invoice, the ticket shows the e-NCF, the DGII QR, the security code, and the signature date. Until then it reads "Electronic invoice pending".</p>
+        <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Returns become credit notes</h4>
+        <p style="margin: 0 0 20px; max-width: 620px; color: #6b6a56;">A return of a sale whose invoice the DGII accepted becomes the E34 credit note of that invoice, and its ticket shows the E34.</p>
+        <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">B-series registers too</h4>
+        <p style="margin: 0; max-width: 620px; color: #6b6a56;">A register set to B-series NCF assigns B01 or B02 to each sale and a B04 to each return, from the DGII authorizations you record in Odoo, without Timbro.</p>
+      </div>
+    </div>
+  </div>
 
-    <h2>Una ruta clara para cada venta</h2>
-    <section class="grid" aria-label="Funciones principales">
-      <article class="card"><h3>Factura por venta pagada</h3><p>Factura cada venta, también la anónima al consumidor final, y muestra por separado pago comercial, fiscal pendiente, emitido o requiere acción.</p></article>
-      <article class="card"><h3>Tipos dominicanos</h3><p>Permite E31, E32, E44, E45 y E46 con consumidor anónimo validado o comprador identificado antes de cobrar.</p></article>
-      <article class="card"><h3>Devoluciones trazables</h3><p>Emite la nota de crédito E34 desde la devolución nativa de una venta con factura aceptada.</p></article>
-    </section>
+  <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e8e8e3; color: #6b6a56; font-size: 14px;">
+    <p style="margin: 0 0 8px;">The register uses the API key your company connected in Timbro electronic invoicing; collecting with Checkout needs a key with access to Payments. A paid sale is always recorded, and its invoice waits until Timbro can issue it.</p>
+    <p style="margin: 0 0 8px;">Requires Odoo Community 20.0. It installs on a new database only: there is no upgrade path from earlier versions of these add-ons.</p>
+    <p style="margin: 0;">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021.</p>
+  </div>
 
-    <h2>Configuración fiscal del restaurante</h2>
-    <figure>
-      <img class="screenshot" src="screenshot-pos-config.png" width="1280" height="577" alt="Pestaña Fiscal Timbro de un restaurante en Odoo Community">
-      <figcaption>El estado comercial de la venta permanece separado de su estado fiscal.</figcaption>
-    </figure>
-
-    <h2>Instalación rápida</h2>
-    <section class="steps" aria-label="Pasos de instalación">
-      <article class="step"><h3>Instala el conector</h3><p>Instala primero <code>l10n_do_timbro</code> y sus dependencias en Odoo Community 20.0.</p></article>
-      <article class="step"><h3>Instala el POS</h3><p>Copia <code>pos_timbro</code>, actualiza la lista de aplicaciones e instálalo desde Aplicaciones.</p></article>
-      <article class="step"><h3>Configura una posición</h3><p>Activa Fiscal Timbro, define consumidor anónimo y tipo inicial.</p></article>
-    </section>
-
-    <section class="notice">
-      <h2>Alcance y evidencia</h2>
-      <ul>
-        <li>El paquete está orientado a Odoo Community 20.0.</li>
-        <li>Las pruebas locales cubren contratos y restricciones del módulo; no prueban homologación DGII/TesteCF, calificación del proveedor, onboarding, adquirencia ni preparación para producción.</li>
-        <li>El cobro aprobado no equivale a emisión fiscal. Revisa la evidencia de Timbro y la configuración del entorno antes de cerrar procesos operativos.</li>
-      </ul>
-    </section>
-    <p class="fine" style="margin-top: 24px">Guía de instalación y configuración: <code>docs/marketplace-community-20.md</code></p>
-  </main>
-</body>
-</html>
+</div>

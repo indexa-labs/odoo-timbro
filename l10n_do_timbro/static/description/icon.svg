@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
-  <title id="title">Timbro fiscal</title>
-  <desc id="desc">Sello azul y verde con la letra T</desc>
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2463eb"/><stop offset="1" stop-color="#183fa5"/></linearGradient></defs>
-  <rect width="256" height="256" rx="52" fill="url(#bg)"/>
-  <circle cx="128" cy="128" r="79" fill="none" stroke="#8df0c2" stroke-width="8" opacity=".95"/>
-  <path d="M76 82h104v28h-36v67h-32v-67H76z" fill="#fff"/>
-  <path d="M80 197h96" fill="none" stroke="#8df0c2" stroke-linecap="round" stroke-width="8"/>
-</svg>

@@ -1,0 +1,46 @@
+<div style="color: #0c0c09; font-size: 16px; font-weight: 400; line-height: 1.5;">
+
+  <div class="row" style="padding-top: 8px;">
+    <div class="col-lg-6" style="margin-bottom: 24px;">
+      <p style="margin: 0 0 8px; color: #66548c; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">Timbro Payments for Odoo</p>
+      <h2 style="margin: 0 0 12px; color: #311964; font-size: 32px; font-weight: 600; line-height: 1.2;">Get invoices paid online with Timbro Checkout</h2>
+      <p style="margin: 0; color: #6b6a56; font-size: 19px; line-height: 1.5;">Your customer opens the invoice in the Odoo portal and pays by card on Timbro Checkout. Odoo records the payment and reconciles the invoice once Checkout confirms it.</p>
+    </div>
+    <div class="col-lg-6">
+      <div style="padding: 12px; background-color: #f2f2f2; border-radius: 16px;">
+        <img class="img-fluid" src="portal-pay.png" alt="The Pay dialog of an invoice in the Odoo customer portal, secured by Timbro Checkout" style="width: 100%; border: 1px solid #e8e8e3; border-radius: 10px;"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-top: 32px;">
+    <div class="col-md-4" style="margin-bottom: 24px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">One key for invoices and payments</h4>
+      <p style="margin: 0; color: #6b6a56;">Checkout uses the Timbro API key your company already connected for electronic invoicing. A test key takes test payments, and a live key takes real ones.</p>
+    </div>
+    <div class="col-md-4" style="margin-bottom: 24px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Paid in full, tied to its e-CF</h4>
+      <p style="margin: 0; color: #6b6a56;">When the customer pays a whole invoice whose e-CF the DGII accepted, Checkout collects that same e-CF, so the payment and the invoice stay together in Timbro.</p>
+    </div>
+    <div class="col-md-4" style="margin-bottom: 24px;">
+      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Refund from Odoo</h4>
+      <p style="margin: 0; color: #6b6a56;">Refund all or part of a payment from its transaction. Checkout refunds automatically when it can, and the rest wait for Timbro's review. When the payment collected an e-CF, Odoo links the refund to the credit note that reverses the invoice.</p>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px; padding: 24px; background-color: #f2f2f2; border-radius: 16px;">
+    <h3 style="margin: 0 0 12px; color: #311964; font-size: 24px; font-weight: 600; line-height: 1.25;">Start collecting</h3>
+    <ol style="margin: 0; padding-left: 20px; max-width: 760px;">
+      <li style="margin-bottom: 10px; padding-left: 4px;">Install Timbro Checkout. Odoo installs Timbro electronic invoicing with it.</li>
+      <li style="margin-bottom: 10px; padding-left: 4px;">In Invoicing › Configuration › Settings › Dominican Republic (DGII), connect a Timbro API key with access to Invoices and Payments.</li>
+      <li style="padding-left: 4px;">In Invoicing › Configuration › Online Payments, open Timbro Checkout and publish it.</li>
+    </ol>
+  </div>
+
+  <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e8e8e3; color: #6b6a56; font-size: 14px;">
+    <p style="margin: 0 0 8px;">Checkout charges in Dominican pesos (DOP). Tips and split payments are off, so the customer pays exactly the amount due.</p>
+    <p style="margin: 0 0 8px;">Requires Odoo Community 20.0 and the <code style="color: #311964;">timbro-payments</code> Python package. It installs on a new database only: there is no upgrade path from earlier versions of these add-ons.</p>
+    <p style="margin: 0;">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021.</p>
+  </div>
+
+</div>
