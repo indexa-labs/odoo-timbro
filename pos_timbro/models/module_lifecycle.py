@@ -18,12 +18,6 @@ _POS_ORDER_HISTORY_STATES = (("timbro_invoice_status", "not_queued"),)
 class PosTimbroModuleLifecycle(models.Model):
     _inherit = "ir.module.module"
 
-    def _timbro_preflight_module_removal(self, module_names):
-        result = super()._timbro_preflight_module_removal(module_names)
-        if "pos_timbro" in module_names:
-            self._timbro_assert_no_pos_retained_history()
-        return result
-
     def _timbro_assert_no_pos_retained_history(self):
         if not self.env.is_system():
             raise AccessDenied()

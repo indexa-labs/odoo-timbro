@@ -19,7 +19,6 @@ UPDATE l10n_do_timbro_outbox
    SET state = 'blocked',
        next_attempt_at = NULL,
        lease_until = NULL,
-       lease_token = NULL,
        last_error_code = 'database_neutralized',
        last_error_message = 'Esta base de datos es una copia; esta factura no se envió a Timbro.',
        completed_at = NULL

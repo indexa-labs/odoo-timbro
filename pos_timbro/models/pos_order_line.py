@@ -78,8 +78,6 @@ class PosOrderLine(models.Model):
         source_lines = self._timbro_lock_refund_sources(
             vals.get("refunded_orderline_id") for vals in vals_list if vals.get("refunded_orderline_id")
         )
-        for order in source_lines.mapped("order_id"):
-            order.config_id._l10n_do_pos_check_fiscal_route_admission(order.l10n_do_pos_fiscal_family)
         records = super().create(vals_list)
         self._timbro_validate_refund_sources(source_lines)
         return records

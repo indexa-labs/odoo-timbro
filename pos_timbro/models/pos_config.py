@@ -16,12 +16,6 @@ class PosConfig(models.Model):
         ondelete={"e": "set null"},
     )
 
-    def _l10n_do_pos_check_fiscal_route_admission(self, family):
-        result = super()._l10n_do_pos_check_fiscal_route_admission(family)
-        if family == "e":
-            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
-        return result
-
     def _timbro_pos_route_is_e(self):
         self.ensure_one()
         session = self.current_session_id

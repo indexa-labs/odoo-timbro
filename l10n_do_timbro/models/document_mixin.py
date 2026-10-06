@@ -94,10 +94,6 @@ class TimbroDocumentMixin(models.AbstractModel):
     timbro_last_error_message = fields.Text(string="Last error", readonly=True, copy=False)
     timbro_last_attempt_at = fields.Datetime(string="Last attempt", readonly=True, copy=False)
 
-    @api.model
-    def _timbro_projection_module_names(self):
-        return ("l10n_do_timbro",)
-
     @api.model_create_multi
     def create(self, vals_list):
         protected = self._timbro_projected_fields | self._timbro_additional_projected_fields
@@ -109,12 +105,10 @@ class TimbroDocumentMixin(models.AbstractModel):
         ):
             if not (self.env.su and self.env.context.get("l10n_do_timbro_internal_projection")):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
-            self.env["ir.module.module"]._timbro_lock_installed_modules(*self._timbro_projection_module_names())
         return super().create(vals_list)
 
     def write(self, vals):
         if (self._timbro_projected_fields | self._timbro_additional_projected_fields).intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
                 raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
-            self.env["ir.module.module"]._timbro_lock_installed_modules(*self._timbro_projection_module_names())
         return super().write(vals)

@@ -117,11 +117,6 @@ class PosOrder(models.Model):
         default="v1",
     )
 
-    @api.model
-    @api.model
-    def _timbro_projection_module_names(self):
-        return (*super()._timbro_projection_module_names(), "pos_timbro")
-
     l10n_do_document_code = fields.Selection(
         selection=[
             ("31", "Factura de Crédito Fiscal (E31)"),

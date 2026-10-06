@@ -29,18 +29,10 @@ class TimbroPosOutbox(models.Model):
         "Cada envío fiscal debe pertenecer a una factura o a un pedido POS, pero no a ambos.",
     )
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        default_order_id = self.default_get(["pos_order_id"]).get("pos_order_id")
-        if any(vals.get("pos_order_id", default_order_id) for vals in vals_list):
-            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro", "pos_timbro")
-        return super().create(vals_list)
-
     @api.model
     def _create_from_pos_order(self, order, request):
         order.ensure_one()
         order.check_access("write")
-        order.config_id._l10n_do_pos_check_fiscal_route_admission(order.l10n_do_pos_fiscal_family)
         if not order.try_lock_for_update(allow_referencing=True):
             raise UserError(self.env._("La venta POS se está procesando. Inténtalo otra vez en unos segundos."))
         order.invalidate_recordset()

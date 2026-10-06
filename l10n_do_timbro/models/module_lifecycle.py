@@ -1,12 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import api, models
-from odoo.addons.base.models.ir_module import assert_log_admin_access
+from odoo import models
 from odoo.exceptions import AccessDenied, UserError
 from odoo.fields import Domain
-from odoo.tools import SQL
-from psycopg2.errors import LockNotAvailable
 
 _MOVE_HISTORY_FIELDS = (
     "timbro_source_id",
@@ -22,53 +19,11 @@ _MOVE_HISTORY_STATES = (
     ("timbro_pdf_status", "not_ready"),
     ("timbro_files_status", "not_ready"),
 )
-_ATTACHMENT_HISTORY_FIELDS = (
-    "timbro_invoice_id",
-    "timbro_file_sha256",
-    "timbro_invoice_id",
-)
+_ATTACHMENT_HISTORY_FIELDS = ("timbro_invoice_id", "timbro_file_sha256")
 
 
 class TimbroModuleLifecycle(models.Model):
     _inherit = "ir.module.module"
-
-    @api.model
-    def _timbro_lock_installed_modules(self, *module_names):
-        """Keep native removal scheduling behind participating fiscal writers."""
-        module_names = tuple(sorted(set(module_names)))
-        if not module_names:
-            return
-        self.flush_model(["name", "state"])
-        try:
-            # Preserve native tracking until the protected write completes.
-            with self.env.cr.savepoint(flush=False):
-                self.env.cr.execute("SELECT current_setting('lock_timeout')")
-                previous_timeout = self.env.cr.fetchone()[0]
-                self.env.cr.execute("SELECT set_config('lock_timeout', '5s', true)")
-                self.env.cr.execute(
-                    SQL(
-                        "SELECT name, state FROM ir_module_module WHERE name IN %s ORDER BY id FOR SHARE NOWAIT",
-                        module_names,
-                    )
-                )
-                states = dict(self.env.cr.fetchall())
-                self.env.cr.execute("SELECT set_config('lock_timeout', %s, true)", (previous_timeout,))
-        except LockNotAvailable as error:
-            raise UserError(self.env._("A module operation is in progress. Retry when it finishes.")) from error
-        if set(states) != set(module_names) or any(state != "installed" for state in states.values()):
-            raise UserError(self.env._("Finish or cancel the module operation before recording fiscal documents."))
-
-    @assert_log_admin_access
-    def button_uninstall(self):
-        if not self.env.is_system():
-            raise AccessDenied()
-        modules_to_remove = self | self.downstream_dependencies()
-        self._timbro_preflight_module_removal(set(modules_to_remove.mapped("name")))
-        return super().button_uninstall()
-
-    def _timbro_preflight_module_removal(self, module_names):
-        if "l10n_do_timbro" in module_names:
-            self._timbro_assert_no_base_retained_history()
 
     def _timbro_assert_no_base_retained_history(self):
         if not self.env.is_system():

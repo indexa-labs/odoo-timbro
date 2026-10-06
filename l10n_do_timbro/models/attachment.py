@@ -52,7 +52,6 @@ class IrAttachment(models.Model):
         ):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
                 raise AccessError(self.env._("Los archivos fiscales los guarda solo la conexión con Timbro."))
-            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     def write(self, vals):
@@ -64,7 +63,6 @@ class IrAttachment(models.Model):
         if timbro_values.intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
                 raise AccessError(self.env._("Los datos del archivo fiscal los actualiza solo la conexión con Timbro."))
-            self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         # The mail preview stores a first-page thumbnail on PDF attachments; it never touches the artifact bytes.
         if any(record.timbro_invoice_id for record in self) and not vals.keys() <= {"thumbnail"}:
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):

@@ -5,13 +5,11 @@ from __future__ import annotations
 
 import json
 import logging
-import uuid
 from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from psycopg2 import IntegrityError
-from psycopg2.errors import SerializationFailure
 from timbro_invoices import AuthenticationError, TimbroError
 
 from .client import TimbroRefusal, error_text, recoverable
@@ -22,10 +20,6 @@ from .retry import retry_delay
 
 _logger = logging.getLogger(__name__)
 FILE_NAMES = {"xml": "XML firmado", "pdf": "PDF"}
-
-
-class LeaseLost(RuntimeError):
-    pass
 
 
 class TimbroOutbox(models.Model):
@@ -74,8 +68,8 @@ class TimbroOutbox(models.Model):
     attempt_count = fields.Integer(string="Intentos", default=0, readonly=True)
     failure_count = fields.Integer(default=0, readonly=True)
     next_attempt_at = fields.Datetime(string="Próximo intento", default=fields.Datetime.now, readonly=True, index=True)
+    # A crashed worker's claim expires, so another drain retries the row; a repeated send finds the same invoice.
     lease_until = fields.Datetime(readonly=True)
-    lease_token = fields.Char(readonly=True, copy=False)
     last_error_code = fields.Char(string="Código del último problema", readonly=True)
     last_error_message = fields.Text(string="Último problema", readonly=True)
     submitted_at = fields.Datetime(string="Enviada", readonly=True)
@@ -151,7 +145,6 @@ class TimbroOutbox(models.Model):
     def create(self, vals_list):
         if not self.env.su or not self.env.context.get("timbro_internal_outbox"):
             raise AccessError(self.env._("Los comprobantes por enviar se crean solo al confirmar su origen."))
-        self.env["ir.module.module"]._timbro_lock_installed_modules("l10n_do_timbro")
         return super().create(vals_list)
 
     def write(self, vals):
@@ -197,38 +190,7 @@ class TimbroOutbox(models.Model):
         self.ensure_one()
         return self.move_id
 
-    def _fenced_write(self, lease_token, values):
-        if self._admitted_source_fields.intersection(values):
-            raise AccessError(self.env._("The admitted document and its fiscal content cannot be changed"))
-        values = {field: (None if value is False else value) for field, value in values.items()}
-        try:
-            with self.env.cr.savepoint(flush=False):
-                self.env.cr.execute(
-                    f"UPDATE {self._table} SET {', '.join(f'{field} = %s' for field in values)} "
-                    "WHERE id = %s AND lease_token = %s AND state = 'processing'",
-                    (*values.values(), self.id, lease_token),
-                )
-                updated = self.env.cr.rowcount
-        except SerializationFailure as error:
-            raise LeaseLost("The outbox changed after this worker's snapshot.") from error
-        if updated != 1:
-            raise LeaseLost("The outbox lease is no longer owned by this worker.")
-
-    def _assert_lease(self, lease_token):
-        try:
-            with self.env.cr.savepoint(flush=False):
-                self.env.cr.execute(
-                    f"SELECT id FROM {self._table} "
-                    "WHERE id = %s AND lease_token = %s AND state = 'processing' FOR UPDATE",
-                    (self.id, lease_token),
-                )
-                owned = self.env.cr.fetchone()
-        except SerializationFailure as error:
-            raise LeaseLost("The outbox changed after this worker's snapshot.") from error
-        if not owned:
-            raise LeaseLost("The outbox lease is no longer owned by this worker.")
-
-    def _write_error(self, error, *, blocked=False, lease_token=None):
+    def _write_error(self, error, *, blocked=False):
         attempted_at = fields.Datetime.now()
         last_error_message = error_text(error, self.env)
         values = {
@@ -238,15 +200,8 @@ class TimbroOutbox(models.Model):
             "last_error_code": error.code,
             "last_error_message": last_error_message,
             "lease_until": False,
-            "lease_token": False,
         }
-        if lease_token:
-            try:
-                self._fenced_write(lease_token, values)
-            except LeaseLost:
-                return
-        else:
-            self.with_context(timbro_internal_outbox=True).write(values)
+        self.with_context(timbro_internal_outbox=True).write(values)
         if blocked:
             origin = self._origin_record().sudo()
             origin.invalidate_recordset(["timbro_invoice_status"])
@@ -552,114 +507,100 @@ class TimbroOutbox(models.Model):
 
     def _process_claimed(self):
         self.ensure_one()
-        lease_token = self.lease_token
-        try:
-            with self.env.cr.savepoint():
-                try:
-                    client = self._client()
-                    request = json.loads(self.payload_json)
-                    if self.timbro_invoice_id:
-                        projection = client.invoices.retrieve(self.timbro_invoice_id)
-                    else:
-                        projection = client.find_invoice(request["invoiceReference"])
-                        if projection is None:
-                            projection = client.invoices.create(request)
-                    invoice_id = projection.get("id")
-                    normalized = normalize_projection(projection, request)
-                    invoice_id = invoice_id or self.timbro_invoice_id
-                    prepared = self._prepare_artifacts(client, invoice_id, normalized) if invoice_id else {}
-                    # Apply only after network work, under the current worker's fence.
-                    self._assert_lease(lease_token)
-                    normalized = self._apply_projection(projection)
-                    status = normalized["status"]
-                    invoice_id = invoice_id or self.timbro_invoice_id
-                    artifact_failures = (
-                        self._archive_artifacts(client, invoice_id, normalized, prepared=prepared) if invoice_id else []
-                    )
-                    fiscal_terminal = status in {
-                        "accepted",
-                        "accepted_with_findings",
-                        "rejected",
-                        "authority_rejected",
-                        "intervention_required",
-                        "blocked",
-                    }
-                    artifacts_pending = status in {"accepted", "accepted_with_findings"} and (
-                        normalized["signed_status"] == "pending" or normalized["printed_status"] == "pending"
-                    )
-                    artifact_unavailable = status in {"accepted", "accepted_with_findings"} and (
-                        normalized["signed_status"] == "unavailable" or normalized["printed_status"] == "unavailable"
-                    )
-                    blocked = status in {"authority_rejected", "intervention_required", "blocked"}
-                    if any(code == "artifact_identity_conflict" for code, _message in artifact_failures):
-                        blocked = True
-                    terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures
-                    healthy_wait = not blocked and all(
-                        code == "artifact_pending" for code, _message in artifact_failures
-                    )
-                    failure_count = 0 if healthy_wait or terminal else self.failure_count + 1
-                    settlement = {
-                        "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
-                        "next_attempt_at": fields.Datetime.now()
-                        + (timedelta(seconds=5) if healthy_wait else retry_delay(failure_count)),
-                        "failure_count": failure_count,
-                        "completed_at": fields.Datetime.now() if terminal else False,
-                        "last_error_code": (
-                            artifact_failures[0][0]
-                            if artifact_failures
-                            else ("artifact_unavailable" if artifact_unavailable else None)
-                        ),
-                        "last_error_message": (
-                            artifact_failures[0][1]
-                            if artifact_failures
-                            else (
-                                "El comprobante fue aceptado, pero su XML firmado o su PDF no está disponible."
-                                if artifact_unavailable
-                                else None
-                            )
-                        ),
-                        "lease_until": False,
-                        "lease_token": False,
-                    }
-                    if invoice_id and not self.timbro_invoice_id:
-                        settlement.update({"timbro_invoice_id": invoice_id, "submitted_at": fields.Datetime.now()})
-                    self._fenced_write(lease_token, settlement)
-                    if healthy_wait and not terminal:
-                        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
-                            at=settlement["next_attempt_at"]
+        with self.env.cr.savepoint():
+            try:
+                client = self._client()
+                request = json.loads(self.payload_json)
+                if self.timbro_invoice_id:
+                    projection = client.invoices.retrieve(self.timbro_invoice_id)
+                else:
+                    projection = client.find_invoice(request["invoiceReference"])
+                    if projection is None:
+                        projection = client.invoices.create(request)
+                invoice_id = projection.get("id")
+                normalized = normalize_projection(projection, request)
+                invoice_id = invoice_id or self.timbro_invoice_id
+                prepared = self._prepare_artifacts(client, invoice_id, normalized) if invoice_id else {}
+                normalized = self._apply_projection(projection)
+                status = normalized["status"]
+                invoice_id = invoice_id or self.timbro_invoice_id
+                artifact_failures = (
+                    self._archive_artifacts(client, invoice_id, normalized, prepared=prepared) if invoice_id else []
+                )
+                fiscal_terminal = status in {
+                    "accepted",
+                    "accepted_with_findings",
+                    "rejected",
+                    "authority_rejected",
+                    "intervention_required",
+                    "blocked",
+                }
+                artifacts_pending = status in {"accepted", "accepted_with_findings"} and (
+                    normalized["signed_status"] == "pending" or normalized["printed_status"] == "pending"
+                )
+                artifact_unavailable = status in {"accepted", "accepted_with_findings"} and (
+                    normalized["signed_status"] == "unavailable" or normalized["printed_status"] == "unavailable"
+                )
+                blocked = status in {"authority_rejected", "intervention_required", "blocked"}
+                if any(code == "artifact_identity_conflict" for code, _message in artifact_failures):
+                    blocked = True
+                terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures
+                healthy_wait = not blocked and all(code == "artifact_pending" for code, _message in artifact_failures)
+                failure_count = 0 if healthy_wait or terminal else self.failure_count + 1
+                settlement = {
+                    "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
+                    "next_attempt_at": fields.Datetime.now()
+                    + (timedelta(seconds=5) if healthy_wait else retry_delay(failure_count)),
+                    "failure_count": failure_count,
+                    "completed_at": fields.Datetime.now() if terminal else False,
+                    "last_error_code": (
+                        artifact_failures[0][0]
+                        if artifact_failures
+                        else ("artifact_unavailable" if artifact_unavailable else None)
+                    ),
+                    "last_error_message": (
+                        artifact_failures[0][1]
+                        if artifact_failures
+                        else (
+                            "El comprobante fue aceptado, pero su XML firmado o su PDF no está disponible."
+                            if artifact_unavailable
+                            else None
                         )
-                except TimbroError as error:
-                    self._assert_lease(lease_token)
-                    if isinstance(error, AuthenticationError):
-                        self.company_id._timbro_mark_key_rejected()
-                        error = self.company_id._timbro_connection_hold(self.company_id._timbro_connection_blocker())
-                    self._write_error(error, blocked=not recoverable(error), lease_token=lease_token)
-                except LeaseLost:
-                    raise
-                except Exception:
-                    _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
-                    internal = TimbroRefusal(
-                        "worker_failure",
-                        "Algo falló al enviar el comprobante a Timbro",
-                        retryable=True,
-                        action=(
-                            "Lo intentaremos otra vez automáticamente; si se repite, revisa el registro del "
-                            "servidor de Odoo."
-                        ),
+                    ),
+                    "lease_until": False,
+                }
+                if invoice_id and not self.timbro_invoice_id:
+                    settlement.update({"timbro_invoice_id": invoice_id, "submitted_at": fields.Datetime.now()})
+                self.with_context(timbro_internal_outbox=True).write(settlement)
+                if healthy_wait and not terminal:
+                    self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
+                        at=settlement["next_attempt_at"]
                     )
-                    self._write_error(internal, lease_token=lease_token)
-        except LeaseLost:
-            return
+            except TimbroError as error:
+                if isinstance(error, AuthenticationError):
+                    self.company_id._timbro_mark_key_rejected()
+                    error = self.company_id._timbro_connection_hold(self.company_id._timbro_connection_blocker())
+                self._write_error(error, blocked=not recoverable(error))
+            except Exception:
+                _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
+                internal = TimbroRefusal(
+                    "worker_failure",
+                    "Algo falló al enviar el comprobante a Timbro",
+                    retryable=True,
+                    action=(
+                        "Lo intentaremos otra vez automáticamente; si se repite, revisa el registro del "
+                        "servidor de Odoo."
+                    ),
+                )
+                self._write_error(internal)
 
     @api.model
     def _claim_next(self, company_ids):
         self.env.flush_all()
         now = fields.Datetime.now()
-        token = str(uuid.uuid4())
         self.env.cr.execute(
             f"""UPDATE {self._table}
-                SET state = 'processing', attempt_count = attempt_count + 1,
-                    lease_token = %s, lease_until = %s
+                SET state = 'processing', attempt_count = attempt_count + 1, lease_until = %s
               WHERE id = (
                 SELECT id FROM {self._table}
                  WHERE company_id = ANY(%s)
@@ -669,7 +610,7 @@ class TimbroOutbox(models.Model):
                  FOR UPDATE SKIP LOCKED LIMIT 1
               )
             RETURNING id""",
-            (token, now + timedelta(minutes=5), company_ids, now, now),
+            (now + timedelta(minutes=5), company_ids, now, now),
         )
         claimed = self.env.cr.fetchone()
         self.invalidate_model()
@@ -678,7 +619,8 @@ class TimbroOutbox(models.Model):
     @api.model
     def _cron_drain(self, limit=20):
         """Claim and commit before every HTTP call; posting never calls this."""
-        companies = self.env["res.company"].sudo().search([("timbro_connection_state", "=", "connected")])
+        self = self.sudo()  # noqa: PLW0642 - draining is system work, whoever triggers it
+        companies = self.env["res.company"].search([("timbro_connection_state", "=", "connected")])
         sendable = [company.id for company in companies if not company._timbro_connection_blocker()]
         if not sendable:
             return True
