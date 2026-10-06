@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import httpx
+from timbro_invoices import testing
 
 API_KEY = "sk_test_odoo_native"
 WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"odoo-native-webhook-secret-0001").decode()
@@ -119,28 +120,25 @@ class FakeTimbro:
         self.created.append(request)
         sequence = len(self.created)
         invoice_type = request["type"]
-        invoice = {
-            "id": f"00000000-0000-4000-8000-{sequence:012d}",
-            "invoiceReference": request["invoiceReference"],
-            "type": invoice_type,
-            "status": "accepted",
-            "environment": "sandbox",
-            "issuerTaxId": ISSUER_TAX_ID,
-            "currency": request["currency"],
-            "buyer": request.get("buyer") or {"kind": "anonymous"},
-            "items": request["items"],
-            "paymentTerms": request["paymentTerms"],
-            "source": {**request["source"], "contentSha256": "d" * 64},
-            "fiscalIdentity": {"type": invoice_type, "eNcf": f"{invoice_type}{sequence:010d}"},
-            "acceptedAt": "2026-10-01T12:00:00Z",
-            "latestEvent": None,
-            "diagnostics": [],
-            "files": {
+        # The SDK's own Invoice fixture keeps this fake on the published contract.
+        invoice = testing.invoice(
+            id=f"00000000-0000-4000-8000-{sequence:012d}",
+            invoiceReference=request["invoiceReference"],
+            type=invoice_type,
+            issuerTaxId=ISSUER_TAX_ID,
+            currency=request["currency"],
+            buyer=request.get("buyer") or {"kind": "anonymous"},
+            items=request["items"],
+            paymentTerms=request["paymentTerms"],
+            source={**request["source"], "contentSha256": "d" * 64},
+            fiscalIdentity={"type": invoice_type, "eNcf": f"{invoice_type}{sequence:010d}"},
+            files={
                 "xml": {
                     "status": "ready",
                     "sha256": _sha256(XML),
                     "byteLength": len(XML),
                     "mediaType": "application/xml",
+                    "createdAt": "2026-10-01T12:00:00Z",
                 },
                 "pdf": {
                     "status": "ready",
@@ -153,7 +151,7 @@ class FakeTimbro:
                     "signedSourceSha256": _sha256(XML),
                 },
             },
-        }
+        )
         self.invoices[invoice["id"]] = invoice
         return httpx.Response(201, json=invoice)
 
