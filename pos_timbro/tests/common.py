@@ -46,7 +46,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
                 "company_id": company.id,
             }
         )
-        company.timbro_final_consumer_partner_id = cls.anonymous
+        company.l10n_do_final_consumer_partner_id = cls.anonymous
         cls.rnc_customer = cls.env["res.partner"].create(
             {
                 "name": "Cliente Crédito Fiscal",

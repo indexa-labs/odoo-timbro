@@ -55,7 +55,7 @@ class AccountMove(models.Model):
                     or origin.state not in {"paid", "done"}
                     or origin.is_singly_invoiced
                     or origin.is_refund
-                    or origin.timbro_document_code != "32"
+                    or origin.l10n_do_document_code != "32"
                     or not source
                     or source.company_id != origin.company_id
                     or source.pos_order_id != origin
@@ -89,9 +89,9 @@ class AccountMove(models.Model):
                     origin.company_id.id != move_company_id
                     or origin.state not in {"paid", "done"}
                     or not original_source
-                    or (refund_snapshot and origin.timbro_document_code != "34")
+                    or (refund_snapshot and origin.l10n_do_document_code != "34")
                     or (refund_snapshot and not source)
-                    or (not refund_snapshot and (source or origin.timbro_document_code == "34"))
+                    or (not refund_snapshot and (source or origin.l10n_do_document_code == "34"))
                     or (
                         source
                         and (
@@ -102,7 +102,7 @@ class AccountMove(models.Model):
                             or source.source_version != origin.timbro_source_version
                             or source_request.get("type") != "E34"
                             or source_request.get("modificationCode") != "3"
-                            or source_request.get("originalInvoiceId") != original_source.operation_id
+                            or source_request.get("originalInvoiceId") != original_source.timbro_invoice_id
                             or source_request.get("invoiceReference") != source.source_id
                             or source_request.get("source")
                             != {"id": source.source_id, "version": source.source_version}
@@ -223,7 +223,7 @@ class AccountMove(models.Model):
             payments = move.pos_order_ids.mapped("payment_ids").filtered("amount")
             payment_entries = [
                 {
-                    "method": payment.payment_method_id.timbro_dgii_payment_form,
+                    "method": payment.payment_method_id.l10n_do_payment_form,
                     "amount": payment.amount,
                 }
                 for payment in payments
@@ -232,7 +232,7 @@ class AccountMove(models.Model):
             cash_rounding = move.currency_id.round(rounding["untaxed"] + rounding["tax"])
             cash_methods = set(
                 payments.filtered(lambda payment: payment.payment_method_id.type == "cash").mapped(
-                    "payment_method_id.timbro_dgii_payment_form"
+                    "payment_method_id.l10n_do_payment_form"
                 )
             )
             if cash_rounding and len(cash_methods) == 1:

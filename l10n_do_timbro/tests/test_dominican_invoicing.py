@@ -34,7 +34,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             {
                 "move_type": "out_invoice",
                 "journal_id": self.journal.id,
-                "partner_id": (partner or self.company.timbro_final_consumer_partner_id).id,
+                "partner_id": (partner or self.company.l10n_do_final_consumer_partner_id).id,
                 "invoice_line_ids": [
                     Command.create({"name": name, "quantity": 1, "price_unit": price, "tax_ids": self.tax.ids})
                     for name, price in lines
@@ -58,11 +58,9 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         attachments = (
             self.env["ir.attachment"]
             .sudo()
-            .search(
-                [("res_model", "=", "account.move"), ("res_id", "=", move.id), ("timbro_artifact_kind", "!=", False)]
-            )
+            .search([("res_model", "=", "account.move"), ("res_id", "=", move.id), ("timbro_file_kind", "!=", False)])
         )
-        return {attachment.timbro_artifact_kind: attachment.raw.content for attachment in attachments}
+        return {attachment.timbro_file_kind: attachment.raw.content for attachment in attachments}
 
     def test_connect_stores_the_api_key_out_of_reach_of_invoice_users(self):
         self.assertEqual(self.company.timbro_setup_state, "ready")
@@ -97,8 +95,8 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(first.name, "E320000000001")
         self.assertEqual(second.name, "E320000000002")
         self.assertEqual(first._l10n_do_get_ncf(), first.name)
-        self.assertEqual(first.timbro_operation_status, "accepted")
-        self.assertEqual(self._fiscal_files(first), {"signed_complete_document": XML, "printed_representation": PDF})
+        self.assertEqual(first.timbro_invoice_status, "accepted")
+        self.assertEqual(self._fiscal_files(first), {"xml": XML, "pdf": PDF})
         html = self.env["ir.actions.report"]._render_qweb_html("account.account_invoices", first.ids)[0]
         self.assertIn(first.name, html.decode())
 
@@ -113,7 +111,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
         self.assertEqual(self.timbro.created[0]["buyer"]["taxId"], "101010101")
         self.assertEqual(move.name, "E310000000001")
-        self.assertEqual(set(self._fiscal_files(move)), {"signed_complete_document", "printed_representation"})
+        self.assertEqual(set(self._fiscal_files(move)), {"xml", "pdf"})
 
     def test_a_refused_invoice_is_blocked_and_never_resent(self):
         self.timbro.refusal = problem(422, "validation_failed")
@@ -123,7 +121,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(row.state, "blocked")
         self.assertEqual(row.last_error_code, "validation_failed")
         self.assertIn("Timbro rechazó estos campos (validation_failed): /x", row.last_error_message)
-        self.assertEqual(move.timbro_operation_status, "blocked")
+        self.assertEqual(move.timbro_invoice_status, "blocked")
         attempts = row.attempt_count
         self._drain()
         self.assertEqual(row.attempt_count, attempts)

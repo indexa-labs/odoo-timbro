@@ -6,8 +6,8 @@
         <field name="inherit_id" ref="account.view_tax_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='amount_type']" position="after">
-                <field name="timbro_special_regime_additional_code"/>
-                <field name="timbro_withholding"/>
+                <field name="l10n_do_special_regime_additional_code"/>
+                <field name="l10n_do_withholding"/>
             </xpath>
         </field>
     </record>

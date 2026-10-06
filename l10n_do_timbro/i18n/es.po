@@ -53,21 +53,21 @@ msgid "Abrir factura de proveedor"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__accepted
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__accepted
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__accepted
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__accepted
 msgid "Accepted"
 msgstr "Aceptado"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_accepted_at
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_accepted_at
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_accepted_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_accepted_at
 msgid "Accepted at Timbro"
 msgstr "Fecha de aceptación en Timbro"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__accepted_with_findings
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__accepted_with_findings
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__accepted_with_findings
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__accepted_with_findings
 msgid "Accepted with findings"
 msgstr "Aceptado con observaciones"
 
@@ -88,10 +88,10 @@ msgid "Aceptar comercialmente"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__action_required
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__intervention_required
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__action_required
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__intervention_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__intervention_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__action_required
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__intervention_required
 msgid "Action required"
 msgstr "Requiere atención"
 
@@ -101,7 +101,7 @@ msgid "Activa"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_special_regime_basis_kind__ratified_agreement
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__ratified_agreement
 msgid "Acuerdo ratificado"
 msgstr ""
 
@@ -181,8 +181,8 @@ msgid "Base de datos conectada"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_special_regime_basis_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_special_regime_basis_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_special_regime_basis_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_special_regime_basis_kind
 msgid "Base legal E44"
 msgstr ""
 
@@ -197,8 +197,8 @@ msgid "Bien o servicio"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__blocked
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__blocked
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__blocked
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__blocked
 msgid "Blocked"
 msgstr "Bloqueado"
 
@@ -213,7 +213,7 @@ msgid "Cada negocio tiene una sola clave de facturación."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_adjustment_correction__cancel
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_adjustment_correction__cancel
 msgid "Cancel"
 msgstr "Anular"
 
@@ -251,8 +251,8 @@ msgid "Check fiscal status"
 msgstr "Consultar estado fiscal"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_exporter_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_exporter_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_exporter_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_exporter_kind
 msgid "Clasificación de exportador E46"
 msgstr ""
 
@@ -412,7 +412,7 @@ msgid "Config Settings"
 msgstr "Ajustes de configuración"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_final_consumer_partner_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_final_consumer_partner_id
 msgid "Consumidor final"
 msgstr ""
 
@@ -422,17 +422,17 @@ msgid "Contact"
 msgstr "Contacto"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_final_consumer_partner_id
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_company__l10n_do_final_consumer_partner_id
 msgid "Contacto sin RNC para facturas de consumo y ventas del punto de venta."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_special_regime_basis_kind__ratified_contract
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__ratified_contract
 msgid "Contrato ratificado"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_e44_buyer_kind__domestic
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_e44_buyer_kind__domestic
 msgid "Contribuyente dominicano"
 msgstr ""
 
@@ -442,24 +442,24 @@ msgid "Copia de la base de datos"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_adjustment_correction__correct_amounts
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_adjustment_correction__correct_amounts
 msgid "Correct amounts"
 msgstr "Corregir importes"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_adjustment_correction__correct_text
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_adjustment_correction__correct_text
 msgid "Correct text"
 msgstr "Corregir texto"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_adjustment_reason
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_adjustment_reason
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_adjustment_reason
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_adjustment_reason
 msgid "Correction reason"
 msgstr "Motivo de la corrección"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_adjustment_correction
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_adjustment_correction
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_adjustment_correction
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_adjustment_correction
 msgid "Correction type"
 msgstr "Tipo de corrección"
 
@@ -497,7 +497,7 @@ msgid "Created on"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_payment_type__2
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_payment_type__2
 msgid "Crédito"
 msgstr ""
 
@@ -521,8 +521,8 @@ msgid "Cursor de comprobantes recibidos"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_buyer_purchase_order_number
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_buyer_purchase_order_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_buyer_purchase_order_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_buyer_purchase_order_number
 msgid "Customer PO reference"
 msgstr "Referencia de OC del cliente"
 
@@ -532,17 +532,17 @@ msgid "Código"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_uom_uom__timbro_dgii_unit_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_uom_uom__l10n_do_unit_code
 msgid "Código de UnidadMedida de la DGII para esta unidad"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_special_regime_additional_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_special_regime_additional_code
 msgid "Código de impuesto adicional E44"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_special_regime_additional_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__l10n_do_special_regime_additional_code
 msgid ""
 "Código de la DGII de otro impuesto adicional del Comprobante para Regímenes "
 "Especiales (E44)."
@@ -554,10 +554,10 @@ msgid "Código de modificación"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_municipality_code
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_province_code
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_municipality_code
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_province_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__l10n_do_municipality_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__l10n_do_province_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__l10n_do_municipality_code
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__l10n_do_province_code
 msgid ""
 "Código de seis dígitos de la Tabla III de la DGII, requerido para "
 "Comprobantes de Compras (E41)."
@@ -569,14 +569,14 @@ msgid "Código de unidad"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_move_line__timbro_measurement_unit
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move_line__l10n_do_measurement_unit
 msgid ""
 "Código de unidad de la DGII para el Comprobante para Regímenes Especiales "
 "(E44) y la Factura de Exportación (E46)."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__timbro_dgii_unit_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__l10n_do_unit_code
 msgid "Código de unidad para la DGII"
 msgstr ""
 
@@ -634,7 +634,7 @@ msgid "Descargar XML firmado"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__decentralized_or_autonomous
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__decentralized_or_autonomous
 msgid "Descentralizada o autónoma"
 msgstr ""
 
@@ -659,7 +659,7 @@ msgid "Descuento en DOP"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_e44_buyer_kind__foreign_diplomat
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_e44_buyer_kind__foreign_diplomat
 msgid "Diplomático extranjero"
 msgstr ""
 
@@ -671,7 +671,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__display_name
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__display_name
@@ -701,7 +701,7 @@ msgid "Documento recibido"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_payment_type__1
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_payment_type__1
 msgid "Efectivo"
 msgstr ""
 
@@ -718,7 +718,7 @@ msgid "El comprobante no tiene líneas facturables."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_timbro_dgii_unit_code_format
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_l10n_do_unit_code_format
 msgid "El código de unidad de la DGII tiene dos dígitos."
 msgstr ""
 
@@ -823,7 +823,7 @@ msgid "Emite y recibe los diez tipos de e-CF dominicanos con Timbro"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_exporter_kind__free_zone_business
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_exporter_kind__free_zone_business
 msgid "Empresa de zona franca"
 msgstr ""
 
@@ -852,8 +852,8 @@ msgid "Enter a customer PO reference or clear the field."
 msgstr "Escribe una referencia de OC del cliente o deja el campo vacío."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_government_entity_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_government_entity_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_government_entity_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_government_entity_kind
 msgid "Entidad gubernamental"
 msgstr ""
 
@@ -947,7 +947,7 @@ msgid "Escríbelo como aparece en la DGII, sin guiones."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_timbro_dgii_unit_code_unique
+#: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_l10n_do_unit_code_unique
 msgid "Ese código de unidad de la DGII ya está en otra unidad de medida."
 msgstr ""
 
@@ -1153,7 +1153,7 @@ msgid "Explica por qué lo rechazas"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_exporter_kind__national_exporter
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_exporter_kind__national_exporter
 msgid "Exportador nacional"
 msgstr ""
 
@@ -1296,9 +1296,9 @@ msgid "Fiscal action required"
 msgstr "Acción fiscal requerida"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_artifact_archive_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_artifact_archive_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_files_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_files_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_files_status
 msgid "Fiscal artifact archive status"
 msgstr "Estado del archivo fiscal"
 
@@ -1327,12 +1327,12 @@ msgid "Fiscal status"
 msgstr "Estado fiscal"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__central_government
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__central_government
 msgid "Gobierno central"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_payment_type__3
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_payment_type__3
 msgid "Gratuito"
 msgstr ""
 
@@ -1374,8 +1374,8 @@ msgid "Huella SHA-256 del XML"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_artifact_sha256
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_artifact_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_file_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_file_sha256
 msgid "Huella SHA-256 del archivo fiscal"
 msgstr ""
 
@@ -1392,7 +1392,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_billing_key__id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_numbering_readiness__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__id
@@ -1409,7 +1409,7 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__isr_withheld_text
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__isr_withheld_text
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_withholding__income_tax
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__l10n_do_withholding__income_tax
 msgid "ISR retenido"
 msgstr ""
 
@@ -1441,29 +1441,29 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__itbis_withheld_text
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document_line__itbis_withheld_text
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__timbro_withholding__itbis
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__l10n_do_withholding__itbis
 msgid "ITBIS retenido"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_e44_buyer_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_e44_buyer_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__l10n_do_e44_buyer_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__l10n_do_e44_buyer_kind
 msgid "Identidad del comprador E44"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_fiscal_identity_kind__domestic
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_fiscal_identity_kind__domestic
 msgid "Identidad dominicana"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_fiscal_identity_kind__foreign
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_fiscal_identity_kind__foreign
 msgid "Identidad extranjera"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_fiscal_identity_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_fiscal_identity_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__l10n_do_fiscal_identity_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__l10n_do_fiscal_identity_kind
 msgid "Identidad fiscal"
 msgstr ""
 
@@ -1688,21 +1688,21 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_attempt_at
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_attempt_at
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_last_attempt_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_last_attempt_at
 msgid "Last attempt"
 msgstr "Último intento"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_error_message
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_error_message
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_last_error_message
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_last_error_message
 msgid "Last error"
 msgstr "Último error"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_error_code
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_error_code
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_last_error_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_last_error_code
 msgid "Last error code"
 msgstr "Código del último error"
 
@@ -1726,7 +1726,7 @@ msgid "Lease Until"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_special_regime_basis_kind__special_law
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__special_law
 msgid "Ley especial"
 msgstr ""
 
@@ -1848,8 +1848,8 @@ msgid "Líneas de factura de proveedor"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_e44_buyer_kind
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_e44_buyer_kind
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__l10n_do_e44_buyer_kind
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__l10n_do_e44_buyer_kind
 msgid ""
 "Marca a este cliente como comprador del Comprobante para Regímenes "
 "Especiales (E44): un contribuyente dominicano con RNC o cédula, o un "
@@ -1857,15 +1857,15 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__timbro_withholding
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__l10n_do_withholding
 msgid ""
 "Marca un impuesto negativo de compras como la retención de ITBIS o de ISR "
 "que reporta el comprobante."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__timbro_fiscal_identity_kind
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__timbro_fiscal_identity_kind
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__l10n_do_fiscal_identity_kind
+#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__l10n_do_fiscal_identity_kind
 msgid ""
 "Marca «Identidad extranjera» para un cliente del exterior aunque no tenga "
 "país. «Según el país» usa el país del contacto."
@@ -1941,8 +1941,8 @@ msgid "Motivo del rechazo"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_municipality_code
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_municipality_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__l10n_do_municipality_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__l10n_do_municipality_code
 msgid "Municipio (código DGII)"
 msgstr ""
 
@@ -2019,26 +2019,26 @@ msgid "No se pudo relacionar cada línea de la factura con el comprobante."
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__not_applicable
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__not_applicable
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__not_applicable
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__not_applicable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_xml_status__not_applicable
 msgid "Not applicable"
 msgstr "No aplica"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__not_queued
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__not_queued
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__not_queued
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__not_queued
 msgid "Not queued"
 msgstr "Sin enviar"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__not_ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__not_ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__not_ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__not_ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__not_ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__not_ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_xml_status__not_ready
 msgid "Not ready"
 msgstr "No listo"
 
@@ -2099,13 +2099,13 @@ msgid "Only the Timbro connection can update these fiscal details."
 msgstr "Solo la conexión de Timbro puede actualizar estos datos fiscales."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_operation_id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_operation_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_invoice_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_invoice_id
 msgid "Operación Timbro"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__other_noncommercial_government
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__other_noncommercial_government
 msgid "Otra entidad gubernamental no comercial"
 msgstr ""
 
@@ -2120,64 +2120,64 @@ msgid "Otros impuestos adicionales"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__outcome_unknown
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__outcome_unknown
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__outcome_unknown
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__outcome_unknown
 msgid "Outcome unknown"
 msgstr "Sin confirmar"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_sha256
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_sha256
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_pdf_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_pdf_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_pdf_sha256
 msgid "PDF SHA-256"
 msgstr "Huella SHA-256 del PDF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_artifact_id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_artifact_id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_printed_representation_artifact_id
 msgid "PDF artifact ID"
 msgstr "Identificador del archivo PDF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_page_count
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_page_count
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_page_count
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_printed_representation_page_count
 msgid "PDF page count"
 msgstr "Páginas del PDF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_profile
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_profile
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_profile
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_printed_representation_profile
 msgid "PDF profile"
 msgstr "Perfil del PDF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_profile_version
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_profile_version
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_profile_version
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_printed_representation_profile_version
 msgid "PDF profile version"
 msgstr "Versión del perfil del PDF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_result_code
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_result_code
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_result_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_printed_representation_result_code
 msgid "PDF result code"
 msgstr "Código del resultado del PDF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_size
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_size
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_size
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_printed_representation_size
 msgid "PDF size"
 msgstr "Tamaño del PDF"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_printed_representation_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_printed_representation_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_printed_representation_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_pdf_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_pdf_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_pdf_status
 msgid "PDF status"
 msgstr "Estado del PDF"
 
@@ -2190,8 +2190,8 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__partial
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__partial
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__partial
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__partial
 msgid "Partially stored"
 msgstr "Parcialmente guardado"
 
@@ -2218,16 +2218,16 @@ msgid "Pendiente"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__pending
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__pending
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__pending
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_xml_status__pending
 msgid "Pending"
 msgstr "Pendiente"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__pending
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__pending
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__pending
 msgid "Pending storage"
 msgstr "Pendiente de guardar"
 
@@ -2278,8 +2278,8 @@ msgid "Procesando"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__processing
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__processing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__processing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__processing
 msgid "Processing"
 msgstr "En proceso"
 
@@ -2310,8 +2310,8 @@ msgid "Proveedor"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__timbro_province_code
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__timbro_province_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__l10n_do_province_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__l10n_do_province_code
 msgid "Provincia (código DGII)"
 msgstr ""
 
@@ -2344,8 +2344,8 @@ msgid "Puedes emitir: %(documents)s"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__queued
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__queued
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__queued
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__queued
 msgid "Queued"
 msgstr "En cola"
 
@@ -2396,10 +2396,10 @@ msgid "Rangos superpuestos"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_xml_status__ready
 msgid "Ready"
 msgstr "Listo"
 
@@ -2446,20 +2446,20 @@ msgid "Reemplazada"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_special_regime_authority_reference
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_special_regime_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_special_regime_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_special_regime_authority_reference
 msgid "Referencia de autoridad E44"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_export_authority_reference
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_export_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_export_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_export_authority_reference
 msgid "Referencia de autoridad E46"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_government_authority_reference
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_government_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_government_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_government_authority_reference
 msgid "Referencia de autoridad gubernamental"
 msgstr ""
 
@@ -2471,14 +2471,14 @@ msgid "Referencia enviada a Timbro"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_withholding_authority_reference
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_withholding_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_withholding_authority_reference
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_withholding_authority_reference
 msgid "Referencia legal de retención"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_bank_statement_line__timbro_withholding_authority_reference
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_move__timbro_withholding_authority_reference
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_bank_statement_line__l10n_do_withholding_authority_reference
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move__l10n_do_withholding_authority_reference
 msgid "Referencia legal explícita para la retención de pagos al exterior E47."
 msgstr ""
 
@@ -2488,14 +2488,14 @@ msgid "Regímenes Especiales Electrónico"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__rejected
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__rejected
 msgid "Rejected"
 msgstr "Rechazado"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_operation_status__authority_rejected
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_operation_status__authority_rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__authority_rejected
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__authority_rejected
 msgid "Rejected by DGII"
 msgstr "Rechazado por la DGII"
 
@@ -2510,7 +2510,7 @@ msgstr ""
 "factura E31 o nota de crédito E34."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_artifact_kind__printed_representation
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_file_kind__printed_representation
 msgid "Representación impresa"
 msgstr ""
 
@@ -2536,7 +2536,7 @@ msgid "Respuesta por enviar"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__timbro_withholding
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_withholding
 msgid "Retención para la DGII"
 msgstr ""
 
@@ -2564,12 +2564,12 @@ msgid "Secret"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_government_entity_kind__social_security
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__social_security
 msgid "Seguridad social"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__timbro_fiscal_identity_kind__automatic
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_fiscal_identity_kind__automatic
 msgid "Según el país"
 msgstr ""
 
@@ -2589,23 +2589,23 @@ msgid "Servicio no disponible"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_document_sha256
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_document_sha256
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_signed_document_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_xml_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_xml_sha256
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_xml_sha256
 msgid "Signed XML SHA-256"
 msgstr "Huella SHA-256 del XML firmado"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_document_artifact_id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_document_artifact_id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_signed_document_artifact_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_signed_document_artifact_id
 msgid "Signed XML artifact ID"
 msgstr "Identificador del archivo XML firmado"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_document_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_document_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_signed_document_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_xml_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_xml_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_xml_status
 msgid "Signed XML status"
 msgstr "Estado del XML firmado"
 
@@ -2678,8 +2678,8 @@ msgid "Source Connection"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_artifact_archive_status__ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_artifact_archive_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__ready
 msgid "Stored"
 msgstr "Guardado"
 
@@ -2902,7 +2902,7 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_fiscal_projection
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_timbro_document_mixin
 msgid "Timbro fiscal status and artifacts"
 msgstr "Estado fiscal y archivos de Timbro"
 
@@ -2953,9 +2953,9 @@ msgid "Timbro no puede usar tu certificado de firma"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_operation_id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_operation_id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_operation_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_invoice_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_invoice_id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_invoice_id
 msgid "Timbro operation"
 msgstr "Operación de Timbro"
 
@@ -2968,9 +2968,9 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_operation_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_operation_status
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_operation_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_invoice_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_invoice_status
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_invoice_status
 msgid "Timbro status"
 msgstr "Estado en Timbro"
 
@@ -2995,8 +2995,8 @@ msgid "Timbro: traer comprobantes recibidos"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_artifact_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_artifact_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__timbro_file_kind
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_product_document__timbro_file_kind
 msgid "Tipo de archivo fiscal"
 msgstr ""
 
@@ -3016,8 +3016,8 @@ msgid "Tipo de facturación"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_payment_type
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_payment_type
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_payment_type
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_payment_type
 msgid "Tipo de pago Timbro"
 msgstr ""
 
@@ -3140,10 +3140,10 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_printed_representation_status__unavailable
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_signed_document_status__unavailable
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_printed_representation_status__unavailable
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_fiscal_projection__timbro_signed_document_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__unavailable
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_xml_status__unavailable
 msgid "Unavailable"
 msgstr "No disponible"
 
@@ -3153,7 +3153,7 @@ msgid "Unidad de medida"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__timbro_measurement_unit
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__l10n_do_measurement_unit
 msgid "Unidad de medida para la DGII"
 msgstr ""
 
@@ -3217,12 +3217,12 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__xml_attachment_id
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_artifact_kind__signed_complete_document
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_file_kind__signed_complete_document
 msgid "XML firmado"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_artifact_kind__received_signed_document
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_file_kind__received_signed_document
 msgid "XML recibido"
 msgstr ""
 
@@ -3246,7 +3246,7 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_fiscal_number
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_fiscal_number
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_fiscal_projection__timbro_fiscal_number
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_fiscal_number
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_received_document__fiscal_number
 msgid "e-NCF"
 msgstr ""

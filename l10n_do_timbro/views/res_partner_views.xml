@@ -6,10 +6,10 @@
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='vat']" position="after">
-                <field name="timbro_fiscal_identity_kind"/>
-                <field name="timbro_e44_buyer_kind"/>
-                <field name="timbro_municipality_code" placeholder="010100"/>
-                <field name="timbro_province_code" placeholder="010000"/>
+                <field name="l10n_do_fiscal_identity_kind"/>
+                <field name="l10n_do_e44_buyer_kind"/>
+                <field name="l10n_do_municipality_code" placeholder="010100"/>
+                <field name="l10n_do_province_code" placeholder="010000"/>
             </xpath>
         </field>
     </record>

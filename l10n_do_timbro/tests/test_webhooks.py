@@ -37,7 +37,7 @@ class TimbroWebhookTests(HttpCase):
             {
                 "move_type": "out_invoice",
                 "journal_id": self.journal.id,
-                "partner_id": self.company.timbro_final_consumer_partner_id.id,
+                "partner_id": self.company.l10n_do_final_consumer_partner_id.id,
                 "invoice_line_ids": [Command.create({"name": "Café", "price_unit": 100, "tax_ids": self.tax.ids})],
             }
         )
@@ -45,7 +45,7 @@ class TimbroWebhookTests(HttpCase):
         outbox = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
         outbox._cron_drain()
         self.assertEqual(outbox.state, "succeeded")
-        event = invoice_event("invoice.accepted", outbox.operation_id, id="evt_odoo_native_1")
+        event = invoice_event("invoice.accepted", outbox.timbro_invoice_id, id="evt_odoo_native_1")
 
         self.assertEqual(self._deliver(event, secret="whsec_" + "b" * 44).status_code, 400)
         outbox.invalidate_recordset()

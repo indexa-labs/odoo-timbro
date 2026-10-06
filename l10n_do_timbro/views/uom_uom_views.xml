@@ -6,7 +6,7 @@
         <field name="inherit_id" ref="uom.uom_uom_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//field[@name='name']" position="after">
-                <field name="timbro_dgii_unit_code"/>
+                <field name="l10n_do_unit_code"/>
             </xpath>
         </field>
     </record>

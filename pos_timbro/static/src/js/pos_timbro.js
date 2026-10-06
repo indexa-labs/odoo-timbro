@@ -55,25 +55,25 @@ const GOVERNMENT_ENTITY_KINDS = [
 const ELIGIBILITY_PROMPTS = {
     44: {
         kinds: SPECIAL_REGIME_BASIS_KINDS,
-        kindField: "timbro_special_regime_basis_kind",
+        kindField: "l10n_do_special_regime_basis_kind",
         kindTitle: _t("Base legal del régimen especial"),
-        referenceField: "timbro_special_regime_authority_reference",
+        referenceField: "l10n_do_special_regime_authority_reference",
         referenceTitle: _t("Referencia de autoridad del régimen especial"),
         referencePlaceholder: _t("Referencia requerida para E44"),
     },
     45: {
         kinds: GOVERNMENT_ENTITY_KINDS,
-        kindField: "timbro_government_entity_kind",
+        kindField: "l10n_do_government_entity_kind",
         kindTitle: _t("Entidad gubernamental"),
-        referenceField: "timbro_government_authority_reference",
+        referenceField: "l10n_do_government_authority_reference",
         referenceTitle: _t("Referencia de autoridad gubernamental"),
         referencePlaceholder: _t("Referencia requerida para E45"),
     },
     46: {
         kinds: EXPORTER_KINDS,
-        kindField: "timbro_exporter_kind",
+        kindField: "l10n_do_exporter_kind",
         kindTitle: _t("Clasificación de exportador"),
-        referenceField: "timbro_export_authority_reference",
+        referenceField: "l10n_do_export_authority_reference",
         referenceTitle: _t("Referencia de autoridad de exportación"),
         referencePlaceholder: _t("Referencia requerida para E46"),
     },
@@ -83,22 +83,22 @@ const ELIGIBILITY_PROMPTS = {
 // Their source and outcome remain server-owned, so POS sync must reload them from Odoo.
 const SERVER_OWNED_FISCAL_FIELDS = new Set([
     "l10n_do_pos_fiscal_family",
-    "timbro_operation_id",
-    "timbro_operation_status",
+    "timbro_invoice_id",
+    "timbro_invoice_status",
     "timbro_fiscal_number",
     "timbro_accepted_at",
-    "timbro_signed_document_status",
-    "timbro_signed_document_sha256",
+    "timbro_xml_status",
+    "timbro_xml_sha256",
     "timbro_signed_document_artifact_id",
-    "timbro_printed_representation_status",
-    "timbro_printed_representation_sha256",
+    "timbro_pdf_status",
+    "timbro_pdf_sha256",
     "timbro_printed_representation_artifact_id",
     "timbro_printed_representation_profile",
     "timbro_printed_representation_profile_version",
     "timbro_printed_representation_result_code",
     "timbro_printed_representation_size",
     "timbro_printed_representation_page_count",
-    "timbro_artifact_archive_status",
+    "timbro_files_status",
     "timbro_last_error_code",
     "timbro_last_error_message",
     "timbro_last_attempt_at",
@@ -114,7 +114,7 @@ patch(PosStore.prototype, {
         try {
             return await this.data.call("pos.config", "check_timbro_sale_readiness", [
                 [this.config.id],
-                order.timbro_document_code || "32",
+                order.l10n_do_document_code || "32",
                 this.session.id,
             ]);
         } catch (error) {
@@ -138,7 +138,7 @@ patch(PosStore.prototype, {
     },
     getDefaultPartnerId() {
         const partnerId =
-            hasESeriesRoute(this.session) && this.config.company_id.timbro_final_consumer_partner_id?.id;
+            hasESeriesRoute(this.session) && this.config.company_id.l10n_do_final_consumer_partner_id?.id;
         return partnerId || super.getDefaultPartnerId(...arguments);
     },
     async afterProcessServerData() {
@@ -180,15 +180,15 @@ patch(PosOrder.prototype, {
             : this.isRefund && refundedFamilies.length === 1
               ? refundedFamilies[0]
               : sessionFamily || false;
-        if (hasESeriesRoute(this) && !this.isRefund && !this.timbro_document_code) {
-            this.timbro_document_code = this.hasTimbroDomesticTaxId() ? "31" : "32";
+        if (hasESeriesRoute(this) && !this.isRefund && !this.l10n_do_document_code) {
+            this.l10n_do_document_code = this.hasTimbroDomesticTaxId() ? "31" : "32";
         }
     },
     hasTimbroBuyerTaxId() {
         return Boolean(this.partner_id?.vat);
     },
     isTimbroForeignBuyer() {
-        return Boolean(this.partner_id?.timbro_foreign_buyer);
+        return Boolean(this.partner_id?.l10n_do_foreign_buyer);
     },
     hasTimbroDomesticTaxId() {
         return this.hasTimbroBuyerTaxId() && !this.isTimbroForeignBuyer();
@@ -206,7 +206,7 @@ patch(PosOrder.prototype, {
         );
     },
     getTimbroSpecialRegimeBuyerKind() {
-        return this.partner_id?.timbro_commercial_e44_buyer_kind || false;
+        return this.partner_id?.l10n_do_commercial_e44_buyer_kind || false;
     },
     getTimbroDocumentChoices() {
         const domestic = this.hasTimbroDomesticTaxId();
@@ -254,7 +254,7 @@ patch(PosOrder.prototype, {
                 codes: taxes
                     .map(
                         (tax) =>
-                            tax.timbro_special_regime_additional_code ||
+                            tax.l10n_do_special_regime_additional_code ||
                             (tax.l10n_do_fiscal_additional_tax === "legal_tip" && "001")
                     )
                     .filter(Boolean),
@@ -281,7 +281,7 @@ patch(PosOrder.prototype, {
             if (code === "44") {
                 return additionalTaxes.every(
                     (tax) =>
-                        tax.timbro_special_regime_additional_code &&
+                        tax.l10n_do_special_regime_additional_code &&
                         tax.l10n_do_fiscal_additional_tax === "none"
                 );
             }
@@ -293,40 +293,40 @@ patch(PosOrder.prototype, {
         if (!hasESeriesRoute(this) || this.isRefund) {
             return;
         }
-        if (this.timbro_document_code === "44" && this.getTimbroSpecialRegimeBuyerKind()) {
+        if (this.l10n_do_document_code === "44" && this.getTimbroSpecialRegimeBuyerKind()) {
             return;
         }
-        if (this.timbro_document_code === "46" && this.isTimbroForeignBuyer()) {
+        if (this.l10n_do_document_code === "46" && this.isTimbroForeignBuyer()) {
             return;
         }
         if (!this.hasTimbroDomesticTaxId()) {
             this.setTimbroDocumentCode("32");
-        } else if (this.timbro_document_code !== "45") {
+        } else if (this.l10n_do_document_code !== "45") {
             this.setTimbroDocumentCode("31");
         }
     },
     getTimbroDocumentLabel() {
-        return DOCUMENTS.find((item) => item.id === this.timbro_document_code)?.label || _t("Tipo de factura");
+        return DOCUMENTS.find((item) => item.id === this.l10n_do_document_code)?.label || _t("Tipo de factura");
     },
     setTimbroDocumentCode(code) {
         this.assertEditable();
-        this.timbro_document_code = code;
+        this.l10n_do_document_code = code;
         if (code !== "45") {
-            this.timbro_government_entity_kind = false;
-            this.timbro_government_authority_reference = false;
+            this.l10n_do_government_entity_kind = false;
+            this.l10n_do_government_authority_reference = false;
         }
         if (code !== "44") {
-            this.timbro_special_regime_basis_kind = false;
-            this.timbro_special_regime_authority_reference = false;
+            this.l10n_do_special_regime_basis_kind = false;
+            this.l10n_do_special_regime_authority_reference = false;
         }
         if (code !== "46") {
-            this.timbro_exporter_kind = false;
-            this.timbro_export_authority_reference = false;
+            this.l10n_do_exporter_kind = false;
+            this.l10n_do_export_authority_reference = false;
         }
         this.setToInvoice(true);
     },
     getTimbroBlockingIssue() {
-        const code = this.timbro_document_code;
+        const code = this.l10n_do_document_code;
         if (!code) {
             return _t("Elige el tipo de factura antes de cobrar.");
         }
@@ -342,7 +342,7 @@ patch(PosOrder.prototype, {
         }
         if (
             code === "45" &&
-            !(this.timbro_government_entity_kind && this.timbro_government_authority_reference?.trim())
+            !(this.l10n_do_government_entity_kind && this.l10n_do_government_authority_reference?.trim())
         ) {
             return _t("Para una factura gubernamental, elige la entidad y escribe la referencia de autoridad.");
         }
@@ -371,8 +371,8 @@ patch(PosOrder.prototype, {
         if (
             code === "44" &&
             !(
-                this.timbro_special_regime_basis_kind &&
-                this.timbro_special_regime_authority_reference?.trim()
+                this.l10n_do_special_regime_basis_kind &&
+                this.l10n_do_special_regime_authority_reference?.trim()
             )
         ) {
             return _t("Para regímenes especiales, elige la base legal y escribe la referencia de autoridad.");
@@ -384,7 +384,7 @@ patch(PosOrder.prototype, {
         }
         if (
             code === "46" &&
-            !(this.timbro_exporter_kind && this.timbro_export_authority_reference?.trim())
+            !(this.l10n_do_exporter_kind && this.l10n_do_export_authority_reference?.trim())
         ) {
             return _t("Para exportación, elige la clasificación de exportador y escribe la referencia de autoridad.");
         }
@@ -436,7 +436,7 @@ patch(ControlButtons.prototype, {
             list: order.getTimbroDocumentChoices().map((item) => ({
                 id: item.id,
                 label: item.label,
-                isSelected: item.id === order.timbro_document_code,
+                isSelected: item.id === order.l10n_do_document_code,
                 item: item.id,
             })),
         });
@@ -546,7 +546,7 @@ patch(TicketScreen.prototype, {
         if (refund?.isRefund && sale) {
             refund.l10n_do_pos_fiscal_family = sale.l10n_do_pos_fiscal_family || false;
             if (hasESeriesRoute(sale)) {
-                refund.timbro_document_code = false;
+                refund.l10n_do_document_code = false;
             }
         }
     },

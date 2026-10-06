@@ -10,22 +10,22 @@ from psycopg2.errors import LockNotAvailable
 
 _MOVE_HISTORY_FIELDS = (
     "timbro_source_id",
-    "timbro_operation_id",
+    "timbro_invoice_id",
     "timbro_fiscal_number",
     "timbro_accepted_at",
-    "timbro_signed_document_sha256",
-    "timbro_printed_representation_sha256",
+    "timbro_xml_sha256",
+    "timbro_pdf_sha256",
 )
 _MOVE_HISTORY_STATES = (
-    ("timbro_operation_status", "not_queued"),
-    ("timbro_signed_document_status", "not_ready"),
-    ("timbro_printed_representation_status", "not_ready"),
-    ("timbro_artifact_archive_status", "not_ready"),
+    ("timbro_invoice_status", "not_queued"),
+    ("timbro_xml_status", "not_ready"),
+    ("timbro_pdf_status", "not_ready"),
+    ("timbro_files_status", "not_ready"),
 )
 _ATTACHMENT_HISTORY_FIELDS = (
     "timbro_invoice_id",
-    "timbro_artifact_sha256",
-    "timbro_operation_id",
+    "timbro_file_sha256",
+    "timbro_invoice_id",
 )
 
 

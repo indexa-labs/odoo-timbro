@@ -8,10 +8,10 @@ from odoo.exceptions import ValidationError
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    @api.constrains("timbro_final_consumer_partner_id")
+    @api.constrains("l10n_do_final_consumer_partner_id")
     def _check_timbro_final_consumer_partner(self):
         for company in self:
-            partner = company.timbro_final_consumer_partner_id
+            partner = company.l10n_do_final_consumer_partner_id
             if not partner and self.env["pos.config"].search_count(
                 [("company_id", "=", company.id), ("l10n_do_pos_fiscal_family", "=", "e")]
             ):
@@ -25,7 +25,7 @@ class ResCompany(models.Model):
 
     @api.model
     def _load_pos_data_fields(self, config):
-        return [*super()._load_pos_data_fields(config), "timbro_final_consumer_partner_id"]
+        return [*super()._load_pos_data_fields(config), "l10n_do_final_consumer_partner_id"]
 
     def _timbro_handle_webhook_event(self, event):
         result = super()._timbro_handle_webhook_event(event)

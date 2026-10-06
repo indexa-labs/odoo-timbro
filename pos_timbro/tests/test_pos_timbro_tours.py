@@ -19,7 +19,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
                 "name": "Timbro Checkout",
                 "type": "bank",
                 "payment_method_type": "external_qr",
-                "payment_provider": "timbro_checkout",
+                "payment_provider": "timbro",
                 "journal_id": cls.bank_journal.id,
             }
         )

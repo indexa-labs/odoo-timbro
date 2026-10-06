@@ -6,13 +6,13 @@ from odoo.exceptions import AccessDenied
 
 _POS_ORDER_HISTORY_FIELDS = (
     "timbro_source_id",
-    "timbro_operation_id",
+    "timbro_invoice_id",
     "timbro_fiscal_number",
     "timbro_accepted_at",
-    "timbro_signed_document_sha256",
-    "timbro_printed_representation_sha256",
+    "timbro_xml_sha256",
+    "timbro_pdf_sha256",
 )
-_POS_ORDER_HISTORY_STATES = (("timbro_operation_status", "not_queued"),)
+_POS_ORDER_HISTORY_STATES = (("timbro_invoice_status", "not_queued"),)
 
 
 class PosTimbroModuleLifecycle(models.Model):

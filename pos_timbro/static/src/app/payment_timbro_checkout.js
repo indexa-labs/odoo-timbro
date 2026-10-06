@@ -9,7 +9,7 @@ import { generateQRCodeDataUrl } from "@point_of_sale/utils";
 import { registry } from "@web/core/registry";
 import { patch } from "@web/core/utils/patch";
 
-const PROVIDER = "timbro_checkout";
+const PROVIDER = "timbro";
 const POLL_DELAY_MS = 2000;
 // A declined attempt returns the payment to `requires_customer_action`, so only these end a payment.
 const FINAL_STATUSES = new Set(["succeeded", "canceled", "expired"]);
@@ -17,7 +17,7 @@ const FINAL_STATUSES = new Set(["succeeded", "canceled", "expired"]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function statusOf(paymentMethod, paymentId) {
-    return paymentMethod.payment_interface.callPaymentMethod("timbro_checkout_status", [
+    return paymentMethod.payment_interface.callPaymentMethod("get_timbro_payment", [
         [paymentMethod.id],
         paymentId,
     ]);
@@ -39,7 +39,7 @@ export class PaymentTimbroCheckout extends PaymentInterface {
             // The line's share of the order's ITBIS; Checkout needs the tax inside an amount-only payment.
             const taxIncluded = order.priceIncl ? (order.amountTaxes * line.amount) / order.priceIncl : 0;
             // Each send is its own Checkout payment, so a send after a canceled or expired one starts fresh.
-            const payment = await this.callPaymentMethod("timbro_checkout_create", [
+            const payment = await this.callPaymentMethod("create_timbro_payment", [
                 [this.payment_method_id.id],
                 line.uuid,
                 Date.now(),
@@ -59,7 +59,7 @@ export class PaymentTimbroCheckout extends PaymentInterface {
             return true;
         }
         try {
-            await this.callPaymentMethod("timbro_checkout_cancel", [[this.payment_method_id.id], line.transaction_id]);
+            await this.callPaymentMethod("cancel_timbro_payment", [[this.payment_method_id.id], line.transaction_id]);
         } catch (error) {
             this._showError(error?.data?.message || error?.message || _t("Checkout no aceptó la cancelación."));
             return false;

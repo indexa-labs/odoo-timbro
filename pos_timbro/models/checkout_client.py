@@ -81,9 +81,9 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
     )
 
 
-def checkout_payment_reference(payment_uuid: str, attempt: int) -> str:
+def checkout_payment_reference(payment_uuid: str, send_key: int) -> str:
     """The Checkout payment reference of one send of a POS payment line; repeating it returns that payment."""
-    return f"odoo-pos-{payment_uuid}-{attempt}"
+    return f"odoo-pos-{payment_uuid}-{send_key}"
 
 
 def is_checkout_payment_reference(reference, payment_uuid: str) -> bool:

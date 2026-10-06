@@ -5,36 +5,31 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
 
-class FiscalProjection(models.AbstractModel):
-    _name = "l10n_do_timbro.fiscal_projection"
+class TimbroDocumentMixin(models.AbstractModel):
+    _name = "l10n_do_timbro.document_mixin"
     _description = "Timbro fiscal status and artifacts"
 
     _timbro_additional_projected_fields = frozenset()
 
     _timbro_projected_fields = frozenset(
         {
-            "timbro_operation_id",
-            "timbro_operation_status",
+            "timbro_invoice_id",
+            "timbro_invoice_status",
             "timbro_fiscal_number",
             "timbro_accepted_at",
-            "timbro_signed_document_status",
-            "timbro_signed_document_sha256",
-            "timbro_printed_representation_status",
-            "timbro_printed_representation_sha256",
-            "timbro_printed_representation_profile",
-            "timbro_printed_representation_profile_version",
-            "timbro_printed_representation_result_code",
-            "timbro_printed_representation_size",
-            "timbro_printed_representation_page_count",
-            "timbro_artifact_archive_status",
+            "timbro_xml_status",
+            "timbro_xml_sha256",
+            "timbro_pdf_status",
+            "timbro_pdf_sha256",
+            "timbro_files_status",
             "timbro_last_error_code",
             "timbro_last_error_message",
             "timbro_last_attempt_at",
         }
     )
 
-    timbro_operation_id = fields.Char(string="Timbro operation", readonly=True, copy=False, index=True)
-    timbro_operation_status = fields.Selection(
+    timbro_invoice_id = fields.Char(string="Timbro invoice", readonly=True, copy=False, index=True)
+    timbro_invoice_status = fields.Selection(
         [
             ("not_queued", "Not queued"),
             ("queued", "Queued"),
@@ -54,7 +49,7 @@ class FiscalProjection(models.AbstractModel):
     )
     timbro_fiscal_number = fields.Char(string="e-NCF", readonly=True, copy=False, index=True)
     timbro_accepted_at = fields.Char(string="Accepted at Timbro", readonly=True, copy=False)
-    timbro_signed_document_status = fields.Selection(
+    timbro_xml_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
             ("not_applicable", "Not applicable"),
@@ -67,8 +62,8 @@ class FiscalProjection(models.AbstractModel):
         readonly=True,
         copy=False,
     )
-    timbro_signed_document_sha256 = fields.Char(string="Signed XML SHA-256", readonly=True, copy=False)
-    timbro_printed_representation_status = fields.Selection(
+    timbro_xml_sha256 = fields.Char(string="Signed XML SHA-256", readonly=True, copy=False)
+    timbro_pdf_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
             ("not_applicable", "Not applicable"),
@@ -81,13 +76,8 @@ class FiscalProjection(models.AbstractModel):
         readonly=True,
         copy=False,
     )
-    timbro_printed_representation_sha256 = fields.Char(string="PDF SHA-256", readonly=True, copy=False)
-    timbro_printed_representation_profile = fields.Char(string="PDF profile", readonly=True, copy=False)
-    timbro_printed_representation_profile_version = fields.Char(string="PDF profile version", readonly=True, copy=False)
-    timbro_printed_representation_result_code = fields.Char(string="PDF result code", readonly=True, copy=False)
-    timbro_printed_representation_size = fields.Integer(string="PDF size", readonly=True, copy=False)
-    timbro_printed_representation_page_count = fields.Integer(string="PDF page count", readonly=True, copy=False)
-    timbro_artifact_archive_status = fields.Selection(
+    timbro_pdf_sha256 = fields.Char(string="PDF SHA-256", readonly=True, copy=False)
+    timbro_files_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
             ("pending", "Pending storage"),

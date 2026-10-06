@@ -32,7 +32,7 @@ class TimbroCheckoutPaymentTests(TransactionCase):
             {
                 "move_type": "out_invoice",
                 "journal_id": self.journal.id,
-                "partner_id": self.company.timbro_final_consumer_partner_id.id,
+                "partner_id": self.company.l10n_do_final_consumer_partner_id.id,
                 "invoice_line_ids": [Command.create({"name": "Café", "price_unit": 100, "tax_ids": self.tax.ids})],
             }
         )

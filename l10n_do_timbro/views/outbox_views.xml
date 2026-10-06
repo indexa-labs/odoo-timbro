@@ -31,7 +31,7 @@
                     <group string="Detalles técnicos" groups="base.group_no_one">
                         <field name="source_id"/>
                         <field name="source_version"/>
-                        <field name="operation_id"/>
+                        <field name="timbro_invoice_id"/>
                         <field name="last_error_code"/>
                         <field name="payload_json" nolabel="1"/>
                     </group>

@@ -63,12 +63,12 @@ class TimbroPosOutbox(models.Model):
             if (
                 order.state not in {"paid", "done"}
                 or not order.to_invoice
-                or order.timbro_document_code != "34"
+                or order.l10n_do_document_code != "34"
                 or not original_source
                 or not order._timbro_direct_refund_snapshot()
                 or request.get("type") != "E34"
                 or request.get("modificationCode") != "3"
-                or request.get("originalInvoiceId") != original_source.operation_id
+                or request.get("originalInvoiceId") != original_source.timbro_invoice_id
                 or request.get("invoiceReference") != expected_source_id
                 or not isinstance(request_source, dict)
                 or request_source.get("id") != expected_source_id
@@ -82,7 +82,7 @@ class TimbroPosOutbox(models.Model):
             order.state not in {"paid", "done"}
             or order.is_singly_invoiced
             or order.to_invoice
-            or order.timbro_document_code != "32"
+            or order.l10n_do_document_code != "32"
             or order.payment_ids.filtered(lambda payment: payment.payment_method_id.type == "pay_later")
         ):
             raise UserError(self.env._("Solo una venta E32 pagada y sin factura puede ser origen directo de Timbro."))

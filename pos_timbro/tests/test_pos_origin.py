@@ -67,7 +67,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "company_id": cls.company.id,
             }
         )
-        cls.company.timbro_final_consumer_partner_id = cls.anonymous
+        cls.company.l10n_do_final_consumer_partner_id = cls.anonymous
         cls.pricelist = cls.env["product.pricelist"].create(
             {
                 "name": "POS source DOP",
@@ -111,7 +111,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "name": "Timbro Checkout",
                 "type": "bank",
                 "payment_method_type": "external_qr",
-                "payment_provider": "timbro_checkout",
+                "payment_provider": "timbro",
                 "journal_id": cls.company_data["default_journal_bank"].id,
                 "company_id": cls.company.id,
             }
@@ -183,7 +183,7 @@ class PosFiscalOriginTests(CommonPosTest):
             "uuid": uuid,
             "user_id": self.env.uid,
             "to_invoice": to_invoice,
-            "timbro_document_code": "32",
+            "l10n_do_document_code": "32",
         }
 
     def test_resynced_paid_e32_order_is_issued_once_from_the_order(self):
@@ -209,20 +209,20 @@ class PosFiscalOriginTests(CommonPosTest):
         files = (
             self.env["ir.attachment"]
             .sudo()
-            .search([("res_model", "=", "pos.order"), ("res_id", "=", order.id), ("timbro_artifact_kind", "!=", False)])
+            .search([("res_model", "=", "pos.order"), ("res_id", "=", order.id), ("timbro_file_kind", "!=", False)])
         )
         self.assertEqual(
-            {file.timbro_artifact_kind: file.raw.content for file in files},
-            {"signed_complete_document": XML, "printed_representation": PDF},
+            {file.timbro_file_kind: file.raw.content for file in files},
+            {"xml": XML, "pdf": PDF},
         )
 
     def test_a_declined_attempt_leaves_the_checkout_payment_open_with_its_decline(self):
         checkout = self.enterContext(fake_checkout(statuses=("requires_customer_action", DECLINED_ATTEMPT)))
-        created = self.checkout_method.timbro_checkout_create("5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1d", 1, 118.0, 18.0)
+        created = self.checkout_method.create_timbro_payment("5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1d", 1, 118.0, 18.0)
 
         self.assertEqual(checkout.payments[created["id"]]["expiresAfterSeconds"], 600)
-        self.assertIsNone(self.checkout_method.timbro_checkout_status(created["id"])["lastDecline"])
-        declined = self.checkout_method.timbro_checkout_status(created["id"])
+        self.assertIsNone(self.checkout_method.get_timbro_payment(created["id"])["lastDecline"])
+        declined = self.checkout_method.get_timbro_payment(created["id"])
         self.assertEqual(declined["status"], "requires_customer_action")
         self.assertEqual(
             declined["lastDecline"],
@@ -237,7 +237,7 @@ class PosFiscalOriginTests(CommonPosTest):
         checkout = self.enterContext(fake_checkout())
         self.pos_session = self._open_session()
         line_uuid = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
-        created = self.checkout_method.timbro_checkout_create(line_uuid, 1, 118.0, 18.0)
+        created = self.checkout_method.create_timbro_payment(line_uuid, 1, 118.0, 18.0)
         order_data = self._ui_order_data(
             "pos-origin-checkout-0001",
             payment={"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": line_uuid},

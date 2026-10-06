@@ -14,7 +14,7 @@ class PosPayment(models.Model):
     def create(self, vals_list):
         payments = super().create(vals_list)
         payments.filtered(
-            lambda payment: payment.payment_method_id.payment_provider == "timbro_checkout" and payment.amount > 0
+            lambda payment: payment.payment_method_id.payment_provider == "timbro" and payment.amount > 0
         )._timbro_checkout_verify()
         return payments
 

@@ -10,37 +10,37 @@
                     invisible="state != 'posted' or not timbro_source_id"/>
             </xpath>
             <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='quantity']" position="after">
-                <field name="timbro_measurement_unit" optional="hide"/>
+                <field name="l10n_do_measurement_unit" optional="hide"/>
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <group string="Electronic invoicing"
-                    invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_operation_status == 'not_queued' and not timbro_last_error_message">
+                    invisible="l10n_latam_document_type_id_code not in ['31', '32', '33', '34', '41', '43', '44', '45', '46', '47'] and timbro_invoice_status == 'not_queued' and not timbro_last_error_message">
                     <group name="timbro_fiscal_status">
-                        <field name="timbro_operation_status"/>
-                        <field name="timbro_signed_document_status"/>
-                        <field name="timbro_printed_representation_status"/>
-                        <field name="timbro_artifact_archive_status"/>
+                        <field name="timbro_invoice_status"/>
+                        <field name="timbro_xml_status"/>
+                        <field name="timbro_pdf_status"/>
+                        <field name="timbro_files_status"/>
                         <field name="timbro_fiscal_number" readonly="1"
                             invisible="not timbro_fiscal_number or name == timbro_fiscal_number"/>
                         <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
                     </group>
                     <group name="timbro_document_facts">
-                        <field name="timbro_buyer_purchase_order_number"
-                            invisible="move_type not in ['out_invoice', 'out_refund'] or (l10n_latam_document_type_id_code not in ['31', '34'] and not timbro_buyer_purchase_order_number)"
+                        <field name="l10n_do_buyer_purchase_order_number"
+                            invisible="move_type not in ['out_invoice', 'out_refund'] or (l10n_latam_document_type_id_code not in ['31', '34'] and not l10n_do_buyer_purchase_order_number)"
                             readonly="state != 'draft'"/>
-                        <field name="timbro_adjustment_correction" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
-                        <field name="timbro_adjustment_reason" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
-                        <field name="timbro_government_entity_kind" invisible="l10n_latam_document_type_id_code != '45'"/>
-                        <field name="timbro_government_authority_reference" invisible="l10n_latam_document_type_id_code != '45'"/>
-                        <field name="timbro_special_regime_basis_kind" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
-                        <field name="timbro_special_regime_authority_reference" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
-                        <field name="timbro_exporter_kind" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
-                        <field name="timbro_export_authority_reference" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
-                        <field name="timbro_payment_type" invisible="l10n_latam_document_type_id_code not in ['41', '43', '44', '45', '46', '47']" readonly="state != 'draft'"/>
-                        <field name="timbro_withholding_authority_reference" invisible="l10n_latam_document_type_id_code != '47'" readonly="state != 'draft'"/>
+                        <field name="l10n_do_adjustment_correction" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
+                        <field name="l10n_do_adjustment_reason" invisible="l10n_latam_document_type_id_code not in ['33', '34']"/>
+                        <field name="l10n_do_government_entity_kind" invisible="l10n_latam_document_type_id_code != '45'"/>
+                        <field name="l10n_do_government_authority_reference" invisible="l10n_latam_document_type_id_code != '45'"/>
+                        <field name="l10n_do_special_regime_basis_kind" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
+                        <field name="l10n_do_special_regime_authority_reference" invisible="l10n_latam_document_type_id_code != '44'" readonly="state != 'draft'"/>
+                        <field name="l10n_do_exporter_kind" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
+                        <field name="l10n_do_export_authority_reference" invisible="l10n_latam_document_type_id_code != '46'" readonly="state != 'draft'"/>
+                        <field name="l10n_do_ecf_payment_type" invisible="l10n_latam_document_type_id_code not in ['41', '43', '44', '45', '46', '47']" readonly="state != 'draft'"/>
+                        <field name="l10n_do_withholding_authority_reference" invisible="l10n_latam_document_type_id_code != '47'" readonly="state != 'draft'"/>
                     </group>
                     <group string="Technical details" groups="base.group_no_one">
-                        <field name="timbro_operation_id"/>
+                        <field name="timbro_invoice_id"/>
                         <field name="timbro_source_id"/>
                         <field name="timbro_source_version"/>
                         <field name="timbro_last_error_code"/>
@@ -56,10 +56,10 @@
         <field name="inherit_id" ref="account.view_invoice_tree"/>
         <field name="arch" type="xml">
             <xpath expr="//list" position="inside">
-                <field name="timbro_operation_status" optional="show"/>
-                <field name="timbro_signed_document_status" optional="hide"/>
-                <field name="timbro_printed_representation_status" optional="hide"/>
-                <field name="timbro_artifact_archive_status" optional="hide"/>
+                <field name="timbro_invoice_status" optional="show"/>
+                <field name="timbro_xml_status" optional="hide"/>
+                <field name="timbro_pdf_status" optional="hide"/>
+                <field name="timbro_files_status" optional="hide"/>
             </xpath>
         </field>
     </record>
@@ -71,13 +71,13 @@
             <xpath expr="//search" position="inside">
                 <separator/>
                 <filter name="timbro_pending" string="Fiscal confirmation pending"
-                    domain="[('timbro_operation_status', 'in', ['queued', 'processing', 'outcome_unknown'])]"/>
+                    domain="[('timbro_invoice_status', 'in', ['queued', 'processing', 'outcome_unknown'])]"/>
                 <filter name="timbro_attention" string="Fiscal action required"
-                    domain="['|', ('timbro_operation_status', 'in', ['rejected', 'authority_rejected', 'intervention_required', 'blocked']), ('timbro_artifact_archive_status', '=', 'action_required')]"/>
+                    domain="['|', ('timbro_invoice_status', 'in', ['rejected', 'authority_rejected', 'intervention_required', 'blocked']), ('timbro_files_status', '=', 'action_required')]"/>
                 <filter name="timbro_files_pending" string="Fiscal files pending"
-                    domain="[('timbro_operation_status', 'in', ['accepted', 'accepted_with_findings']), ('timbro_artifact_archive_status', 'in', ['not_ready', 'pending', 'partial'])]"/>
+                    domain="[('timbro_invoice_status', 'in', ['accepted', 'accepted_with_findings']), ('timbro_files_status', 'in', ['not_ready', 'pending', 'partial'])]"/>
                 <filter name="timbro_fiscal_status_group" string="Fiscal status"
-                    context="{'group_by': 'timbro_operation_status'}"/>
+                    context="{'group_by': 'timbro_invoice_status'}"/>
             </xpath>
         </field>
     </record>

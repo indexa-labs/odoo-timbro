@@ -940,10 +940,10 @@ def _invoice_note_request(snapshot: dict, document_type: str) -> dict:
             "La emisión canónica de notas solo admite pesos dominicanos",
             "Usa pesos dominicanos hasta que Timbro admita notas en otra moneda.",
         )
-    original_id = snapshot.get("affected_operation_id")
+    original_id = snapshot.get("affected_invoice_id")
     if not original_id or not UUID_RE.fullmatch(str(original_id)):
         _invoice_error(
-            "affected_operation_missing",
+            "affected_invoice_missing",
             "La nota necesita la factura original aceptada por Timbro",
             "Relaciona la nota con la factura original e inténtalo otra vez.",
         )

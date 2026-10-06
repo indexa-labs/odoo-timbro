@@ -22,7 +22,7 @@ WITHHOLDING_PRESETS = {
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    timbro_final_consumer_partner_id = fields.Many2one(
+    l10n_do_final_consumer_partner_id = fields.Many2one(
         "res.partner",
         string="Consumidor final",
         readonly=True,
@@ -41,12 +41,12 @@ class ResCompany(models.Model):
         for xmlid, withholding in WITHHOLDING_PRESETS.items():
             tax = ChartTemplate.ref(xmlid, raise_if_not_found=False)
             if tax and tax._l10n_do_fiscal_is_unclassified():
-                tax.timbro_withholding = withholding
+                tax.l10n_do_withholding = withholding
 
     def _timbro_ensure_final_consumer(self):
         self.ensure_one()
-        if not self.timbro_final_consumer_partner_id:
-            self.timbro_final_consumer_partner_id = self.env["res.partner"].create(
+        if not self.l10n_do_final_consumer_partner_id:
+            self.l10n_do_final_consumer_partner_id = self.env["res.partner"].create(
                 {
                     "name": "Consumidor final",
                     "company_id": self.id,

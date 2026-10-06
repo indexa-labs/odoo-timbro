@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 # Register the abstract model before its native accounting/POS consumers.
-from . import fiscal_projection
+from . import document_mixin
 from . import (
     account_move,
     account_move_send,

@@ -36,7 +36,7 @@ class PosConfig(models.Model):
                 raise ValidationError(
                     self.env._("Timbro POS solo puede activarse para una empresa de República Dominicana.")
                 )
-            if not config.company_id.timbro_final_consumer_partner_id:
+            if not config.company_id.l10n_do_final_consumer_partner_id:
                 raise ValidationError(self.env._("Configure el consumidor final anónimo antes de activar Timbro."))
 
     @api.constrains("l10n_do_pos_fiscal_family", "set_tip_after_payment")
@@ -47,7 +47,7 @@ class PosConfig(models.Model):
     def get_limited_partners_loading(self, offset=0):
         partner_ids = super().get_limited_partners_loading(offset)
         for config in self.filtered(lambda record: record._timbro_pos_route_is_e()):
-            partner = config.company_id.timbro_final_consumer_partner_id
+            partner = config.company_id.l10n_do_final_consumer_partner_id
             if partner and (partner.id,) not in partner_ids:
                 partner_ids.append((partner.id,))
         return partner_ids

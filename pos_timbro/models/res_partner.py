@@ -8,20 +8,22 @@ from odoo.exceptions import ValidationError
 class ResPartner(models.Model):
     _inherit = "res.partner"
 
-    timbro_commercial_e44_buyer_kind = fields.Selection(related="commercial_partner_id.timbro_e44_buyer_kind")
-    timbro_foreign_buyer = fields.Boolean(compute="_compute_timbro_foreign_buyer")
+    l10n_do_commercial_e44_buyer_kind = fields.Selection(
+        related="commercial_partner_id.l10n_do_e44_buyer_kind", string="Identidad E44 de la empresa"
+    )
+    l10n_do_foreign_buyer = fields.Boolean(compute="_compute_l10n_do_foreign_buyer")
 
     @api.depends(
-        "commercial_partner_id.timbro_fiscal_identity_kind",
+        "commercial_partner_id.l10n_do_fiscal_identity_kind",
         "commercial_partner_id.country_id",
     )
-    def _compute_timbro_foreign_buyer(self):
+    def _compute_l10n_do_foreign_buyer(self):
         for partner in self:
-            partner.timbro_foreign_buyer = partner._timbro_is_foreign_buyer()
+            partner.l10n_do_foreign_buyer = partner._timbro_is_foreign_buyer()
 
     def write(self, vals):
         if vals.get("vat"):
-            companies = self.env["res.company"].search([("timbro_final_consumer_partner_id", "in", self.ids)])
+            companies = self.env["res.company"].search([("l10n_do_final_consumer_partner_id", "in", self.ids)])
             if companies:
                 raise ValidationError(
                     self.env._("El consumidor final anónimo de Timbro debe permanecer sin RNC ni identificador fiscal.")
@@ -32,9 +34,9 @@ class ResPartner(models.Model):
     def _load_pos_data_fields(self, config):
         return [
             *super()._load_pos_data_fields(config),
-            "timbro_fiscal_identity_kind",
-            "timbro_commercial_e44_buyer_kind",
-            "timbro_foreign_buyer",
+            "l10n_do_fiscal_identity_kind",
+            "l10n_do_commercial_e44_buyer_kind",
+            "l10n_do_foreign_buyer",
         ]
 
     def _timbro_has_domestic_tax_id(self):

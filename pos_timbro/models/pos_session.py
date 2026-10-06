@@ -28,7 +28,7 @@ class PosSession(models.Model):
         order.ensure_one()
         direct_e32 = (
             order.l10n_do_pos_fiscal_family == "e"
-            and order.timbro_document_code == "32"
+            and order.l10n_do_document_code == "32"
             and bool(order.timbro_source_id)
         )
         if not direct_e32:
@@ -50,7 +50,7 @@ class PosSession(models.Model):
             and source.company_id == order.company_id
             and source.source_id == order.timbro_source_id
             and source.source_version == order.timbro_source_version
-            and source.operation_id == order.timbro_operation_id
+            and source.timbro_invoice_id == order.timbro_invoice_id
             and not source.move_id
         )
         same_company = self.company_id == order.company_id and invoice and invoice.company_id == order.company_id

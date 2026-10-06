@@ -31,7 +31,7 @@ class TimbroSandboxSmokeTests(TransactionCase):
             {
                 "move_type": "out_invoice",
                 "journal_id": journal.id,
-                "partner_id": company.timbro_final_consumer_partner_id.id,
+                "partner_id": company.l10n_do_final_consumer_partner_id.id,
                 "invoice_line_ids": [Command.create({"name": "Café", "price_unit": 100, "tax_ids": tax.ids})],
             }
         )
@@ -40,10 +40,10 @@ class TimbroSandboxSmokeTests(TransactionCase):
         for _attempt in range(30):
             self.env["l10n_do_timbro.outbox"]._cron_drain()
             self.env.invalidate_all()
-            if move.timbro_artifact_archive_status == "ready":
+            if move.timbro_files_status == "ready":
                 break
             time.sleep(2)
 
         self.assertRegex(move.name, r"^E32\d{10}$")
-        self.assertEqual(move.timbro_operation_status, "accepted")
-        self.assertEqual(move.timbro_artifact_archive_status, "ready")
+        self.assertEqual(move.timbro_invoice_status, "accepted")
+        self.assertEqual(move.timbro_files_status, "ready")

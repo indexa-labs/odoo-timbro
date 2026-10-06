@@ -18,31 +18,25 @@ class IrAttachment(models.Model):
         copy=False,
         readonly=True,
     )
-    timbro_artifact_kind = fields.Selection(
+    timbro_file_kind = fields.Selection(
         [
-            ("signed_complete_document", "XML firmado"),
-            ("printed_representation", "Representación impresa"),
+            ("xml", "XML firmado"),
+            ("pdf", "PDF"),
         ],
         string="Tipo de archivo fiscal",
         index=True,
         copy=False,
         readonly=True,
     )
-    timbro_artifact_sha256 = fields.Char(
+    timbro_file_sha256 = fields.Char(
         string="Huella SHA-256 del archivo fiscal",
-        index=True,
-        copy=False,
-        readonly=True,
-    )
-    timbro_operation_id = fields.Char(
-        string="Operación Timbro",
         index=True,
         copy=False,
         readonly=True,
     )
 
     _timbro_invoice_file_identity_unique = models.Constraint(
-        "unique(company_id, timbro_invoice_id, timbro_artifact_kind)",
+        "unique(company_id, timbro_invoice_id, timbro_file_kind)",
         "Este archivo de la factura ya está guardado en este negocio.",
     )
 
@@ -50,9 +44,8 @@ class IrAttachment(models.Model):
     def create(self, vals_list):
         timbro_values = {
             "timbro_invoice_id",
-            "timbro_artifact_kind",
-            "timbro_artifact_sha256",
-            "timbro_operation_id",
+            "timbro_file_kind",
+            "timbro_file_sha256",
         }
         if any(self.env.context.get(f"default_{name}") for name in timbro_values) or any(
             timbro_values.intersection(vals) for vals in vals_list
@@ -65,9 +58,8 @@ class IrAttachment(models.Model):
     def write(self, vals):
         timbro_values = {
             "timbro_invoice_id",
-            "timbro_artifact_kind",
-            "timbro_artifact_sha256",
-            "timbro_operation_id",
+            "timbro_file_kind",
+            "timbro_file_sha256",
         }
         if timbro_values.intersection(vals):
             if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_artifact"):
@@ -86,8 +78,7 @@ class IrAttachment(models.Model):
                 raise AccessError(self.env._("Un archivo fiscal guardado no se puede borrar."))
 
     @api.model
-    def _timbro_safe_invoice_file_name(self, invoice_id, kind, media_type):
+    def _timbro_safe_invoice_file_name(self, invoice_id, kind):
         """Keep a deterministic, filesystem-safe name while retaining identity in fields."""
         safe_id = re.sub(r"[^A-Za-z0-9._-]+", "_", invoice_id).strip("._") or "invoice"
-        extension = "pdf" if media_type == "application/pdf" else "xml"
-        return f"Timbro {kind} {safe_id}.{extension}"
+        return f"Timbro {safe_id}.{kind}"

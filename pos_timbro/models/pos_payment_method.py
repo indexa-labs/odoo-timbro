@@ -27,10 +27,10 @@ DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
 class PosPaymentMethod(models.Model):
     _inherit = "pos.payment.method"
 
-    timbro_dgii_payment_form = fields.Selection(
+    l10n_do_payment_form = fields.Selection(
         DGII_PAYMENT_FORMS,
         string="Forma de pago para la DGII",
-        compute="_compute_timbro_dgii_payment_form",
+        compute="_compute_l10n_do_payment_form",
         store=True,
         precompute=True,
         readonly=False,
@@ -39,26 +39,26 @@ class PosPaymentMethod(models.Model):
     )
 
     @api.depends("type")
-    def _compute_timbro_dgii_payment_form(self):
+    def _compute_l10n_do_payment_form(self):
         for method in self:
-            method.timbro_dgii_payment_form = (
-                DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.timbro_dgii_payment_form
+            method.l10n_do_payment_form = (
+                DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.l10n_do_payment_form
             )
 
     def _get_external_qr_provider_selection(self):
-        return [*super()._get_external_qr_provider_selection(), ("timbro_checkout", "Timbro Checkout")]
+        return [*super()._get_external_qr_provider_selection(), ("timbro", "Timbro Checkout")]
 
-    def timbro_checkout_create(self, payment_uuid, attempt, amount, tax_included):
+    def create_timbro_payment(self, payment_uuid, send_key, amount, tax_included):
         """Create the Checkout payment for one send of a POS payment line; repeating it returns the same payment.
 
         `tax_included` is the ITBIS inside `amount`; Checkout requires it on an amount-only payment.
         """
         self._timbro_checkout_check_access()
-        if not isinstance(attempt, int) or attempt < 1:
+        if not isinstance(send_key, int) or send_key < 1:
             raise UserError(self.env._("El intento de cobro con Checkout no es válido."))
         currency = self.company_id.currency_id
         request = {
-            "paymentReference": checkout_payment_reference(payment_uuid, attempt),
+            "paymentReference": checkout_payment_reference(payment_uuid, send_key),
             "amount": {"currency": currency.name, "value": checkout_amount(currency, amount)},
             "tax": {"includedAmount": checkout_amount(currency, tax_included)},
             "description": self.name,
@@ -67,18 +67,18 @@ class PosPaymentMethod(models.Model):
         }
         return self._timbro_checkout_call(lambda client: client.payments.create(request))
 
-    def timbro_checkout_status(self, payment_id):
+    def get_timbro_payment(self, payment_id):
         self._timbro_checkout_check_access()
         return self._timbro_checkout_call(lambda client: client.payments.retrieve(payment_id))
 
-    def timbro_checkout_cancel(self, payment_id):
+    def cancel_timbro_payment(self, payment_id):
         self._timbro_checkout_check_access()
         return self._timbro_checkout_call(lambda client: client.payments.cancel(payment_id))
 
     def _timbro_checkout_check_access(self):
         self.ensure_one()
         self.check_access("read")
-        if self.payment_provider != "timbro_checkout" or not self.env.user.has_group("point_of_sale.group_pos_user"):
+        if self.payment_provider != "timbro" or not self.env.user.has_group("point_of_sale.group_pos_user"):
             raise AccessError(self.env._("Este método de pago no cobra con Timbro Checkout."))
 
     def _timbro_checkout_payment(self, payment_id):

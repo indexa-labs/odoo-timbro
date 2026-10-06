@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <field name="fiscal_position_id" position="after">
                 <field name="l10n_do_pos_fiscal_family" invisible="1"/>
-                <field name="timbro_document_code" invisible="l10n_do_pos_fiscal_family != 'e'"/>
+                <field name="l10n_do_document_code" invisible="l10n_do_pos_fiscal_family != 'e'"/>
                 <field name="timbro_fiscal_state" widget="badge" invisible="l10n_do_pos_fiscal_family != 'e'"/>
                 <field name="timbro_receipt_fiscal_number" string="e-NCF" invisible="not timbro_receipt_fiscal_number"/>
                 <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
@@ -22,7 +22,7 @@
             <field name="pos_reference" position="after">
                 <field name="l10n_do_pos_fiscal_family" column_invisible="True"/>
                 <field name="timbro_fiscal_state" optional="show" invisible="l10n_do_pos_fiscal_family != 'e'"/>
-                <field name="timbro_document_code" optional="hide" invisible="l10n_do_pos_fiscal_family != 'e'"/>
+                <field name="l10n_do_document_code" optional="hide" invisible="l10n_do_pos_fiscal_family != 'e'"/>
             </field>
         </field>
     </record>

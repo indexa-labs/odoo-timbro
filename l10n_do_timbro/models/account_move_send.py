@@ -21,23 +21,23 @@ class AccountMoveSend(models.AbstractModel):
         origin = self._timbro_fiscal_origin(move)
         if not origin:
             return self.env["ir.attachment"]
-        if kind == "printed_representation":
-            digest = origin.timbro_printed_representation_sha256
-            status = origin.timbro_printed_representation_status
+        if kind == "pdf":
+            digest = origin.timbro_pdf_sha256
+            status = origin.timbro_pdf_status
         else:
-            digest = origin.timbro_signed_document_sha256
-            status = origin.timbro_signed_document_status
-        if status != "ready" or not digest or not origin.timbro_operation_id:
+            digest = origin.timbro_xml_sha256
+            status = origin.timbro_xml_status
+        if status != "ready" or not digest or not origin.timbro_invoice_id:
             return self.env["ir.attachment"]
         return self.env["ir.attachment"].search(
             [
                 ("res_model", "=", origin._name),
                 ("res_id", "=", origin.id),
                 ("company_id", "=", origin.company_id.id),
-                ("timbro_operation_id", "=", origin.timbro_operation_id),
-                ("timbro_invoice_id", "=", origin.timbro_operation_id),
-                ("timbro_artifact_kind", "=", kind),
-                ("timbro_artifact_sha256", "=", digest),
+                ("timbro_invoice_id", "=", origin.timbro_invoice_id),
+                ("timbro_invoice_id", "=", origin.timbro_invoice_id),
+                ("timbro_file_kind", "=", kind),
+                ("timbro_file_sha256", "=", digest),
             ],
             limit=1,
         )
@@ -47,11 +47,11 @@ class AccountMoveSend(models.AbstractModel):
         origin = self._timbro_fiscal_origin(move)
         if not origin:
             return False
-        if origin.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
+        if origin.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
             return self.env._("Timbro has not confirmed this e-CF. Check its status before sending the invoice.")
-        if not self._timbro_delivery_artifact(move, "printed_representation"):
+        if not self._timbro_delivery_artifact(move, "pdf"):
             return self.env._("Timbro accepted this e-CF, but its fiscal PDF is not archived yet.")
-        if not self._timbro_delivery_artifact(move, "signed_complete_document"):
+        if not self._timbro_delivery_artifact(move, "xml"):
             return self.env._("Timbro accepted this e-CF, but its signed XML is not archived yet.")
         return False
 
@@ -82,10 +82,10 @@ class AccountMoveSend(models.AbstractModel):
         if not origin:
             return attachments
         attachments -= move.invoice_pdf_report_id
-        if origin.timbro_operation_status not in {"accepted", "accepted_with_findings"}:
+        if origin.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
             return attachments
-        attachments |= self._timbro_delivery_artifact(move, "printed_representation")
-        attachments |= self._timbro_delivery_artifact(move, "signed_complete_document")
+        attachments |= self._timbro_delivery_artifact(move, "pdf")
+        attachments |= self._timbro_delivery_artifact(move, "xml")
         return attachments
 
     @api.model
@@ -104,8 +104,8 @@ class AccountMoveSend(models.AbstractModel):
         regular_invoices_data = {}
         for move, move_data in invoices_data.items():
             origin = self._timbro_fiscal_origin(move)
-            if origin and origin.timbro_operation_status in {"accepted", "accepted_with_findings"}:
-                artifact = self._timbro_delivery_artifact(move, "printed_representation")
+            if origin and origin.timbro_invoice_status in {"accepted", "accepted_with_findings"}:
+                artifact = self._timbro_delivery_artifact(move, "pdf")
                 if artifact:
                     move_data["pdf_attachment_values"] = {
                         "name": move._get_invoice_report_filename(report=move_data["pdf_report"]),
@@ -133,7 +133,7 @@ class AccountMove(models.Model):
 
         if blocker := sender._timbro_fiscal_delivery_blocker(self):
             raise UserError(blocker)
-        pdf = sender._timbro_delivery_artifact(self, "printed_representation")
+        pdf = sender._timbro_delivery_artifact(self, "pdf")
         return [
             {
                 "filename": attachment.name,

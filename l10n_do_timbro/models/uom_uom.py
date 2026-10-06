@@ -7,7 +7,7 @@ from odoo import fields, models
 class UomUom(models.Model):
     _inherit = "uom.uom"
 
-    timbro_dgii_unit_code = fields.Char(
+    l10n_do_unit_code = fields.Char(
         string="Código de unidad para la DGII",
         size=2,
         copy=False,
@@ -15,11 +15,11 @@ class UomUom(models.Model):
         help="Código de UnidadMedida de la DGII para esta unidad",
     )
 
-    _timbro_dgii_unit_code_format = models.Constraint(
-        "CHECK(timbro_dgii_unit_code IS NULL OR timbro_dgii_unit_code ~ '^[0-9]{2}$')",
+    _l10n_do_unit_code_format = models.Constraint(
+        "CHECK(l10n_do_unit_code IS NULL OR l10n_do_unit_code ~ '^[0-9]{2}$')",
         "El código de unidad de la DGII tiene dos dígitos.",
     )
-    _timbro_dgii_unit_code_unique = models.Constraint(
-        "unique(timbro_dgii_unit_code)",
+    _l10n_do_unit_code_unique = models.Constraint(
+        "unique(l10n_do_unit_code)",
         "Ese código de unidad de la DGII ya está en otra unidad de medida.",
     )

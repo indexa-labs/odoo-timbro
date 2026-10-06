@@ -409,7 +409,7 @@ class ResCompany(models.Model):
         self.ensure_one()
         if event["type"].startswith("invoice."):
             rows = self.env["l10n_do_timbro.outbox"].search(
-                [("company_id", "=", self.id), ("operation_id", "=", event["data"]["id"])]
+                [("company_id", "=", self.id), ("timbro_invoice_id", "=", event["data"]["id"])]
             )
             for row in rows:
                 # A row locked by the outbox cron is being checked already.

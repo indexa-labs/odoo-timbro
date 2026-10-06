@@ -103,12 +103,7 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         "signed_status": {"notApplicable": "not_applicable"}.get(signed_status, signed_status),
         "signed_sha256": xml.get("sha256"),
         "printed_status": {"notApplicable": "not_applicable"}.get(printed_status, printed_status),
-        "printed_result_code": pdf.get("resultCode"),
         "printed_sha256": pdf.get("pdfSha256"),
-        "printed_profile": None,
-        "printed_profile_version": None,
-        "printed_byte_length": pdf.get("byteLength"),
-        "printed_page_count": pdf.get("pageCount"),
         "diagnostic_code": first.get("code"),
         "diagnostic_message": first.get("message"),
     }

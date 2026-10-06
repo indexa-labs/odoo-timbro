@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
     <record id="uom.product_uom_unit" model="uom.uom">
-        <field name="timbro_dgii_unit_code">43</field>
+        <field name="l10n_do_unit_code">43</field>
     </record>
 </odoo>
