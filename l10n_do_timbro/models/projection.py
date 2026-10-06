@@ -76,6 +76,13 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         if fiscal_identity.get("type") != projection.get("type"):
             raise _invalid(_lt("Timbro sent a fiscal identity of another invoice type"))
     fiscal_number = fiscal_identity.get("eNcf") if isinstance(fiscal_identity, dict) else None
+    signature = fiscal_identity.get("signature") if isinstance(fiscal_identity, dict) else None
+    if signature is not None and not (
+        isinstance(signature, dict)
+        and all(isinstance(signature.get(key), str) and signature[key] for key in ("securityCode", "signedAt"))
+        and str(signature.get("verificationUrl") or "").startswith("https://")
+    ):
+        raise _invalid(_lt("Timbro sent the e-CF signature in a format that Odoo does not recognize"))
 
     files = projection.get("files")
     if not isinstance(files, dict):
@@ -102,6 +109,7 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         "status": mapped_status,
         "outcome_name": status_name,
         "fiscal_number": fiscal_number,
+        "signature": signature,
         "accepted_at": accepted_at,
         "signed_status": {"notApplicable": "not_applicable"}.get(signed_status, signed_status),
         "signed_sha256": xml.get("sha256"),

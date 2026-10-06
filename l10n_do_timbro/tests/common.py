@@ -142,7 +142,15 @@ class FakeTimbro:
             items=request["items"],
             paymentTerms=request["paymentTerms"],
             source={**request["source"], "contentSha256": "d" * 64},
-            fiscalIdentity={"type": invoice_type, "eNcf": f"{invoice_type}{sequence:010d}"},
+            fiscalIdentity={
+                "type": invoice_type,
+                "eNcf": f"{invoice_type}{sequence:010d}",
+                "signature": {
+                    "signedAt": "2026-10-01T08:00:00-04:00",
+                    "securityCode": "Ab3+9z",
+                    "verificationUrl": f"https://ecf.dgii.gov.do/testecf/ConsultaTimbre?ENCF={invoice_type}{sequence:010d}",
+                },
+            },
             files={
                 "xml": {
                     "status": "ready",

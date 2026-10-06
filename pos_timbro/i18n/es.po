@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 08:27+0000\n"
-"PO-Revision-Date: 2026-10-06 08:27+0000\n"
+"POT-Creation-Date: 2026-10-06 08:46+0000\n"
+"PO-Revision-Date: 2026-10-06 08:46+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -308,6 +308,11 @@ msgstr ""
 "Revisa la conexión del servidor de Odoo; el cobro se revisará otra vez."
 
 #. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Check this e-CF's validity with the QR code."
+msgstr "Consulte la validez del e-CF con el código QR."
+
+#. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__2
 msgid "Check, transfer, or deposit"
 msgstr "Cheque, transferencia o depósito"
@@ -379,9 +384,19 @@ msgid "Credit sale"
 msgstr "Venta a crédito"
 
 #. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "DGII QR code"
+msgstr "Código QR de la DGII"
+
+#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__l10n_do_payment_form
 msgid "DGII payment form"
 msgstr "Forma de pago para la DGII"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_verification_url
+msgid "DGII verification link"
+msgstr "Enlace de verificación de la DGII"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -389,6 +404,16 @@ msgstr "Forma de pago para la DGII"
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_government_entity_kind__decentralized_or_autonomous
 msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_signed_at
+msgid "Digital signature date"
+msgstr "Fecha de firma digital"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Digital signature date:"
+msgstr "Fecha de firma digital:"
 
 #. module: pos_timbro
 #. odoo-python
@@ -1037,6 +1062,16 @@ msgstr "Quita el código adicional de la línea e inténtalo otra vez."
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Review the invoice"
 msgstr "Revisa la factura"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_security_code
+msgid "Security code"
+msgstr "Código de seguridad"
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
+msgid "Security code:"
+msgstr "Código de seguridad:"
 
 #. module: pos_timbro
 #. odoo-python

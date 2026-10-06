@@ -268,6 +268,14 @@ class TimbroOutbox(models.Model):
             values["timbro_fiscal_number"] = fiscal_number
         if normalized["accepted_at"]:
             values["timbro_accepted_at"] = normalized["accepted_at"]
+        if normalized["signature"]:
+            values.update(
+                {
+                    "timbro_security_code": normalized["signature"]["securityCode"],
+                    "timbro_signed_at": normalized["signature"]["signedAt"],
+                    "timbro_verification_url": normalized["signature"]["verificationUrl"],
+                }
+            )
         diagnostics = projection.get("diagnostics") or []
         if diagnostics:
             values.update(

@@ -17,6 +17,9 @@ class TimbroDocumentMixin(models.AbstractModel):
             "timbro_invoice_status",
             "timbro_fiscal_number",
             "timbro_accepted_at",
+            "timbro_security_code",
+            "timbro_signed_at",
+            "timbro_verification_url",
             "timbro_xml_status",
             "timbro_xml_sha256",
             "timbro_pdf_status",
@@ -49,6 +52,10 @@ class TimbroDocumentMixin(models.AbstractModel):
     )
     timbro_fiscal_number = fields.Char(string="e-NCF", readonly=True, copy=False, index=True)
     timbro_accepted_at = fields.Char(string="Accepted at Timbro", readonly=True, copy=False)
+    # The DGII requires these on every printed e-CF; Timbro returns them once the document is signed.
+    timbro_security_code = fields.Char(string="Security code", readonly=True, copy=False)
+    timbro_signed_at = fields.Char(string="Digital signature date", readonly=True, copy=False)
+    timbro_verification_url = fields.Char(string="DGII verification link", readonly=True, copy=False)
     timbro_xml_status = fields.Selection(
         [
             ("not_ready", "Not ready"),

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 08:27+0000\n"
-"PO-Revision-Date: 2026-10-06 08:27+0000\n"
+"POT-Creation-Date: 2026-10-06 08:46+0000\n"
+"PO-Revision-Date: 2026-10-06 08:46+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -668,6 +668,13 @@ msgid "DGII unit of measure"
 msgstr "Unidad de medida para la DGII"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_verification_url
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_verification_url
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_verification_url
+msgid "DGII verification link"
+msgstr "Enlace de verificación de la DGII"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_withholding
 msgid "DGII withholding"
 msgstr "Retención para la DGII"
@@ -686,6 +693,13 @@ msgstr "Copia de la base de datos"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__decentralized_or_autonomous
 msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_signed_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_signed_at
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_signed_at
+msgid "Digital signature date"
+msgstr "Fecha de firma digital"
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
@@ -1609,6 +1623,13 @@ msgstr "Redondea «%(field)s» e inténtalo otra vez."
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
 msgid "Save RNC"
 msgstr "Guardar RNC"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_security_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_security_code
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_security_code
+msgid "Security code"
+msgstr "Código de seguridad"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2629,6 +2650,13 @@ msgid ""
 "Timbro sent invoice diagnostics in a format that Odoo does not recognize"
 msgstr ""
 "Timbro envió observaciones de factura en un formato que Odoo no reconoce"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/projection.py:0
+msgid ""
+"Timbro sent the e-CF signature in a format that Odoo does not recognize"
+msgstr "Timbro envió la firma del e-CF en un formato que Odoo no reconoce"
 
 #. module: l10n_do_timbro
 #. odoo-python

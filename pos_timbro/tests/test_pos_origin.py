@@ -216,6 +216,10 @@ class PosFiscalOriginTests(CommonPosTest):
             {file.timbro_file_kind: file.raw.content for file in files},
             {"xml": XML, "pdf": PDF},
         )
+        receipt = str(order.order_receipt_generate_html())
+        self.assertIn(">Ab3+9z</span>", receipt)
+        self.assertIn(">01-10-2026 08:00:00</span>", receipt)
+        self.assertIn('alt="DGII QR code"', receipt)
 
     def test_a_declined_attempt_leaves_the_checkout_payment_open_with_its_decline(self):
         checkout = self.enterContext(fake_checkout(statuses=("requires_customer_action", DECLINED_ATTEMPT)))

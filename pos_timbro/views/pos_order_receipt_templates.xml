@@ -6,6 +6,12 @@
                 <t t-if="extra_data['timbro_fiscal_number']">
                     <span>e-NCF:</span> <span t-out="extra_data['timbro_fiscal_number']" translate="no"/>
                 </t>
+                <div t-if="image['timbro_verification_qr']" class="timbro-signature mt-2">
+                    <img t-att-src="image['timbro_verification_qr']" alt="DGII QR code" style="width: 50%"/>
+                    <div>Security code: <span t-out="extra_data['timbro_security_code']" translate="no"/></div>
+                    <div>Digital signature date: <span t-out="extra_data['timbro_signed_at']" translate="no"/></div>
+                    <div>Check this e-CF's validity with the QR code.</div>
+                </div>
                 <t t-else="">Electronic invoice accepted</t>
             </div>
             <div t-elif="extra_data['timbro_fiscal_status'] == 'fiscal_pending'" class="timbro-fiscal-status w-100 text-center mt-2">

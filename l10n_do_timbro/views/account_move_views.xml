@@ -22,6 +22,9 @@
                         <field name="timbro_files_status"/>
                         <field name="timbro_fiscal_number" readonly="1"
                             invisible="not timbro_fiscal_number or name == timbro_fiscal_number"/>
+                        <field name="timbro_security_code" invisible="not timbro_security_code"/>
+                        <field name="timbro_signed_at" invisible="not timbro_signed_at"/>
+                        <field name="timbro_verification_url" widget="url" invisible="not timbro_verification_url"/>
                         <field name="timbro_last_error_message" invisible="not timbro_last_error_message"/>
                     </group>
                     <group name="timbro_document_facts">
