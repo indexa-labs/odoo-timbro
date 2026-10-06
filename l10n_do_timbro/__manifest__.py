@@ -1,7 +1,7 @@
 {
     "name": "Timbro: Dominican electronic invoicing",
     "summary": "Issue Dominican e-CF with Timbro",
-    "version": "20.0.2.0.0",
+    "version": "20.0.3.0.0",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
@@ -17,7 +17,6 @@
         "views/account_tax_views.xml",
         "views/account_move_views.xml",
         "views/uom_uom_views.xml",
-        "views/outbox_views.xml",
     ],
     "assets": {
         "web.assets_tests": ["l10n_do_timbro/static/tests/tours/*.js"],

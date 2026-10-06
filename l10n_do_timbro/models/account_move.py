@@ -36,16 +36,16 @@ class AccountMove(models.Model):
 
     _timbro_additional_projected_fields = frozenset({"timbro_source_id", "timbro_source_version"})
 
-    timbro_source_id = fields.Char(string="Reference sent to Timbro", readonly=True, copy=False, index=True)
-    timbro_source_version = fields.Char(string="Version sent to Timbro", readonly=True, copy=False, default="v1")
+    timbro_source_id = fields.Char(string="Reference Sent to Timbro", readonly=True, copy=False, index=True)
+    timbro_source_version = fields.Char(string="Version Sent to Timbro", readonly=True, copy=False, default="v1")
     timbro_invoice_status = fields.Selection(tracking=True)
     timbro_files_status = fields.Selection(tracking=True)
     l10n_do_adjustment_correction = fields.Selection(
         [("cancel", "Cancel"), ("correct_text", "Correct text"), ("correct_amounts", "Correct amounts")],
-        string="Correction type",
+        string="Correction Type",
         copy=False,
     )
-    l10n_do_adjustment_reason = fields.Char(string="Correction reason", copy=False)
+    l10n_do_adjustment_reason = fields.Char(string="Correction Reason", copy=False)
     l10n_do_government_entity_kind = fields.Selection(
         [
             ("central_government", "Central government"),
@@ -53,37 +53,39 @@ class AccountMove(models.Model):
             ("social_security", "Social security"),
             ("other_noncommercial_government", "Other noncommercial government entity"),
         ],
-        string="Government entity",
+        string="Government Entity",
         copy=False,
     )
-    l10n_do_government_authority_reference = fields.Char(string="Government authority reference", copy=False)
+    l10n_do_government_authority_reference = fields.Char(string="Government Authority Reference", copy=False)
     l10n_do_special_regime_basis_kind = fields.Selection(
         [
             ("special_law", "Special law"),
             ("ratified_contract", "Ratified contract"),
             ("ratified_agreement", "Ratified agreement"),
         ],
-        string="E44 legal basis",
+        string="Legal Basis (Special Regimes, E44)",
         copy=False,
     )
-    l10n_do_special_regime_authority_reference = fields.Char(string="E44 authority reference", copy=False)
+    l10n_do_special_regime_authority_reference = fields.Char(
+        string="Authority Reference (Special Regimes, E44)", copy=False
+    )
     l10n_do_exporter_kind = fields.Selection(
         [("national_exporter", "National exporter"), ("free_zone_business", "Free zone company")],
-        string="E46 exporter classification",
+        string="Exporter Type (Exports, E46)",
         copy=False,
     )
-    l10n_do_export_authority_reference = fields.Char(string="E46 authority reference", copy=False)
+    l10n_do_export_authority_reference = fields.Char(string="Authority Reference (Exports, E46)", copy=False)
     l10n_do_ecf_payment_type = fields.Selection(
         [("1", "Cash"), ("2", "Credit"), ("3", "Free")],
-        string="Timbro payment type",
+        string="e-CF Payment Type",
         copy=False,
     )
     l10n_do_buyer_purchase_order_number = fields.Char(
-        string="Customer PO reference",
+        string="Customer PO Reference",
         copy=False,
     )
     l10n_do_withholding_authority_reference = fields.Char(
-        string="Withholding legal reference",
+        string="Withholding Legal Reference (Payments Abroad, E47)",
         copy=False,
         help="Explicit legal reference for the withholding on E47 payments abroad.",
     )

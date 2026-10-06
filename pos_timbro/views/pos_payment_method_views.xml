@@ -5,8 +5,8 @@
         <field name="model">pos.payment.method</field>
         <field name="inherit_id" ref="point_of_sale.pos_payment_method_view_form"/>
         <field name="arch" type="xml">
-            <field name="name" position="after">
-                <field name="l10n_do_payment_form"/>
+            <field name="company_id" position="after">
+                <field name="l10n_do_payment_form" required="country_code == 'DO'" invisible="country_code != 'DO'"/>
             </field>
         </field>
     </record>

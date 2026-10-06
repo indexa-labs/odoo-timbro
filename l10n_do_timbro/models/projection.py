@@ -4,6 +4,8 @@
 # `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
 # pylint: disable=prefer-env-translation
 
+from datetime import UTC, datetime
+
 from ..mapping.errors import _lt
 from .client import TimbroRefusal
 
@@ -35,6 +37,19 @@ def _resource_status(resource: dict, name: str, allowed: set[str]) -> str:
     if not isinstance(status, str) or status not in allowed:
         raise _invalid(_lt("Timbro sent an unknown status for %(name)s"), name=name)
     return status
+
+
+def _timestamp(value, name: str) -> datetime | None:
+    """Read an RFC 3339 timestamp as the naive UTC datetime that Odoo stores, to the second."""
+    if value in (None, ""):
+        return None
+    try:
+        moment = datetime.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        moment = None
+    if moment is None or moment.tzinfo is None:
+        raise _invalid(_lt("Timbro sent %(name)s in a format that Odoo does not recognize"), name=name)
+    return moment.astimezone(UTC).replace(tzinfo=None, microsecond=0)
 
 
 def normalize_projection(projection: dict, expected_request: dict | None = None) -> dict:
@@ -91,7 +106,8 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
     pdf = files.get("pdf")
     signed_status = _resource_status(xml, _lt("the signed XML"), {"notApplicable", "pending", "ready"})
     printed_status = _resource_status(pdf, _lt("the PDF"), {"notApplicable", "pending", "ready", "unavailable"})
-    accepted_at = projection.get("acceptedAt")
+    accepted_at = _timestamp(projection.get("acceptedAt"), _lt("the acceptance date"))
+    signed_at = _timestamp(signature["signedAt"], _lt("the signature date")) if signature else None
     mapped_status = INVOICE_STATUSES[status_name]
     if mapped_status in {"accepted", "accepted_with_findings"} and not (
         projection.get("id") and fiscal_number and accepted_at
@@ -111,6 +127,7 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         "fiscal_number": fiscal_number,
         "signature": signature,
         "accepted_at": accepted_at,
+        "signed_at": signed_at,
         "signed_status": {"notApplicable": "not_applicable"}.get(signed_status, signed_status),
         "signed_sha256": xml.get("sha256"),
         "printed_status": {"notApplicable": "not_applicable"}.get(printed_status, printed_status),

@@ -10,7 +10,7 @@ from .company import TIMBRO_WORKSPACE_URL
 class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
-    timbro_api_key = fields.Char(string="API key")
+    timbro_api_key = fields.Char(string="API Key")
     timbro_company_vat = fields.Char(related="company_id.vat", string="RNC", readonly=False)
     timbro_ecf_sender = fields.Selection(related="company_id.timbro_ecf_sender", readonly=False)
     timbro_setup_state = fields.Selection(related="company_id.timbro_setup_state")

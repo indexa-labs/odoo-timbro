@@ -27,14 +27,14 @@ DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
 class PosPaymentMethod(models.Model):
     _inherit = "pos.payment.method"
 
+    country_code = fields.Char(related="company_id.account_fiscal_country_id.code")
     l10n_do_payment_form = fields.Selection(
         DGII_PAYMENT_FORMS,
-        string="DGII payment form",
+        string="DGII Payment Form",
         compute="_compute_l10n_do_payment_form",
         store=True,
         precompute=True,
         readonly=False,
-        required=True,
         help="Payment form the electronic invoice declares for this method.",
     )
 

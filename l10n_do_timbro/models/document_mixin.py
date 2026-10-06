@@ -42,32 +42,32 @@ class TimbroDocumentMixin(models.AbstractModel):
         }
     )
 
-    timbro_invoice_id = fields.Char(string="Timbro invoice", readonly=True, copy=False, index=True)
+    timbro_invoice_id = fields.Char(readonly=True, copy=False, index=True)
     timbro_invoice_status = fields.Selection(
         [
-            ("not_queued", "Not queued"),
-            ("queued", "Queued"),
+            ("not_queued", "Not sent"),
+            ("queued", "Waiting to send"),
             ("processing", "Processing"),
             ("accepted", "Accepted"),
-            ("accepted_with_findings", "Accepted with findings"),
-            ("rejected", "Rejected"),
+            ("accepted_with_findings", "Conditionally accepted"),
+            ("rejected", "Rejected by Timbro"),
             ("authority_rejected", "Rejected by DGII"),
-            ("outcome_unknown", "Outcome unknown"),
+            ("outcome_unknown", "Awaiting DGII confirmation"),
             ("intervention_required", "Action required"),
             ("blocked", "Blocked"),
         ],
-        string="Timbro status",
+        string="e-CF Status",
         default="not_queued",
         readonly=True,
         copy=False,
     )
     timbro_fiscal_number = fields.Char(string="e-NCF", readonly=True, copy=False, index=True)
-    timbro_accepted_at = fields.Char(string="Accepted at Timbro", readonly=True, copy=False)
+    timbro_accepted_at = fields.Datetime(string="Accepted On", readonly=True, copy=False)
     # The DGII requires these on every printed e-CF; Timbro returns them once the document is signed.
-    timbro_security_code = fields.Char(string="Security code", readonly=True, copy=False)
-    timbro_signed_at = fields.Char(string="Digital signature date", readonly=True, copy=False)
-    timbro_verification_url = fields.Char(string="DGII verification link", readonly=True, copy=False)
-    timbro_delivery_id = fields.Char(string="Timbro delivery", readonly=True, copy=False)
+    timbro_security_code = fields.Char(string="Security Code", readonly=True, copy=False)
+    timbro_signed_at = fields.Datetime(string="Digital Signature Date", readonly=True, copy=False)
+    timbro_verification_url = fields.Char(string="DGII Verification Link", readonly=True, copy=False)
+    timbro_delivery_id = fields.Char(readonly=True, copy=False)
     timbro_delivery_state = fields.Selection(
         [
             ("pending", "Pending"),
@@ -77,11 +77,11 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("failed", "Failed"),
             ("suppressed", "Suppressed"),
         ],
-        string="e-CF email",
+        string="e-CF Email",
         readonly=True,
         copy=False,
     )
-    timbro_delivery_email = fields.Char(string="e-CF emailed to", readonly=True, copy=False)
+    timbro_delivery_email = fields.Char(string="e-CF Emailed To", readonly=True, copy=False)
     timbro_xml_status = fields.Selection(
         [
             ("not_ready", "Not ready"),
@@ -90,7 +90,7 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("ready", "Ready"),
             ("unavailable", "Unavailable"),
         ],
-        string="Signed XML status",
+        string="Signed XML Status",
         default="not_ready",
         readonly=True,
         copy=False,
@@ -104,7 +104,7 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("ready", "Ready"),
             ("unavailable", "Unavailable"),
         ],
-        string="PDF status",
+        string="PDF Status",
         default="not_ready",
         readonly=True,
         copy=False,
@@ -118,14 +118,14 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("ready", "Stored"),
             ("action_required", "Action required"),
         ],
-        string="Fiscal artifact archive status",
+        string="Fiscal Files Status",
         default="not_ready",
         readonly=True,
         copy=False,
     )
-    timbro_last_error_code = fields.Char(string="Last error code", readonly=True, copy=False)
-    timbro_last_error_message = fields.Text(string="Last error", readonly=True, copy=False)
-    timbro_last_attempt_at = fields.Datetime(string="Last attempt", readonly=True, copy=False)
+    timbro_last_error_code = fields.Char(string="Last Error Code", readonly=True, copy=False)
+    timbro_last_error_message = fields.Text(string="Last Error", readonly=True, copy=False)
+    timbro_last_attempt_at = fields.Datetime(string="Last Attempt", readonly=True, copy=False)
 
     @api.model_create_multi
     def create(self, vals_list):

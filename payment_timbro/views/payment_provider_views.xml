@@ -9,10 +9,13 @@
                 <div colspan="2" invisible="code != 'timbro'">
                     <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
                     <div class="text-muted">
-                        Timbro Checkout uses the company's API key, in Invoicing › Configuration › Settings › Electronic invoicing.
+                        Timbro Checkout uses the company's API key, in Invoicing › Configuration › Settings › Dominican Republic (DGII). The key's mode sets test or live.
                     </div>
                 </div>
             </group>
+            <field name="is_live" position="attributes">
+                <attribute name="readonly" separator="or" add="code == 'timbro'"/>
+            </field>
         </field>
     </record>
 </odoo>

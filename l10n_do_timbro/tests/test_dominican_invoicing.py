@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from unittest.mock import patch
 
 from odoo import Command
@@ -6,6 +7,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
+from ..models.client import TimbroRefusal
 from .common import API_KEY, PDF, XML, business, dominican_company, fake_timbro, problem
 
 
@@ -109,6 +111,18 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(self._fiscal_files(first), {"xml": XML, "pdf": PDF})
         html = self.env["ir.actions.report"]._render_qweb_html("account.account_invoices", first.ids)[0]
         self.assertIn(first.name, html.decode())
+
+    def test_timbro_dates_are_stored_in_utc_and_compared_as_moments(self):
+        move = self._posted_sale()
+        self._drain()
+        self.assertEqual(move.timbro_signed_at, datetime(2026, 10, 1, 12, 0))
+        self.assertEqual(move.timbro_accepted_at, datetime(2026, 10, 1, 12, 0))
+
+        row = self._row(move)
+        projection = self.timbro.invoices[move.timbro_invoice_id]
+        row._apply_projection({**projection, "acceptedAt": "2026-10-01T08:00:00-04:00"})
+        with self.assertRaisesRegex(TimbroRefusal, "acceptance date"):
+            row._apply_projection({**projection, "acceptedAt": "2026-10-01T12:00:01Z"})
 
     def test_taxpayer_invoice_is_issued_as_e31_to_the_buyer(self):
         buyer = self.env["res.partner"].create(

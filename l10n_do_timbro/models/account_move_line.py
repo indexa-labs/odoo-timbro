@@ -9,7 +9,7 @@ class AccountMoveLine(models.Model):
     _inherit = "account.move.line"
 
     l10n_do_measurement_unit = fields.Char(
-        string="DGII unit of measure",
+        string="DGII Unit of Measure",
         default="43",
         copy=False,
         help="DGII unit code for the Comprobante para Regímenes Especiales (E44) and the Factura de Exportación (E46).",

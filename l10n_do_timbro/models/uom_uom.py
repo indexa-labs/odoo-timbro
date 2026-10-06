@@ -8,7 +8,7 @@ class UomUom(models.Model):
     _inherit = "uom.uom"
 
     l10n_do_unit_code = fields.Char(
-        string="DGII unit code",
+        string="DGII Unit Code",
         size=2,
         copy=False,
         index=True,

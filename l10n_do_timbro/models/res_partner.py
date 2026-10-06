@@ -11,16 +11,16 @@ class ResPartner(models.Model):
     invoice_sending_method = fields.Selection(selection_add=[("timbro", "by Timbro")])
 
     l10n_do_municipality_code = fields.Char(
-        string="Municipality (DGII code)",
+        string="Municipality Code (DGII)",
         size=6,
         copy=False,
-        help="The supplier's six-digit code from DGII Table III, if available.",
+        help="Six-digit code from DGII Table III. Optional; sent only on purchase e-CF (E41) issued for this supplier.",
     )
     l10n_do_province_code = fields.Char(
-        string="Province (DGII code)",
+        string="Province Code (DGII)",
         size=6,
         copy=False,
-        help="The supplier's six-digit code from DGII Table III, if available.",
+        help="Six-digit code from DGII Table III. Optional; sent only on purchase e-CF (E41) issued for this supplier.",
     )
 
     l10n_do_fiscal_identity_kind = fields.Selection(
@@ -29,7 +29,7 @@ class ResPartner(models.Model):
             ("domestic", "Dominican identity"),
             ("foreign", "Foreign identity"),
         ],
-        string="Fiscal identity",
+        string="Fiscal Identity",
         default="automatic",
         required=True,
         copy=False,
@@ -40,7 +40,7 @@ class ResPartner(models.Model):
     )
     l10n_do_e44_buyer_kind = fields.Selection(
         [("domestic", "Dominican taxpayer"), ("foreign_diplomat", "Foreign diplomat")],
-        string="E44 buyer identity",
+        string="Buyer Identity (Special Regimes, E44)",
         copy=False,
         help=(
             "Marks this customer as a buyer of the Comprobante para Regímenes Especiales (E44): a Dominican "

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 08:53+0000\n"
-"PO-Revision-Date: 2026-10-06 08:53+0000\n"
+"POT-Creation-Date: 2026-10-06 11:29+0000\n"
+"PO-Revision-Date: 2026-10-06 11:29+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -91,8 +91,8 @@ msgid ""
 "### Connection\n"
 "\n"
 "Checkout payments use the company's Timbro API key from `l10n_do_timbro`\n"
-"(**Invoicing › Configuration › Settings › Electronic invoicing**) through the\n"
-"`timbro-payments` Python SDK (`>=0.10,<0.11`). The key needs the Payments\n"
+"(**Invoicing › Configuration › Settings › Dominican Republic (DGII)**) through the\n"
+"`timbro-payments` Python SDK (`>=0.11.1,<0.12`). The key needs the Payments\n"
 "capability as well as Invoices. Its prefix sets the mode: `sk_test_` for test\n"
 "payments and `sk_live_` for live ones. The `timbro_base_url` server option\n"
 "changes the API origin for both add-ons. POS managers cannot read or replace\n"
@@ -236,8 +236,8 @@ msgstr "Los datos fiscales de una orden POS pagada no se pueden modificar."
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_accepted_at
-msgid "Accepted at Timbro"
-msgstr "Aceptado en Timbro"
+msgid "Accepted On"
+msgstr "Fecha de aceptación"
 
 #. module: pos_timbro
 #. odoo-python
@@ -374,6 +374,11 @@ msgid "Coordinates Dominican electronic invoicing from the Odoo POS"
 msgstr "Coordina la facturación electrónica dominicana desde el POS de Odoo"
 
 #. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__country_code
+msgid "Country Code"
+msgstr "Código de país"
+
+#. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__3
 msgid "Credit or debit card"
 msgstr "Tarjeta de crédito o débito"
@@ -384,18 +389,18 @@ msgid "Credit sale"
 msgstr "Venta a crédito"
 
 #. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__l10n_do_payment_form
+msgid "DGII Payment Form"
+msgstr "Forma de pago para la DGII"
+
+#. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
 msgid "DGII QR code"
 msgstr "Código QR de la DGII"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__l10n_do_payment_form
-msgid "DGII payment form"
-msgstr "Forma de pago para la DGII"
-
-#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_verification_url
-msgid "DGII verification link"
+msgid "DGII Verification Link"
 msgstr "Enlace de verificación de la DGII"
 
 #. module: pos_timbro
@@ -407,7 +412,7 @@ msgstr "Descentralizada o autónoma"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_signed_at
-msgid "Digital signature date"
+msgid "Digital Signature Date"
 msgstr "Fecha de firma digital"
 
 #. module: pos_timbro
@@ -587,8 +592,8 @@ msgstr "Consumidor final · E32"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_files_status
-msgid "Fiscal artifact archive status"
-msgstr "Estado del archivo de artefactos fiscales"
+msgid "Fiscal Files Status"
+msgstr "Estado de los archivos fiscales"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -837,17 +842,17 @@ msgstr "Deja una sola propina legal por línea o quita el impuesto adicional."
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_attempt_at
-msgid "Last attempt"
+msgid "Last Attempt"
 msgstr "Último intento"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_error_message
-msgid "Last error"
+msgid "Last Error"
 msgstr "Último error"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_last_error_code
-msgid "Last error code"
+msgid "Last Error Code"
 msgstr "Código del último error"
 
 #. module: pos_timbro
@@ -949,7 +954,7 @@ msgstr ""
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_pdf_status
-msgid "PDF status"
+msgid "PDF Status"
 msgstr "Estado del PDF"
 
 #. module: pos_timbro
@@ -1065,7 +1070,7 @@ msgstr "Revisa la factura"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_security_code
-msgid "Security code"
+msgid "Security Code"
 msgstr "Código de seguridad"
 
 #. module: pos_timbro
@@ -1135,7 +1140,7 @@ msgstr "SHA-256 del XML firmado"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_xml_status
-msgid "Signed XML status"
+msgid "Signed XML Status"
 msgstr "Estado del XML firmado"
 
 #. module: pos_timbro
@@ -1224,6 +1229,15 @@ msgid ""
 msgstr ""
 "La devolución E34 debe conservar la empresa, el cliente y la configuración "
 "POS de su venta E32."
+
+#. module: pos_timbro
+#: model:ir.model.fields,help:pos_timbro.field_pos_payment_method__country_code
+msgid ""
+"The ISO country code in two chars. \n"
+"You can use this field for quick search."
+msgstr ""
+"Código ISO del país, de dos caracteres.\n"
+"Puede usar este campo para búsquedas rápidas."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1638,6 +1652,11 @@ msgid "Timbro Checkout only charges positive amounts."
 msgstr "Timbro Checkout solo cobra montos positivos."
 
 #. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_id
+msgid "Timbro Delivery"
+msgstr "Envío de Timbro"
+
+#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_special_regime_authority_reference
 msgid "Timbro E44 authority reference"
 msgstr "Referencia de autoridad E44 Timbro"
@@ -1656,6 +1675,11 @@ msgstr "Referencia de autoridad E46 Timbro"
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_exporter_kind
 msgid "Timbro E46 exporter classification"
 msgstr "Clasificación de exportador E46 Timbro"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_invoice_id
+msgid "Timbro Invoice"
+msgstr "Factura en Timbro"
 
 #. module: pos_timbro
 #. odoo-python
@@ -1687,11 +1711,6 @@ msgid "Timbro could not complete the request (%(code)s)."
 msgstr "Timbro no pudo completar la solicitud (%(code)s)."
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_id
-msgid "Timbro delivery"
-msgstr "Envío de Timbro"
-
-#. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_document_code
 msgid "Timbro document type"
 msgstr "Tipo de comprobante Timbro"
@@ -1718,11 +1737,6 @@ msgid "Timbro government entity"
 msgstr "Entidad gubernamental Timbro"
 
 #. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_invoice_id
-msgid "Timbro invoice"
-msgstr "Factura de Timbro"
-
-#. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro received too many requests."
@@ -1745,11 +1759,6 @@ msgstr "Timbro necesita que la moneda del negocio sea DOP"
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro responded with a different resource than the one requested."
 msgstr "Timbro respondió por otro recurso distinto del solicitado."
-
-#. module: pos_timbro
-#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_invoice_status
-msgid "Timbro status"
-msgstr "Estado de Timbro"
 
 #. module: pos_timbro
 #. odoo-python
@@ -1929,13 +1938,18 @@ msgstr ""
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_state
-msgid "e-CF email"
+msgid "e-CF Email"
 msgstr "Correo del e-CF"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_delivery_email
-msgid "e-CF emailed to"
+msgid "e-CF Emailed To"
 msgstr "e-CF enviado a"
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_invoice_status
+msgid "e-CF Status"
+msgstr "Estado del e-CF"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_fiscal_number

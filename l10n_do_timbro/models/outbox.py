@@ -249,7 +249,7 @@ class TimbroOutbox(models.Model):
             (origin.timbro_fiscal_number, fiscal_number, "e-NCF"),
             (origin.timbro_accepted_at, normalized["accepted_at"], self.env._("acceptance date")),
         ):
-            if stored and returned and str(stored) != str(returned):
+            if stored and returned and stored != returned:
                 raise TimbroRefusal(
                     "fiscal_identity_conflict",
                     self.env._("Timbro changed the “%(name)s” value that the document already had", name=name),
@@ -272,7 +272,7 @@ class TimbroOutbox(models.Model):
             values.update(
                 {
                     "timbro_security_code": normalized["signature"]["securityCode"],
-                    "timbro_signed_at": normalized["signature"]["signedAt"],
+                    "timbro_signed_at": normalized["signed_at"],
                     "timbro_verification_url": normalized["signature"]["verificationUrl"],
                 }
             )

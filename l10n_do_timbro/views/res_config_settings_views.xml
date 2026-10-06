@@ -3,51 +3,49 @@
     <record id="res_config_settings_view_form" model="ir.ui.view">
         <field name="name">res.config.settings.view.form.inherit.l10n_do_timbro</field>
         <field name="model">res.config.settings</field>
-        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="inherit_id" ref="l10n_do_fiscal.res_config_settings_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//app[@name='account']" position="inside">
-                <block title="Electronic invoicing" name="timbro_connector">
-                    <setting id="timbro_connection">
-                        <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
-                        <div class="text-muted"><field name="timbro_setup_help" readonly="1"/></div>
-                        <div class="mt-2" invisible="timbro_setup_state != 'rnc_missing'">
-                            <field name="timbro_company_vat" placeholder="131793916"/>
-                            <button name="execute" type="object" string="Save RNC" class="btn-primary ms-2"/>
-                        </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'database_copy')">
-                            <field name="timbro_api_key" password="True" placeholder="sk_test_… or sk_live_…"/>
-                            <button name="action_timbro_connect" type="object" string="Connect"
-                                    class="btn-primary ms-2" noSaveDialog="true"
-                                    invisible="timbro_setup_state == 'database_copy'"/>
-                            <button name="action_timbro_connect" type="object" string="Connect this copy"
-                                    class="btn-primary ms-2" noSaveDialog="true"
-                                    invisible="timbro_setup_state != 'database_copy'"/>
-                        </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required')">
-                            <button name="action_timbro_open_invoices" type="object" string="View invoices"
-                                    class="btn-primary" noSaveDialog="true"
-                                    invisible="timbro_setup_state != 'ready'"/>
-                            <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
-                                    class="btn-primary" noSaveDialog="true"
-                                    invisible="timbro_setup_state != 'action_required'"/>
-                            <button name="action_timbro_refresh_readiness" type="object" string="Check now"
-                                    class="btn-secondary ms-2" noSaveDialog="true"/>
-                        </div>
-                        <div class="mt-2 text-muted" invisible="not timbro_last_checked_at or timbro_setup_state not in ('ready', 'action_required')">
-                            Last check: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
-                        </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required', 'key_rejected')">
-                            <button name="action_timbro_disconnect" type="object" string="Disconnect"
-                                    class="btn-link p-0" noSaveDialog="true"
-                                    confirm="Odoo will stop sending invoices to Timbro until you paste an API key again. Disconnect?"/>
-                        </div>
-                    </setting>
-                    <setting id="timbro_ecf_sender" string="e-CF email to the customer"
-                             help="Who emails the e-CF to the customer. Timbro sends it once the DGII accepts it; only one of them sends it."
-                             invisible="timbro_setup_state not in ('ready', 'action_required')">
-                        <field name="timbro_ecf_sender" widget="radio" options="{'horizontal': true}"/>
-                    </setting>
-                </block>
+            <xpath expr="//setting[@id='l10n_do_fiscal_default_income_type']" position="before">
+                <setting id="timbro_connection">
+                    <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
+                    <div class="text-muted"><field name="timbro_setup_help" readonly="1"/></div>
+                    <div class="mt-2" invisible="timbro_setup_state != 'rnc_missing'">
+                        <field name="timbro_company_vat" placeholder="131793916"/>
+                        <button name="execute" type="object" string="Save RNC" class="btn-primary ms-2"/>
+                    </div>
+                    <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'database_copy')">
+                        <field name="timbro_api_key" password="True" placeholder="sk_test_… or sk_live_…"/>
+                        <button name="action_timbro_connect" type="object" string="Connect"
+                                class="btn-primary ms-2" noSaveDialog="true"
+                                invisible="timbro_setup_state == 'database_copy'"/>
+                        <button name="action_timbro_connect" type="object" string="Connect this copy"
+                                class="btn-primary ms-2" noSaveDialog="true"
+                                invisible="timbro_setup_state != 'database_copy'"/>
+                    </div>
+                    <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required')">
+                        <button name="action_timbro_open_invoices" type="object" string="View invoices"
+                                class="btn-primary" noSaveDialog="true"
+                                invisible="timbro_setup_state != 'ready'"/>
+                        <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
+                                class="btn-primary" noSaveDialog="true"
+                                invisible="timbro_setup_state != 'action_required'"/>
+                        <button name="action_timbro_refresh_readiness" type="object" string="Check now"
+                                class="btn-secondary ms-2" noSaveDialog="true"/>
+                    </div>
+                    <div class="mt-2 text-muted" invisible="not timbro_last_checked_at or timbro_setup_state not in ('ready', 'action_required')">
+                        Last check: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
+                    </div>
+                    <div class="mt-2" invisible="timbro_setup_state not in ('ready', 'action_required', 'key_rejected')">
+                        <button name="action_timbro_disconnect" type="object" string="Disconnect"
+                                class="btn-link p-0" noSaveDialog="true"
+                                confirm="Odoo will stop sending invoices to Timbro until you paste an API key again. Disconnect?"/>
+                    </div>
+                </setting>
+                <setting id="timbro_ecf_sender" string="e-CF email to the customer"
+                         help="Who emails the e-CF to the customer. Timbro sends it once the DGII accepts it; only one of them sends it."
+                         invisible="timbro_setup_state not in ('ready', 'action_required')">
+                    <field name="timbro_ecf_sender" widget="radio" options="{'horizontal': true}"/>
+                </setting>
             </xpath>
         </field>
     </record>
