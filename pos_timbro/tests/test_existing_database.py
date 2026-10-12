@@ -26,7 +26,7 @@ class ExistingDatabaseTests(CommonPosTest):
         company.write(
             {"country_id": do.id, "account_fiscal_country_id": do.id, "currency_id": dop.id, "vat": "131793916"}
         )
-        company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
+        company.sudo().write(
             {"phone": "809-555-0100", "email": "legacy@example.com", "website": "https://legacy.example"}
         )
         tax_group = cls.env["account.tax.group"].search(

@@ -74,4 +74,4 @@ class TimbroSetupChecklistTourTests(HttpCase):
         self.start_tour(
             "/odoo/action-account.action_account_config", "l10n_do_timbro_checklist_sequences", login="admin"
         )
-        self.assertEqual(company.timbro_test_invoice["status"], "accepted")
+        self.assertEqual(company._timbro_integration().invoices_test_invoice["status"], "accepted")

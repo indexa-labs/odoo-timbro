@@ -98,8 +98,8 @@ The API key stays on the server.
 
 ### Connection
 
-Checkout payments use the company's Timbro API key from `l10n_do_timbro`
-(**Invoicing › Configuration › Settings › Dominican Republic (DGII)**) through the
+Checkout payments use the company's Timbro API key from the `timbro` add-on
+(**Invoicing › Configuration › Settings › Timbro**) through the
 `timbro-payments` Python SDK (`>=0.14,<0.15`). The key needs the Payments
 capability as well as Invoices. Its prefix sets the mode: `sk_test_` for test
 payments and `sk_live_` for live ones. The `timbro_base_url` server option

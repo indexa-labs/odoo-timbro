@@ -24,7 +24,7 @@ class OdooIntegrationTests(TransactionCase):
         cls.env["res.lang"]._activate_lang("es_ES")
         cls.env["ir.module.module"].search(
             [
-                ("name", "=", "l10n_do_timbro"),
+                ("name", "in", ("timbro", "l10n_do_timbro")),
             ]
         )._update_translations(filter_lang="es_ES")
         cls.company = cls.env.company

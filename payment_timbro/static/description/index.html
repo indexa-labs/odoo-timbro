@@ -16,23 +16,23 @@
   <div class="row" style="margin-top: 32px;">
     <div class="col-md-4" style="margin-bottom: 24px;">
       <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">One key for invoices and payments</h4>
-      <p style="margin: 0; color: #6b6a56;">Checkout uses the Timbro API key your company already connected for electronic invoicing. A test key takes test payments, and a live key takes real ones.</p>
+      <p style="margin: 0; color: #6b6a56;">Checkout uses the Timbro API key your company connects in Settings, the same one electronic invoicing uses. A test key takes test payments, and a live key takes real ones.</p>
     </div>
     <div class="col-md-4" style="margin-bottom: 24px;">
       <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Paid in full, tied to its e-CF</h4>
-      <p style="margin: 0; color: #6b6a56;">When the customer pays a whole invoice whose e-CF the DGII accepted, Checkout collects that same e-CF, so the payment and the invoice stay together in Timbro.</p>
+      <p style="margin: 0; color: #6b6a56;">With Timbro electronic invoicing installed, when the customer pays a whole invoice whose e-CF the DGII accepted, Checkout collects that same e-CF, so the payment and the invoice stay together in Timbro.</p>
     </div>
     <div class="col-md-4" style="margin-bottom: 24px;">
       <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Refund from Odoo</h4>
-      <p style="margin: 0; color: #6b6a56;">Refund all or part of a payment from its transaction. Checkout refunds automatically when it can, and the rest wait for Timbro's review. When the payment collected an e-CF, Odoo links the refund to the credit note that reverses the invoice.</p>
+      <p style="margin: 0; color: #6b6a56;">Refund all or part of a payment from its transaction. Checkout refunds automatically when it can, and the rest wait for Timbro's review. With electronic invoicing installed and a payment that collected an e-CF, Odoo links the refund to the credit note that reverses the invoice.</p>
     </div>
   </div>
 
   <div style="margin-top: 16px; padding: 24px; background-color: #f2f2f2; border-radius: 16px;">
     <h3 style="margin: 0 0 12px; color: #311964; font-size: 24px; font-weight: 600; line-height: 1.25;">Start collecting</h3>
     <ol style="margin: 0; padding-left: 20px; max-width: 760px;">
-      <li style="margin-bottom: 10px; padding-left: 4px;">Install Timbro Checkout. Odoo installs Timbro electronic invoicing with it.</li>
-      <li style="margin-bottom: 10px; padding-left: 4px;">In Invoicing › Configuration › Settings › Dominican Republic (DGII), connect a Timbro API key with access to Invoices and Payments.</li>
+      <li style="margin-bottom: 10px; padding-left: 4px;">Install Timbro Checkout. It does not need electronic invoicing.</li>
+      <li style="margin-bottom: 10px; padding-left: 4px;">In Invoicing › Configuration › Settings › Timbro, connect a Timbro API key with access to Payments.</li>
       <li style="padding-left: 4px;">In Invoicing › Configuration › Online Payments, open Timbro Checkout and publish it.</li>
     </ol>
   </div>

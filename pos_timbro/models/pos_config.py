@@ -75,7 +75,7 @@ class PosConfig(models.Model):
         self._timbro_validate_sale_journals()
         # The caller's config access scopes this read to its company. No secrets are returned.
         company = self.company_id.sudo()
-        blocker = company._timbro_connection_blocker()
+        blocker = company._timbro_invoicing_blocker()
         if blocker:
             raise UserError(blocker)
         if company._timbro_can_issue() and not company._timbro_can_issue(document_code):

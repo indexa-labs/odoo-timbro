@@ -86,7 +86,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "taxes_id": [(6, 0, cls.tax.ids)],
             }
         )
-        cls.company.sudo().with_context(l10n_do_timbro_connection_internal=True).write(
+        cls.company.sudo().write(
             {
                 "vat": "131793916",
                 "phone": "809-555-0100",

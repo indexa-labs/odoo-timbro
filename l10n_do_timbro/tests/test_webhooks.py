@@ -21,7 +21,7 @@ class TimbroWebhookTests(HttpCase):
 
     def _deliver(self, event, secret=WEBHOOK_SECRET):
         body = json.dumps(event).encode()
-        token = self.company.sudo().timbro_webhook_token
+        token = self.company._timbro_integration().webhook_token
         return self.url_open(
             f"/timbro/webhook/{token}",
             data=body,
@@ -32,7 +32,7 @@ class TimbroWebhookTests(HttpCase):
     def test_a_signed_invoice_event_makes_odoo_check_that_invoice_again(self):
         [endpoint] = self.timbro.webhook_endpoints.values()
         self.assertEqual(
-            endpoint["url"], f"https://odoo.example/timbro/webhook/{self.company.sudo().timbro_webhook_token}"
+            endpoint["url"], f"https://odoo.example/timbro/webhook/{self.company._timbro_integration().webhook_token}"
         )
         move = self.env["account.move"].create(
             {
@@ -58,33 +58,30 @@ class TimbroWebhookTests(HttpCase):
 
     def test_an_invoice_answer_for_the_test_invoice_updates_it(self):
         self.timbro.invoice_overrides = {"status": "processing"}
-        self.company.action_timbro_send_test_invoice()
-        invoice_id = self.company.timbro_test_invoice["id"]
-        self.assertEqual(self.company.timbro_test_invoice["status"], "processing")
+        integration = self.company._timbro_integration()
+        integration.action_send_test_invoice()
+        invoice_id = integration.invoices_test_invoice["id"]
+        self.assertEqual(integration.invoices_test_invoice["status"], "processing")
 
         self.timbro.invoices[invoice_id]["status"] = "accepted"
         self.assertEqual(
             self._deliver(invoice_event("invoice.accepted", invoice_id, id="evt_test_invoice")).status_code, 204
         )
 
-        self.company.invalidate_recordset()
-        self.assertEqual(self.company.timbro_test_invoice["status"], "accepted")
+        integration.invalidate_recordset()
+        self.assertEqual(integration.invoices_test_invoice["status"], "accepted")
 
     def test_an_invoice_answer_checks_what_is_missing_again_but_not_for_every_event(self):
         self.timbro.business = business(live={"E32": ["authorization_missing"]})
-        self.company._timbro_internal_write({"timbro_last_checked_at": fields.Datetime.now() - timedelta(minutes=5)})
+        integration = self.company._timbro_integration()
+        integration.write({"last_checked_at": fields.Datetime.now() - timedelta(minutes=5)})
         event = invoice_event("invoice.accepted", "00000000-0000-4000-8000-000000000999", id="evt_checklist_1")
 
         self.assertEqual(self._deliver(event).status_code, 204)
-        self.company.invalidate_recordset()
-        self.assertEqual(self.company.timbro_setup_progress["live"]["items"][0]["code"], "sequence_required")
+        integration.invalidate_recordset()
+        self.assertEqual(integration.invoices_setup_progress["live"]["items"][0]["code"], "sequence_required")
 
         self.timbro.business = business(live={})
         self.assertEqual(self._deliver({**event, "id": "evt_checklist_2"}).status_code, 204)
-        self.company.invalidate_recordset()
-        self.assertEqual(self.company.timbro_setup_progress["live"]["items"][0]["code"], "sequence_required")
-
-    def test_disconnecting_removes_the_webhook_endpoint(self):
-        self.company._timbro_disconnect()
-        self.assertEqual(self.timbro.webhook_endpoints, {})
-        self.assertFalse(self.company.sudo().timbro_webhook_token)
+        integration.invalidate_recordset()
+        self.assertEqual(integration.invoices_setup_progress["live"]["items"][0]["code"], "sequence_required")

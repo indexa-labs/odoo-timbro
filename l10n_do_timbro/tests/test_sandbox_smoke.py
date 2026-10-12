@@ -25,7 +25,7 @@ class TimbroSandboxSmokeTests(TransactionCase):
         self.env, company, journal, tax = dominican_company(self.env, vat=RNC)
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
         if BASE_URL:
-            self.enterContext(patch("odoo.addons.l10n_do_timbro.models.client.base_url", return_value=BASE_URL))
+            self.enterContext(patch("odoo.addons.timbro.models.client.base_url", return_value=BASE_URL))
         company._timbro_connect(KEY)
         move = self.env["account.move"].create(
             {

@@ -5,12 +5,12 @@ import uuid
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.addons.timbro.models.client import error_text
+from odoo.addons.timbro.models.timbro_integration import TIMBRO_WORKSPACE_URL
 from odoo.exceptions import UserError
 from timbro_invoices import AuthenticationError, TimbroError
 
 from ..mapping import build_issue_request
-from .client import error_text
-from .company import TIMBRO_WORKSPACE_URL
 from .projection import normalize_projection
 from .setup_progress import MODES
 
@@ -32,47 +32,45 @@ TEST_INVOICE_STATUSES = {
 }
 
 
-class ResCompanyChecklist(models.Model):
-    _inherit = "res.company"
+class TimbroIntegrationChecklist(models.Model):
+    _inherit = "timbro.integration"
 
-    timbro_setup_progress = fields.Json(string="Setup progress", readonly=True, copy=False)
-    timbro_test_invoice = fields.Json(string="Test invoice", readonly=True, copy=False)
-    timbro_setup_checklist = fields.Html(
-        string="Setup checklist", compute="_compute_timbro_setup_checklist", sanitize=False
+    invoices_setup_progress = fields.Json(string="Setup progress", readonly=True, copy=False)
+    invoices_test_invoice = fields.Json(string="Test invoice", readonly=True, copy=False)
+    invoices_setup_checklist = fields.Html(
+        string="Setup checklist", compute="_compute_invoices_setup_checklist", sanitize=False
     )
 
-    @api.depends("timbro_setup_progress", "timbro_test_invoice")
+    @api.depends("invoices_setup_progress", "invoices_test_invoice")
     @api.depends_context("lang")
-    def _compute_timbro_setup_checklist(self):
-        for company in self:
-            company.timbro_setup_checklist = (
+    def _compute_invoices_setup_checklist(self):
+        for integration in self:
+            integration.invoices_setup_checklist = (
                 self.env["ir.qweb"]._render(
                     "l10n_do_timbro.setup_checklist",
                     {
-                        "sections": company._timbro_checklist_sections(),
-                        "test_invoice": company._timbro_test_invoice_summary(),
+                        "sections": integration._checklist_sections(),
+                        "test_invoice": integration._test_invoice_summary(),
                     },
                 )
-                if company.timbro_setup_progress
+                if integration.invoices_setup_progress
                 else False
             )
 
-    def _timbro_checklist_sections(self):
+    def _checklist_sections(self):
         self.ensure_one()
         titles = {"test": self.env._("Test mode (TesteCF)"), "live": self.env._("Live mode")}
         return [
             {
                 "mode": mode,
                 "title": titles[mode],
-                "ready": self.timbro_setup_progress[mode]["status"] == "active",
-                "items": [
-                    self._timbro_checklist_item(mode, item) for item in self.timbro_setup_progress[mode]["items"]
-                ],
+                "ready": self.invoices_setup_progress[mode]["status"] == "active",
+                "items": [self._checklist_item(mode, item) for item in self.invoices_setup_progress[mode]["items"]],
             }
             for mode in MODES
         ]
 
-    def _timbro_checklist_item(self, mode, item):
+    def _checklist_item(self, mode, item):
         """The words and the Portal Timbro link of one missing requirement."""
         env = self.env
         code, reasons = item["code"], item["reasons"]
@@ -207,7 +205,7 @@ class ResCompanyChecklist(models.Model):
             "code": code,
             "title": title,
             "hint": hint,
-            "details": [text for reason in reasons if (text := self._timbro_reason_text(reason))] + item["messages"],
+            "details": [text for reason in reasons if (text := self._reason_text(reason))] + item["messages"],
             "types": (
                 env._("Affects: %(types)s", types=", ".join(item["document_types"]))
                 if item["document_types"]
@@ -217,7 +215,7 @@ class ResCompanyChecklist(models.Model):
             "url": None if path is None else f"{TIMBRO_WORKSPACE_URL}{path}",
         }
 
-    def _timbro_reason_text(self, reason):
+    def _reason_text(self, reason):
         env = self.env
         return {
             "signing_certificate_expired": env._("The certificate has expired."),
@@ -232,9 +230,9 @@ class ResCompanyChecklist(models.Model):
             "authorization_not_observed": env._("The DGII's records do not show the sequence in effect yet."),
         }.get(reason)
 
-    def _timbro_test_invoice_summary(self):
+    def _test_invoice_summary(self):
         self.ensure_one()
-        result = self.timbro_test_invoice
+        result = self.invoices_test_invoice
         if not result:
             return False
         texts = {
@@ -245,7 +243,7 @@ class ResCompanyChecklist(models.Model):
         }
         return {"status": result["status"], "text": texts[result["status"]], "detail": result.get("detail")}
 
-    def _timbro_test_invoice_snapshot(self, reference):
+    def _test_invoice_snapshot(self, reference):
         """One consumer sale, with the values of the E32 that the contract tests pin."""
         self.ensure_one()
         return {
@@ -273,13 +271,13 @@ class ResCompanyChecklist(models.Model):
             ],
         }
 
-    def _timbro_record_test_invoice(self, projection, reference, request=None):
+    def _record_test_invoice(self, projection, reference, request=None):
         normalized = normalize_projection(projection, request)
         status = TEST_INVOICE_STATUSES[normalized["status"]]
         detail = normalized["fiscal_number"] if status == "accepted" else normalized["diagnostic_message"]
-        self._timbro_internal_write(
+        self.sudo().write(
             {
-                "timbro_test_invoice": {
+                "invoices_test_invoice": {
                     "reference": reference,
                     "id": projection.get("id"),
                     "status": status,
@@ -288,35 +286,35 @@ class ResCompanyChecklist(models.Model):
             }
         )
 
-    def _timbro_refresh_test_invoice(self, client):
+    def _refresh_test_invoice(self, client):
         """Ask Timbro again for the test invoice that the DGII had not answered."""
         self.ensure_one()
-        result = self.timbro_test_invoice or {}
+        result = self.invoices_test_invoice or {}
         if result.get("status") == "processing":
-            self._timbro_record_test_invoice(client.invoices.retrieve(result["id"]), result["reference"])
+            self._record_test_invoice(client.invoices.retrieve(result["id"]), result["reference"])
 
-    def _timbro_send_test_invoice(self, client):
-        reference = f"odoo:{self._timbro_current_database_uuid()}:{self.id}:setup-test:{uuid.uuid4().hex}"
-        request = build_issue_request(self._timbro_test_invoice_snapshot(reference))
-        self._timbro_record_test_invoice(client.invoices.create(request), reference, request)
+    def _send_test_invoice(self, client):
+        reference = f"odoo:{self._current_database_uuid()}:{self.company_id.id}:setup-test:{uuid.uuid4().hex}"
+        request = build_issue_request(self._test_invoice_snapshot(reference))
+        self._record_test_invoice(client.invoices.create(request), reference, request)
 
-    def action_timbro_send_test_invoice(self):
+    def action_send_test_invoice(self):
         """Send one TesteCF E32 through the connected key, or look again for the one still waiting."""
         self.ensure_one()
-        self._timbro_assert_administrator()
-        if self.timbro_mode != "test":
+        self._assert_administrator()
+        if self.mode != "test":
             raise UserError(self.env._("Only an sk_test_ key sends test invoices. A live key issues real e-CF."))
         try:
-            client = self._timbro_client()
-            if (self.timbro_test_invoice or {}).get("status") == "processing":
-                self._timbro_refresh_test_invoice(client)
+            client = self.company_id._timbro_invoices_client()
+            if (self.invoices_test_invoice or {}).get("status") == "processing":
+                self._refresh_test_invoice(client)
             else:
-                self._timbro_send_test_invoice(client)
+                self._send_test_invoice(client)
         except TimbroError as error:
             if isinstance(error, AuthenticationError):
-                self._timbro_mark_key_rejected()
+                self._mark_key_rejected()
             raise UserError(error_text(error, self.env)) from error
-        summary = self._timbro_test_invoice_summary()
+        summary = self._test_invoice_summary()
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
@@ -329,15 +327,13 @@ class ResCompanyChecklist(models.Model):
             },
         }
 
-    def _timbro_refresh_after_event(self, event):
+    def _refresh_after_event(self, event):
         """Check the business again when an invoice answer may have changed what is missing."""
         self.ensure_one()
         invoice_id = event["data"]["id"]
-        mine = (self.timbro_test_invoice or {}).get("id") == invoice_id
-        recent = self.timbro_last_checked_at and fields.Datetime.now() - self.timbro_last_checked_at < (
-            WEBHOOK_REFRESH_INTERVAL
-        )
+        mine = (self.invoices_test_invoice or {}).get("id") == invoice_id
+        recent = self.last_checked_at and fields.Datetime.now() - self.last_checked_at < (WEBHOOK_REFRESH_INTERVAL)
         if event["type"] in {"invoice.accepted", "invoice.rejected", "invoice.operatorRequired"} and (
             mine or not recent
         ):
-            self._timbro_refresh_readiness()
+            self._refresh_readiness()

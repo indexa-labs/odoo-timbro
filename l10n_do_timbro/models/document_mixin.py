@@ -5,10 +5,9 @@ import logging
 import uuid
 
 from odoo import api, fields, models
+from odoo.addons.timbro.models.client import error_text
 from odoo.exceptions import AccessError, UserError
 from timbro_invoices import TimbroError
-
-from .client import error_text
 
 _logger = logging.getLogger(__name__)
 
@@ -166,7 +165,7 @@ class TimbroDocumentMixin(models.AbstractModel):
         """Ask Timbro to email this accepted e-CF, with its PDF and signed XML, to `email`."""
         self.ensure_one()
         try:
-            delivery = self.company_id._timbro_client().invoices.deliver(
+            delivery = self.company_id._timbro_invoices_client().invoices.deliver(
                 self.timbro_invoice_id,
                 {"recipientEmail": email, "attachments": {"pdf": True, "xml": True}},
                 # One key per request to send; the SDK reuses it on its own retries.
@@ -182,7 +181,9 @@ class TimbroDocumentMixin(models.AbstractModel):
         if delivery_id != self.timbro_delivery_id:
             return
         try:
-            delivery = self.company_id._timbro_client().invoices.retrieve_delivery(self.timbro_invoice_id, delivery_id)
+            delivery = self.company_id._timbro_invoices_client().invoices.retrieve_delivery(
+                self.timbro_invoice_id, delivery_id
+            )
         except TimbroError as error:
             _logger.warning("Timbro delivery %s not read: %s", delivery_id, error)
             return

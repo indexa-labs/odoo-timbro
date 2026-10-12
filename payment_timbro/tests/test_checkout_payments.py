@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.addons.l10n_do_timbro.tests.common import API_KEY, dominican_company, fake_timbro
+from odoo.addons.timbro.tests.common import API_KEY, connect_timbro, fake_timbro, timbro_company
 from odoo.tests.common import TransactionCase, tagged
 
 from .common import fake_checkout
@@ -11,11 +11,28 @@ from .common import fake_checkout
 class TimbroCheckoutPaymentTests(TransactionCase):
     def setUp(self):
         super().setUp()
-        self.env, self.company, self.journal, self.tax = dominican_company(self.env)
+        self.env, self.company = timbro_company(self.env, country_code=False)
+        self.env["account.chart.template"].try_loading("generic_coa", self.company, install_demo=False)
+        # The generic chart sets the United States and its dollar; Timbro Checkout charges in pesos.
+        self.company.currency_id = self.env.ref("base.DOP")
+        self.journal = self.env["account.journal"].search(
+            [("company_id", "=", self.company.id), ("type", "=", "sale")], limit=1
+        )
+        tax_group = self.env["account.tax.group"].create({"name": "ITBIS", "company_id": self.company.id})
+        self.tax = self.env["account.tax"].create(
+            {
+                "name": "ITBIS 18%",
+                "amount": 18,
+                "type_tax_use": "sale",
+                "company_id": self.company.id,
+                "tax_group_id": tax_group.id,
+            }
+        )
+        self.customer = self.env["res.partner"].create({"name": "Cliente de contado"})
         self.enterContext(fake_timbro())
         self.checkout = self.enterContext(fake_checkout())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(API_KEY)
+        connect_timbro(self.company)
         self.provider = self.env.ref("payment_timbro.payment_provider_timbro").copy(
             {"company_id": self.company.id, "is_published": True}
         )
@@ -27,16 +44,12 @@ class TimbroCheckoutPaymentTests(TransactionCase):
         self.env["payment.data"]._cron_process()
         self.env.invalidate_all()
 
-    def _drain(self):
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        self.env.invalidate_all()
-
     def _posted_invoice(self):
         invoice = self.env["account.move"].create(
             {
                 "move_type": "out_invoice",
                 "journal_id": self.journal.id,
-                "partner_id": self.company.l10n_do_final_consumer_partner_id.id,
+                "partner_id": self.customer.id,
                 "invoice_line_ids": [Command.create({"name": "Café", "price_unit": 100, "tax_ids": self.tax.ids})],
             }
         )
@@ -90,42 +103,45 @@ class TimbroCheckoutPaymentTests(TransactionCase):
         self._process()
         self.assertEqual(refund.state, "done")
 
-    def test_a_payment_collects_the_accepted_e_cf_and_its_refund_carries_the_e34(self):
-        invoice = self._posted_invoice()
-        self._drain()
-        self.checkout.invoice_totals[invoice.timbro_invoice_id] = {"currency": "DOP", "value": "118.00"}
-        abandoned = self._transaction(invoice, "INV-TIMBRO-2")
-        abandoned._get_processing_values()
-        tx = self._transaction(invoice, "INV-TIMBRO-3")
+    def test_a_payment_without_invoices_leaves_the_tax_to_checkout(self):
+        tx = self.env["payment.transaction"].create(
+            {
+                "provider_id": self.provider.id,
+                "payment_method_id": self.provider.payment_method_ids[:1].id,
+                "reference": "ORDER-TIMBRO-1",
+                "amount": 250.0,
+                "currency_id": self.env.ref("base.DOP").id,
+                "partner_id": self.customer.id,
+                "operation": "online_redirect",
+            }
+        )
 
         tx._get_processing_values()
 
-        request = self.checkout.payments[tx.provider_reference]
-        self.assertEqual(request["invoicing"], {"mode": "existing", "invoiceId": invoice.timbro_invoice_id})
-        self.assertNotIn("items", request)
-        self.assertEqual(self.checkout.canceled, {abandoned.provider_reference})
-        self.checkout.payment_status = "succeeded"
-        tx._timbro_refresh()
-        self._process()
-        self.assertEqual(abandoned.state, "cancel")
-        self.assertEqual(tx.state, "done")
+        [request] = self.checkout.payments.values()
+        self.assertEqual(request["amount"], {"currency": "DOP", "value": "250.00"})
+        self.assertEqual(request["description"], "ORDER-TIMBRO-1")
+        self.assertNotIn("tax", request)
+        self.assertNotIn("invoicing", request)
 
-        tx.action_refund(amount_to_refund=118)
-        refund = tx.child_transaction_ids
-        reversal = (
-            self.env["account.move.reversal"]
-            .with_context(active_model="account.move", active_ids=invoice.ids)
-            .create({"journal_id": invoice.journal_id.id, "reason": "Devolución"})
+    def test_the_provider_follows_the_mode_of_the_connected_key(self):
+        self.company.write(
+            {"country_id": self.env.ref("base.do").id, "account_fiscal_country_id": self.env.ref("base.do").id}
         )
-        note = self.env["account.move"].browse(reversal.refund_moves()["res_id"])
-        note.action_post()
-        self._drain()
 
-        self.assertEqual(note.timbro_invoice_status, "accepted")
-        self.assertEqual(refund.invoice_ids, note)
-        self.assertEqual(self.checkout.refund_invoices, {refund.provider_reference: note.timbro_invoice_id})
-        self.checkout.refund_status = "succeeded"
-        refund._timbro_refresh()
-        self._process()
-        self.assertEqual(refund.state, "done")
-        self.assertIn(note.payment_state, {"in_payment", "paid"})
+        self.company._timbro_connect("sk_live_odoo_native")
+        self.assertTrue(self.provider.is_live)
+
+        self.company._timbro_connect(API_KEY)
+        self.assertFalse(self.provider.is_live)
+
+    def test_a_payment_says_why_it_cannot_start_while_the_company_is_not_connected(self):
+        self.company._timbro_disconnect()
+        invoice = self._posted_invoice()
+        tx = self._transaction(invoice, "INV-TIMBRO-NC")
+
+        tx._get_processing_values()
+
+        self.assertEqual(tx.state, "error")
+        self.assertIn("Connect Odoo to Timbro", tx.state_message)
+        self.assertEqual(self.checkout.payments, {})

@@ -8,13 +8,14 @@ import logging
 from datetime import timedelta
 
 from odoo import api, fields, models
+from odoo.addons.timbro.models.client import TimbroRefusal, error_text, recoverable
+from odoo.addons.timbro.models.timbro_integration import MODES
 from odoo.exceptions import AccessError, UserError
 from psycopg2 import IntegrityError
 from timbro_invoices import AuthenticationError, TimbroError
 
 from ..mapping import request_source_coordinate
-from .client import TimbroRefusal, error_text, recoverable
-from .company import MODES
+from .client import find_invoice
 from .projection import normalize_projection
 from .retry import retry_delay
 
@@ -174,15 +175,15 @@ class TimbroOutbox(models.Model):
         self.ensure_one()
         if not self.mode:
             # Admitted while disconnected: the first send binds the row to the connected mode.
-            self.with_context(timbro_internal_outbox=True).write({"mode": self.company_id.timbro_mode})
-        if self.mode != self.company_id.timbro_mode:
+            self.with_context(timbro_internal_outbox=True).write({"mode": self.company_id._timbro_integration().mode})
+        if self.mode != self.company_id._timbro_integration().mode:
             raise TimbroRefusal(
                 "connection_mode_changed",
                 self.env._("The Timbro connection changed mode since the document was saved"),
                 retryable=False,
                 action=self.env._("Connect a key of the original mode again to send it."),
             )
-        return self.company_id._timbro_client()
+        return self.company_id._timbro_invoices_client()
 
     def _origin_record(self):
         """Return the native owner of this admitted fiscal source."""
@@ -535,7 +536,7 @@ class TimbroOutbox(models.Model):
                 if self.timbro_invoice_id:
                     projection = client.invoices.retrieve(self.timbro_invoice_id)
                 else:
-                    projection = client.find_invoice(request["invoiceReference"])
+                    projection = find_invoice(client, request["invoiceReference"])
                     if projection is None:
                         projection = client.invoices.create(request)
                 invoice_id = projection.get("id")
@@ -601,7 +602,7 @@ class TimbroOutbox(models.Model):
             except TimbroError as error:
                 if isinstance(error, AuthenticationError):
                     self.company_id._timbro_mark_key_rejected()
-                    error = self.company_id._timbro_connection_hold(self.company_id._timbro_connection_blocker())
+                    error = self.company_id._timbro_connection_hold(self.company_id._timbro_invoicing_blocker())
                 self._write_error(error, blocked=not recoverable(error))
             except Exception:
                 _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
@@ -641,8 +642,12 @@ class TimbroOutbox(models.Model):
     def _cron_drain(self, limit=20):
         """Claim and commit before every HTTP call; posting never calls this."""
         self = self.sudo()  # noqa: PLW0642 - draining is system work, whoever triggers it
-        companies = self.env["res.company"].search([("timbro_connection_state", "=", "connected")])
-        sendable = [company.id for company in companies if not company._timbro_connection_blocker()]
+        integrations = self.env["timbro.integration"].search([("state", "=", "connected")])
+        sendable = [
+            integration.company_id.id
+            for integration in integrations
+            if not integration.company_id._timbro_invoicing_blocker()
+        ]
         if not sendable:
             return True
         for _index in range(limit):

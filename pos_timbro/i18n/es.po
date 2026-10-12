@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 15:22+0000\n"
-"PO-Revision-Date: 2026-10-06 15:22+0000\n"
+"POT-Creation-Date: 2026-10-12 12:24+0000\n"
+"PO-Revision-Date: 2026-10-12 12:24+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -51,6 +51,9 @@ msgid ""
 "other than Consumer opens the customer list; search by RNC, cédula, or name,\n"
 "and the document applies once a customer is chosen. A 9- or 11-digit search\n"
 "fills a new customer's tax ID.\n"
+"The list also offers taxpayers from the public taxpayer directory that are not\n"
+"customers yet; tapping one adds and selects the customer. The lookup is\n"
+"advisory: Timbro verifies the buyer again when it issues the e-CF.\n"
 "\n"
 "Choosing a customer applies their \"Default Fiscal Document\". When it is empty,\n"
 "a customer with a Dominican RNC or cédula gets \"Fiscal credit · E31\", and\n"
@@ -115,9 +118,9 @@ msgid ""
 "\n"
 "### Connection\n"
 "\n"
-"Checkout payments use the company's Timbro API key from `l10n_do_timbro`\n"
-"(**Invoicing › Configuration › Settings › Dominican Republic (DGII)**) through the\n"
-"`timbro-payments` Python SDK (`>=0.11.1,<0.12`). The key needs the Payments\n"
+"Checkout payments use the company's Timbro API key from the `timbro` add-on\n"
+"(**Invoicing › Configuration › Settings › Timbro**) through the\n"
+"`timbro-payments` Python SDK (`>=0.14,<0.15`). The key needs the Payments\n"
 "capability as well as Invoices. Its prefix sets the mode: `sk_test_` for test\n"
 "payments and `sk_live_` for live ones. The `timbro_base_url` server option\n"
 "changes the API origin for both add-ons. POS managers cannot read or replace\n"
@@ -1009,6 +1012,22 @@ msgstr "El cliente ya pagó este cobro; no se canceló."
 
 #. module: pos_timbro
 #. odoo-python
+#: code:addons/pos_timbro/models/account_move.py:0
+msgid ""
+"The e-CF is ready, but it could not be sent automatically: %(error)s Use "
+"Send & Print to retry."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/account_move.py:0
+msgid ""
+"The e-CF is ready, but the customer has no email address. Use Send & Print "
+"to deliver it."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "The order's POS session does not exist."
 msgstr "La sesión POS de la orden no existe."
@@ -1084,6 +1103,12 @@ msgstr "La configuración POS enviada no coincide con la sesión POS."
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "The submitted company does not match the POS session."
 msgstr "La empresa enviada no coincide con la sesión POS."
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/tests/test_pos_timbro_tours.py:0
+msgid "The test refuses customers from the directory."
+msgstr ""
 
 #. module: pos_timbro
 #. odoo-python

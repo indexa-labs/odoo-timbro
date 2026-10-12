@@ -3,11 +3,11 @@ from datetime import datetime
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.addons.timbro.models.client import TimbroRefusal
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
-from ..models.client import TimbroRefusal
 from .common import API_KEY, PDF, XML, business, dominican_company, fake_timbro, problem
 
 
@@ -65,10 +65,11 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         return {attachment.timbro_file_kind: attachment.raw.content for attachment in attachments}
 
     def test_connect_stores_the_api_key_out_of_reach_of_invoice_users(self):
-        self.assertEqual(self.company.timbro_setup_state, "ready")
-        self.assertEqual(self.company.sudo().timbro_api_key, API_KEY)
+        integration = self.company._timbro_integration()
+        self.assertEqual(self.company.timbro_invoicing_state, "ready")
+        self.assertEqual(integration._credential(), API_KEY)
         with self.assertRaises(AccessError):
-            self.company.with_user(self.invoice_user).read(["timbro_api_key"])
+            integration.with_user(self.invoice_user).read(["api_key"])
 
     def test_invoices_wait_until_timbro_activates_them(self):
         self.timbro.business = business(
@@ -76,13 +77,13 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             requirements=[{"code": "signing_certificate_required", "owner": "merchant", "blocks": ["invoices"]}],
         )
         self.company._timbro_connect(API_KEY)
-        self.assertEqual(self.company.timbro_setup_state, "action_required")
+        self.assertEqual(self.company.timbro_invoicing_state, "action_required")
         with self.assertRaisesRegex(UserError, "You still need to finish your company setup"):
             self._posted_sale()
 
         self.timbro.business = business()
         self._posted_sale()
-        self.assertEqual(self.company.timbro_setup_state, "ready")
+        self.assertEqual(self.company.timbro_invoicing_state, "ready")
 
     def test_an_e_cf_type_without_numbering_waits_while_the_others_issue(self):
         self.timbro.business = business(unready_types=("E31",))

@@ -33,7 +33,7 @@ def activate_spanish(env):
 
 
 def checklist(company):
-    return html.fromstring(f"<div>{company.timbro_setup_checklist}</div>")
+    return html.fromstring(f"<div>{company._timbro_integration().invoices_setup_checklist}</div>")
 
 
 def item(company, mode, code):
@@ -77,7 +77,7 @@ class TimbroSetupChecklistTests(TransactionCase):
             self.assertEqual(link([entry]), [f"{PORTAL}/onboarding"])
         self.assertIn("Affects: E31, E32", item(self.company, "live", "signing_certificate_required")[0].text_content())
         self.assertFalse(item(self.company, "test", "sequence_required"))
-        self.assertEqual(self.company.timbro_setup_state, "action_required")
+        self.assertEqual(self.company.timbro_invoicing_state, "action_required")
 
         spanish = item(self.company.with_context(lang="es_ES"), "live", "signing_certificate_required")[0]
         self.assertIn("Sube tu certificado de firma", spanish.text_content())
@@ -97,7 +97,7 @@ class TimbroSetupChecklistTests(TransactionCase):
         self.assertIn("Record your e-NCF sequences", entry.text_content())
         self.assertIn("No sequence is recorded for these types.", entry.text_content())
         self.assertEqual(link([entry]), [f"{PORTAL}/invoices/sequences"])
-        self.assertEqual(self.company.timbro_setup_state, "ready")
+        self.assertEqual(self.company.timbro_invoicing_state, "ready")
 
         spanish = item(self.company.with_context(lang="es_ES"), "live", "sequence_required")[0]
         self.assertIn("Registra tus secuencias de e-NCF", spanish.text_content())
@@ -114,7 +114,7 @@ class TimbroSetupChecklistTests(TransactionCase):
         self.assertEqual(len(checklist(self.company).xpath("//*[contains(text(), 'Ready to issue e-CF.')]")), 2)
 
         self.timbro.business = business(requirements=[SEQUENCE_REQUIRED], live={"E32": ["range_exhausted"]})
-        self.env["res.company"]._cron_timbro_refresh_readiness()
+        self.env["timbro.integration"]._cron_refresh_readiness()
         self.assertTrue(item(self.company, "live", "sequence_required"))
 
     def test_an_unconnected_live_business_promises_no_dgii_step(self):
@@ -168,7 +168,7 @@ class TimbroSetupChecklistTests(TransactionCase):
             for mode in ("test", "live")
         }
         self._connect()
-        self.company._timbro_internal_write({"timbro_setup_progress": progress})
+        self.company._timbro_integration().write({"invoices_setup_progress": progress})
         english = checklist(self.company).xpath("//li")
         spanish = checklist(self.company.with_context(lang="es_ES")).xpath("//li")
         self.assertEqual(len(english), len(spanish))
@@ -256,14 +256,14 @@ class TimbroTestInvoiceTests(TransactionCase):
         self.company._timbro_connect(API_KEY)
 
     def test_the_test_invoice_is_one_e32_and_its_result_is_shown(self):
-        notification = self.company.action_timbro_send_test_invoice()
+        notification = self.company._timbro_integration().action_send_test_invoice()
 
         [request] = self.timbro.created
         self.assertEqual(request["type"], "E32")
         self.assertEqual(request["invoiceReference"], request["source"]["id"])
         self.assertEqual(notification["params"]["type"], "success")
         self.assertIn("Accepted by the DGII. E320000000001", notification["params"]["message"])
-        self.assertEqual(self.company.timbro_test_invoice["status"], "accepted")
+        self.assertEqual(self.company._timbro_integration().invoices_test_invoice["status"], "accepted")
         summary = checklist(self.company).xpath("//div[@data-status='accepted']")[0].text_content()
         self.assertIn("Accepted by the DGII.", summary)
         self.assertIn("E320000000001", summary)
@@ -273,19 +273,19 @@ class TimbroTestInvoiceTests(TransactionCase):
 
     def test_an_invoice_the_dgii_has_not_answered_is_looked_at_again_instead_of_sent_twice(self):
         self.timbro.invoice_overrides = {"status": "processing"}
-        notification = self.company.action_timbro_send_test_invoice()
+        notification = self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(notification["params"]["type"], "info")
-        self.assertEqual(self.company.timbro_test_invoice["status"], "processing")
+        self.assertEqual(self.company._timbro_integration().invoices_test_invoice["status"], "processing")
 
-        self.company.action_timbro_send_test_invoice()
+        self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(len(self.timbro.created), 1)
 
-        invoice_id = self.company.timbro_test_invoice["id"]
+        invoice_id = self.company._timbro_integration().invoices_test_invoice["id"]
         self.timbro.invoices[invoice_id]["status"] = "accepted"
         self.company._timbro_refresh_readiness()
-        self.assertEqual(self.company.timbro_test_invoice["status"], "accepted")
+        self.assertEqual(self.company._timbro_integration().invoices_test_invoice["status"], "accepted")
 
-        self.company.action_timbro_send_test_invoice()
+        self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(len(self.timbro.created), 2)
 
     def test_a_rejected_test_invoice_shows_the_reason(self):
@@ -294,12 +294,12 @@ class TimbroTestInvoiceTests(TransactionCase):
             "fiscalIdentity": None,
             "diagnostics": [{"code": "invalid_total", "message": "El monto no coincide."}],
         }
-        notification = self.company.action_timbro_send_test_invoice()
+        notification = self.company._timbro_integration().action_send_test_invoice()
 
         self.assertEqual(notification["params"]["type"], "warning")
         self.assertTrue(notification["params"]["sticky"])
-        self.assertEqual(self.company.timbro_test_invoice["status"], "rejected")
-        self.assertEqual(self.company.timbro_test_invoice["detail"], "El monto no coincide.")
+        self.assertEqual(self.company._timbro_integration().invoices_test_invoice["status"], "rejected")
+        self.assertEqual(self.company._timbro_integration().invoices_test_invoice["detail"], "El monto no coincide.")
         self.assertIn("El monto no coincide.", checklist(self.company).text_content())
 
     def test_a_refusal_from_timbro_reaches_the_administrator_in_words(self):
@@ -307,11 +307,11 @@ class TimbroTestInvoiceTests(TransactionCase):
             403, json={"code": "permission_denied", "title": "Forbidden", "problems": []}
         )
         with self.assertRaisesRegex(UserError, "does not have permission"):
-            self.company.action_timbro_send_test_invoice()
-        self.assertFalse(self.company.timbro_test_invoice)
+            self.company._timbro_integration().action_send_test_invoice()
+        self.assertFalse(self.company._timbro_integration().invoices_test_invoice)
 
     def test_a_live_key_never_sends_a_test_invoice(self):
-        self.company._timbro_internal_write({"timbro_mode": "live"})
+        self.company._timbro_integration().write({"mode": "live"})
         with self.assertRaisesRegex(UserError, "Only an sk_test_ key"):
-            self.company.action_timbro_send_test_invoice()
+            self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(self.timbro.created, [])

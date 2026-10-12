@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 
 from odoo import models
-from odoo.addons.l10n_do_timbro.models.client import base_url
+from odoo.addons.timbro.models.client import base_url
 from odoo.exceptions import UserError
 from timbro_payments import TimbroError, TimbroPayments
 
@@ -39,7 +39,7 @@ class ResCompany(models.Model):
         blocker = self._timbro_connection_blocker()
         if blocker:
             raise UserError(blocker)
-        return payments_client(self._timbro_api_key(), base_url())
+        return payments_client(self._timbro_integration()._credential(), base_url())
 
     def _timbro_connect(self, key):
         result = super()._timbro_connect(key)

@@ -1,0 +1,90 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* payment_timbro_invoicing
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-10-12 12:24+0000\n"
+"PO-Revision-Date: 2026-10-12 12:24+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: payment_timbro_invoicing
+#: model:ir.module.module,description:base.module_payment_timbro_invoicing
+msgid ""
+"# Timbro Checkout: e-CF payments\n"
+"\n"
+"Installs itself with `l10n_do_timbro` and `payment_timbro`. It ties Timbro\n"
+"Checkout to the e-CF that Timbro issues for the same invoice.\n"
+"\n"
+"A transaction that pays one invoice in full, once Timbro has accepted its\n"
+"e-CF, asks Checkout to collect that e-CF by its id. Checkout takes the sale and\n"
+"its totals from the e-CF, and collects it through one payment at a time, so\n"
+"Odoo cancels the invoice's earlier open Checkout payments first. Any other\n"
+"transaction is an amount-only payment, as in `payment_timbro`. Neither kind\n"
+"issues its own e-CF; the invoice keeps the one that `l10n_do_timbro` issued.\n"
+"\n"
+"When the refunded payment collected an e-CF, Odoo links the refund to the\n"
+"posted credit note that reverses that invoice for the same amount, which\n"
+"reconciles the refund's payment with it. Once Timbro accepts the credit note's\n"
+"E34, Odoo attaches it to the Checkout refund\n"
+"(`PUT /v1/refunds/{refundId}/invoice`), whichever of the two comes first.\n"
+msgstr ""
+"# Timbro Checkout: cobros de e-CF\n"
+"\n"
+"Se instala solo con `l10n_do_timbro` y `payment_timbro`. Une Timbro Checkout con\n"
+"el e-CF que Timbro emite para la misma factura.\n"
+"\n"
+"Una transacción que paga una factura completa, una vez que Timbro aceptó su\n"
+"e-CF, pide a Checkout que cobre ese e-CF por su id. Checkout toma la venta y\n"
+"sus totales del e-CF y lo cobra con un pago a la vez, así que Odoo cancela\n"
+"primero los pagos abiertos anteriores de la factura. Cualquier otra transacción\n"
+"es un pago solo por monto, como en `payment_timbro`. Ninguna de las dos emite su\n"
+"propio e-CF; la factura conserva el que emitió `l10n_do_timbro`.\n"
+"\n"
+"Cuando el pago devuelto cobró un e-CF, Odoo vincula la devolución con la nota\n"
+"de crédito publicada que revierte esa factura por el mismo monto, lo que\n"
+"concilia el pago de la devolución con ella. Cuando Timbro acepta el E34 de la\n"
+"nota de crédito, Odoo lo adjunta a la devolución de Checkout\n"
+"(`PUT /v1/refunds/{refundId}/invoice`), lo que ocurra primero.\n"
+
+#. module: payment_timbro_invoicing
+#: model:ir.module.module,summary:base.module_payment_timbro_invoicing
+msgid ""
+"Collect accepted e-CF with Timbro Checkout and attach the E34 to its refunds"
+msgstr ""
+"Cobra los e-CF aceptados con Timbro Checkout y adjunta el E34 a sus "
+"devoluciones"
+
+#. module: payment_timbro_invoicing
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_account_move__display_name
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: payment_timbro_invoicing
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_account_move__id
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__id
+msgid "ID"
+msgstr ""
+
+#. module: payment_timbro_invoicing
+#: model:ir.model,name:payment_timbro_invoicing.model_account_move
+msgid "Journal Entry"
+msgstr "Asiento contable"
+
+#. module: payment_timbro_invoicing
+#: model:ir.model,name:payment_timbro_invoicing.model_payment_transaction
+msgid "Payment Transaction"
+msgstr "Transacción de pago"
+
+#. module: payment_timbro_invoicing
+#: model:ir.module.module,shortdesc:base.module_payment_timbro_invoicing
+msgid "Timbro Checkout: e-CF payments"
+msgstr "Timbro Checkout: cobros de e-CF"

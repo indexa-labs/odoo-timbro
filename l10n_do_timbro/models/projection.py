@@ -6,8 +6,9 @@
 
 from datetime import UTC, datetime
 
+from odoo.addons.timbro.models.client import TimbroRefusal
+
 from ..mapping.errors import _lt
-from .client import TimbroRefusal
 
 INVOICE_STATUSES = {
     "rejected": "rejected",

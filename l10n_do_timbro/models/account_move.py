@@ -245,7 +245,7 @@ class AccountMove(models.Model):
 
     def _timbro_source_namespace(self):
         self.ensure_one()
-        return self.company_id._timbro_source_namespace()
+        return {"mode": self.company_id._timbro_integration().mode}
 
     def _timbro_enqueue_issue(self):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
@@ -293,7 +293,7 @@ class AccountMove(models.Model):
             lambda record: record._timbro_is_supported_document() and record._timbro_requires_posting_readiness()
         ):
             company = move.company_id
-            blocker = company._timbro_connection_blocker()
+            blocker = company._timbro_invoicing_blocker()
             if blocker:
                 raise UserError(blocker)
             code = move._l10n_do_document_code()
@@ -302,7 +302,7 @@ class AccountMove(models.Model):
                 company._timbro_refresh_readiness()
             if not company._timbro_can_issue():
                 raise UserError(
-                    company.timbro_status_message
+                    company._timbro_integration().invoices_status_message
                     or self.env._("Finish the Timbro setup before confirming electronic invoices.")
                 )
             if not company._timbro_can_issue(code):

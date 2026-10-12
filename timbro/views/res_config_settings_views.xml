@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.timbro</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='invoicing_settings']" position="after">
+                <block title="Timbro" id="timbro_settings">
+                    <setting id="timbro_connection">
+                        <div class="fw-bold"><field name="timbro_setup_heading" readonly="1"/></div>
+                        <div class="text-muted"><field name="timbro_setup_help" readonly="1"/></div>
+                        <div class="mt-2" invisible="timbro_setup_state != 'rnc_missing'">
+                            <button name="action_timbro_open_company" type="object" string="Add RNC"
+                                    class="btn-primary" noSaveDialog="true"/>
+                        </div>
+                        <div class="mt-2" name="timbro_company"
+                             invisible="timbro_setup_state in ('unsupported', 'rnc_missing')">
+                            <span class="text-muted">Company</span>
+                            <field name="company_name" class="fw-bold d-inline ms-1"/>
+                            · RNC <field name="timbro_company_rnc" class="d-inline"/>
+                        </div>
+                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'database_copy')">
+                            <field name="timbro_api_key" password="True" placeholder="sk_test_… or sk_live_…"/>
+                            <button name="action_timbro_connect" type="object" string="Connect"
+                                    class="btn-primary ms-2" noSaveDialog="true"
+                                    invisible="timbro_setup_state == 'database_copy'"/>
+                            <button name="action_timbro_connect" type="object" string="Connect this copy"
+                                    class="btn-primary ms-2" noSaveDialog="true"
+                                    invisible="timbro_setup_state != 'database_copy'"/>
+                        </div>
+                        <div class="mt-2" invisible="timbro_setup_state != 'connected'">
+                            <button name="action_timbro_refresh_readiness" type="object" string="Check now"
+                                    class="btn-secondary" noSaveDialog="true"/>
+                        </div>
+                        <div class="mt-2 text-muted" invisible="not timbro_last_checked_at or timbro_setup_state != 'connected'">
+                            Last check: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
+                        </div>
+                        <div class="mt-2" invisible="timbro_setup_state not in ('connected', 'key_rejected')">
+                            <button name="action_timbro_disconnect" type="object" string="Disconnect"
+                                    class="btn-link p-0" noSaveDialog="true"
+                                    confirm="Odoo will stop sending invoices and taking payments through Timbro until you paste an API key again. Disconnect?"/>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>
