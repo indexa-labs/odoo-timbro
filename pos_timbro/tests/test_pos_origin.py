@@ -192,6 +192,81 @@ class PosFiscalOriginTests(CommonPosTest):
         self.env["pos.order"].sync_from_ui([self._ui_order_data(uuid, **options)])
         return self.env["pos.order"].search([("uuid", "=", uuid)])
 
+    def _paid_e32_with_a_failed_deferred_attempt(self, timbro, uuid, *, email="consumidor@example.com"):
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        self.anonymous.email = email
+        self.pos_session = self._open_session()
+        order = self._sync(uuid, to_invoice=True)
+        invoice = order.account_move
+        self.assertTrue(order.defer_invoice_pdf)
+        self.assertFalse(invoice.invoice_pdf_report_id)
+        # The native job runs once before Timbro has accepted the e-CF, refuses, and clears its flag.
+        self.env["pos.order"]._process_deferred_invoice_orders()
+        self.assertFalse(order.defer_invoice_pdf)
+        self.assertFalse(invoice.is_move_sent)
+        self.assertFalse(timbro.deliveries)
+        return order, invoice
+
+    def test_a_deferred_attempt_before_acceptance_delivers_through_timbro_once_the_files_are_archived(self):
+        timbro = self.enterContext(fake_timbro())
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-defer-timbro-0001")
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        [delivery] = timbro.deliveries.values()
+        self.assertEqual(delivery["recipientEmail"], "consumidor@example.com")
+        self.assertTrue(invoice.is_move_sent)
+        self.assertEqual(invoice.invoice_pdf_report_id.raw.content, PDF)
+        self.env["pos.order"]._process_deferred_invoice_orders()
+        self.assertEqual(len(timbro.deliveries), 1)
+
+    def test_a_deferred_attempt_before_acceptance_emails_from_odoo_when_odoo_is_the_sender(self):
+        timbro = self.enterContext(fake_timbro())
+        self.company.timbro_ecf_sender = "odoo"
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-defer-odoo-0001")
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        self.assertFalse(timbro.deliveries)
+        self.assertTrue(invoice.is_move_sent)
+        mail = self.env["mail.mail"].search([("model", "=", "account.move"), ("res_id", "=", invoice.id)])
+        self.assertEqual(len(mail), 1)
+        self.assertEqual(
+            sorted(attachment.raw.content for attachment in mail.attachment_ids),
+            sorted([PDF, XML]),
+        )
+
+    def test_a_deferred_attempt_before_acceptance_leaves_a_note_when_the_customer_has_no_email(self):
+        timbro = self.enterContext(fake_timbro())
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-defer-note-0001", email=False)
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        self.assertFalse(timbro.deliveries)
+        self.assertFalse(invoice.is_move_sent)
+        self.assertFalse(invoice.invoice_pdf_report_id)
+        self.assertIn("no email address", "".join(invoice.message_ids.mapped("body")))
+
+    def test_the_native_deferred_attempt_still_delivers_when_it_runs_after_acceptance(self):
+        timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        self.anonymous.email = "consumidor@example.com"
+        self.pos_session = self._open_session()
+        order = self._sync("pos-defer-late-0001", to_invoice=True)
+        self.assertTrue(order.defer_invoice_pdf)
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.assertEqual(len(timbro.deliveries), 0)
+        self.env["pos.order"]._process_deferred_invoice_orders()
+
+        self.assertEqual(len(timbro.deliveries), 1)
+
     def test_an_anonymous_sale_is_invoiced_once_and_its_return_is_an_e34(self):
         timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))

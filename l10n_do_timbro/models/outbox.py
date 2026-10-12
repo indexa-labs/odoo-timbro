@@ -542,12 +542,13 @@ class TimbroOutbox(models.Model):
                 normalized = normalize_projection(projection, request)
                 invoice_id = invoice_id or self.timbro_invoice_id
                 prepared = self._prepare_artifacts(client, invoice_id, normalized) if invoice_id else {}
-                normalized = self._apply_projection(projection)
-                status = normalized["status"]
-                invoice_id = invoice_id or self.timbro_invoice_id
-                artifact_failures = (
-                    self._archive_artifacts(client, invoice_id, normalized, prepared=prepared) if invoice_id else []
-                )
+                with self._origin_record()._send_only_when_ready():
+                    normalized = self._apply_projection(projection)
+                    status = normalized["status"]
+                    invoice_id = invoice_id or self.timbro_invoice_id
+                    artifact_failures = (
+                        self._archive_artifacts(client, invoice_id, normalized, prepared=prepared) if invoice_id else []
+                    )
                 fiscal_terminal = status in {
                     "accepted",
                     "accepted_with_findings",

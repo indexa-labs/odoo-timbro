@@ -164,6 +164,16 @@ class AccountMoveSend(models.AbstractModel):
 class AccountMove(models.Model):
     _inherit = "account.move"
 
+    def _is_ready_to_be_sent(self):
+        """A fiscal document can be sent once Timbro accepted it and both of its files are archived here."""
+        ready = super()._is_ready_to_be_sent()
+        sender = self.env["account.move.send"]
+        if not ready or not sender._timbro_fiscal_origin(self):
+            return ready
+        return not sender._timbro_fiscal_delivery_blocker(self) and all(
+            sender._timbro_delivery_artifact(self, kind) for kind in ("pdf", "xml")
+        )
+
     def _get_invoice_legal_documents(self, filetype, allow_fallback=False):
         self.ensure_one()
         sender = self.env["account.move.send"]
