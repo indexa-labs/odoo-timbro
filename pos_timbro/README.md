@@ -5,8 +5,12 @@
 as in the Argentinian and Peruvian registers: the connector issues its e-CF
 from the invoice, like any other invoice.
 
-Install it only on a new Odoo Community 20.0 database. There is no upgrade
-path from earlier versions of these add-ons.
+Install it on the Odoo Community 20.0 database you already use. The install is
+refused while a Dominican register has an open session; close the sessions and
+install again. Registers move to the fiscal sales journal that
+`l10n_do_fiscal` creates when their journal has posted entries, and sales
+already paid are not changed. There is no upgrade path from earlier builds of
+these add-ons.
 
 The `l10n_do_pos` fiscal-family field is the route owner. This
 adapter handles orders and sessions saved with the E-series family; an
