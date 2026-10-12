@@ -106,6 +106,15 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.env["l10n_do_timbro.outbox"]._cron_drain()
         self.assertEqual([request["type"] for request in self.timbro.created], ["E32", "E31", "E45", "E34"])
 
+    def test_cashier_reloads_the_register_and_reprints_a_return(self):
+        self.start_pos_tour("pos_timbro_credit_sale", pos_config=self.timbro_config)
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.start_pos_tour("pos_timbro_reload_and_reprint_return", pos_config=self.timbro_config)
+        sale, refund = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)], order="id")
+        self.assertEqual((sale.l10n_do_document_code, sale.is_refund), ("31", False))
+        self.assertEqual((refund.refunded_order_id, refund.lines.refunded_orderline_id), (sale, sale.lines))
+        self.assertEqual(refund.account_move.reversed_entry_id, sale.account_move)
+
     def test_cashier_completes_the_customer_before_collecting(self):
         self.start_pos_tour("pos_timbro_buyer_details", pos_config=self.timbro_config)
         self.assertFalse(

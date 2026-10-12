@@ -96,6 +96,57 @@ registry.category("web_tour.tours").add("pos_timbro_fiscal_documents", {
         ].flat(),
 });
 
+registry.category("web_tour.tours").add("pos_timbro_credit_sale", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            ProductScreen.clickDisplayedProduct("Timbro POS good"),
+            ProductScreen.clickPayButton(),
+            chooseFiscalDocument("Fiscal credit · E31"),
+            PartnerList.searchCustomerValue("101850043"),
+            PartnerList.clickPartner("Cliente Crédito Fiscal"),
+            fiscalDocumentIs("Fiscal credit · E31"),
+            payCashAndValidate(),
+        ].flat(),
+});
+
+registry.category("web_tour.tours").add("pos_timbro_reload_and_reprint_return", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            ProductScreen.clickRefund(),
+            TicketScreen.search("Customer", "Cliente Crédito Fiscal"),
+            {
+                content: "select the sale",
+                trigger: ".ticket-screen .order-row:contains('Cliente Crédito Fiscal'):contains('Paid')",
+                run: "click",
+            },
+            ProductScreen.clickNumpad("1"),
+            TicketScreen.confirmRefund(),
+            PaymentScreen.isShown(),
+            payCashAndValidate(),
+            {
+                content: "the cashier reloads the register right after the return",
+                trigger: ".feedback-screen",
+                run: () => window.location.reload(),
+                expectUnloadPage: true,
+            },
+            ProductScreen.clickRefund(),
+            TicketScreen.search("Customer", "Cliente Crédito Fiscal"),
+            TicketScreen.nbOrdersIs(2),
+            {
+                content: "select the return",
+                trigger: ".ticket-screen .order-row:contains('Cliente Crédito Fiscal'):contains('-')",
+                run: "click",
+            },
+            TicketScreen.clickControlButton("Receipt"),
+            // Reprinting twice reads the restored order lines again.
+            TicketScreen.clickControlButton("Receipt"),
+            TicketScreen.isReady(),
+        ].flat(),
+});
+
 registry.category("web_tour.tours").add("pos_timbro_consumer_return", {
     steps: () =>
         [
