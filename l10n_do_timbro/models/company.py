@@ -11,6 +11,7 @@ from odoo.exceptions import AccessError, UserError
 from timbro_invoices import APIConnectionError, AuthenticationError, PermissionDeniedError, ServerError, TimbroError
 
 from .client import TimbroClient, TimbroRefusal, api_key_mode
+from .setup_progress import setup_progress
 
 CONFLICTING_EINVOICE_MODULES = ("l10n_do_edi", "l10n_do_ecf_invoicing", "l10n_do_accounting")
 TIMBRO_WORKSPACE_URL = "https://app.timbro.do"
@@ -48,6 +49,8 @@ CONNECTION_FIELDS = frozenset(
         "timbro_webhook_endpoint_id",
         "timbro_webhook_secret",
         "timbro_webhook_token",
+        "timbro_setup_progress",
+        "timbro_test_invoice",
     }
 )
 _logger = logging.getLogger(__name__)
@@ -446,6 +449,7 @@ class ResCompany(models.Model):
                 # A row locked by the outbox cron is being checked already.
                 with suppress(UserError):
                     row._request_reconciliation()
+            self._timbro_refresh_after_event(event)
 
     def _timbro_call_error_message(self, error):
         if not isinstance(error, TimbroRefusal):
@@ -510,6 +514,7 @@ class ResCompany(models.Model):
                 "timbro_payments_status": statuses["payments"],
                 "timbro_unready_document_codes": ",".join(unready) or False,
                 "timbro_status_message": message,
+                "timbro_setup_progress": setup_progress(business, self.timbro_mode),
                 "timbro_last_checked_at": fields.Datetime.now(),
             }
         )
@@ -517,7 +522,8 @@ class ResCompany(models.Model):
     def _timbro_refresh_readiness(self, *, raise_on_error=False):
         self.ensure_one()
         try:
-            business = self._timbro_client().business.retrieve()
+            client = self._timbro_client()
+            business = client.business.retrieve()
         except TimbroError as error:
             if isinstance(error, AuthenticationError):
                 self._timbro_mark_key_rejected()
@@ -526,6 +532,10 @@ class ResCompany(models.Model):
             _logger.info("Timbro readiness refresh skipped for company %s: %s", self.id, error.code)
             return False
         self._timbro_apply_business(business)
+        try:
+            self._timbro_refresh_test_invoice(client)
+        except TimbroError as error:
+            _logger.info("Timbro test invoice refresh skipped for company %s: %s", self.id, error.code)
         return True
 
     def action_timbro_refresh_readiness(self):

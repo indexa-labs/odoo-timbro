@@ -1,11 +1,12 @@
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.tests import HttpCase, tagged
 from timbro_invoices.testing import invoice_event, sign_webhook
 
-from .common import API_KEY, WEBHOOK_SECRET, dominican_company, fake_timbro
+from .common import API_KEY, WEBHOOK_SECRET, business, dominican_company, fake_timbro
 
 
 @tagged("post_install", "-at_install")
@@ -54,6 +55,34 @@ class TimbroWebhookTests(HttpCase):
         self.assertEqual(self._deliver(event).status_code, 204)
         outbox.invalidate_recordset()
         self.assertEqual(outbox.state, "retry")
+
+    def test_an_invoice_answer_for_the_test_invoice_updates_it(self):
+        self.timbro.invoice_overrides = {"status": "processing"}
+        self.company.action_timbro_send_test_invoice()
+        invoice_id = self.company.timbro_test_invoice["id"]
+        self.assertEqual(self.company.timbro_test_invoice["status"], "processing")
+
+        self.timbro.invoices[invoice_id]["status"] = "accepted"
+        self.assertEqual(
+            self._deliver(invoice_event("invoice.accepted", invoice_id, id="evt_test_invoice")).status_code, 204
+        )
+
+        self.company.invalidate_recordset()
+        self.assertEqual(self.company.timbro_test_invoice["status"], "accepted")
+
+    def test_an_invoice_answer_checks_what_is_missing_again_but_not_for_every_event(self):
+        self.timbro.business = business(live={"E32": ["authorization_missing"]})
+        self.company._timbro_internal_write({"timbro_last_checked_at": fields.Datetime.now() - timedelta(minutes=5)})
+        event = invoice_event("invoice.accepted", "00000000-0000-4000-8000-000000000999", id="evt_checklist_1")
+
+        self.assertEqual(self._deliver(event).status_code, 204)
+        self.company.invalidate_recordset()
+        self.assertEqual(self.company.timbro_setup_progress["live"]["items"][0]["code"], "sequence_required")
+
+        self.timbro.business = business(live={})
+        self.assertEqual(self._deliver({**event, "id": "evt_checklist_2"}).status_code, 204)
+        self.company.invalidate_recordset()
+        self.assertEqual(self.company.timbro_setup_progress["live"]["items"][0]["code"], "sequence_required")
 
     def test_disconnecting_removes_the_webhook_endpoint(self):
         self.company._timbro_disconnect()

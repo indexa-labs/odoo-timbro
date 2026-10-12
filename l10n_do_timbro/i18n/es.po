@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-12 10:56+0000\n"
-"PO-Revision-Date: 2026-10-12 10:56+0000\n"
+"POT-Creation-Date: 2026-10-12 11:22+0000\n"
+"PO-Revision-Date: 2026-10-12 11:22+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -39,6 +39,11 @@ msgstr "%(message)s Referencia para soporte: %(request_id)s."
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "%(message)s. %(action)s"
 msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.setup_checklist
+msgid "<span class=\"fw-bold\">Test invoice</span>:"
+msgstr "<span class=\"fw-bold\">Factura de prueba</span>:"
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
@@ -121,6 +126,12 @@ msgid "Accepted On"
 msgstr "Fecha de aceptación"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Accepted by the DGII."
+msgstr "Aceptada por la DGII."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__action_required
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__intervention_required
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__action_required
@@ -164,6 +175,24 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Add your business address"
+msgstr "Agrega la dirección de tu negocio"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Add your business phone"
+msgstr "Agrega el teléfono de tu negocio"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Add your business's commercial name"
+msgstr "Agrega el nombre comercial de tu negocio"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/company.py:0
 msgid "Add your company's RNC"
 msgstr "Agrega el RNC de tu empresa"
@@ -177,6 +206,12 @@ msgstr "Impuesto adicional (Regímenes Especiales, E44)"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_special_regime_additional_code
 msgid "Additional Tax Code (Special Regimes, E44)"
 msgstr "Código de impuesto adicional (Regímenes Especiales, E44)"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Affects: %(types)s"
+msgstr "Afecta a: %(types)s"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -220,6 +255,12 @@ msgstr ""
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_setup_state__conflict
 msgid "Another module installed"
 msgstr "Otro módulo instalado"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Ask for help in Timbro."
+msgstr "Pide ayuda en Timbro."
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_ir_attachment
@@ -443,6 +484,18 @@ msgstr "Revisa el tipo del producto e inténtalo otra vez."
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Check your RNC with the DGII"
+msgstr "Revisa tu RNC con la DGII"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Choose Invoices as a service for your business."
+msgstr "Elige Facturas como servicio de tu negocio."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid ""
 "Choose a DGII unit from the catalog on the unit of measure and try again."
@@ -531,6 +584,18 @@ msgstr ""
 "Elige el código de impuesto adicional de la línea e inténtalo otra vez."
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Choose your business's municipality"
+msgstr "Elige el municipio de tu negocio"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Choose your default income type"
+msgstr "Elige tu tipo de ingreso predeterminado"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__7
 msgid "Cigarette pack (7)"
 msgstr "Cajetilla (7)"
@@ -546,6 +611,12 @@ msgstr "Junta los pagos en menos formas de pago e inténtalo otra vez."
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__company_id
 msgid "Company"
 msgstr "Compañía"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Complete your fiscal details"
+msgstr "Completa tus datos fiscales"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__completed_at
@@ -570,6 +641,12 @@ msgid ""
 "Confirm the original invoice, wait for it to be accepted, and try again."
 msgstr ""
 "Confirma la factura original, espera a que la acepten e inténtalo otra vez."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Confirm your contact email"
+msgstr "Confirma tu correo de contacto"
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
@@ -607,6 +684,12 @@ msgstr "Base de datos conectada"
 #: model:ir.model,name:l10n_do_timbro.model_res_partner
 msgid "Contact"
 msgstr "Contacto"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Contact Timbro from the link."
+msgstr "Escribe a Timbro desde el enlace."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -672,6 +755,18 @@ msgstr "Corrige la cantidad e inténtalo otra vez."
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Correct them and try again."
 msgstr "Corrígelos e inténtalo otra vez."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Correct what it says in Timbro."
+msgstr "Corrige lo que indica en Timbro."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Correct your fiscal details"
+msgstr "Corrige tus datos fiscales"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1054,6 +1149,12 @@ msgid "Finish the setup in Timbro"
 msgstr "Termina la configuración en Timbro"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Finish this step in Timbro"
+msgstr "Termina este paso en Timbro"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_files_status
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_files_status
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_files_status
@@ -1221,6 +1322,12 @@ msgid "Issue Dominican e-CF with Timbro"
 msgstr "Emite los e-CF dominicanos con Timbro"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "It is the income type of the e-CF that do not say another."
+msgstr "Es el tipo de ingreso de los e-CF que no indican otro."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__3
 msgid "Jar (3)"
 msgstr "Bote (3)"
@@ -1375,6 +1482,12 @@ msgid "Live"
 msgstr "En vivo"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Live mode"
+msgstr "Modo en vivo"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__25
 msgid "Lot (25)"
 msgstr "Lote (25)"
@@ -1407,6 +1520,7 @@ msgstr "Minuto (30)"
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__mode
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_mode
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_mode
 msgid "Mode"
 msgstr "Modo"
 
@@ -1440,6 +1554,12 @@ msgid "Next attempt"
 msgstr "Próximo intento"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "No sequence is recorded for these types."
+msgstr "Ninguna secuencia registrada para estos tipos."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__not_applicable
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__not_applicable
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__not_applicable
@@ -1468,6 +1588,36 @@ msgstr "No listo"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__not_queued
 msgid "Not sent"
 msgstr "Sin enviar"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Nothing to do now. Check again in a few minutes."
+msgstr "No tienes nada que hacer ahora. Vuelve a revisar en unos minutos."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Nothing to do now. Timbro checks again by itself."
+msgstr "No tienes nada que hacer ahora. Timbro vuelve a revisar solo."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Nothing to do now. Timbro finishes it by itself."
+msgstr "No tienes nada que hacer ahora. Timbro lo termina solo."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Nothing to do now. Timbro keeps trying by itself."
+msgstr "No tienes nada que hacer ahora. Timbro sigue intentándolo solo."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Nothing to do now. Timbro sends it by itself."
+msgstr "No tienes nada que hacer ahora. Timbro lo envía solo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_ecf_sender__odoo
@@ -1544,6 +1694,14 @@ msgstr "Solo un administrador de Odoo puede cambiar la conexión con Timbro."
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Only an sk_test_ key sends test invoices. A live key issues real e-CF."
+msgstr ""
+"Solo una clave sk_test_ envía facturas de prueba. Una clave en vivo emite "
+"e-CF reales."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/attachment.py:0
 msgid "Only the Timbro connection can save fiscal files."
 msgstr "Los archivos fiscales los guarda solo la conexión con Timbro."
@@ -1560,6 +1718,17 @@ msgstr ""
 #: code:addons/l10n_do_timbro/models/document_mixin.py:0
 msgid "Only the Timbro connection can update these fiscal details."
 msgstr "Solo la conexión de Timbro puede actualizar estos datos fiscales."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Open Timbro to see what is missing."
+msgstr "Abre Timbro para ver qué falta."
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.setup_checklist
+msgid "Open in Timbro"
+msgstr "Abrir en Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1768,6 +1937,17 @@ msgid "Ready to invoice in test mode"
 msgstr "Listo para facturar en pruebas"
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.setup_checklist
+msgid "Ready to issue e-CF."
+msgstr "Listo para emitir e-CF."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Record your e-NCF sequences"
+msgstr "Registra tus secuencias de e-NCF"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_source_id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_source_id
 msgid "Reference Sent to Timbro"
@@ -1789,6 +1969,12 @@ msgstr "Rechazado por la DGII"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__rejected
 msgid "Rejected by Timbro"
 msgstr "Rechazado por Timbro"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Rejected."
+msgstr "Rechazada."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1846,6 +2032,28 @@ msgid "Remove “%(tax)s” from the line and try again."
 msgstr "Quita «%(tax)s» de la línea e inténtalo otra vez."
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Replace your signing certificate"
+msgstr "Reemplaza tu certificado de firma"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Replace your signing certificate before it expires"
+msgstr "Reemplaza tu certificado de firma antes de que venza"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid ""
+"Request them in the DGII's Oficina Virtual and record them in Timbro. Each "
+"e-CF type has its own."
+msgstr ""
+"Solicítalas en la Oficina Virtual de la DGII y regístralas en Timbro. Cada "
+"tipo de e-CF tiene la suya."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__35
 msgid "Roll (35)"
 msgstr "Rollo (35)"
@@ -1884,6 +2092,11 @@ msgstr ""
 "Pagos al Exterior (E47)."
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Send a test invoice"
+msgstr "Enviar una factura de prueba"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__processing
 msgid "Sending"
 msgstr "Enviando"
@@ -1895,6 +2108,12 @@ msgstr "Enviando"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__succeeded
 msgid "Sent"
 msgstr "Enviada"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Sent. The DGII has not answered yet."
+msgstr "Enviada. La DGII aún no responde."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__10
@@ -1910,6 +2129,18 @@ msgid ""
 msgstr ""
 "Configura la propina legal como impuesto del 10 % sin incluir en el precio "
 "ni afectar la base, e inténtalo otra vez."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_setup_checklist
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_checklist
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid "Setup checklist"
+msgstr "Lista de configuración"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_setup_progress
+msgid "Setup progress"
+msgstr "Avance de la configuración"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_account_move_send
@@ -2040,6 +2271,19 @@ msgid "Test"
 msgstr "Pruebas"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_test_invoice
+msgid "Test invoice"
+msgstr "Factura de prueba"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Test mode (TesteCF)"
+msgstr "Modo de prueba (TesteCF)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.constraint,message:l10n_do_timbro.constraint_uom_uom_l10n_do_unit_code_unique
 msgid "That DGII unit code is already on another unit of measure."
 msgstr "Ese código de unidad de la DGII ya está en otra unidad de medida."
@@ -2157,6 +2401,12 @@ msgstr "El código DGII de «%(field)s» del proveedor debe tener seis dígitos"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII directory does not list your RNC as registered and active."
+msgstr "El directorio de la DGII no muestra tu RNC como registrado y activo."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "The DGII does not accept that additional tax"
 msgstr "La DGII no admite ese impuesto adicional"
@@ -2169,6 +2419,24 @@ msgstr "La DGII no admite la moneda %(currency)s"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII does not hold the sequence as active yet."
+msgstr "La DGII todavía no tiene la secuencia como activa."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII has not answered the test e-CF yet"
+msgstr "La DGII aún no responde el e-CF de prueba"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII has not confirmed your sequences yet"
+msgstr "La DGII aún no confirma tus secuencias"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid ""
 "The DGII or Timbro need you to review this document in Timbro before "
@@ -2176,6 +2444,36 @@ msgid ""
 msgstr ""
 "La DGII o Timbro necesitan que revises este comprobante en Timbro antes de "
 "continuar."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII prints it on every e-CF."
+msgstr "La DGII lo imprime en cada e-CF."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII prints its official location code on every e-CF."
+msgstr "La DGII imprime su código oficial de ubicación en cada e-CF."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII rejected the recorded sequence."
+msgstr "La DGII rechazó la secuencia registrada."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII rejected the test e-CF"
+msgstr "La DGII rechazó el e-CF de prueba"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The DGII's records do not show the sequence in effect yet."
+msgstr "Los registros de la DGII todavía no muestran la secuencia vigente."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2255,6 +2553,18 @@ msgstr "La factura canónica todavía no admite todos los datos del cliente"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The certificate has expired."
+msgstr "El certificado venció."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The certificate is not valid yet."
+msgstr "El certificado todavía no es válido."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid ""
 "The customer identity type is not allowed on the Factura de Consumo (E32)"
@@ -2287,6 +2597,12 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "The e-CF item-code list is invalid."
 msgstr "La lista de códigos de artículo del e-CF no es válida."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The expiry date of the recorded sequence is invalid."
+msgstr "La fecha de vencimiento de la secuencia registrada no es válida."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2515,6 +2831,24 @@ msgstr "La factura recibida no corresponde a la referencia solicitada"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The recorded sequence has expired."
+msgstr "La secuencia registrada venció."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The recorded sequence has no numbers left."
+msgstr "La secuencia registrada se quedó sin números."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The recorded sequences overlap."
+msgstr "Las secuencias registradas se solapan."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "The returned e-NCF does not match the invoice document type."
 msgstr ""
@@ -2526,6 +2860,12 @@ msgstr ""
 msgid "The supplier's municipality and province codes do not match each other"
 msgstr ""
 "Los códigos de municipio y provincia del proveedor no corresponden entre sí"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "The test e-CF needs help from Timbro"
+msgstr "El e-CF de prueba necesita ayuda de Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2743,6 +3083,20 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro cannot issue e-CF until your business details are complete."
+msgstr ""
+"Timbro no puede emitir e-CF hasta que los datos de tu negocio estén "
+"completos."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro cannot read your invoicing setup right now"
+msgstr "Timbro no puede leer tu configuración de facturación en este momento"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Timbro changed the “%(name)s” value that the document already had"
 msgstr "Timbro cambió el dato «%(name)s» que ya tenía el comprobante"
@@ -2767,6 +3121,12 @@ msgstr ""
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Timbro could not complete the request (%(code)s)"
 msgstr "Timbro no pudo completar la solicitud (%(code)s)"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro could not use the details you saved to issue e-CF."
+msgstr "Timbro no pudo usar los datos que guardaste para emitir e-CF."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2839,10 +3199,46 @@ msgstr "Identificador de la factura Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro is about to send the test e-CF"
+msgstr "Timbro está por enviar el e-CF de prueba"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro is connecting your business with the DGII"
+msgstr "Timbro está conectando tu negocio con la DGII"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro is updating your issuer profile"
+msgstr "Timbro está actualizando tu perfil de emisor"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid ""
 "Timbro may have received it. Odoo will look for it before sending it again."
 msgstr "Timbro pudo haberla recibido; Odoo la buscará antes de repetirla."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro needs a confirmed email to put on your e-CF."
+msgstr "Timbro necesita un correo confirmado para ponerlo en tus e-CF."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro needs to review it."
+msgstr "Timbro necesita revisarla."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro needs to review your business"
+msgstr "Timbro necesita revisar tu negocio"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2969,6 +3365,22 @@ msgstr "Timbro envió la factura sin el estado de sus archivos"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid ""
+"Timbro signs each e-CF with your digital certificate. Upload it in Timbro, "
+"never in Odoo."
+msgstr ""
+"Timbro firma cada e-CF con tu certificado digital. Súbelo en Timbro, nunca "
+"en Odoo."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Timbro test invoice"
+msgstr "Factura de prueba de Timbro"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Timbro took too long to respond"
 msgstr "Timbro tardó demasiado en responder"
@@ -3051,6 +3463,12 @@ msgstr "Tubo (40)"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Turn on electronic invoicing in Timbro"
+msgstr "Activa la facturación electrónica en Timbro"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Type E%(document_type)s does not allow additional taxes"
 msgstr "El tipo E%(document_type)s no admite impuestos adicionales"
@@ -3089,6 +3507,12 @@ msgstr "En revisión"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__43
 msgid "Unit (43)"
 msgstr "Unidad (43)"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Upload your signing certificate"
+msgstr "Sube tu certificado de firma"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3224,9 +3648,21 @@ msgid "View invoices"
 msgstr "Ver facturas"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Waiting for Timbro"
+msgstr "Esperando a Timbro"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__retry
 msgid "Waiting for another attempt"
 msgstr "Esperando otro intento"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Waiting for the DGII"
+msgstr "Esperando a la DGII"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__queued
@@ -3285,6 +3721,15 @@ msgstr ""
 "del servidor de Odoo."
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+msgid ""
+"What Timbro still needs before it issues e-CF, in test and in live, and "
+"where to do it."
+msgstr ""
+"Lo que Timbro todavía necesita para emitir e-CF, en pruebas y en vivo, y "
+"dónde hacerlo."
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_company__timbro_ecf_sender
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_ecf_sender
 msgid "Who emails the e-CF to the customer. Only one of them sends it."
@@ -3311,6 +3756,12 @@ msgstr "Referencia legal de la retención (Pagos al Exterior, E47)"
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Withholding taxes on sales are not supported on the e-CF yet"
 msgstr "Las retenciones en ventas todavía no se admiten en el e-CF"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company_setup_checklist.py:0
+msgid "Without a valid certificate, Timbro cannot sign your e-CF."
+msgstr "Sin un certificado vigente, Timbro no puede firmar tus e-CF."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__41

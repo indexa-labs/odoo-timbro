@@ -47,6 +47,16 @@
                                 confirm="Odoo will stop sending invoices to Timbro until you paste an API key again. Disconnect?"/>
                     </div>
                 </setting>
+                <setting id="timbro_setup_checklist" string="Setup checklist"
+                         help="What Timbro still needs before it issues e-CF, in test and in live, and where to do it."
+                         invisible="timbro_setup_state not in ('ready', 'action_required') or not timbro_setup_checklist">
+                    <field name="timbro_setup_checklist" readonly="1"/>
+                    <div class="mt-2">
+                        <button name="action_timbro_send_test_invoice" type="object" string="Send a test invoice"
+                                class="btn-secondary" noSaveDialog="true"
+                                invisible="timbro_mode != 'test'"/>
+                    </div>
+                </setting>
                 <setting id="timbro_ecf_sender" string="e-CF email to the customer"
                          help="Who emails the e-CF to the customer. Timbro sends it once the DGII accepts it; only one of them sends it."
                          invisible="timbro_setup_state not in ('ready', 'action_required')">

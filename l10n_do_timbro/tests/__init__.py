@@ -8,5 +8,6 @@ from . import (
     test_orm,
     test_sandbox_smoke,
     test_settings_tour,
+    test_setup_checklist,
     test_webhooks,
 )

@@ -11,6 +11,7 @@ from . import (
     attachment,
     client,
     company,
+    company_setup_checklist,
     l10n_latam_document_type,
     module_lifecycle,
     outbox,

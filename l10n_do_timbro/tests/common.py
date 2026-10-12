@@ -13,14 +13,20 @@ WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"odoo-native-webhook-secret-0001")
 ISSUER_TAX_ID = "131793916"
 
 
-def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", requirements=(), unready_types=()):
+def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", requirements=(), unready_types=(), live=None):
     """A Checkout business whose capabilities in test mode have the given statuses.
 
-    Every e-CF type is ready to issue except `unready_types`, such as ("E31",).
+    Every e-CF type is ready to issue except `unready_types`, such as ("E31",). `live` maps each live
+    e-CF type that cannot be issued to its reasons, such as {"E32": ["authorization_missing"]}; None leaves
+    live invoicing inactive without saying why, and {} makes it active.
     """
 
     def capability(status):
-        return {"requested": True, "test": {"status": status}, "live": {"status": "inactive"}}
+        return {
+            "requested": True,
+            "test": {"status": status},
+            "live": {"status": "active" if live == {} else "inactive"},
+        }
 
     return {
         "object": "merchant_business",
@@ -38,7 +44,15 @@ def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", require
                     {"type": code, "status": "actionRequired", "reasons": ["range_exhausted"], "numbering": None}
                     for code in unready_types
                 ],
-            }
+            },
+            "live": {
+                "status": "available",
+                "documentTypes": [
+                    {"type": code, "status": "actionRequired", "reasons": reasons, "numbering": None}
+                    for code, reasons in (live or {}).items()
+                ],
+                "sequences": [],
+            },
         },
         "requirements": list(requirements),
         "onboardingUrl": "https://app.timbro.do/onboarding",
@@ -83,7 +97,7 @@ class FakeTimbro:
 
     `business` is what `GET /v1/business` answers. Every invoice it receives is accepted with a
     sequential e-NCF and ready XML and PDF. Set `refusal` to an `httpx.Response` to answer invoice
-    creation with it instead.
+    creation with it instead, or `invoice_overrides` to change the invoices it creates, such as their status.
     """
 
     def __init__(self):
@@ -94,6 +108,7 @@ class FakeTimbro:
         self.invoices = {}
         self.created = []
         self.refusal = None
+        self.invoice_overrides = {}
 
     def __call__(self, request):
         path, method = request.url.path, request.method
@@ -181,6 +196,7 @@ class FakeTimbro:
                 },
             },
         )
+        invoice.update(self.invoice_overrides)
         self.invoices[invoice["id"]] = invoice
         return httpx.Response(201, json=invoice)
 

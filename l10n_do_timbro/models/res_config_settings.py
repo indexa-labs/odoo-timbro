@@ -17,6 +17,8 @@ class ResConfigSettings(models.TransientModel):
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
     timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")
     timbro_last_checked_at = fields.Datetime(related="company_id.timbro_last_checked_at", readonly=True)
+    timbro_mode = fields.Selection(related="company_id.timbro_mode")
+    timbro_setup_checklist = fields.Html(related="company_id.timbro_setup_checklist", sanitize=False)
 
     def execute(self):
         self.timbro_api_key = False
@@ -50,6 +52,10 @@ class ResConfigSettings(models.TransientModel):
     def action_timbro_refresh_readiness(self):
         self.ensure_one()
         return self.company_id.action_timbro_refresh_readiness()
+
+    def action_timbro_send_test_invoice(self):
+        self.ensure_one()
+        return self.company_id.action_timbro_send_test_invoice()
 
     def action_timbro_open_company(self):
         """Open the company form, where the RNC is entered and looked up in the taxpayer directory."""

@@ -12,6 +12,7 @@
         "security/ir.access.csv",
         "data/uom_uom_data.xml",
         "data/ir_cron_data.xml",
+        "views/setup_checklist_templates.xml",
         "views/res_config_settings_views.xml",
         "views/res_partner_views.xml",
         "views/account_tax_views.xml",

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="setup_checklist">
+        <div class="o_timbro_setup_checklist">
+            <div t-foreach="sections" t-as="section" class="mb-3" t-att-data-mode="section['mode']">
+                <div class="fw-bold" t-out="section['title']"/>
+                <div t-if="section['ready']" class="text-success">Ready to issue e-CF.</div>
+                <ul class="list-unstyled mb-0">
+                    <li t-foreach="section['items']" t-as="item" class="mt-2" t-att-data-code="item['code']">
+                        <span class="fw-bold" t-out="item['title']"/>
+                        <span t-if="item['waiting']" class="badge text-bg-light ms-1" t-out="item['waiting']"/>
+                        <div class="text-muted" t-out="item['hint']"/>
+                        <div t-foreach="item['details']" t-as="detail" class="text-muted" t-out="detail"/>
+                        <div t-if="item['types']" class="text-muted" t-out="item['types']"/>
+                        <a t-if="item['url']" t-att-href="item['url']" target="_blank" rel="noopener noreferrer">Open in Timbro</a>
+                    </li>
+                </ul>
+            </div>
+            <div t-if="test_invoice" class="o_timbro_test_invoice" t-att-data-status="test_invoice['status']">
+                <span class="fw-bold">Test invoice</span>:
+                <t t-out="test_invoice['text']"/>
+                <t t-if="test_invoice['detail']" t-out="test_invoice['detail']"/>
+            </div>
+        </div>
+    </template>
+</odoo>
