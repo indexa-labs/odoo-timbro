@@ -1,4 +1,4 @@
-# Timbro Checkout: online payments
+# Timbro Checkout Payments
 
 Adds the **Timbro Checkout** payment provider (code `timbro`) for invoice payment
 links and other online payments in Odoo 20 Community.

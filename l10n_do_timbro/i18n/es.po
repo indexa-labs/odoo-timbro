@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-12 12:23+0000\n"
-"PO-Revision-Date: 2026-10-12 12:23+0000\n"
+"POT-Creation-Date: 2026-10-12 14:16+0000\n"
+"PO-Revision-Date: 2026-10-12 14:16+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -2743,6 +2743,11 @@ msgid "Timbro does not issue type E%(document_type)s"
 msgstr "Timbro no emite el tipo E%(document_type)s"
 
 #. module: l10n_do_timbro
+#: model:ir.module.module,shortdesc:base.module_l10n_do_timbro
+msgid "Timbro e-CF Invoicing"
+msgstr "Facturación e-CF con Timbro"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_send.py:0
 msgid ""
@@ -2934,11 +2939,6 @@ msgid ""
 msgstr ""
 "Timbro calcularía impuestos de %(tax)s y un total de %(total)s, pero la "
 "factura tiene impuestos de %(invoice_tax)s y un total de %(invoice_total)s"
-
-#. module: l10n_do_timbro
-#: model:ir.module.module,shortdesc:base.module_l10n_do_timbro
-msgid "Timbro: Dominican electronic invoicing"
-msgstr "Timbro: facturación electrónica dominicana"
 
 #. module: l10n_do_timbro
 #: model:ir.actions.server,name:l10n_do_timbro.ir_cron_timbro_outbox_drain_ir_actions_server

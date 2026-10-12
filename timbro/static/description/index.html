@@ -1,0 +1,66 @@
+<div class="container pt-4 pb-5">
+
+  <div class="row">
+    <div class="col-lg-9">
+      <p class="text-uppercase text-muted small mb-2">Timbro for Odoo</p>
+      <h2 class="mb-3" style="color: #311964;">Connect your Odoo company to Timbro</h2>
+      <p class="lead text-muted">Timbro issues Dominican electronic invoices (e-CF) and takes card payments for your business. This add-on connects one Odoo company to your Timbro business, once, so the other Timbro add-ons can work.</p>
+    </div>
+  </div>
+
+  <div class="row mt-4">
+    <div class="col-12">
+      <img class="img-fluid border rounded" src="settings-timbro.png" alt="The Timbro section of Odoo Invoicing settings, connected in test mode with the company name, its RNC, and a Check now button"/>
+      <p class="text-muted small mt-2 mb-0">Invoicing › Configuration › Settings › Timbro</p>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <h4 style="color: #311964;">Connect in three steps</h4>
+    <ol class="pl-4">
+      <li class="mb-2">In Portal Timbro, create an API key for your business with access to Invoices, Payments, or both. A key that starts with <code>sk_test_</code> works in test mode: invoices go to the DGII test environment (TesteCF), they have no fiscal value, and no card is charged. A key that starts with <code>sk_live_</code> works for real.</li>
+      <li class="mb-2">In Odoo, open Invoicing › Configuration › Settings › Timbro, paste the key, and click Connect.</li>
+      <li class="mb-2">Odoo accepts only a key from the business that has the same RNC as your company. Click Check now at any time to read the business again.</li>
+    </ol>
+  </div>
+
+  <div class="row mt-4">
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">One connection per company</h5>
+      <p class="text-muted">Each Odoo company connects to its own business. The RNC of the company cannot change while it is connected.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">The key stays on the server</h5>
+      <p class="text-muted">Odoo never shows the API key again and never sends it to the browser. Only system administrators can read or change it.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Safe copies for testing</h5>
+      <p class="text-muted">A copy of your database does not call Timbro until an administrator connects it with a key of its own, so a test copy cannot send real invoices.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Stays up to date</h5>
+      <p class="text-muted">Odoo asks Timbro about your business every 30 minutes and whenever you click Check now. On a server with HTTPS, Timbro also tells Odoo about changes as they happen.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Shared by the other add-ons</h5>
+      <p class="text-muted">Timbro e-CF Invoicing and Timbro Checkout Payments use this connection, so a company that only takes online payments does not need electronic invoicing.</p>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <h4 style="color: #311964;">Install</h4>
+    <p class="text-muted">Works on Odoo Community 20.0, on Odoo.sh and on your own server. Odoo Online does not run add-ons that include Python code.</p>
+    <ol class="pl-4">
+      <li class="mb-2">Install the Timbro Python package is on your server. <strong>Odoo.sh:</strong> add it to the <code>requirements.txt</code> at the root of your repository, one per line (<code>timbro-invoices&gt;=0.14,&lt;0.15</code>), then push; Odoo.sh installs it when it builds. <strong>Self-hosted:</strong> run <code>pip install "timbro-invoices&gt;=0.14,&lt;0.15"</code> in the Python environment of your Odoo server, then restart Odoo.</li>
+      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro Connection</strong> from Apps.</li>
+      <li class="mb-2">Odoo refuses to install the add-on while a required Python package is missing, and says which one.</li>
+    </ol>
+  </div>
+
+  <div class="mt-4 pt-3 border-top">
+    <h4 style="color: #311964;">Support</h4>
+    <p class="text-muted mb-2">Questions or a problem? Write to <a href="mailto:hola@timbro.do">hola@timbro.do</a> and tell us your Odoo version and the version of the add-on.</p>
+    <p class="text-muted small mb-0">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021. Free add-on, LGPL-3 license.</p>
+  </div>
+
+</div>

@@ -1,5 +1,5 @@
 {
-    "name": "Timbro connection",
+    "name": "Timbro Connection",
     "summary": "Connect the company to Timbro for electronic invoicing and online payments",
     "version": "20.0.1.0.0",
     "category": "Accounting/Localizations",

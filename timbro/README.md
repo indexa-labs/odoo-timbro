@@ -1,4 +1,4 @@
-# Timbro connection
+# Timbro Connection
 
 Connects each company to its Timbro business. `l10n_do_timbro` (electronic
 invoicing) and `payment_timbro` (Timbro Checkout) use this connection, so a

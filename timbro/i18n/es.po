@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-12 12:23+0000\n"
-"PO-Revision-Date: 2026-10-12 12:23+0000\n"
+"POT-Creation-Date: 2026-10-12 14:16+0000\n"
+"PO-Revision-Date: 2026-10-12 14:16+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -18,7 +18,7 @@ msgstr ""
 #. module: timbro
 #: model:ir.module.module,description:base.module_timbro
 msgid ""
-"# Timbro connection\n"
+"# Timbro Connection\n"
 "\n"
 "Connects each company to its Timbro business. `l10n_do_timbro` (electronic\n"
 "invoicing) and `payment_timbro` (Timbro Checkout) use this connection, so a\n"
@@ -546,6 +546,11 @@ msgid "Timbro"
 msgstr ""
 
 #. module: timbro
+#: model:ir.module.module,shortdesc:base.module_timbro
+msgid "Timbro Connection"
+msgstr "Conexión con Timbro"
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_integration_id
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_integration_ids
 msgid "Timbro Integration"
@@ -571,7 +576,6 @@ msgstr "Timbro respondió por un recurso distinto del solicitado"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_connection_state
-#: model:ir.module.module,shortdesc:base.module_timbro
 msgid "Timbro connection"
 msgstr "Conexión con Timbro"
 

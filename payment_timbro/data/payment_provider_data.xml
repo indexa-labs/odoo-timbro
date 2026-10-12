@@ -4,6 +4,7 @@
         <field name="name">Timbro Checkout</field>
         <field name="code">timbro</field>
         <field name="image_128" type="bytes" file="payment_timbro/static/description/icon.png"/>
+        <field name="module_id" ref="base.module_payment_timbro"/>
         <field name="redirect_form_view_id" ref="payment.generic_redirect_form"/>
     </record>
 

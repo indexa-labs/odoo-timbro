@@ -1,5 +1,5 @@
 {
-    "name": "Timbro Checkout: e-CF payments",
+    "name": "Timbro Checkout e-CF",
     "summary": "Collect accepted e-CF with Timbro Checkout and attach the E34 to its refunds",
     "version": "20.0.1.0.0",
     "category": "Accounting/Payment Providers",

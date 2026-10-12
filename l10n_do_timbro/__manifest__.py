@@ -1,5 +1,5 @@
 {
-    "name": "Timbro: Dominican electronic invoicing",
+    "name": "Timbro e-CF Invoicing",
     "summary": "Issue Dominican e-CF with Timbro",
     "version": "20.0.6.0.0",
     "category": "Accounting/Localizations",

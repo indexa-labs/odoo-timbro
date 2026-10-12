@@ -1,5 +1,5 @@
 {
-    "name": "Timbro POS: fiscal point of sale",
+    "name": "Timbro POS e-CF",
     "summary": "Coordinates Dominican electronic invoicing from the Odoo POS",
     "version": "20.0.4.1.0",
     "category": "Point of Sale",

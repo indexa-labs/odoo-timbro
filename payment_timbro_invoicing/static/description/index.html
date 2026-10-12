@@ -1,0 +1,48 @@
+<div class="container pt-4 pb-5">
+
+  <div class="row">
+    <div class="col-lg-9">
+      <p class="text-uppercase text-muted small mb-2">Timbro Payments for Odoo</p>
+      <h2 class="mb-3" style="color: #311964;">Keep each payment together with its e-CF</h2>
+      <p class="lead text-muted">When Timbro e-CF Invoicing and Timbro Checkout Payments are both installed, this add-on ties a Checkout payment to the e-CF that Timbro issued for the same invoice. It installs itself and has no settings.</p>
+    </div>
+  </div>
+
+  <div class="row mt-4">
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Collect the accepted e-CF</h5>
+      <p class="text-muted">When a customer pays a whole invoice and the DGII has accepted its e-CF, Checkout collects that e-CF and takes the sale and its totals from it. Any other payment is an amount-only payment. Neither kind issues a second e-CF: the invoice keeps the one Timbro already issued.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">One payment at a time</h5>
+      <p class="text-muted">Checkout collects an e-CF through one payment at a time, so Odoo cancels the invoice's earlier open Checkout payments before it starts a new one.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Refunds follow the credit note</h5>
+      <p class="text-muted">When the refunded payment collected an e-CF, Odoo links the refund to the credit note that reverses the invoice for the same amount, and attaches the E34 to the Checkout refund once the DGII accepts it.</p>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <h4 style="color: #311964;">Get started</h4>
+    <ol class="pl-4">
+      <li class="mb-2">Install Timbro e-CF Invoicing and Timbro Checkout Payments and connect your company with Timbro Connection.</li>
+      <li class="mb-2">This add-on installs by itself. There is nothing to configure.</li>
+    </ol>
+  </div>
+
+  <div class="mt-4">
+    <h4 style="color: #311964;">Install</h4>
+    <p class="text-muted">Works on Odoo Community 20.0, on Odoo.sh and on your own server. It needs the packages of the two add-ons it joins and no more. Odoo Online does not run add-ons that include Python code.</p>
+    <ol class="pl-4">
+      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro Checkout e-CF</strong> from Apps.</li>
+    </ol>
+  </div>
+
+  <div class="mt-4 pt-3 border-top">
+    <h4 style="color: #311964;">Support</h4>
+    <p class="text-muted mb-2">Questions or a problem? Write to <a href="mailto:hola@timbro.do">hola@timbro.do</a> and tell us your Odoo version and the version of the add-on.</p>
+    <p class="text-muted small mb-0">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021. Free add-on, LGPL-3 license.</p>
+  </div>
+
+</div>

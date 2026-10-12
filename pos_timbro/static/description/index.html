@@ -1,46 +1,79 @@
-<div style="color: #0c0c09; font-size: 16px; font-weight: 400; line-height: 1.5;">
+<div class="container pt-4 pb-5">
 
-  <div style="padding-top: 8px;">
-    <p style="margin: 0 0 8px; color: #66548c; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;">Timbro for Odoo Point of Sale</p>
-    <h2 style="margin: 0 0 12px; color: #311964; font-size: 32px; font-weight: 600; line-height: 1.2;">Issue an e-CF with every register sale</h2>
-    <p style="margin: 0; max-width: 680px; color: #6b6a56; font-size: 19px; line-height: 1.5;">Every sale is an Odoo invoice, an anonymous sale to the final consumer too. The cashier chooses the fiscal document on the payment screen, and the ticket prints the e-NCF and the DGII QR once the e-CF is accepted.</p>
-  </div>
-
-  <div style="max-width: 1239px; margin-top: 32px; padding: 12px; background-color: #f2f2f2; border-radius: 16px;">
-    <img class="img-fluid" src="pos-fiscal-document.png" alt="The fiscal document choices on the Odoo point of sale payment screen: Consumer E32, Fiscal credit E31, Government E45, Special regimes E44, and Export E46" style="width: 100%; border: 1px solid #e8e8e3; border-radius: 10px;"/>
-  </div>
-
-  <div class="row" style="margin-top: 40px;">
-    <div class="col-md-6" style="margin-bottom: 28px;">
-      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">The right document for each customer</h4>
-      <p style="margin: 0; color: #6b6a56;">The button starts at Consumer · E32. Fiscal credit E31, Government E45, Special regimes E44, and Export E46 open the customer list, where the cashier searches by RNC, cédula, or name, including taxpayers from the public directory who are not customers yet. Before taking money, the register asks for a missing RNC or government entity.</p>
-    </div>
-    <div class="col-md-6" style="margin-bottom: 28px;">
-      <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Collect by QR with Timbro Checkout</h4>
-      <p style="margin: 0; color: #6b6a56;">With a Quick Pay (QR Code) payment method, the register and the customer display show a QR. The customer pays from their phone, the sale validates when Checkout approves it, and the cashier keeps serving other orders. After a declined card, the customer can try another until the payment expires after 10 minutes.</p>
+  <div class="row">
+    <div class="col-lg-9">
+      <p class="text-uppercase text-muted small mb-2">Timbro for Odoo Point of Sale</p>
+      <h2 class="mb-3" style="color: #311964;">Issue an e-CF with every register sale</h2>
+      <p class="lead text-muted">Every sale is an Odoo invoice, an anonymous sale to the final consumer too. The cashier chooses the fiscal document on the payment screen, and the ticket prints the e-NCF once the DGII accepts the e-CF.</p>
     </div>
   </div>
 
-  <div style="margin-top: 12px; padding: 24px; background-color: #f2f2f2; border-radius: 16px;">
+  <div class="row mt-4">
+    <div class="col-12">
+      <img class="img-fluid border rounded" src="pos-fiscal-document.png" alt="The fiscal document choices on the Odoo point of sale payment screen: Consumer E32, Fiscal credit E31, Government E45, Special regimes E44, and Export E46"/>
+      <p class="text-muted small mt-2 mb-0">The payment screen of the register.</p>
+    </div>
+  </div>
+
+  <div class="row mt-4">
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">The right document for each customer</h5>
+      <p class="text-muted">The button starts at Consumer · E32. Fiscal credit E31, Government E45, Special regimes E44, and Export E46 open the customer list, where the cashier searches by RNC, national ID (cédula), or name, including taxpayers who are not customers yet. Before taking money, the register asks for a missing RNC or government entity.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Collect by QR with Timbro Checkout</h5>
+      <p class="text-muted">With a Quick Pay (QR Code) payment method, the register and the customer display show a QR. The customer pays from their phone, the sale validates when Checkout approves it, and the cashier keeps serving other orders.</p>
+    </div>
+    <div class="col-md-4 mb-3">
+      <h5 style="color: #311964;">Returns become credit notes</h5>
+      <p class="text-muted">A return of a sale whose invoice the DGII accepted becomes the E34 credit note of that invoice, and its ticket shows the E34.</p>
+    </div>
+  </div>
+
+  <div class="mt-4">
+    <h4 style="color: #311964;">Set up a register</h4>
+    <ol class="pl-4">
+      <li class="mb-2">Connect your company with Timbro Connection and complete the setup checklist of Timbro e-CF Invoicing.</li>
+      <li class="mb-2">On the Point of Sale dashboard, open the register's menu (the three dots), click Configure, and set Fiscal document family to E-series (e-CF).</li>
+      <li class="mb-2">Open a session and sell. Every sale is invoiced and sent to Timbro.</li>
+    </ol>
+  </div>
+
+  <div class="row mt-4">
+    <div class="col-12">
+      <img class="img-fluid border rounded" src="pos-configuration.png" alt="The point of sale configuration in Odoo with Fiscal document family set to E-series (e-CF)"/>
+      <p class="text-muted small mt-2 mb-0">Point of Sale dashboard › register menu › Configure</p>
+    </div>
+  </div>
+
+  <div class="mt-4 p-4 bg-light rounded">
     <div class="row">
-      <div class="col-md-5 col-lg-4" style="margin-bottom: 20px;">
-        <img class="img-fluid" src="pos-receipt.png" alt="The fiscal block of a point of sale ticket with the e-NCF, the DGII QR code, the security code, and the digital signature date" style="width: 100%; max-width: 324px; border: 1px solid #e8e8e3; border-radius: 10px; background-color: #ffffff;"/>
+      <div class="col-lg-5 mb-3">
+        <img class="img-fluid border rounded" src="pos-receipt.png" alt="A point of sale ticket with the e-NCF of the accepted e-CF and the Electronic invoice accepted line"/>
       </div>
-      <div class="col-md-7 col-lg-8">
-        <h3 style="margin: 0 0 8px; color: #311964; font-size: 24px; font-weight: 600; line-height: 1.25;">The ticket carries the e-CF</h3>
-        <p style="margin: 0 0 20px; max-width: 620px; color: #6b6a56;">Once the DGII accepts the invoice, the ticket shows the e-NCF, the DGII QR, the security code, and the signature date. Until then it reads "Electronic invoice pending".</p>
-        <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">Returns become credit notes</h4>
-        <p style="margin: 0 0 20px; max-width: 620px; color: #6b6a56;">A return of a sale whose invoice the DGII accepted becomes the E34 credit note of that invoice, and its ticket shows the E34.</p>
-        <h4 style="margin: 0 0 6px; color: #0c0c09; font-size: 16px; font-weight: 600;">B-series registers too</h4>
-        <p style="margin: 0; max-width: 620px; color: #6b6a56;">A register set to B-series NCF assigns B01 or B02 to each sale and a B04 to each return, from the DGII authorizations you record in Odoo, without Timbro.</p>
+      <div class="col-lg-7">
+        <h4 style="color: #311964;">The ticket carries the e-CF</h4>
+        <p class="text-muted">Once the DGII accepts the invoice, the ticket shows its e-NCF. Until then it reads "Electronic invoice pending". A paid sale is always recorded, and its invoice waits until Timbro can issue it.</p>
+        <h5 style="color: #311964;">B-series registers too</h5>
+        <p class="text-muted mb-0">A register set to B-series NCF assigns B01 or B02 to each sale and a B04 to each return, from the DGII authorizations you record in Odoo, without Timbro.</p>
       </div>
     </div>
   </div>
 
-  <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e8e8e3; color: #6b6a56; font-size: 14px;">
-    <p style="margin: 0 0 8px;">The register uses the API key your company connected in Settings › Timbro; collecting with Checkout needs a key with access to Payments. A paid sale is always recorded, and its invoice waits until Timbro can issue it.</p>
-    <p style="margin: 0 0 8px;">Requires Odoo Community 20.0. It installs on the database you already use, with its customers and posted entries; there is no upgrade path from earlier builds of these add-ons.</p>
-    <p style="margin: 0;">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021.</p>
+  <div class="mt-4">
+    <h4 style="color: #311964;">Install</h4>
+    <p class="text-muted">Works on Odoo Community 20.0, on Odoo.sh and on your own server. Odoo Online does not run add-ons that include Python code.</p>
+    <ol class="pl-4">
+      <li class="mb-2">Install the Timbro Python packages on your server. <strong>Odoo.sh:</strong> add them to the <code>requirements.txt</code> at the root of your repository, one per line (<code>timbro-invoices&gt;=0.14,&lt;0.15</code> and <code>timbro-payments&gt;=0.14,&lt;0.15</code>), then push; Odoo.sh installs them when it builds. <strong>Self-hosted:</strong> run <code>pip install "timbro-invoices&gt;=0.14,&lt;0.15" "timbro-payments&gt;=0.14,&lt;0.15"</code> in the Python environment of your Odoo server, then restart Odoo.</li>
+      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro POS e-CF</strong> from Apps.</li>
+      <li class="mb-2">Odoo refuses to install the add-on while a required Python package is missing, and says which one.</li>
+    </ol>
+  </div>
+
+  <div class="mt-4 pt-3 border-top">
+    <h4 style="color: #311964;">Support</h4>
+    <p class="text-muted mb-2">Questions or a problem? Write to <a href="mailto:hola@timbro.do">hola@timbro.do</a> and tell us your Odoo version and the version of the add-on.</p>
+    <p class="text-muted small mb-0">The install is refused while a Dominican register has an open session: close it first. Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021. Free add-on, LGPL-3 license.</p>
   </div>
 
 </div>

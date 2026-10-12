@@ -1,4 +1,4 @@
-# Timbro Checkout: e-CF payments
+# Timbro Checkout e-CF
 
 Installs itself with `l10n_do_timbro` and `payment_timbro`. It ties Timbro
 Checkout to the e-CF that Timbro issues for the same invoice.

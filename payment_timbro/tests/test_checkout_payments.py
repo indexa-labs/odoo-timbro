@@ -40,6 +40,10 @@ class TimbroCheckoutPaymentTests(TransactionCase):
             [("company_id", "=", self.company.id), ("type", "=", "bank")], limit=1
         )
 
+    def test_the_provider_can_be_published_from_its_form(self):
+        # Odoo shows the Published button only for a provider that names its installed module.
+        self.assertEqual(self.env.ref("payment_timbro.payment_provider_timbro").module_state, "installed")
+
     def _process(self):
         self.env["payment.data"]._cron_process()
         self.env.invalidate_all()
