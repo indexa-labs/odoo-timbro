@@ -40,20 +40,73 @@ UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 # DGII IndicadorFacturacion of each tax treatment, and the Invoice API tax kind of each indicator.
 BILLING_INDICATORS = {"itbis_18": "1", "itbis_16": "2", "zero_rated": "3", "exempt": "4", "non_billable": "0"}
 TAX_KINDS = {indicator: treatment for treatment, indicator in BILLING_INDICATORS.items()}
-# DGII unit codes (Tabla de Unidades de Medida) and their names, to the Invoice API unit. A line without a code is a
-# unit (43).
-UNITS = {
-    "43": "unit",
-    "21": "kilogram",
-    "24": "litre",
-    "26": "metre",
-    "34": "piece",
-    "unit": "unit",
-    "kilogram": "kilogram",
-    "litre": "litre",
-    "metre": "metre",
-    "piece": "piece",
-}
+# DGII Tabla IV (unidades de medida): code, Invoice API unit, and English label. The codes are the catalog the Timbro
+# SDK accepts, in catalog order. A line without a code is a unit (43).
+DGII_UNITS = (
+    ("1", "barrel", "Barrel"),
+    ("2", "bag", "Bag"),
+    ("3", "jar", "Jar"),
+    ("4", "bundle", "Bundle"),
+    ("5", "bottle", "Bottle"),
+    ("6", "box", "Box"),
+    ("7", "cigarette_pack", "Cigarette pack"),
+    ("8", "centimetre", "Centimetre"),
+    ("9", "cylinder", "Cylinder"),
+    ("10", "set", "Set"),
+    ("11", "container", "Container"),
+    ("12", "day", "Day"),
+    ("13", "dozen", "Dozen"),
+    ("14", "bale", "Bale"),
+    ("15", "gallon", "Gallon"),
+    ("16", "degree", "Degree"),
+    ("17", "gram", "Gram"),
+    ("18", "bulk", "Bulk"),
+    ("19", "hour", "Hour"),
+    ("20", "crate", "Crate"),
+    ("21", "kilogram", "Kilogram"),
+    ("22", "kilowatt_hour", "Kilowatt hour"),
+    ("23", "pound", "Pound"),
+    ("24", "litre", "Litre"),
+    ("25", "lot", "Lot"),
+    ("26", "metre", "Metre"),
+    ("27", "square_metre", "Square metre"),
+    ("28", "cubic_metre", "Cubic metre"),
+    ("29", "million_btu", "Million BTU"),
+    ("30", "minute", "Minute"),
+    ("31", "package", "Package"),
+    ("32", "pair", "Pair"),
+    ("33", "foot", "Foot"),
+    ("34", "piece", "Piece"),
+    ("35", "roll", "Roll"),
+    ("36", "envelope", "Envelope"),
+    ("37", "second", "Second"),
+    ("38", "tank", "Tank"),
+    ("39", "ton", "Ton"),
+    ("40", "tube", "Tube"),
+    ("41", "yard", "Yard"),
+    ("42", "square_yard", "Square yard"),
+    ("43", "unit", "Unit"),
+    ("44", "element", "Element"),
+    ("45", "thousand", "Thousand"),
+    ("46", "sack", "Sack"),
+    ("47", "tin", "Tin"),
+    ("48", "display", "Display"),
+    ("49", "drum", "Drum"),
+    ("50", "ration", "Ration"),
+    ("51", "quintal", "Quintal"),
+    ("52", "gross_register_tonnage", "Gross register tonnage"),
+    ("53", "square_foot", "Square foot"),
+    ("54", "passenger", "Passenger"),
+    ("55", "inch", "Inch"),
+    ("56", "boat_berth_stay", "Boat berth stay"),
+    ("57", "tray", "Tray"),
+    ("58", "hectare", "Hectare"),
+    ("59", "millilitre", "Millilitre"),
+    ("60", "milligram", "Milligram"),
+    ("61", "ounce", "Ounce"),
+    ("62", "troy_ounce", "Troy ounce"),
+)
+UNITS = {code: name for code, name, _label in DGII_UNITS} | {name: name for _code, name, _label in DGII_UNITS}
 # DGII FormaPago codes, and their names in Odoo, to the Invoice API payment method.
 PAYMENT_METHODS = {
     "1": "cash",
@@ -296,8 +349,8 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
     if unit is None:
         raise MappingError(
             "invoice_unit_unsupported",
-            _lt("The unit of measure “%(unit_code)s” cannot be issued as an invoice yet"),
-            _lt("Use a unit of measure whose DGII code is 43, 21, 24, 26, or 34, and try again."),
+            _lt("The unit of measure “%(unit_code)s” is not in the DGII catalog"),
+            _lt("Choose a DGII unit from the catalog on the unit of measure and try again."),
             unit_code=unit_code,
         )
     billing_indicator = BILLING_INDICATORS[treatment]

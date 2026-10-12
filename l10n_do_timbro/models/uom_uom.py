@@ -3,19 +3,14 @@
 
 from odoo import fields, models
 
+from ..mapping.values import DGII_UNITS
+
 
 class UomUom(models.Model):
     _inherit = "uom.uom"
 
-    # The DGII units that Timbro issues; keep in step with the mapping's UNITS table.
     l10n_do_unit_code = fields.Selection(
-        [
-            ("43", "Unit (43)"),
-            ("21", "Kilogram (21)"),
-            ("24", "Litre (24)"),
-            ("26", "Metre (26)"),
-            ("34", "Piece (34)"),
-        ],
+        [(code, f"{label} ({code})") for code, _name, label in DGII_UNITS],
         string="DGII Unit",
         copy=False,
         index=True,

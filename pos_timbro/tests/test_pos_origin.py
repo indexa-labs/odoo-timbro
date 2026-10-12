@@ -313,6 +313,18 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertTrue(self.pos_session.close_session_from_ui()["status"])
         self.assertEqual(self.pos_session.state, "closed")
 
+    def test_a_sale_in_hours_is_invoiced_as_dgii_unit_19(self):
+        timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        self.product.uom_id = self.env.ref("uom.product_uom_hour")
+        self.pos_session = self._open_session()
+        order = self._sync("pos-origin-hours-0001", qty=2)
+        self.assertEqual(order.lines.product_uom_id, self.env.ref("uom.product_uom_hour"))
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        [request] = timbro.created
+        [item] = request["items"]
+        self.assertEqual((item["unit"], item["quantity"]), ("hour", "2.00"))
+
     def test_returns_are_e34_notes_of_an_accepted_invoice(self):
         self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))

@@ -7,7 +7,7 @@
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["account", "account_debit_note", "l10n_do", "l10n_do_fiscal", "l10n_latam_invoice_document"],
-    "external_dependencies": {"python": ["timbro-invoices>=0.11,<0.12"]},
+    "external_dependencies": {"python": ["timbro-invoices>=0.14,<0.15"]},
     "data": [
         "security/ir.access.csv",
         "data/uom_uom_data.xml",

@@ -49,11 +49,13 @@ class TimbroDocumentFactsTests(TransactionCase):
             [
                 Command.create({**line, "name": "Arroz", "product_uom_id": self.env.ref("uom.product_uom_kgm").id}),
                 Command.create({**line, "name": "Asesoría", "product_uom_id": self.env.ref("uom.product_uom_hour").id}),
+                Command.create({**line, "name": "Huevos", "product_uom_id": self.env.ref("uom.product_uom_dozen").id}),
             ]
         )
         request = self._request(move)
-        # A unit without a DGII code, such as hours, is reported as a unit.
-        self.assertEqual([item["unit"] for item in request["items"]], ["kilogram", "unit"])
+        # A unit of measure without a DGII unit, such as the dozen, is reported as a unit.
+        self.assertEqual([item["unit"] for item in request["items"]], ["kilogram", "hour", "unit"])
+        self.assertEqual([item["quantity"] for item in request["items"]], ["2.00"] * 3)
 
     def _taxpayer(self, **values):
         return self.env["res.partner"].create(
@@ -173,6 +175,7 @@ class TimbroDocumentFactsTests(TransactionCase):
         codes = {code for code, _label in self.env["uom.uom"]._fields["l10n_do_unit_code"].selection}
         self.assertEqual(codes, {code for code in UNITS if code.isdigit()})
         self.assertEqual(self.env.ref("uom.product_uom_litre").l10n_do_unit_code, "24")
+        self.assertEqual(self.env.ref("uom.product_uom_hour").l10n_do_unit_code, "19")
 
     def test_the_note_reason_fits_the_dgii_limit(self):
         invoice = self._accepted_sale()
@@ -204,6 +207,7 @@ class TimbroDocumentFactsTests(TransactionCase):
                     Command.create(
                         {
                             "product_id": service.id,
+                            "product_uom_id": self.env.ref("uom.product_uom_hour").id,
                             "quantity": 1,
                             "price_unit": 1000,
                             "tax_ids": [Command.set(taxes.ids)],
@@ -213,6 +217,7 @@ class TimbroDocumentFactsTests(TransactionCase):
             }
         )
         [item] = self._request(bill)["items"]
+        self.assertEqual(item["unit"], "hour")
         self.assertEqual(item["withholding"], {"itbisAmount": "180.00", "incomeTaxAmount": "150.00"})
 
     def test_the_customer_proposes_the_e_cf_type(self):

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-06 18:39+0000\n"
-"PO-Revision-Date: 2026-10-06 18:39+0000\n"
+"POT-Creation-Date: 2026-10-12 10:56+0000\n"
+"PO-Revision-Date: 2026-10-12 10:56+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -272,16 +272,56 @@ msgid "Awaiting DGII confirmation"
 msgstr "Pendiente de confirmación de la DGII"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__2
+msgid "Bag (2)"
+msgstr "Bolsa (2)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__14
+msgid "Bale (14)"
+msgstr "Fardo (14)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__1
+msgid "Barrel (1)"
+msgstr "Barril (1)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__blocked
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__blocked
 msgid "Blocked"
 msgstr "Bloqueado"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__56
+msgid "Boat berth stay (56)"
+msgstr "Parqueo de barcos en muelle (56)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__5
+msgid "Bottle (5)"
+msgstr "Botella (5)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__bounced
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__bounced
 msgid "Bounced"
 msgstr "Rebotado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__6
+msgid "Box (6)"
+msgstr "Caja/Cajón (6)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__18
+msgid "Bulk (18)"
+msgstr "Granel (18)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__4
+msgid "Bundle (4)"
+msgstr "Bulto (4)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__l10n_do_buyer_identity
@@ -311,6 +351,11 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Canonical issuance of %(documents)s supports only Dominican pesos"
 msgstr "La emisión canónica de %(documents)s solo admite pesos dominicanos"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__8
+msgid "Centimetre (8)"
+msgstr "Centímetro (8)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__central_government
@@ -398,6 +443,15 @@ msgstr "Revisa el tipo del producto e inténtalo otra vez."
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/values.py:0
+msgid ""
+"Choose a DGII unit from the catalog on the unit of measure and try again."
+msgstr ""
+"Elige una unidad DGII del catálogo en la unidad de medida e inténtalo otra "
+"vez."
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Choose a customer with a Dominican RNC or cédula."
 msgstr "Elige un cliente con RNC o cédula dominicana."
@@ -477,6 +531,11 @@ msgstr ""
 "Elige el código de impuesto adicional de la línea e inténtalo otra vez."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__7
+msgid "Cigarette pack (7)"
+msgstr "Cajetilla (7)"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Combine the payments into fewer payment forms and try again."
@@ -554,6 +613,11 @@ msgstr "Contacto"
 #: code:addons/l10n_do_timbro/models/projection.py:0
 msgid "Contact us to review it. Odoo will not send this invoice again."
 msgstr "Escríbenos para revisarla; Odoo no volverá a enviar esta factura."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__11
+msgid "Container (11)"
+msgstr "Contenedor (11)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -636,6 +700,11 @@ msgid "Correction Type"
 msgstr "Tipo de corrección"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__20
+msgid "Crate (20)"
+msgstr "Huacal (20)"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/company.py:0
 msgid "Create a new key in Timbro, under Developer keys, and paste it here."
@@ -674,6 +743,16 @@ msgstr "Creado por"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__create_date
 msgid "Created on"
 msgstr "Creado el"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__28
+msgid "Cubic metre (28)"
+msgstr "Metro cúbico (28)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__9
+msgid "Cylinder (9)"
+msgstr "Cilindro (9)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_tax_classification
@@ -721,10 +800,20 @@ msgid "Database copy"
 msgstr "Copia de la base de datos"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__12
+msgid "Day (12)"
+msgstr "Día (12)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__decentralized_or_autonomous
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_government_entity_kind__decentralized_or_autonomous
 msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__16
+msgid "Degree (16)"
+msgstr "Grado (16)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__delivered
@@ -751,6 +840,11 @@ msgid ""
 "Disconnect Timbro before changing the RNC. The API key belongs to this RNC."
 msgstr ""
 "Desconecta Timbro antes de cambiar el RNC; la clave de API es de este RNC."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__48
+msgid "Display (48)"
+msgstr ""
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_debit_note__display_name
@@ -791,6 +885,16 @@ msgid "Dominican Taxpayer (Special Regimes, E44)"
 msgstr "Contribuyente dominicano (Regímenes Especiales, E44)"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__13
+msgid "Dozen (13)"
+msgstr "Docena (13)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__49
+msgid "Drum (49)"
+msgstr "Bidón (49)"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "E44 allows up to two valid additional tax codes per line"
@@ -827,6 +931,11 @@ msgstr "Las facturas electrónicas todavía no están activas en Timbro"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_state
 msgid "Electronic invoicing status"
 msgstr "Estado de la facturación electrónica"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__44
+msgid "Element (44)"
+msgstr "Elemento (44)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -871,6 +980,11 @@ msgstr "Escribe el RNC de tu negocio antes de conectar Timbro."
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Enter “%(field)s” and try again."
 msgstr "Escribe «%(field)s» e inténtalo otra vez."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__36
+msgid "Envelope (36)"
+msgstr "Sobre (36)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_account_bank_statement_line__l10n_do_withholding_authority_reference
@@ -980,6 +1094,11 @@ msgid "Fix timbro_base_url in the Odoo configuration file."
 msgstr "Corrige timbro_base_url en el archivo de configuración de Odoo."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__33
+msgid "Foot (33)"
+msgstr "Pie (33)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_buyer_identity__foreign
 msgid "Foreign"
 msgstr "Extranjero"
@@ -995,6 +1114,11 @@ msgid "Free zone company"
 msgstr "Empresa de zona franca"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__15
+msgid "Gallon (15)"
+msgstr "Galón (15)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_government_authority_reference
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_government_authority_reference
 msgid "Government Authority Reference"
@@ -1007,6 +1131,26 @@ msgstr "Referencia de autoridad gubernamental"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__l10n_do_government_entity_kind
 msgid "Government Entity"
 msgstr "Entidad gubernamental"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__17
+msgid "Gram (17)"
+msgstr "Gramo (17)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__52
+msgid "Gross register tonnage (52)"
+msgstr "Toneladas de registro bruto (52)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__58
+msgid "Hectare (58)"
+msgstr "Hectárea (58)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__19
+msgid "Hour (19)"
+msgstr "Hora (19)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__l10n_do_tax_classification
@@ -1051,6 +1195,11 @@ msgid "Inactive"
 msgstr "Inactivo"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__55
+msgid "Inch (55)"
+msgstr "Pulgada (55)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__move_id
 msgid "Invoice"
 msgstr "Factura"
@@ -1070,6 +1219,11 @@ msgstr "Envío de facturas"
 #: model:ir.module.module,summary:base.module_l10n_do_timbro
 msgid "Issue Dominican e-CF with Timbro"
 msgstr "Emite los e-CF dominicanos con Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__3
+msgid "Jar (3)"
+msgstr "Bote (3)"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_account_move
@@ -1103,6 +1257,11 @@ msgstr "Clave rechazada"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__21
 msgid "Kilogram (21)"
 msgstr "Kilogramo (21)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__22
+msgid "Kilowatt hour (22)"
+msgstr "Kilovatio hora (22)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__l10n_do_government_entity_kind
@@ -1216,9 +1375,34 @@ msgid "Live"
 msgstr "En vivo"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__25
+msgid "Lot (25)"
+msgstr "Lote (25)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__26
 msgid "Metre (26)"
 msgstr "Metro (26)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__60
+msgid "Milligram (60)"
+msgstr "Miligramo (60)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__59
+msgid "Millilitre (59)"
+msgstr "Mililitro (59)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__29
+msgid "Million BTU (29)"
+msgstr "Millones de unidades térmicas (29)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__30
+msgid "Minute (30)"
+msgstr "Minuto (30)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__mode
@@ -1395,6 +1579,11 @@ msgid "Other noncommercial government entity"
 msgstr "Otra entidad gubernamental no comercial"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__61
+msgid "Ounce (61)"
+msgstr "Onza (61)"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_file_kind__pdf
@@ -1416,10 +1605,25 @@ msgid "PDF Status"
 msgstr "Estado del PDF"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__31
+msgid "Package (31)"
+msgstr "Paquete (31)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__32
+msgid "Pair (32)"
+msgstr "Par (32)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__partial
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_files_status__partial
 msgid "Partially stored"
 msgstr "Parcialmente guardado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__54
+msgid "Passenger (54)"
+msgstr "Pasajero (54)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1466,6 +1670,11 @@ msgid "Piece (34)"
 msgstr "Pieza (34)"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__23
+msgid "Pound (23)"
+msgstr "Libra (23)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__processing
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__processing
 msgid "Processing"
@@ -1508,6 +1717,11 @@ msgid "Queued documents cannot be deleted."
 msgstr "Los comprobantes por enviar no se pueden borrar."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__51
+msgid "Quintal (51)"
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_company_rnc
 msgid "RNC"
 msgstr ""
@@ -1526,6 +1740,11 @@ msgstr "Acuerdo ratificado"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__ratified_contract
 msgid "Ratified contract"
 msgstr "Contrato ratificado"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__50
+msgid "Ration (50)"
+msgstr "Ración (50)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__ready
@@ -1627,10 +1846,25 @@ msgid "Remove “%(tax)s” from the line and try again."
 msgstr "Quita «%(tax)s» de la línea e inténtalo otra vez."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__35
+msgid "Roll (35)"
+msgstr "Rollo (35)"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Round “%(field)s” and try again."
 msgstr "Redondea «%(field)s» e inténtalo otra vez."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__46
+msgid "Sack (46)"
+msgstr "Saco (46)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__37
+msgid "Second (37)"
+msgstr "Segundo (37)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_security_code
@@ -1661,6 +1895,11 @@ msgstr "Enviando"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__succeeded
 msgid "Sent"
 msgstr "Enviada"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__10
+msgid "Set (10)"
+msgstr "Conjunto (10)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1742,6 +1981,21 @@ msgstr ""
 " Comprobante para Regímenes Especiales (E44)"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__53
+msgid "Square foot (53)"
+msgstr "Pie cuadrado (53)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__27
+msgid "Square metre (27)"
+msgstr "Metro cuadrado (27)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__42
+msgid "Square yard (42)"
+msgstr "Yarda cuadrada (42)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__state
 msgid "Status"
 msgstr "Estado"
@@ -1763,6 +2017,11 @@ msgstr "Guardado"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__suppressed
 msgid "Suppressed"
 msgstr "Suprimido"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__38
+msgid "Tank (38)"
+msgstr "Tanque (38)"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_account_tax
@@ -2271,9 +2530,8 @@ msgstr ""
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
-msgid "The unit of measure “%(unit_code)s” cannot be issued as an invoice yet"
-msgstr ""
-"La unidad de medida «%(unit_code)s» todavía no se puede emitir como factura"
+msgid "The unit of measure “%(unit_code)s” is not in the DGII catalog"
+msgstr "La unidad de medida «%(unit_code)s» no está en el catálogo de la DGII"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2385,6 +2643,11 @@ msgstr ""
 #: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_source_version_company_unique
 msgid "This version of the document is already queued."
 msgstr "Esta versión del comprobante ya está por enviar."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__45
+msgid "Thousand (45)"
+msgstr "Millar (45)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_ecf_sender__timbro
@@ -2741,6 +3004,11 @@ msgid "Timbro: send invoices"
 msgstr "Timbro: enviar facturas"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__47
+msgid "Tin (47)"
+msgstr "Lata (47)"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__pending
 msgid "To send"
 msgstr "En cola"
@@ -2756,10 +3024,30 @@ msgstr ""
 " y su moneda, el peso dominicano (DOP)."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__39
+msgid "Ton (39)"
+msgstr "Tonelada (39)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__57
+msgid "Tray (57)"
+msgstr "Bandeja (57)"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__62
+msgid "Troy ounce (62)"
+msgstr "Onza troy (62)"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Try again; if it keeps happening, contact us."
 msgstr "Inténtalo otra vez; si se repite, escríbenos."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__40
+msgid "Tube (40)"
+msgstr "Tubo (40)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2879,16 +3167,6 @@ msgid ""
 msgstr ""
 "Usa en la línea un solo impuesto ITBIS 18 %, ITBIS 16 %, tasa cero o exento,"
 " más la propina legal del 10 %, e inténtalo otra vez."
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/values.py:0
-msgid ""
-"Use a unit of measure whose DGII code is 43, 21, 24, 26, or 34, and try "
-"again."
-msgstr ""
-"Usa una unidad de medida cuyo código DGII sea 43, 21, 24, 26 o 34 e "
-"inténtalo otra vez."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3033,6 +3311,11 @@ msgstr "Referencia legal de la retención (Pagos al Exterior, E47)"
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Withholding taxes on sales are not supported on the e-CF yet"
 msgstr "Las retenciones en ventas todavía no se admiten en el e-CF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__41
+msgid "Yard (41)"
+msgstr "Yarda (41)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_res_config_settings__timbro_company_rnc

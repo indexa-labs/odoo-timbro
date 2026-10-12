@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
-    <!-- The units that Timbro issues; their codes come from DGII Table IV. -->
+    <!-- Odoo's own units that map to a DGII unit; the codes come from DGII Table IV. -->
     <record id="uom.product_uom_unit" model="uom.uom">
         <field name="l10n_do_unit_code">43</field>
+    </record>
+    <record id="uom.product_uom_hour" model="uom.uom">
+        <field name="l10n_do_unit_code">19</field>
     </record>
     <record id="uom.product_uom_kgm" model="uom.uom">
         <field name="l10n_do_unit_code">21</field>
