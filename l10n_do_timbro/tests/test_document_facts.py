@@ -60,10 +60,11 @@ class TimbroDocumentFactsTests(TransactionCase):
             {"name": "Ministerio", "vat": "101010101", "country_id": self.env.ref("base.do").id, **values}
         )
 
-    def _government_sale(self, ref):
+    def _government_sale(self, ref, **values):
         return self._sale(
             partner=self._taxpayer(),
             ref=ref,
+            **values,
             l10n_latam_document_type_id=self.env["l10n_latam.document.type"]._timbro_for_code("45").id,
             l10n_do_government_entity_kind="central_government",
             l10n_do_government_authority_reference="Ley 340-06",
@@ -75,6 +76,15 @@ class TimbroDocumentFactsTests(TransactionCase):
 
         with self.assertRaisesRegex(UserError, "up to 20 characters"):
             self._government_sale("Orden de compra 2026-000042").action_post()
+
+        # Invoiced sales orders without a customer reference carry their own names
+        # as the reference; those are the seller's numbers, not a purchase order.
+        request = self._request(self._government_sale("S00042", invoice_origin="S00042"))
+        self.assertNotIn("purchaseOrderNumber", request["buyer"])
+        request = self._request(self._government_sale("S00043, S00044", invoice_origin="S00044, S00043"))
+        self.assertNotIn("purchaseOrderNumber", request["buyer"])
+        request = self._request(self._government_sale("OC-2026-0044", invoice_origin="S00045"))
+        self.assertEqual(request["buyer"]["purchaseOrderNumber"], "OC-2026-0044")
 
         # Timbro carries the purchase order number only on E45.
         request = self._request(self._sale(partner=self._taxpayer(), ref="OC-2026-0043"))

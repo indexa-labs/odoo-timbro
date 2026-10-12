@@ -398,6 +398,12 @@ class AccountMove(models.Model):
                 affected_government_entity_kind = family_move.l10n_do_government_entity_kind
                 affected_government_authority_reference = family_move.l10n_do_government_authority_reference
         purchase_order_number = (self.ref or "").strip()
+        # Invoicing sales orders without a customer reference fills `ref` with the
+        # orders' own names, which are also the source documents. They are the
+        # seller's numbers, not the buyer's purchase order.
+        source_documents = {origin.strip() for origin in (self.invoice_origin or "").split(",")}
+        if {part.strip() for part in purchase_order_number.split(",")} <= source_documents:
+            purchase_order_number = ""
         if document_type == "45" and purchase_order_number:
             if len(purchase_order_number) > 20:
                 raise MappingError(
