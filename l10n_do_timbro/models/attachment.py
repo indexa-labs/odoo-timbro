@@ -76,7 +76,10 @@ class IrAttachment(models.Model):
                 raise AccessError(self.env._("A saved fiscal file cannot be deleted."))
 
     @api.model
-    def _timbro_safe_invoice_file_name(self, invoice_id, kind):
-        """Keep a deterministic, filesystem-safe name while retaining identity in fields."""
-        safe_id = re.sub(r"[^A-Za-z0-9._-]+", "_", invoice_id).strip("._") or "invoice"
-        return f"Timbro {safe_id}.{kind}"
+    def _timbro_fiscal_file_name(self, origin, invoice_id, kind):
+        """Name an archived file after the native document (its e-NCF); identity stays in the Timbro fields."""
+        base = origin.timbro_fiscal_number or (origin.name if origin.name != "/" else "") or ""
+        base = re.sub(r"[^A-Za-z0-9._-]+", "_", base).strip("._")
+        if not base:
+            base = "Timbro_" + (re.sub(r"[^A-Za-z0-9._-]+", "_", invoice_id).strip("._") or "invoice")
+        return f"{base}.{kind}"

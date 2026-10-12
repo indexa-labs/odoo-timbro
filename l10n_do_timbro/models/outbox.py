@@ -471,7 +471,7 @@ class TimbroOutbox(models.Model):
         if existing:
             return existing
         values = {
-            "name": Attachment._timbro_safe_invoice_file_name(artifact.headers.invoice_id, kind),
+            "name": Attachment._timbro_fiscal_file_name(origin, artifact.headers.invoice_id, kind),
             "type": "binary",
             "raw": artifact.content,
             "mimetype": artifact.media_type,

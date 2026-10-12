@@ -109,6 +109,8 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(first._l10n_do_get_ncf(), first.name)
         self.assertEqual(first.timbro_invoice_status, "accepted")
         self.assertEqual(self._fiscal_files(first), {"xml": XML, "pdf": PDF})
+        names = first.env["ir.attachment"].sudo().search([("res_id", "=", first.id), ("timbro_file_kind", "!=", False)])
+        self.assertEqual(sorted(names.mapped("name")), ["E320000000001.pdf", "E320000000001.xml"])
         html = self.env["ir.actions.report"]._render_qweb_html("account.account_invoices", first.ids)[0]
         self.assertIn(first.name, html.decode())
 
