@@ -14,7 +14,7 @@
         "l10n_latam_invoice_document",
         "timbro",
     ],
-    "external_dependencies": {"python": ["timbro-invoices>=0.14,<0.15"]},
+    "external_dependencies": {"python": ["timbro-invoices>=0.16,<0.17"]},
     "data": [
         "security/ir.access.csv",
         "data/uom_uom_data.xml",
