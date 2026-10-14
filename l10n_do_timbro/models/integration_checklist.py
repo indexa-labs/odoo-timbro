@@ -220,14 +220,14 @@ class TimbroIntegrationChecklist(models.Model):
         return {
             "signing_certificate_expired": env._("The certificate has expired."),
             "signing_certificate_not_yet_valid": env._("The certificate is not valid yet."),
-            "authorization_missing": env._("No sequence is recorded for these types."),
+            "sequence_missing": env._("No sequence is recorded for these types."),
             "range_exhausted": env._("The recorded sequence has no numbers left."),
-            "authorization_expired": env._("The recorded sequence has expired."),
-            "authorization_expiration_invalid": env._("The expiry date of the recorded sequence is invalid."),
-            "authorization_range_overlap": env._("The recorded sequences overlap."),
+            "sequence_expired": env._("The recorded sequence has expired."),
+            "sequence_expiration_invalid": env._("The expiry date of the recorded sequence is invalid."),
+            "sequence_range_overlap": env._("The recorded sequences overlap."),
             "sequence_rejected_by_dgii": env._("The DGII rejected the recorded sequence."),
-            "authorization_not_active": env._("The DGII does not hold the sequence as active yet."),
-            "authorization_not_observed": env._("The DGII's records do not show the sequence in effect yet."),
+            "sequence_not_active": env._("The DGII does not hold the sequence as active yet."),
+            "sequence_not_observed": env._("The DGII's records do not show the sequence in effect yet."),
         }.get(reason)
 
     def _test_invoice_summary(self):

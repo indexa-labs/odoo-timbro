@@ -22,7 +22,7 @@ SEQUENCE_REQUIRED = {
     "blocks": ["invoices"],
     "mode": "live",
     "documentTypes": ["E31", "E32"],
-    "errors": [{"code": "authorization_missing", "message": "No sequence is recorded for this document type."}],
+    "errors": [{"code": "sequence_missing", "message": "No sequence is recorded for this document type."}],
 }
 PORTAL = "https://app.timbro.do"
 
@@ -87,7 +87,7 @@ class TimbroSetupChecklistTests(TransactionCase):
     def test_a_business_without_sequences_is_sent_to_record_them_while_test_is_ready(self):
         self._connect(
             requirements=[SEQUENCE_REQUIRED],
-            live={"E31": ["authorization_missing"], "E32": ["authorization_missing"]},
+            live={"E31": ["sequence_missing"], "E32": ["sequence_missing"]},
         )
 
         page = checklist(self.company)
@@ -104,7 +104,7 @@ class TimbroSetupChecklistTests(TransactionCase):
         self.assertIn("Ninguna secuencia registrada para estos tipos.", spanish.text_content())
 
     def test_the_checklist_empties_when_everything_is_ready_and_follows_the_business(self):
-        self._connect(requirements=[SEQUENCE_REQUIRED], live={"E32": ["authorization_missing"]})
+        self._connect(requirements=[SEQUENCE_REQUIRED], live={"E32": ["sequence_missing"]})
         self.assertTrue(item(self.company, "live", "sequence_required"))
 
         self.timbro.business = business(live={})
@@ -218,7 +218,7 @@ class TimbroSetupProgressTests(TransactionCase):
             "invoicing": {
                 "test": {
                     "documentTypes": [
-                        {"type": "E31", "status": "actionRequired", "reasons": ["authorization_missing"]},
+                        {"type": "E31", "status": "actionRequired", "reasons": ["sequence_missing"]},
                     ]
                 },
                 "live": {
@@ -239,6 +239,32 @@ class TimbroSetupProgressTests(TransactionCase):
         self.assertEqual(expired["code"], "signing_certificate_required")
         self.assertEqual(expired["document_types"], ["E31", "E32"])
         self.assertEqual(expired["reasons"], ["signing_certificate_expired"])
+
+    def test_sequence_reason_names_match_the_invoice_business_contract(self):
+        sequence_reasons = (
+            "sequence_missing",
+            "range_exhausted",
+            "sequence_expired",
+            "sequence_expiration_invalid",
+            "sequence_range_overlap",
+            "sequence_rejected_by_dgii",
+        )
+        pending_reasons = ("sequence_not_active", "sequence_not_observed")
+        reason_entries = [
+            {"type": f"E{index + 31}", "status": "actionRequired", "reasons": [reason]}
+            for index, reason in enumerate((*sequence_reasons, *pending_reasons))
+        ]
+        progress = setup_progress(
+            {
+                "capabilities": {"invoices": {"live": {"status": "inactive"}}},
+                "invoicing": {"live": {"documentTypes": reason_entries}},
+            },
+            "live",
+        )
+
+        items = {entry["code"]: entry for entry in progress["live"]["items"]}
+        self.assertEqual(items["sequence_required"]["reasons"], list(sequence_reasons))
+        self.assertEqual(items["sequence_confirmation_pending"]["reasons"], list(pending_reasons))
 
 
 @tagged("post_install", "-at_install")

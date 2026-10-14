@@ -72,7 +72,7 @@ class TimbroWebhookTests(HttpCase):
         self.assertEqual(integration.invoices_test_invoice["status"], "accepted")
 
     def test_an_invoice_answer_checks_what_is_missing_again_but_not_for_every_event(self):
-        self.timbro.business = business(live={"E32": ["authorization_missing"]})
+        self.timbro.business = business(live={"E32": ["sequence_missing"]})
         integration = self.company._timbro_integration()
         integration.write({"last_checked_at": fields.Datetime.now() - timedelta(minutes=5)})
         event = invoice_event("invoice.accepted", "00000000-0000-4000-8000-000000000999", id="evt_checklist_1")

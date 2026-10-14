@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 from .errors import MappingError, _lt
-from .totals import allocate_cumulatively
+from .totals import allocate_cumulatively, currency_fiscal_totals
 from .values import (
     PAYMENT_METHODS,
     TAX_KINDS,
@@ -79,15 +79,19 @@ def request_source_coordinate(request: dict) -> tuple[str, str]:
     return source["id"], str(source["version"])
 
 
-def _header(snapshot: dict, code: str, *, layout: str) -> dict:
+def _header(snapshot: dict, code: str, *, layout: str, rate: Decimal = ONE) -> dict:
     source_id = text(snapshot.get("source_id"), _lt("invoice reference"), 128)
-    return {
+    currency = str(snapshot.get("currency") or "DOP").upper()
+    header = {
         "invoiceReference": source_id,
         "type": f"E{code}",
         "source": {"id": source_id, "version": text(snapshot.get("source_version"), _lt("invoice version"), 128)},
-        "currency": "DOP",
+        "currency": currency,
         "pdfLayout": layout,
     }
+    if currency != "DOP":
+        header["exchangeRate"] = {"rate": format(rate, ".4f")}
+    return header
 
 
 def _income_type(snapshot: dict) -> str:
@@ -95,8 +99,8 @@ def _income_type(snapshot: dict) -> str:
 
 
 def _expected_totals(snapshot: dict, rate: Decimal = ONE) -> dict[str, str]:
-    return {
-        key: format(money(snapshot_money(snapshot.get(field)) * rate), ".2f")
+    result = {
+        key: format(snapshot_money(snapshot.get(field)), ".2f")
         for key, field in (
             ("net", "amount_untaxed"),
             ("tax", "amount_tax"),
@@ -104,6 +108,16 @@ def _expected_totals(snapshot: dict, rate: Decimal = ONE) -> dict[str, str]:
             ("nonBillable", "amount_non_billable"),
         )
     }
+    if str(snapshot.get("currency") or "DOP").upper() != "DOP":
+        code = document_type(snapshot)
+        lines = fiscal_lines(snapshot, code)
+        totals = currency_fiscal_totals(lines, rate).fiscal
+        result["fiscal"] = {
+            "net": format(totals.base, ".2f"),
+            "tax": format(totals.tax, ".2f"),
+            "total": format(totals.total, ".2f"),
+        }
+    return result
 
 
 def _payment_terms(
@@ -344,7 +358,7 @@ def _purchase_request(snapshot: dict) -> dict:
 
 def _minor_expense_request(snapshot: dict) -> dict:
     """E43: minor expenses, all exempt, paid at once or free."""
-    rate, foreign = exchange(snapshot)
+    rate, _currency = exchange(snapshot)
     terms = _payment_terms(snapshot, rate, optional=True, with_allocations=False)
     if terms and terms["type"] == "credit":
         raise MappingError(
@@ -361,19 +375,17 @@ def _minor_expense_request(snapshot: dict) -> dict:
             _lt("The lines of the Comprobante para Gastos Menores (E43) must be exempt"),
             _lt("Use an exempt tax on each line."),
         )
-        items.append(_item(line, rate))
-    request = _header(snapshot, "43", layout="receipt80mm")
+        items.append(_item(line))
+    request = _header(snapshot, "43", layout="receipt80mm", rate=rate)
     request.update({"items": items, "expectedTotals": _expected_totals(snapshot, rate)})
     if terms:
         request["paymentTerms"] = terms
-    if foreign:
-        request["foreignCurrency"] = foreign
     return request
 
 
 def _special_regime_request(snapshot: dict) -> dict:
     """E44: an exempt sale to a buyer under a special tax regime, or to a foreign diplomat."""
-    rate, foreign = exchange(snapshot)
+    rate, _currency = exchange(snapshot)
     buyer = snapshot.get("buyer") or {}
     buyer_kind = buyer.get("identity_kind") or "domestic"
     if buyer_kind == "domestic":
@@ -415,7 +427,7 @@ def _special_regime_request(snapshot: dict) -> dict:
             _lt("The lines of the Comprobante para Regímenes Especiales (E44) must be exempt"),
             _lt("Use an exempt tax on each line."),
         )
-        item = _item(line, rate)
+        item = _item(line)
         additional = line.get("additional_tax_codes", [])
         if additional:
             if len(additional) > 2:
@@ -426,7 +438,7 @@ def _special_regime_request(snapshot: dict) -> dict:
                 )
             item["additionalTaxCodes"] = additional
         items.append(item)
-    request = _header(snapshot, "44", layout="a4")
+    request = _header(snapshot, "44", layout="a4", rate=rate)
     request.update(
         {
             "incomeType": _income_type(snapshot),
@@ -440,8 +452,6 @@ def _special_regime_request(snapshot: dict) -> dict:
             "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
-    if foreign:
-        request["foreignCurrency"] = foreign
     return request
 
 
@@ -497,7 +507,7 @@ def _government_request(snapshot: dict) -> dict:
 
 def _export_request(snapshot: dict) -> dict:
     """E46: a zero-rated export sale to a foreign buyer."""
-    rate, foreign = exchange(snapshot)
+    rate, _currency = exchange(snapshot)
     buyer = snapshot.get("buyer") or {}
     if buyer.get("identity_kind") != "foreign":
         raise MappingError(
@@ -526,8 +536,8 @@ def _export_request(snapshot: dict) -> dict:
             _lt("The lines of the Factura de Exportación (E46) must carry zero-rated ITBIS"),
             _lt("Use a zero-rate tax on each line."),
         )
-        items.append(_item(line, rate))
-    request = _header(snapshot, "46", layout="a4")
+        items.append(_item(line))
+    request = _header(snapshot, "46", layout="a4", rate=rate)
     request.update(
         {
             "incomeType": _income_type(snapshot),
@@ -545,14 +555,12 @@ def _export_request(snapshot: dict) -> dict:
             "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
-    if foreign:
-        request["foreignCurrency"] = foreign
     return request
 
 
 def _foreign_payment_request(snapshot: dict) -> dict:
     """E47: a payment for services to a beneficiary abroad, with the ISR withheld at source."""
-    rate, foreign = exchange(snapshot)
+    rate, _currency = exchange(snapshot)
     payee = snapshot.get("foreign_payee") or {}
     basis = snapshot.get("withholding_basis")
     if (
@@ -583,13 +591,13 @@ def _foreign_payment_request(snapshot: dict) -> dict:
                 _lt("Select a service product for each line of the Comprobante para Pagos al Exterior (E47)."),
             )
         weights.append(Decimal(decimal_text(entry.get("income_tax_withheld", "0.00"), 2, _lt("withheld ISR"))))
-        items.append(_item(line, rate))
+        items.append(_item(line))
     # The ISR is converted to DOP once and shared out by line, so the lines add up to the converted total.
     for item, withheld in zip(
         items, allocate_cumulatively(money(sum(weights, Decimal("0")) * rate), weights), strict=True
     ):
         item["incomeTaxWithheld"] = format(withheld, ".2f")
-    request = _header(snapshot, "47", layout="a4")
+    request = _header(snapshot, "47", layout="a4", rate=rate)
     request.update(
         {
             "foreignPayee": {
@@ -607,6 +615,4 @@ def _foreign_payment_request(snapshot: dict) -> dict:
     terms = _payment_terms(snapshot, rate, optional=True)
     if terms:
         request["paymentTerms"] = terms
-    if foreign:
-        request["foreignCurrency"] = foreign
     return request

@@ -66,10 +66,10 @@ class TimbroSetupChecklistTourTests(HttpCase):
                     "blocks": ["invoices"],
                     "mode": "live",
                     "documentTypes": ["E31", "E32"],
-                    "errors": [{"code": "authorization_missing", "message": "No sequence."}],
+                    "errors": [{"code": "sequence_missing", "message": "No sequence."}],
                 }
             ],
-            live={"E31": ["authorization_missing"], "E32": ["authorization_missing"]},
+            live={"E31": ["sequence_missing"], "E32": ["sequence_missing"]},
         )
         self.start_tour(
             "/odoo/action-account.action_account_config", "l10n_do_timbro_checklist_sequences", login="admin"

@@ -265,11 +265,11 @@ def snapshot_money(value) -> Decimal:
     return money(abs(Decimal(str(value or 0))))
 
 
-def exchange(snapshot: dict) -> tuple[Decimal, dict | None]:
-    """Return the rate to DOP and the Invoice API foreign-currency block, or `None` for DOP."""
+def exchange(snapshot: dict) -> tuple[Decimal, str]:
+    """Return the rate to DOP and the pricing currency for an Invoice request."""
     code = str(snapshot.get("currency") or "DOP").upper()
     if code == "DOP":
-        return Decimal("1"), None
+        return Decimal("1"), code
     if code not in FOREIGN_CURRENCIES:
         raise MappingError(
             "currency_unsupported",
@@ -278,7 +278,13 @@ def exchange(snapshot: dict) -> tuple[Decimal, dict | None]:
             currency=code,
         )
     rate = positive_decimal_text(snapshot.get("exchange_rate"), 4, _lt("exchange rate"))
-    return Decimal(rate), {"currencyCode": code, "exchangeRate": rate}
+    if Decimal(rate) >= Decimal("1000"):
+        raise MappingError(
+            "exchange_rate_invalid",
+            _lt("The exchange rate cannot have more than three digits before the decimal point"),
+            _lt("Enter a positive exchange rate with at most three digits before the decimal point."),
+        )
+    return Decimal(rate), code
 
 
 def require_dop(snapshot: dict, documents: str = _lt("invoices")) -> None:

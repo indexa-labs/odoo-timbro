@@ -15,7 +15,7 @@ def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", require
     """A Checkout business whose capabilities in test mode have the given statuses.
 
     Every e-CF type is ready to issue except `unready_types`, such as ("E31",). `live` maps each live
-    e-CF type that cannot be issued to its reasons, such as {"E32": ["authorization_missing"]}; None leaves
+    e-CF type that cannot be issued to its reasons, such as {"E32": ["sequence_missing"]}; None leaves
     live invoicing inactive without saying why, and {} makes it active.
     """
 

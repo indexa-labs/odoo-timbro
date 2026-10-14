@@ -116,6 +116,13 @@ class FiscalTotals(NamedTuple):
         return self.base + self.tax
 
 
+class CurrencyFiscalTotals(NamedTuple):
+    """Fiscal amounts in the pricing currency and their DOP projection."""
+
+    pricing: FiscalTotals
+    fiscal: FiscalTotals
+
+
 def _round_cents(amount: Fraction) -> Decimal:
     """Round an exact amount to cents, half away from zero (DGII Informe Técnico, section 13)."""
     cents = (abs(amount) * 100 + Fraction(1, 2)) // 1
@@ -164,6 +171,19 @@ def fiscal_totals(lines: list[dict]) -> FiscalTotals:
     for code, base in additional_bases.items():
         additional += _round_cents(base * Fraction(ADDITIONAL_TAX_RATES[code]))
     return FiscalTotals(base_total, itbis, additional)
+
+
+def currency_fiscal_totals(lines: list[dict], rate: Decimal) -> CurrencyFiscalTotals:
+    """Compute exact per-group totals in the pricing currency and in DOP."""
+    if any(line["billing_indicator"] == "0" or line.get("additional_tax_codes") for line in lines):
+        raise MappingError(
+            "currency_not_supported_for_fiscal_document",
+            _lt("This foreign-currency document has a line Timbro cannot calculate in another currency"),
+            _lt("Remove non-billable lines and additional taxes from this foreign-currency document."),
+        )
+    pricing = fiscal_totals(lines)
+    dop_lines = [{**line, "unit_price": str(Decimal(line["unit_price"]) * rate)} for line in lines]
+    return CurrencyFiscalTotals(pricing, fiscal_totals(dop_lines))
 
 
 def snapshot_fiscal_totals(snapshot: dict) -> FiscalTotals:

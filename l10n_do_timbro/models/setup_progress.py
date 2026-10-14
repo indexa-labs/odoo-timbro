@@ -30,14 +30,14 @@ REASON_CLASSES = {
     "signing_certificate_missing": ("signing_certificate_required", "merchant", MODES),
     "signing_certificate_expired": ("signing_certificate_required", "merchant", MODES),
     "signing_certificate_not_yet_valid": ("signing_certificate_required", "merchant", MODES),
-    "authorization_missing": ("sequence_required", "merchant", ("live",)),
+    "sequence_missing": ("sequence_required", "merchant", ("live",)),
     "range_exhausted": ("sequence_required", "merchant", ("live",)),
-    "authorization_expired": ("sequence_required", "merchant", ("live",)),
-    "authorization_expiration_invalid": ("sequence_required", "merchant", ("live",)),
-    "authorization_range_overlap": ("sequence_required", "merchant", ("live",)),
+    "sequence_expired": ("sequence_required", "merchant", ("live",)),
+    "sequence_expiration_invalid": ("sequence_required", "merchant", ("live",)),
+    "sequence_range_overlap": ("sequence_required", "merchant", ("live",)),
     "sequence_rejected_by_dgii": ("sequence_required", "merchant", ("live",)),
-    "authorization_not_active": ("sequence_confirmation_pending", "dgii", ("live",)),
-    "authorization_not_observed": ("sequence_confirmation_pending", "dgii", ("live",)),
+    "sequence_not_active": ("sequence_confirmation_pending", "dgii", ("live",)),
+    "sequence_not_observed": ("sequence_confirmation_pending", "dgii", ("live",)),
 }
 # Requirements whose messages come from the DGII and are worth showing as they are.
 VERBATIM_MESSAGE_CODES = frozenset({"test_fiscal_document_rejected"})
