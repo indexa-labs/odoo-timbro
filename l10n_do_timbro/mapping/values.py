@@ -110,12 +110,12 @@ UNITS = {code: name for code, name, _label in DGII_UNITS} | {name: name for _cod
 # DGII FormaPago codes, and their names in Odoo, to the Invoice API payment method.
 PAYMENT_METHODS = {
     "1": "cash",
-    "2": "bankTransfer",
+    "2": "bank_transfer",
     "3": "card",
-    "4": "creditSale",
-    "5": "giftCertificate",
+    "4": "credit_sale",
+    "5": "gift_certificate",
     "6": "barter",
-    "7": "creditNote",
+    "7": "credit_note",
     "8": "other",
 }
 PAYMENT_METHOD_CODES = {

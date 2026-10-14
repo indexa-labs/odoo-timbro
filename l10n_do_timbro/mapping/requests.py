@@ -129,12 +129,24 @@ def _payment_terms(
     if kind == "1" or (kind is None and allocations):
         terms = {"type": "immediate"}
         if allocations:
+            if str(snapshot.get("currency") or "DOP").upper() == "DOP":
+                amounts = [money(allocation["amount"] * rate) for allocation in allocations]
+            else:
+                totals = currency_fiscal_totals(fiscal_lines(snapshot, document_type(snapshot)), rate)
+                source_total = sum((allocation["amount"] for allocation in allocations), Decimal("0"))
+                if source_total != snapshot_money(snapshot.get("amount_total")) or source_total != totals.pricing.total:
+                    raise MappingError(
+                        "payment_allocation_total_mismatch",
+                        _lt("The payments do not add up to the document total (%(total)s)"),
+                        _lt("Correct the invoice payments and try again."),
+                        total=totals.pricing.total,
+                    )
+                amounts = allocate_cumulatively(
+                    totals.fiscal.total, [allocation["amount"] for allocation in allocations]
+                )
             terms["allocations"] = [
-                {
-                    "method": PAYMENT_METHODS[allocation["method"]],
-                    "amount": format(money(allocation["amount"] * rate), ".2f"),
-                }
-                for allocation in allocations
+                {"method": PAYMENT_METHODS[allocation["method"]], "amount": format(amount, ".2f")}
+                for allocation, amount in zip(allocations, amounts, strict=True)
             ]
         return terms
     if kind == "2":
