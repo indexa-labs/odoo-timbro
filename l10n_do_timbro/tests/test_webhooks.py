@@ -46,7 +46,7 @@ class TimbroWebhookTests(HttpCase):
         outbox = self.env["l10n_do_timbro.outbox"].search([("move_id", "=", move.id)])
         outbox._cron_drain()
         self.assertEqual(outbox.state, "succeeded")
-        event = invoice_event("invoice.accepted", outbox.timbro_invoice_id, id="evt_odoo_native_1")
+        event = invoice_event("invoice.accepted", outbox.timbro_invoice_id, id="01930000-0000-7000-8000-000000000111")
 
         self.assertEqual(self._deliver(event, secret="whsec_" + "b" * 44).status_code, 400)
         outbox.invalidate_recordset()
@@ -65,7 +65,10 @@ class TimbroWebhookTests(HttpCase):
 
         self.timbro.invoices[invoice_id]["status"] = "accepted"
         self.assertEqual(
-            self._deliver(invoice_event("invoice.accepted", invoice_id, id="evt_test_invoice")).status_code, 204
+            self._deliver(
+                invoice_event("invoice.accepted", invoice_id, id="01930000-0000-7000-8000-000000000112")
+            ).status_code,
+            204,
         )
 
         integration.invalidate_recordset()
@@ -75,13 +78,15 @@ class TimbroWebhookTests(HttpCase):
         self.timbro.business = business(live={"E32": ["sequence_missing"]})
         integration = self.company._timbro_integration()
         integration.write({"last_checked_at": fields.Datetime.now() - timedelta(minutes=5)})
-        event = invoice_event("invoice.accepted", "00000000-0000-4000-8000-000000000999", id="evt_checklist_1")
+        event = invoice_event(
+            "invoice.accepted", "00000000-0000-4000-8000-000000000999", id="01930000-0000-7000-8000-000000000113"
+        )
 
         self.assertEqual(self._deliver(event).status_code, 204)
         integration.invalidate_recordset()
         self.assertEqual(integration.invoices_setup_progress["live"]["items"][0]["code"], "sequence_required")
 
         self.timbro.business = business(live={})
-        self.assertEqual(self._deliver({**event, "id": "evt_checklist_2"}).status_code, 204)
+        self.assertEqual(self._deliver({**event, "id": "01930000-0000-7000-8000-000000000114"}).status_code, 204)
         integration.invalidate_recordset()
         self.assertEqual(integration.invoices_setup_progress["live"]["items"][0]["code"], "sequence_required")
