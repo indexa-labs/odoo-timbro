@@ -76,7 +76,7 @@ class TimbroIntegrationTests(TransactionCase):
 
         self.company.vat = "131793916"
         self.company.currency_id = self.env.ref("base.USD")
-        with self.assertRaisesRegex(UserError, "only works for businesses in the Dominican Republic"):
+        with self.assertRaisesRegex(UserError, "works only for companies in the Dominican Republic"):
             self.company._timbro_connect(API_KEY)
         self.assertEqual(self.company.timbro_setup_state, "unsupported")
 
@@ -242,8 +242,8 @@ class TimbroIntegrationTests(TransactionCase):
         message, action = describe_error(hold, self.env(context=dict(self.env.context, lang="es_ES")))
 
         self.assertEqual(message, "Sin clave")
-        self.assertEqual(action, "Odoo la envía cuando la conexión con Timbro vuelva a estar lista.")
+        self.assertEqual(action, "Odoo la envía cuando la integración con Timbro vuelva a estar lista.")
         self.assertEqual(
             error_text(hold, self.env(context=dict(self.env.context, lang="es_ES"))),
-            "Sin clave. Odoo la envía cuando la conexión con Timbro vuelva a estar lista.",
+            "Sin clave. Odoo la envía cuando la integración con Timbro vuelva a estar lista.",
         )

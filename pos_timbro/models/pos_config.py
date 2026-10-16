@@ -81,7 +81,7 @@ class PosConfig(models.Model):
         if company._timbro_can_issue() and not company._timbro_can_issue(document_code):
             raise UserError(
                 self.env._(
-                    "Timbro cannot issue E%(code)s yet. Ask an accounting manager to finish its numbering in Timbro.",
+                    "Timbro cannot issue E%(code)s yet. Ask an accounting manager to finish its setup in Timbro.",
                     code=document_code,
                 )
             )

@@ -36,7 +36,7 @@ class TimbroIntegrationChecklist(models.Model):
     _inherit = "timbro.integration"
 
     invoices_setup_progress = fields.Json(string="Setup progress", readonly=True, copy=False)
-    invoices_test_invoice = fields.Json(string="Test invoice", readonly=True, copy=False)
+    invoices_test_invoice = fields.Json(string="Test e-CF", readonly=True, copy=False)
     invoices_setup_checklist = fields.Html(
         string="Setup checklist", compute="_compute_invoices_setup_checklist", sanitize=False
     )
@@ -59,7 +59,7 @@ class TimbroIntegrationChecklist(models.Model):
 
     def _checklist_sections(self):
         self.ensure_one()
-        titles = {"test": self.env._("Test mode (TesteCF)"), "live": self.env._("Live mode")}
+        titles = {"test": self.env._("Test mode"), "live": self.env._("Live mode")}
         return [
             {
                 "mode": mode,
@@ -303,7 +303,7 @@ class TimbroIntegrationChecklist(models.Model):
         self.ensure_one()
         self._assert_administrator()
         if self.mode != "test":
-            raise UserError(self.env._("Only an sk_test_ key sends test invoices. A live key issues real e-CF."))
+            raise UserError(self.env._("Only a test API key sends a test e-CF. A live key issues real e-CF."))
         try:
             client = self.company_id._timbro_invoices_client()
             if (self.invoices_test_invoice or {}).get("status") == "processing":
@@ -319,7 +319,7 @@ class TimbroIntegrationChecklist(models.Model):
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
-                "title": self.env._("Test invoice"),
+                "title": self.env._("Test e-CF"),
                 "message": f"{summary['text']} {summary['detail'] or ''}".strip(),
                 "type": {"accepted": "success", "processing": "info"}.get(summary["status"], "warning"),
                 "sticky": summary["status"] in {"rejected", "action_required"},

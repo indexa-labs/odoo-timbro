@@ -46,6 +46,9 @@ class ResCompany(models.Model):
         self.env["payment.provider"].sudo().search([("company_id", "=", self.id)])._timbro_sync_mode()
         return result
 
+    def _timbro_key_capabilities(self):
+        return [*super()._timbro_key_capabilities(), self.env._("Payments")]
+
     def _timbro_webhook_events(self):
         return [*super()._timbro_webhook_events(), *PAYMENT_EVENTS, *REFUND_EVENTS]
 

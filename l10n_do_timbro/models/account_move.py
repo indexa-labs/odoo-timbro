@@ -308,7 +308,7 @@ class AccountMove(models.Model):
             if not company._timbro_can_issue(code):
                 raise UserError(
                     self.env._(
-                        "Timbro cannot issue E%(code)s yet. Finish its numbering in Timbro and try again.", code=code
+                        "Timbro cannot issue E%(code)s yet. Finish its setup in Timbro and try again.", code=code
                     )
                 )
 

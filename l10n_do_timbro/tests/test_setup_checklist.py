@@ -338,6 +338,6 @@ class TimbroTestInvoiceTests(TransactionCase):
 
     def test_a_live_key_never_sends_a_test_invoice(self):
         self.company._timbro_integration().write({"mode": "live"})
-        with self.assertRaisesRegex(UserError, "Only an sk_test_ key"):
+        with self.assertRaisesRegex(UserError, "Only a test API key"):
             self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(self.timbro.created, [])

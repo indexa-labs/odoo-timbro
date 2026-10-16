@@ -183,7 +183,10 @@ def _error_copy(error: TimbroError, env) -> tuple[str, str]:
     if isinstance(error, PermissionDeniedError):
         return (
             env._("The API key does not have permission for this operation"),
-            env._("Create an API key in Timbro with access to Invoices and Payments and paste it in Settings."),
+            env._(
+                "Create an API key in Timbro with access to %(access)s and paste it in Settings.",
+                access=env.company._timbro_key_access(),
+            ),
         )
     if isinstance(error, RateLimitError):
         return env._("Timbro received too many requests"), retry

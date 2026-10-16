@@ -97,10 +97,7 @@ class ResCompany(models.Model):
                 )
             return (
                 self.env._("Ready to invoice in test mode"),
-                self.env._(
-                    "Your invoices go to the DGII test environment (TesteCF) and have no fiscal value. To "
-                    "invoice in live mode, paste an sk_live_ key."
-                ),
+                self.env._("Invoices go to the DGII's test environment and have no fiscal value."),
             )
         if state == "action_required":
             return (
@@ -115,6 +112,30 @@ class ResCompany(models.Model):
         integration = self._timbro_integration()
         unready = (integration.invoices_unready_document_codes or "").split(",")
         return integration.invoices_status == "active" and document_code not in unready
+
+    def _timbro_has_accepted_ecf(self):
+        """Whether the DGII has accepted an e-CF of this company: the setup test invoice or an issued invoice."""
+        self.ensure_one()
+        if (self._timbro_integration().invoices_test_invoice or {}).get("status") == "accepted":
+            return True
+        return bool(
+            self.env["account.move"]
+            .sudo()
+            .search_count(
+                [("company_id", "=", self.id), ("timbro_invoice_status", "in", ("accepted", "accepted_with_findings"))],
+                limit=1,
+            )
+        )
+
+    def _timbro_onboarding_facts(self):
+        """Each setup panel step's completion, read from the company's actual state, by panel action."""
+        self.ensure_one()
+        return {
+            "action_open_step_timbro_company": bool(self.vat),
+            "action_open_step_timbro_connect": self._timbro_setup_state_value() == "connected",
+            "action_open_step_timbro_checklist": self._timbro_invoicing_state_value() == "ready",
+            "action_open_step_timbro_test_invoice": self._timbro_has_accepted_ecf(),
+        }
 
     def _timbro_invoicing_blocker(self):
         """Return why this company cannot send invoices to Timbro now, or False."""
@@ -154,6 +175,9 @@ class ResCompany(models.Model):
                     "next_attempt_at": fields.Datetime.now(),
                 }
             )
+
+    def _timbro_key_capabilities(self):
+        return [*super()._timbro_key_capabilities(), self.env._("Invoices")]
 
     def _timbro_webhook_events(self):
         return [*super()._timbro_webhook_events(), *INVOICE_EVENTS]

@@ -109,7 +109,8 @@ class TimbroIntegration(models.Model):
             )
         if isinstance(error, PermissionDeniedError):
             return self.env._(
-                "This API key cannot read your business. Create one with access to Invoices and Payments."
+                "This API key cannot read your business. Create one with access to %(access)s.",
+                access=self.company_id._timbro_key_access(),
             )
         if isinstance(error, (APIConnectionError, ServerError)):
             return self.env._("We could not reach Timbro. Check Odoo's Internet connection and try again.")

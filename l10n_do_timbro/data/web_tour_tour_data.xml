@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="timbro_setup_tour" model="web_tour.tour">
+        <field name="name">l10n_do_timbro_setup_tour</field>
+        <field name="sequence" eval="60"/>
+        <field name="url">/odoo/action-account.action_account_config</field>
+        <field name="rainbow_man_message"><![CDATA[<b>Done.</b> Settings show anything still missing.]]></field>
+    </record>
+</odoo>

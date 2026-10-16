@@ -17,7 +17,7 @@
                 </ul>
             </div>
             <div t-if="test_invoice" class="o_timbro_test_invoice" t-att-data-status="test_invoice['status']">
-                <span class="fw-bold">Test invoice</span>:
+                <span class="fw-bold">Test e-CF</span>:
                 <t t-out="test_invoice['text']"/>
                 <t t-if="test_invoice['detail']" t-out="test_invoice['detail']"/>
             </div>

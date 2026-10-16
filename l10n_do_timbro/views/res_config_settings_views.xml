@@ -3,9 +3,14 @@
     <record id="res_config_settings_view_form" model="ir.ui.view">
         <field name="name">res.config.settings.view.form.inherit.l10n_do_timbro</field>
         <field name="model">res.config.settings</field>
-        <field name="inherit_id" ref="l10n_do_fiscal.res_config_settings_view_form"/>
+        <field name="inherit_id" ref="timbro.res_config_settings_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//setting[@id='l10n_do_fiscal_default_income_type']" position="before">
+            <xpath expr="//setting[@id='timbro_connection']" position="before">
+                <setting id="timbro_setup_panel" invisible="not timbro_setup_panel">
+                    <field name="timbro_setup_panel" widget="l10n_do_timbro_setup_panel" nolabel="1"/>
+                </setting>
+            </xpath>
+            <xpath expr="//setting[@id='timbro_connection']" position="after">
                 <setting id="timbro_invoicing" invisible="not timbro_invoicing_state">
                     <div class="fw-bold"><field name="timbro_invoicing_heading" readonly="1"/></div>
                     <div class="text-muted"><field name="timbro_invoicing_help" readonly="1"/></div>
@@ -19,17 +24,17 @@
                     </div>
                 </setting>
                 <setting id="timbro_setup_checklist" string="Setup checklist"
-                         help="What Timbro still needs before it issues e-CF, in test and in live, and where to do it."
+                         help="What Timbro still needs to issue e-CF, and where to do it."
                          invisible="timbro_invoicing_state not in ('ready', 'action_required') or not timbro_setup_checklist">
                     <field name="timbro_setup_checklist" readonly="1"/>
                     <div class="mt-2">
-                        <button name="action_timbro_send_test_invoice" type="object" string="Send a test invoice"
+                        <button name="action_timbro_send_test_invoice" type="object" string="Send a test e-CF"
                                 class="btn-secondary" noSaveDialog="true"
                                 invisible="timbro_mode != 'test'"/>
                     </div>
                 </setting>
                 <setting id="timbro_ecf_sender" string="e-CF email to the customer"
-                         help="Who emails the e-CF to the customer. Timbro sends it once the DGII accepts it; only one of them sends it."
+                         help="Who emails the e-CF to the customer once the DGII accepts it."
                          invisible="timbro_invoicing_state not in ('ready', 'action_required')">
                     <field name="timbro_ecf_sender" widget="radio" options="{'horizontal': true}"/>
                 </setting>

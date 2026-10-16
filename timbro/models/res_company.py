@@ -5,6 +5,7 @@ import re
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools.i18n import format_list
 from timbro_invoices import TimbroError
 
 from .client import TimbroClient, api_key_mode
@@ -86,35 +87,31 @@ class ResCompany(models.Model):
     def _timbro_setup_copy(self, state):
         if state == "unsupported":
             return (
-                self.env._("Timbro only works for businesses in the Dominican Republic that use Dominican pesos"),
+                self.env._("Timbro works only for companies in the Dominican Republic"),
                 self.env._(
-                    "To use Timbro, your company's fiscal country must be the Dominican Republic and its "
-                    "currency the Dominican peso (DOP)."
+                    "Set the company's fiscal country to the Dominican Republic and its currency to the Dominican "
+                    "peso (DOP)."
                 ),
             )
         if state == "rnc_missing":
             return (
                 self.env._("Add your company's RNC"),
-                self.env._(
-                    "Enter it in your company's details, where Odoo fills in the legal name from the DGII "
-                    "taxpayer directory."
-                ),
+                self.env._("Enter it in your company's details. Odoo fills in the legal name from the DGII."),
             )
         if state == "not_connected":
             return (
                 self.env._("Paste your Timbro API key"),
                 self.env._(
-                    "Create it in Timbro (%(url)s), under Developer keys, with access to Invoices and Payments. "
-                    "An sk_test_ key works in test mode and an sk_live_ key in live mode.",
+                    "Create it in Timbro (%(url)s), under Developer keys, with access to %(access)s.",
                     url=TIMBRO_WORKSPACE_URL,
+                    access=self._timbro_key_access(),
                 ),
             )
         if state == "database_copy":
             return (
                 self.env._("This database is a copy"),
                 self.env._(
-                    "This copy does not talk to Timbro. To use it, paste an API key here. Use a key "
-                    "different from the original database's so you can revoke them separately."
+                    "This copy does not talk to Timbro. To use it, paste an API key other than the original database's."
                 ),
             )
         if state == "key_rejected":
@@ -129,11 +126,16 @@ class ResCompany(models.Model):
             )
         return (
             self.env._("Connected to Timbro in test mode"),
-            self.env._(
-                "Nothing has fiscal or monetary value yet: invoices go to the DGII test environment (TesteCF) "
-                "and no card is charged. To work in live mode, paste an sk_live_ key."
-            ),
+            self.env._("Nothing has fiscal value and no card is charged. To go live, paste a live API key."),
         )
+
+    def _timbro_key_capabilities(self):
+        """Timbro's names for the access each installed add-on needs; the API key must have all of them."""
+        return []
+
+    def _timbro_key_access(self):
+        """The access to choose when creating the API key, such as "Invoices and Payments"."""
+        return format_list(self.env, self._timbro_key_capabilities())
 
     def _timbro_company_tax_id(self):
         self.ensure_one()
@@ -195,11 +197,7 @@ class ResCompany(models.Model):
         key = (key or "").strip()
         mode = api_key_mode(key)
         if not mode:
-            raise UserError(
-                self.env._(
-                    "That is not a complete Timbro API key. Copy it again in full; it starts with sk_test_ or sk_live_."
-                )
-            )
+            raise UserError(self.env._("That is not a complete Timbro API key. Copy all of it again."))
         try:
             business = TimbroClient(key).business.retrieve()
         except TimbroError as error:

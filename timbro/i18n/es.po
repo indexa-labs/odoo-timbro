@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-12 14:16+0000\n"
-"PO-Revision-Date: 2026-10-12 14:16+0000\n"
+"POT-Creation-Date: 2026-10-16 11:38+0000\n"
+"PO-Revision-Date: 2026-10-16 11:38+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -47,25 +47,25 @@ msgid ""
 "\n"
 "Other add-ons read the key only through `timbro.integration._credential()`.\n"
 msgstr ""
-"# Conexión con Timbro\n"
+"# Integración con Timbro\n"
 "\n"
-"Conecta cada compañía con su negocio en Timbro. `l10n_do_timbro` (facturación\n"
-"electrónica) y `payment_timbro` (Timbro Checkout) usan esta conexión, así que una\n"
-"compañía que solo cobra en línea no instala la facturación electrónica.\n"
+"Conecta cada empresa con su negocio en Timbro. `l10n_do_timbro` (facturación\n"
+"electrónica) y `payment_timbro` (Timbro Checkout) usan esta integración, así que una\n"
+"empresa que solo cobra en línea no instala la facturación electrónica.\n"
 "\n"
-"La conexión guarda la clave de API de la compañía, si trabaja en modo de pruebas\n"
+"La integración guarda la clave de API de la empresa, si trabaja en modo de prueba\n"
 "o en vivo (lo define el prefijo de la clave), el webhook al que Timbro entrega\n"
 "los eventos y el estado de cada capacidad que Timbro informa del negocio. Un\n"
 "administrador la conecta, la revisa y la desconecta en **Facturación ›\n"
 "Configuración › Ajustes › Timbro**.\n"
 "\n"
-"- **Una conexión por compañía.** La clave debe ser del negocio con el mismo RNC\n"
-"  de la compañía, y el RNC no puede cambiar mientras la compañía esté conectada.\n"
+"- **Una integración por empresa.** La clave debe ser del negocio con el mismo RNC\n"
+"  de la empresa, y el RNC no puede cambiar mientras la empresa esté conectada.\n"
 "- **Los secretos se quedan en el servidor.** Solo los administradores del\n"
 "  sistema pueden leer la clave de API y el secreto del webhook. Odoo nunca\n"
 "  vuelve a mostrar la clave ni la envía al navegador.\n"
 "- **Webhook.** En un servidor con HTTPS, al conectar se registra un webhook de\n"
-"  la compañía con los eventos de los módulos de Timbro instalados. Sin HTTPS,\n"
+"  la empresa con los eventos de los módulos de Timbro instalados. Sin HTTPS,\n"
 "  los módulos consultan a Timbro periódicamente.\n"
 "- **Bases de datos copiadas.** Una copia de la base de datos no llama a Timbro\n"
 "  hasta que un administrador la conecte con una clave propia.\n"
@@ -101,7 +101,7 @@ msgstr "<span class=\"text-muted\">Empresa</span>"
 #. module: timbro
 #: model:ir.model.constraint,message:timbro.constraint_timbro_integration_company_uniq
 msgid "A company has one Timbro integration."
-msgstr "Una compañía tiene una sola integración con Timbro."
+msgstr "Una empresa tiene una sola integración con Timbro."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_api_key
@@ -163,7 +163,7 @@ msgstr ""
 #: model:ir.model,name:timbro.model_res_company
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__company_id
 msgid "Company"
-msgstr "Compañía"
+msgstr "Empresa"
 
 #. module: timbro
 #: model:ir.model,name:timbro.model_res_config_settings
@@ -186,7 +186,7 @@ msgstr "Conecta Odoo con Timbro en Facturación › Configuración › Ajustes."
 msgid ""
 "Connect the company to Timbro for electronic invoicing and online payments"
 msgstr ""
-"Conecta la compañía con Timbro para la facturación electrónica y los cobros "
+"Conecta la empresa con Timbro para la facturación electrónica y los cobros "
 "en línea"
 
 #. module: timbro
@@ -216,7 +216,7 @@ msgstr "Conectado a Timbro en modo en vivo"
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid "Connected to Timbro in test mode"
-msgstr "Conectado a Timbro en modo de pruebas"
+msgstr "Conectado a Timbro en modo de prueba"
 
 #. module: timbro
 #. odoo-python
@@ -236,23 +236,20 @@ msgstr ""
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid ""
-"Create an API key in Timbro with access to Invoices and Payments and paste "
-"it in Settings."
+"Create an API key in Timbro with access to %(access)s and paste it in "
+"Settings."
 msgstr ""
-"Crea en Timbro una clave de API con acceso a Facturas y Pagos y pégala en "
-"Ajustes."
+"Crea en Timbro una clave de API con acceso a %(access)s y pégala en Ajustes."
 
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"Create it in Timbro (%(url)s), under Developer keys, with access to Invoices"
-" and Payments. An sk_test_ key works in test mode and an sk_live_ key in "
-"live mode."
+"Create it in Timbro (%(url)s), under Developer keys, with access to "
+"%(access)s."
 msgstr ""
 "Créala en Timbro (%(url)s), en Claves para desarrolladores, con acceso a "
-"Facturas y Pagos. Una clave sk_test_ funciona en pruebas y una sk_live_, en "
-"vivo."
+"%(access)s."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__create_uid
@@ -298,17 +295,17 @@ msgstr "Facturas electrónicas"
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"Enter it in your company's details, where Odoo fills in the legal name from "
-"the DGII taxpayer directory."
+"Enter it in your company's details. Odoo fills in the legal name from the "
+"DGII."
 msgstr ""
-"Escríbelo en los datos de tu empresa, donde Odoo completa la razón social "
-"desde el directorio de contribuyentes de la DGII."
+"Escríbelo en los datos de tu empresa. Odoo completa la razón social con los "
+"datos de la DGII."
 
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid "Enter your company's RNC before connecting Timbro."
-msgstr "Escribe el RNC de tu negocio antes de conectar Timbro."
+msgstr "Escribe el RNC de tu empresa antes de conectar Timbro."
 
 #. module: timbro
 #. odoo-python
@@ -389,19 +386,17 @@ msgstr "Sin conectar"
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"Nothing has fiscal or monetary value yet: invoices go to the DGII test "
-"environment (TesteCF) and no card is charged. To work in live mode, paste an"
-" sk_live_ key."
+"Nothing has fiscal value and no card is charged. To go live, paste a live "
+"API key."
 msgstr ""
-"Nada tiene todavía valor fiscal ni monetario: las facturas van al ambiente "
-"de pruebas de la DGII (TesteCF) y no se cobra ninguna tarjeta. Para trabajar"
-" en vivo, pega una clave sk_live_."
+"Nada tiene valor fiscal y no se cobra ninguna tarjeta. Para pasar al modo en"
+" vivo, pega una clave en vivo."
 
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/timbro_integration.py:0
 msgid "Odoo sends it when the Timbro connection is ready again."
-msgstr "Odoo la envía cuando la conexión con Timbro vuelva a estar lista."
+msgstr "Odoo la envía cuando la integración con Timbro vuelva a estar lista."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
@@ -416,7 +411,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/timbro/models/timbro_integration.py:0
 msgid "Only an Odoo administrator can change the Timbro connection."
-msgstr "Solo un administrador de Odoo puede cambiar la conexión con Timbro."
+msgstr ""
+"Solo un administrador de Odoo puede cambiar la integración con Timbro."
 
 #. module: timbro
 #. odoo-python
@@ -424,6 +420,11 @@ msgstr "Solo un administrador de Odoo puede cambiar la conexión con Timbro."
 msgid "Paste a current API key in Invoicing › Configuration › Settings."
 msgstr ""
 "Pega una clave de API vigente en Facturación › Configuración › Ajustes."
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
+msgid "Paste your API key"
+msgstr "Pega tu clave de API"
 
 #. module: timbro
 #. odoo-python
@@ -447,6 +448,16 @@ msgid "RNC missing"
 msgstr "Falta el RNC"
 
 #. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid ""
+"Set the company's fiscal country to the Dominican Republic and its currency "
+"to the Dominican peso (DOP)."
+msgstr ""
+"Pon República Dominicana como país fiscal de la empresa y el peso dominicano"
+" (DOP) como su moneda."
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__state
 msgid "State"
 msgstr "Estado"
@@ -460,17 +471,14 @@ msgstr "Estado revisado"
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__mode__test
 msgid "Test"
-msgstr "Pruebas"
+msgstr "Prueba"
 
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
-msgid ""
-"That is not a complete Timbro API key. Copy it again in full; it starts with"
-" sk_test_ or sk_live_."
+msgid "That is not a complete Timbro API key. Copy all of it again."
 msgstr ""
-"Esa no es una clave de API completa de Timbro. Cópiala otra vez completa; "
-"empieza con sk_test_ o sk_live_."
+"Esa no es una clave de API de Timbro completa. Cópiala completa otra vez."
 
 #. module: timbro
 #. odoo-python
@@ -498,7 +506,7 @@ msgid ""
 "the RNC %(company)s. Correct the RNC or paste a key for the business with "
 "RNC %(company)s."
 msgstr ""
-"La clave es del negocio con RNC %(business)s y tu compañía tiene el RNC "
+"La clave es del negocio con RNC %(business)s y tu empresa tiene el RNC "
 "%(company)s. Corrige el RNC o pega una clave del negocio con RNC "
 "%(company)s."
 
@@ -506,23 +514,21 @@ msgstr ""
 #. odoo-python
 #: code:addons/timbro/models/timbro_integration.py:0
 msgid ""
-"This API key cannot read your business. Create one with access to Invoices "
-"and Payments."
+"This API key cannot read your business. Create one with access to "
+"%(access)s."
 msgstr ""
-"Esta clave de API no puede leer tu negocio. Crea una con acceso a Facturas y"
-" Pagos."
+"Esta clave de API no puede leer tu negocio. Crea una con acceso a "
+"%(access)s."
 
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"This copy does not talk to Timbro. To use it, paste an API key here. Use a "
-"key different from the original database's so you can revoke them "
-"separately."
+"This copy does not talk to Timbro. To use it, paste an API key other than "
+"the original database's."
 msgstr ""
-"Esta copia no se comunica con Timbro. Para usarla, pega aquí una clave de "
-"API. Usa una clave distinta de la base de datos original para poder "
-"revocarlas por separado."
+"Esta copia no se comunica con Timbro. Para usarla, pega una clave de API "
+"distinta de la de la base de datos original."
 
 #. module: timbro
 #. odoo-python
@@ -548,7 +554,7 @@ msgstr ""
 #. module: timbro
 #: model:ir.module.module,shortdesc:base.module_timbro
 msgid "Timbro Connection"
-msgstr "Conexión con Timbro"
+msgstr "Integración con Timbro"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_integration_id
@@ -577,7 +583,7 @@ msgstr "Timbro respondió por un recurso distinto del solicitado"
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_connection_state
 msgid "Timbro connection"
-msgstr "Conexión con Timbro"
+msgstr "Integración con Timbro"
 
 #. module: timbro
 #. odoo-python
@@ -641,16 +647,6 @@ msgstr "Timbro pudo haberla recibido; Odoo la buscará antes de repetirla."
 
 #. module: timbro
 #. odoo-python
-#: code:addons/timbro/models/res_company.py:0
-msgid ""
-"Timbro only works for businesses in the Dominican Republic that use "
-"Dominican pesos"
-msgstr ""
-"Timbro solo funciona para negocios de la República Dominicana que usan pesos"
-" dominicanos"
-
-#. module: timbro
-#. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Timbro received too many requests"
 msgstr "Timbro recibió demasiadas solicitudes"
@@ -694,19 +690,15 @@ msgstr ""
 "tarjetas."
 
 #. module: timbro
-#: model:ir.actions.server,name:timbro.ir_cron_timbro_readiness_refresh_ir_actions_server
-msgid "Timbro: check the connection status"
-msgstr "Timbro: revisar el estado de la conexión"
-
-#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
-msgid ""
-"To use Timbro, your company's fiscal country must be the Dominican Republic "
-"and its currency the Dominican peso (DOP)."
-msgstr ""
-"Para usar Timbro, el país fiscal de tu negocio debe ser República Dominicana"
-" y su moneda, el peso dominicano (DOP)."
+msgid "Timbro works only for companies in the Dominican Republic"
+msgstr "Timbro solo funciona para empresas de la República Dominicana"
+
+#. module: timbro
+#: model:ir.actions.server,name:timbro.ir_cron_timbro_readiness_refresh_ir_actions_server
+msgid "Timbro: check the connection status"
+msgstr "Timbro: revisar el estado de la integración"
 
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_setup_state__unsupported
@@ -769,11 +761,6 @@ msgstr "Token del webhook"
 msgid "You can use '/' to indicate that the customer has no Tax ID."
 msgstr ""
 "Puedes usar «/» para indicar que el cliente no tiene identificación fiscal."
-
-#. module: timbro
-#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
-msgid "sk_test_… or sk_live_…"
-msgstr "sk_test_… o sk_live_…"
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form

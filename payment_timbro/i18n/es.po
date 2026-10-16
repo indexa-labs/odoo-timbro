@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-12 14:16+0000\n"
-"PO-Revision-Date: 2026-10-12 14:16+0000\n"
+"POT-Creation-Date: 2026-10-16 11:38+0000\n"
+"PO-Revision-Date: 2026-10-16 11:38+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -39,6 +39,28 @@ msgid ""
 "Refunds use Odoo's native refund action and `POST /v1/refunds`. A refund that\n"
 "Checkout cannot run automatically stays pending until Timbro reviews it.\n"
 msgstr ""
+"# Pagos con Timbro Checkout\n"
+"\n"
+"Agrega el proveedor de pago **Timbro Checkout** (código `timbro`) para los\n"
+"enlaces de pago de facturas y otros pagos en línea en Odoo 20 Community.\n"
+"\n"
+"El proveedor no guarda credenciales. Usa la clave de API de Timbro de la empresa\n"
+"que viene del módulo `timbro`, y su modo de prueba o en vivo sigue el prefijo de\n"
+"esa clave. Un pago lleva al pagador a la página alojada de Checkout. Odoo se\n"
+"entera del resultado cuando el pagador regresa, por el webhook de la empresa, o\n"
+"por ambos, y vuelve a consultar el pago en Checkout antes de registrarlo. Las\n"
+"propinas y los pagos divididos están desactivados, así que el monto pagado\n"
+"siempre coincide con la transacción.\n"
+"\n"
+"El proveedor funciona sin facturación electrónica. Una transacción es un pago\n"
+"solo por monto: declara la parte de ITBIS de las facturas pagadas, o Checkout\n"
+"aplica la política de impuestos del negocio cuando no hay facturas. Con\n"
+"`l10n_do_timbro` instalado, `payment_timbro_invoicing` cobra el e-CF aceptado de\n"
+"la factura en su lugar.\n"
+"\n"
+"Los reembolsos usan la acción nativa de reembolso de Odoo y `POST /v1/refunds`.\n"
+"Un reembolso que Checkout no puede ejecutar automáticamente queda pendiente\n"
+"hasta que Timbro lo revise.\n"
 
 #. module: payment_timbro
 #: model:payment.method,name:payment_timbro.payment_method_card
@@ -65,7 +87,7 @@ msgstr "Cobra facturas y pedidos con Timbro Checkout y devuelve desde Odoo"
 #. module: payment_timbro
 #: model:ir.model,name:payment_timbro.model_res_company
 msgid "Company"
-msgstr "Compañía"
+msgstr "Empresa"
 
 #. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__display_name
@@ -92,6 +114,12 @@ msgid "Payment Transaction"
 msgstr "Transacción de pago"
 
 #. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/res_company.py:0
+msgid "Payments"
+msgstr "Pagos"
+
+#. module: payment_timbro
 #: model:ir.model.fields,help:payment_timbro.field_payment_provider__code
 msgid "The technical code of this payment provider."
 msgstr "El código técnico de este proveedor de pagos."
@@ -113,7 +141,7 @@ msgid ""
 "Timbro Checkout uses the company's API key, in Invoicing › Configuration › "
 "Settings › Timbro. The key's mode sets test or live."
 msgstr ""
-"Timbro Checkout usa la clave de API de la compañía, en Facturación › "
+"Timbro Checkout usa la clave de API de la empresa, en Facturación › "
 "Configuración › Ajustes › Timbro. El modo de la clave define si cobra en "
 "prueba o en vivo."
 

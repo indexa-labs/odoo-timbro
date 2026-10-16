@@ -79,9 +79,7 @@ class AccountMove(models.Model):
         self.ensure_one()
         if not self.partner_id.email:
             self.message_post(
-                body=self.env._(
-                    "The e-CF is ready, but the customer has no email address. Use Send & Print to deliver it."
-                )
+                body=self.env._("The e-CF is ready, but the customer has no email address. Use Send to deliver it.")
             )
             return
         try:
@@ -91,7 +89,7 @@ class AccountMove(models.Model):
             _logger.warning("POS e-CF delivery of %s failed: %s", self.display_name, error)
             self.message_post(
                 body=self.env._(
-                    "The e-CF is ready, but it could not be sent automatically: %(error)s Use Send & Print to retry.",
+                    "The e-CF is ready, but it could not be sent automatically: %(error)s Use Send to retry.",
                     error=str(error),
                 )
             )
