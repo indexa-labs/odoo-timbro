@@ -154,7 +154,9 @@ class TimbroIntegration(models.Model):
         company = self.company_id
         client = company._timbro_client()
         self._delete_webhook(client)
-        events = company._timbro_webhook_events()
+        # Timbro subscribes an integration only to events of the families its token holds, and the token of
+        # `_timbro_client()` holds only invoices; payments and refunds are read again when Odoo needs them.
+        events = [event for event in company._timbro_webhook_events() if event.startswith("invoice.")]
         token = secrets.token_urlsafe(32)
         url = f"{company.get_base_url()}/timbro/webhook/{token}"
         if not events or not url.startswith("https://"):

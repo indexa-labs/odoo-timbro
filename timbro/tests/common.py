@@ -16,6 +16,8 @@ from ..wizards.timbro_sign_in import callback_uri, new_signing_key
 ISSUER = "https://api.timbro.do"
 CONNECT_TOKEN = "connect_token_for_one_business"
 TEST_SCOPES = ["invoices:test", "payments:test", "refunds:test"]
+# The scope family each webhook event's object belongs to.
+EVENT_FAMILIES = {"invoice": "invoices", "payment": "payments", "refund": "refunds"}
 LIVE_SCOPES = ["invoices:live", "sequences:live", "payments:live", "refunds:live"]
 # An integration the fake already registered and approved for both modes, as if an administrator had signed in.
 CLIENT_ID = "MMgKoObJOsPXpTuaWygBdDHuydNtlylR"
@@ -336,6 +338,18 @@ class FakeTimbro(FakeAuthorizationServer):
             self.business_reads.append(request.headers["authorization"])
             return httpx.Response(200, json=self.business)
         if method == "POST" and path == "/v1/webhook-endpoints":
+            scopes = self.access_tokens[request.headers["authorization"].removeprefix("Bearer ")]
+            families = {scope.split(":")[0] for scope in scopes}
+            for index, event in enumerate(json.loads(request.content)["enabledEvents"]):
+                if EVENT_FAMILIES[event.split(".")[0]] not in families:
+                    return httpx.Response(
+                        403,
+                        json={
+                            "code": "operation_not_permitted",
+                            "title": "Operation not permitted",
+                            "pointer": f"/enabledEvents/{index}",
+                        },
+                    )
             endpoint = {
                 "id": f"we_{len(self.webhook_endpoints) + 1:026d}",
                 "object": "webhook_endpoint",
