@@ -251,16 +251,16 @@ def _sale_buyer(snapshot: dict, code: str) -> dict | None:
 
 
 def _sale_request(snapshot: dict, code: str) -> dict:
-    """E31 and E32."""
-    require_dop(snapshot)
-    request = _header(snapshot, code, layout="receipt80mm" if code == "32" else "a4")
+    """E31 and E32, priced in DOP or in another currency the DGII accepts."""
+    rate, _currency = exchange(snapshot)
+    request = _header(snapshot, code, layout="receipt80mm" if code == "32" else "a4", rate=rate)
     request["incomeType"] = _income_type(snapshot)
     buyer = _sale_buyer(snapshot, code)
     if buyer:
         request["buyer"] = buyer
-    request["paymentTerms"] = _payment_terms(snapshot)
+    request["paymentTerms"] = _payment_terms(snapshot, rate)
     request["items"] = _taxed_items(snapshot, code)
-    request["expectedTotals"] = _expected_totals(snapshot)
+    request["expectedTotals"] = _expected_totals(snapshot, rate)
     return request
 
 
