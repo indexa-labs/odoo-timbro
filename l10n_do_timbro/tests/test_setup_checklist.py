@@ -6,7 +6,7 @@ from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 
 from ..models.setup_progress import setup_progress
-from .common import API_KEY, business, dominican_company, fake_timbro, sign_in
+from .common import business, connect_signed_in, dominican_company, fake_timbro, sign_in
 
 CERTIFICATE_MISSING = {
     "code": "signing_certificate_required",
@@ -59,7 +59,7 @@ class TimbroSetupChecklistTests(TransactionCase):
 
     def _connect(self, **values):
         self.timbro.business = business(**values)
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
 
     def test_a_business_without_its_certificate_is_told_to_upload_it_in_test_and_in_live(self):
         self._connect(
@@ -279,7 +279,7 @@ class TimbroTestInvoiceTests(TransactionCase):
         super().setUp()
         self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
 
     def test_the_test_invoice_is_one_e32_and_its_result_is_shown(self):
         notification = self.company._timbro_integration().action_send_test_invoice()
@@ -336,9 +336,9 @@ class TimbroTestInvoiceTests(TransactionCase):
             self.company._timbro_integration().action_send_test_invoice()
         self.assertFalse(self.company._timbro_integration().invoices_test_invoice)
 
-    def test_a_live_key_never_sends_a_test_invoice(self):
+    def test_live_mode_never_sends_a_test_invoice(self):
         self.company._timbro_integration().write({"mode": "live"})
-        with self.assertRaisesRegex(UserError, "Only a test API key"):
+        with self.assertRaisesRegex(UserError, "Only test mode sends a test e-CF"):
             self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(self.timbro.created, [])
 

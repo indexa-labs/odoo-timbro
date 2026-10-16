@@ -8,7 +8,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
-from .common import API_KEY, PDF, XML, business, dominican_company, fake_timbro, problem
+from .common import PDF, XML, business, connect_signed_in, dominican_company, fake_timbro, problem
 
 
 @tagged("post_install", "-at_install")
@@ -29,7 +29,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         super().setUp()
         self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
 
     def _sale(self, lines, partner=None):
         return self.env["account.move"].create(
@@ -64,19 +64,18 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
         return {attachment.timbro_file_kind: attachment.raw.content for attachment in attachments}
 
-    def test_connect_stores_the_api_key_out_of_reach_of_invoice_users(self):
+    def test_connect_keeps_the_private_key_out_of_reach_of_invoice_users(self):
         integration = self.company._timbro_integration()
         self.assertEqual(self.company.timbro_invoicing_state, "ready")
-        self.assertEqual(integration._credential(), API_KEY)
         with self.assertRaises(AccessError):
-            integration.with_user(self.invoice_user).read(["api_key"])
+            integration.with_user(self.invoice_user).read(["private_key"])
 
     def test_invoices_wait_until_timbro_activates_them(self):
         self.timbro.business = business(
             invoices="pending",
             requirements=[{"code": "signing_certificate_required", "owner": "merchant", "blocks": ["invoices"]}],
         )
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         self.assertEqual(self.company.timbro_invoicing_state, "action_required")
         with self.assertRaisesRegex(UserError, "You still need to finish your company setup"):
             self._posted_sale()

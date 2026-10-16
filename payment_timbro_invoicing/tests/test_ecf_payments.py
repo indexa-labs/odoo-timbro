@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.addons.l10n_do_timbro.tests.common import API_KEY, dominican_company, fake_timbro
+from odoo.addons.l10n_do_timbro.tests.common import connect_signed_in, dominican_company, fake_timbro
 from odoo.addons.payment_timbro.tests.common import fake_checkout
 from odoo.tests.common import TransactionCase, tagged
 
@@ -14,7 +14,7 @@ class TimbroECFPaymentTests(TransactionCase):
         self.enterContext(fake_timbro())
         self.checkout = self.enterContext(fake_checkout())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         self.provider = self.env.ref("payment_timbro.payment_provider_timbro").copy(
             {"company_id": self.company.id, "is_published": True}
         )

@@ -249,7 +249,7 @@ class TimbroSignIn(models.TransientModel):
             },
             expected=201,
         )
-        self.company_id._timbro_connect_integration(registered["client_id"], private_key, public_key["kid"])
+        self.company_id._timbro_connect(registered["client_id"], private_key, public_key["kid"])
         self.sudo().unlink()
 
     def _token(self, form):

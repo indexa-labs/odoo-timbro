@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 
 from odoo import models
-from odoo.addons.timbro.models.client import base_url, credential_arguments
+from odoo.addons.timbro.models.client import base_url
 from odoo.exceptions import UserError
 from timbro_payments import TimbroError, TimbroPayments
 
@@ -21,7 +21,7 @@ REFUND_EVENTS = ["refund.succeeded", "refund.declined", "refund.operator_require
 def payments_client(credential, origin, *, http_client=None):
     """Return a Payments client for one unit of work; use it as a context manager. `None` keeps the SDK origin."""
     return TimbroPayments(
-        **credential_arguments(credential),
+        credential=credential,
         **({"base_url": origin} if origin else {}),
         timeout=10,
         max_retries=1,
@@ -34,7 +34,7 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     def _timbro_payments_client(self):
-        """A Payments client on the company's Timbro credential; use it as a context manager."""
+        """A Payments client on the company's Timbro integration; use it as a context manager."""
         self.ensure_one()
         blocker = self._timbro_connection_blocker()
         if blocker:
@@ -45,9 +45,6 @@ class ResCompany(models.Model):
         result = super()._timbro_connected()
         self.env["payment.provider"].sudo().search([("company_id", "=", self.id)])._timbro_sync_mode()
         return result
-
-    def _timbro_key_capabilities(self):
-        return [*super()._timbro_key_capabilities(), self.env._("Payments")]
 
     def _timbro_webhook_events(self):
         return [*super()._timbro_webhook_events(), *PAYMENT_EVENTS, *REFUND_EVENTS]

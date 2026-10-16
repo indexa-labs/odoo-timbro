@@ -12,7 +12,7 @@ class OnboardingOnboarding(models.Model):
     def _prepare_rendering_values(self):
         """Read the setup panel's step states from the company instead of stored progress.
 
-        A revoked key reopens its step, and rendering writes nothing: the panel renders inside read-only
+        A revoked integration reopens its step, and rendering writes nothing: the panel renders inside read-only
         requests. Visiting a step or closing the panel never marks it done.
         """
         self.ensure_one()

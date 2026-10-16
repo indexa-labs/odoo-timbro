@@ -299,11 +299,11 @@ class TimbroIntegrationChecklist(models.Model):
         self._record_test_invoice(client.invoices.create(request), reference, request)
 
     def action_send_test_invoice(self):
-        """Send one TesteCF E32 through the connected key, or look again for the one still waiting."""
+        """Send one TesteCF E32 through the integration, or look again for the one still waiting."""
         self.ensure_one()
         self._assert_administrator()
         if self.mode != "test":
-            raise UserError(self.env._("Only a test API key sends a test e-CF. A live key issues real e-CF."))
+            raise UserError(self.env._("Only test mode sends a test e-CF. Live mode issues real e-CF."))
         try:
             client = self.company_id._timbro_invoices_client()
             if (self.invoices_test_invoice or {}).get("status") == "processing":
@@ -312,7 +312,7 @@ class TimbroIntegrationChecklist(models.Model):
                 self._send_test_invoice(client)
         except TimbroError as error:
             if isinstance(error, AuthenticationError):
-                self._mark_key_rejected()
+                self._mark_revoked()
             raise UserError(error_text(error, self.env)) from error
         summary = self._test_invoice_summary()
         return {

@@ -57,13 +57,13 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
         return copy
     if isinstance(error, AuthenticationError):
         return (
-            env._("Timbro does not recognize this company's API key."),
-            env._("Ask your Odoo administrator to paste a valid API key in Invoicing › Configuration › Settings."),
+            env._("Timbro no longer accepts this company's integration."),
+            env._("Ask your Odoo administrator to connect Timbro again in Invoicing › Configuration › Settings."),
         )
     if isinstance(error, PermissionDeniedError):
         return (
-            env._("The API key is not allowed to collect payments."),
-            env._("Ask your Odoo administrator to use an API key with access to Invoices and Payments."),
+            env._("The integration is not allowed to collect payments in this mode."),
+            env._("Ask your Odoo administrator to approve live mode for it in Timbro."),
         )
     if is_refused(error):
         return (

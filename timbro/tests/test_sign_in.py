@@ -6,7 +6,7 @@ from odoo.modules.neutralize import get_installed_modules, get_neutralization_qu
 from odoo.tests import new_test_user
 from odoo.tests.common import HttpCase, TransactionCase, tagged
 
-from .common import ISSUER, business, fake_timbro, sign_in, timbro_company
+from .common import CLIENT_ID, ISSUER, business, fake_timbro, sign_in, timbro_company
 
 
 @tagged("post_install", "-at_install")
@@ -21,10 +21,8 @@ class TimbroSignInTests(TransactionCase):
     def test_signing_in_connects_the_company_with_a_key_that_stays_in_odoo(self):
         integration = sign_in(self.company, self.timbro)
 
-        self.assertRecordValues(
-            integration, [{"credential_kind": "integration", "mode": "test", "state": "connected", "api_key": False}]
-        )
-        [client_id] = self.timbro.clients
+        self.assertRecordValues(integration, [{"mode": "test", "state": "connected"}])
+        [client_id] = set(self.timbro.clients) - {CLIENT_ID}
         registered = self.timbro.clients[client_id]["metadata"]
         self.assertEqual(integration.client_id, client_id)
         self.assertEqual(registered["token_endpoint_auth_method"], "private_key_jwt")
@@ -53,7 +51,7 @@ class TimbroSignInTests(TransactionCase):
         self.timbro.device_approved = True
         device.action_continue()
 
-        self.assertEqual(self.company._timbro_integration().credential_kind, "integration")
+        self.assertEqual(self.company.timbro_setup_state, "connected")
 
     def test_a_callback_odoo_did_not_start_or_from_another_issuer_connects_nothing(self):
         self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")

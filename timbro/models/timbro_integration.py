@@ -24,7 +24,7 @@ TIMBRO_WORKSPACE_URL = "https://app.timbro.do"
 TIMBRO_INTEGRATIONS_URL = f"{TIMBRO_WORKSPACE_URL}/settings/business?tab=connections"
 CONNECTION_HOLD_CODE = "connection_not_ready"
 MODES = [("test", "Test"), ("live", "Live")]
-# Checkout's state for one capability in the key's mode.
+# Checkout's state for one capability in the integration's mode.
 CAPABILITY_STATUSES = [
     ("active", "Active"),
     ("pending", "Under review"),
@@ -40,11 +40,10 @@ _logger = logging.getLogger(__name__)
 class TimbroIntegration(models.Model):
     """One company's connection to its Timbro business, for every Timbro add-on.
 
-    The company holds one of two credentials: an API key pasted from Timbro, or the integration's own
-    machine client, registered when an administrator signs in to Timbro and approves the connection.
-    The record exists while the company is connected. Only the methods below change it, as the system
-    user, so nobody edits a credential or a webhook secret through the ORM. Every other add-on reaches
-    the credential through `_credential`.
+    The company calls Timbro as its own machine client, registered when an administrator signs in to Timbro
+    and approves the connection. The record exists while the company is connected. Only the methods below
+    change it, as the system user, so nobody edits the private key or a webhook secret through the ORM.
+    Every other add-on reaches the credential through `_credential`.
     """
 
     _name = "timbro.integration"
@@ -52,18 +51,14 @@ class TimbroIntegration(models.Model):
     _rec_name = "company_id"
 
     company_id = fields.Many2one("res.company", required=True, index=True, ondelete="cascade", readonly=True)
-    api_key = fields.Char(string="API key", groups="base.group_system", copy=False)
     # The machine client registered at sign-in, and the RSA key whose public half Timbro holds.
-    client_id = fields.Char(string="Integration client", readonly=True, copy=False)
+    client_id = fields.Char(string="Integration client", required=True, readonly=True, copy=False)
     private_key = fields.Char(groups="base.group_system", copy=False)
     key_id = fields.Char(readonly=True, copy=False)
-    credential_kind = fields.Selection(
-        [("api_key", "API key"), ("integration", "Integration")], compute="_compute_credential_kind"
-    )
     mode = fields.Selection(MODES, readonly=True, required=True, copy=False)
     database_uuid = fields.Char(string="Connected database", readonly=True, copy=False)
     state = fields.Selection(
-        [("connected", "Connected"), ("key_rejected", "Key rejected")],
+        [("connected", "Connected"), ("revoked", "Approval revoked")],
         default="connected",
         required=True,
         readonly=True,
@@ -79,11 +74,6 @@ class TimbroIntegration(models.Model):
 
     _company_uniq = models.Constraint("unique(company_id)", "A company has one Timbro integration.")
 
-    @api.depends("client_id")
-    def _compute_credential_kind(self):
-        for integration in self:
-            integration.credential_kind = "integration" if integration.client_id else "api_key"
-
     @api.depends("database_uuid")
     def _compute_is_database_copy(self):
         current = self._current_database_uuid()
@@ -95,10 +85,8 @@ class TimbroIntegration(models.Model):
         return self.env["ir.config_parameter"].sudo().get_str("database.uuid")
 
     def _credential(self):
-        """What authenticates this company's calls to Timbro; nothing else reads the stored secrets."""
+        """What authenticates this company's calls to Timbro; nothing else reads the private key."""
         integration = self.sudo()
-        if not integration.client_id:
-            return integration.api_key
         return IntegrationCredential(
             client_id=integration.client_id,
             private_key=integration.private_key,
@@ -114,13 +102,9 @@ class TimbroIntegration(models.Model):
                 "This database is a copy and does not send invoices or take payments. Connect it in Invoicing › "
                 "Configuration › Settings."
             )
-        if self.state == "key_rejected" and self.credential_kind == "integration":
+        if self.state == "revoked":
             return self.env._(
                 "Timbro no longer accepts this integration. Connect again in Invoicing › Configuration › Settings."
-            )
-        if self.state == "key_rejected":
-            return self.env._(
-                "Timbro does not accept your API key. Paste a new one in Invoicing › Configuration › Settings."
             )
         return False
 
@@ -132,38 +116,29 @@ class TimbroIntegration(models.Model):
             action=self.env._("Odoo sends it when the Timbro connection is ready again."),
         )
 
-    def _mark_key_rejected(self):
+    def _mark_revoked(self):
+        """Timbro refused the integration's key: its approval was revoked or expired, so the company reconnects."""
         self.ensure_one()
-        self.sudo().write({"state": "key_rejected", "last_checked_at": fields.Datetime.now()})
+        self.sudo().write({"state": "revoked", "last_checked_at": fields.Datetime.now()})
 
     def _assert_administrator(self):
         if not self.env.user.has_group("base.group_system"):
             raise AccessError(self.env._("Only an Odoo administrator can change the Timbro connection."))
 
-    def _call_error_message(self, error, *, kind=None):
-        """The sentence for a failed business call; `kind` names the credential of an integration not yet stored."""
-        kind = kind or self.credential_kind
+    def _call_error_message(self, error):
+        """The sentence for a failed business call."""
         if not isinstance(error, TimbroRefusal):
             _logger.warning("Timbro business call failed for company %s: %s", self.company_id.id, error)
-        if isinstance(error, AuthenticationError) and kind == "integration":
-            return self.env._("Timbro no longer accepts this integration. Connect again.")
         if isinstance(error, AuthenticationError):
-            return self.env._(
-                "Timbro does not accept this API key. Check that you copied all of it, or create a new one in Timbro."
-            )
-        if isinstance(error, PermissionDeniedError) and kind == "integration":
-            return self.env._("Timbro did not let this integration read your business.")
+            return self.env._("Timbro no longer accepts this integration. Connect again.")
         if isinstance(error, PermissionDeniedError):
-            return self.env._(
-                "This API key cannot read your business. Create one with access to %(access)s.",
-                access=self.company_id._timbro_key_access(),
-            )
+            return self.env._("Timbro did not let this integration read your business.")
         if isinstance(error, (APIConnectionError, ServerError)):
             return self.env._("We could not reach Timbro. Check Odoo's Internet connection and try again.")
         if error.code == CONNECTION_HOLD_CODE:
             return error.message
         message = self.env._(
-            "Timbro could not check your API key (%(code)s). Try again in a few minutes; if it keeps happening, "
+            "Timbro could not read your business (%(code)s). Try again in a few minutes; if it keeps happening, "
             "contact us.",
             code=error.code,
         )
@@ -232,7 +207,7 @@ class TimbroIntegration(models.Model):
             business = self.company_id._timbro_client().business.retrieve()
         except TimbroError as error:
             if isinstance(error, AuthenticationError):
-                self._mark_key_rejected()
+                self._mark_revoked()
             if raise_on_error:
                 raise UserError(self._call_error_message(error)) from error
             _logger.info("Timbro readiness refresh skipped for company %s: %s", self.company_id.id, error.code)

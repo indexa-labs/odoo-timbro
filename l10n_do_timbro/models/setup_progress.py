@@ -60,7 +60,7 @@ def _item(code, owner, document_types=(), reasons=(), messages=()):
 def setup_progress(business: dict, key_mode: str) -> dict:
     """Return each mode's invoicing status and the items still missing, for the given business resource.
 
-    A requirement without a mode belongs to the API key's mode.
+    A requirement without a mode belongs to the integration's mode.
     """
     progress = {}
     invoicing = business.get("invoicing") or {}

@@ -5,7 +5,7 @@ from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 
 from ..models.client import TimbroRefusal, describe_error, error_text
-from .common import API_KEY, business, connect_timbro, fake_timbro, refusal, routed_to, timbro_company
+from .common import CLIENT_ID, business, connect_signed_in, connect_timbro, fake_timbro, timbro_company
 
 EVENTS = ["payment.succeeded"]
 
@@ -24,7 +24,7 @@ class TimbroIntegrationTests(TransactionCase):
 
     def _connect(self, **values):
         self.timbro.business = business(**values)
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         return self.company._timbro_integration()
 
     def test_connecting_stores_the_credential_and_what_timbro_reports(self):
@@ -45,7 +45,7 @@ class TimbroIntegrationTests(TransactionCase):
                 }
             ],
         )
-        self.assertEqual(integration._credential(), API_KEY)
+        self.assertEqual((integration._credential().client_id, integration._credential().mode), (CLIENT_ID, "test"))
         self.assertEqual(integration.database_uuid, self.company._timbro_current_database_uuid())
         self.assertTrue(integration.last_checked_at)
         self.assertEqual(self.company.timbro_connection_state, "connected")
@@ -57,33 +57,22 @@ class TimbroIntegrationTests(TransactionCase):
         self._connect()
         self.assertEqual(self.env["timbro.integration"].sudo().search_count([("company_id", "=", self.company.id)]), 1)
 
-    def test_a_key_of_another_business_is_refused(self):
-        self.timbro.business = business(rnc="101010101")
-        with self.assertRaisesRegex(UserError, "belongs to the business with RNC 101010101"):
-            self.company._timbro_connect(API_KEY)
-        self.assertFalse(self.company._timbro_integration())
-
-    def test_an_incomplete_key_is_refused_before_calling_timbro(self):
-        with self.assertRaisesRegex(UserError, "not a complete Timbro API key"):
-            self.company._timbro_connect("sk_test")
-        self.assertFalse(self.company._timbro_integration())
-
     def test_a_company_without_an_rnc_or_pesos_cannot_connect(self):
         self.company.vat = False
         with self.assertRaisesRegex(UserError, "Enter your company's RNC"):
-            self.company._timbro_connect(API_KEY)
+            connect_signed_in(self.company)
         self.assertEqual(self.company.timbro_setup_state, "rnc_missing")
 
         self.company.vat = "131793916"
         self.company.currency_id = self.env.ref("base.USD")
         with self.assertRaisesRegex(UserError, "works only for companies in the Dominican Republic"):
-            self.company._timbro_connect(API_KEY)
+            connect_signed_in(self.company)
         self.assertEqual(self.company.timbro_setup_state, "unsupported")
 
     def test_only_an_administrator_changes_the_connection(self):
         accountant = new_test_user(self.env, login="timbro-accountant", groups="account.group_account_manager")
         with self.assertRaises(AccessError):
-            self.company.with_user(accountant)._timbro_connect(API_KEY)
+            connect_signed_in(self.company.with_user(accountant))
         integration = self._connect()
         with self.assertRaises(AccessError):
             self.company.with_user(accountant)._timbro_disconnect()
@@ -98,7 +87,7 @@ class TimbroIntegrationTests(TransactionCase):
         as_accountant = integration.with_user(accountant).with_context(allowed_company_ids=self.company.ids)
 
         self.assertEqual(as_accountant.mode, "test")
-        for secret in ("api_key", "webhook_secret", "webhook_token"):
+        for secret in ("private_key", "webhook_secret", "webhook_token"):
             with self.assertRaises(AccessError):
                 as_accountant.read([secret])
         with self.assertRaises(AccessError):
@@ -116,30 +105,31 @@ class TimbroIntegrationTests(TransactionCase):
         self.company._timbro_disconnect()
         self.company.vat = "101010101"
 
-    def test_a_rejected_key_blocks_calls_until_a_new_one_is_pasted(self):
+    def test_a_revoked_integration_blocks_calls_until_the_company_connects_again(self):
         integration = self._connect()
-        with routed_to(lambda request: refusal(401, "invalid_api_key")):
-            self.assertFalse(self.company._timbro_refresh_readiness())
-        self.assertEqual(integration.state, "key_rejected")
-        self.assertEqual(self.company.timbro_connection_state, "key_rejected")
-        self.assertEqual(self.company.timbro_setup_state, "key_rejected")
-        self.assertIn("does not accept your API key", self.company._timbro_connection_blocker())
+        approved = self.timbro.clients.pop(CLIENT_ID)
+        self.assertFalse(self.company._timbro_refresh_readiness())
+        self.assertEqual(integration.state, "revoked")
+        self.assertEqual(self.company.timbro_connection_state, "revoked")
+        self.assertEqual(self.company.timbro_setup_state, "revoked")
+        self.assertIn("no longer accepts this integration", self.company._timbro_connection_blocker())
         with self.assertRaises(TimbroRefusal) as caught:
             self.company._timbro_client()
         self.assertEqual(caught.exception.code, "connection_not_ready")
         self.assertTrue(caught.exception.retryable)
 
+        self.timbro.clients[CLIENT_ID] = approved
         self._connect()
         self.assertEqual(self.company.timbro_connection_state, "connected")
         self.assertFalse(self.company._timbro_connection_blocker())
 
-    def test_a_refused_key_is_reported_and_remembered_when_checking_the_status(self):
+    def test_a_revocation_is_reported_and_remembered_when_checking_the_status(self):
         self._connect()
-        with routed_to(lambda request: refusal(401, "invalid_api_key")):
-            notification = self.company.action_timbro_refresh_readiness()
+        del self.timbro.clients[CLIENT_ID]
+        notification = self.company.action_timbro_refresh_readiness()
         self.assertEqual(notification["params"]["type"], "danger")
-        self.assertIn("does not accept this API key", notification["params"]["message"])
-        self.assertEqual(self.company.timbro_setup_state, "key_rejected")
+        self.assertIn("no longer accepts this integration", notification["params"]["message"])
+        self.assertEqual(self.company.timbro_setup_state, "revoked")
 
     def test_a_copied_database_does_not_call_timbro_until_it_is_connected_again(self):
         integration = self._connect()
@@ -153,7 +143,7 @@ class TimbroIntegrationTests(TransactionCase):
         with self.assertRaises(TimbroRefusal):
             self.company._timbro_client()
 
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
 
         integration = self.company._timbro_integration()
         self.assertFalse(integration.is_database_copy)
@@ -202,34 +192,12 @@ class TimbroIntegrationTests(TransactionCase):
         self.env["timbro.integration"]._cron_refresh_readiness()
         self.assertEqual((integration.invoices_status, integration.payments_status), ("unavailable", "pending"))
 
-    def test_the_cron_skips_an_integration_whose_key_was_rejected(self):
+    def test_the_cron_skips_a_revoked_integration(self):
         integration = self._connect(invoices="pending")
-        integration._mark_key_rejected()
+        integration._mark_revoked()
         self.timbro.business = business()
         self.env["timbro.integration"]._cron_refresh_readiness()
         self.assertEqual(integration.invoices_status, "pending")
-
-    def test_connect_in_settings_clears_the_key_and_explains_a_refusal(self):
-        settings = self.env["res.config.settings"].create({"timbro_api_key": "sk_live_" + "a" * 20})
-        self.timbro.business = business(rnc="101010101")
-
-        notification = settings.action_timbro_connect_api_key()
-
-        self.assertEqual(notification["params"]["type"], "danger")
-        self.assertIn("belongs to the business with RNC 101010101", notification["params"]["message"])
-        self.assertFalse(settings.timbro_api_key)
-        self.assertEqual(settings.timbro_setup_state, "not_connected")
-
-    def test_connect_in_settings_connects_the_company_and_shows_its_mode(self):
-        settings = self.env["res.config.settings"].create({"timbro_api_key": API_KEY})
-
-        settings.action_timbro_connect_api_key()
-
-        self.assertEqual(settings.timbro_setup_state, "connected")
-        self.assertEqual(settings.timbro_mode, "test")
-        self.assertTrue(settings.timbro_last_checked_at)
-        settings.action_timbro_disconnect()
-        self.assertEqual(settings.timbro_setup_state, "not_connected")
 
     def test_a_stored_integration_is_a_connected_company(self):
         connect_timbro(self.company, mode="live")

@@ -9,6 +9,7 @@ import httpx
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.payment_timbro.models.res_company import payments_client
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
+from odoo.addons.timbro.tests.common import FakeAuthorizationServer
 from timbro_payments import testing
 
 
@@ -132,7 +133,7 @@ class TimbroPosTourCommon(TestPointOfSaleHttpCommon):
 DECLINED_ATTEMPT = "declined_attempt"
 
 
-class FakeCheckout:
+class FakeCheckout(FakeAuthorizationServer):
     """Timbro Checkout's Payments API behind `httpx.MockTransport`, so tests run the real Payments SDK.
 
     A created payment waits for the payer, then has a card declined, then succeeds: one step per read. A step is
@@ -141,12 +142,16 @@ class FakeCheckout:
     """
 
     def __init__(self, statuses=("requires_customer_action", DECLINED_ATTEMPT, "succeeded")):
+        super().__init__()
         self.statuses = statuses
         self.payments = {}
         self.reads = {}
         self.canceled = set()
 
     def __call__(self, request):
+        answer = self.authorize(request) or self.authorized(request)
+        if answer is not None:
+            return answer
         path, method = request.url.path, request.method
         if method == "POST" and path == "/v1/payments":
             body = json.loads(request.content)
@@ -192,8 +197,8 @@ def fake_checkout(**options):
     checkout = FakeCheckout(**options)
     transport = httpx.Client(transport=httpx.MockTransport(checkout))
 
-    def client(key, base_url, **_kwargs):
-        return payments_client(key, base_url, http_client=transport)
+    def client(credential, base_url, **_kwargs):
+        return payments_client(credential, base_url, http_client=transport)
 
     with patch("odoo.addons.payment_timbro.models.res_company.payments_client", side_effect=client):
         yield checkout

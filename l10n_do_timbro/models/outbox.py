@@ -181,7 +181,7 @@ class TimbroOutbox(models.Model):
                 "connection_mode_changed",
                 self.env._("The Timbro connection changed mode since the document was saved"),
                 retryable=False,
-                action=self.env._("Connect a key of the original mode again to send it."),
+                action=self.env._("Connect Timbro again in the original mode to send it."),
             )
         return self.company_id._timbro_invoices_client()
 
@@ -601,7 +601,7 @@ class TimbroOutbox(models.Model):
                     )
             except TimbroError as error:
                 if isinstance(error, AuthenticationError):
-                    self.company_id._timbro_mark_key_rejected()
+                    self.company_id._timbro_mark_revoked()
                     error = self.company_id._timbro_connection_hold(self.company_id._timbro_invoicing_blocker())
                 self._write_error(error, blocked=not recoverable(error))
             except Exception:

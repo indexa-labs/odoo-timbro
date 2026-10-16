@@ -7,7 +7,7 @@ from odoo.addons.l10n_do_fiscal.tests.common import (
 )
 from odoo.tests import HttpCase, tagged
 
-from .common import API_KEY, business, dominican_company, fake_timbro
+from .common import business, connect_signed_in, dominican_company, fake_timbro
 
 
 @tagged("post_install", "-at_install")
@@ -34,7 +34,7 @@ class TimbroSetupChecklistTourTests(HttpCase):
         self.env.ref("base.user_admin").write({"company_ids": [Command.link(company.id)], "company_id": company.id})
         timbro = self.enterContext(fake_timbro())
         timbro.business = business(**business_values)
-        company._timbro_connect(API_KEY)
+        connect_signed_in(company)
         return company
 
     def test_a_business_without_its_certificate_sees_where_to_upload_it(self):

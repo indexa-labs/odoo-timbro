@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 11:38+0000\n"
-"PO-Revision-Date: 2026-10-16 11:38+0000\n"
+"POT-Creation-Date: 2026-10-16 18:17+0000\n"
+"PO-Revision-Date: 2026-10-16 18:17+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -23,8 +23,8 @@ msgid ""
 "Adds the **Timbro Checkout** payment provider (code `timbro`) for invoice payment\n"
 "links and other online payments in Odoo 20 Community.\n"
 "\n"
-"The provider holds no credentials. It uses the company's Timbro API key from\n"
-"the `timbro` add-on, and its live or test mode follows that key's prefix. A\n"
+"The provider holds no credentials. It uses the company's Timbro connection from\n"
+"the `timbro` add-on, and its live or test mode follows that integration. A\n"
 "payment sends the payer to Checkout's hosted page. Odoo learns the outcome when\n"
 "the payer returns, from the company's webhook, or both, and refetches the\n"
 "payment from Checkout before recording it. Tips and split payments are off, so\n"
@@ -44,9 +44,9 @@ msgstr ""
 "Agrega el proveedor de pago **Timbro Checkout** (código `timbro`) para los\n"
 "enlaces de pago de facturas y otros pagos en línea en Odoo 20 Community.\n"
 "\n"
-"El proveedor no guarda credenciales. Usa la clave de API de Timbro de la empresa\n"
-"que viene del módulo `timbro`, y su modo de prueba o en vivo sigue el prefijo de\n"
-"esa clave. Un pago lleva al pagador a la página alojada de Checkout. Odoo se\n"
+"El proveedor no guarda credenciales. Usa la integración de la empresa con Timbro\n"
+"que viene del módulo `timbro`, y su modo de prueba o en vivo sigue el de esa\n"
+"integración. Un pago lleva al pagador a la página alojada de Checkout. Odoo se\n"
 "entera del resultado cuando el pagador regresa, por el webhook de la empresa, o\n"
 "por ambos, y vuelve a consultar el pago en Checkout antes de registrarlo. Las\n"
 "propinas y los pagos divididos están desactivados, así que el monto pagado\n"
@@ -87,7 +87,7 @@ msgstr "Cobra facturas y pedidos con Timbro Checkout y devuelve desde Odoo"
 #. module: payment_timbro
 #: model:ir.model,name:payment_timbro.model_res_company
 msgid "Company"
-msgstr "Empresa"
+msgstr "Compañía"
 
 #. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__display_name
@@ -114,12 +114,6 @@ msgid "Payment Transaction"
 msgstr "Transacción de pago"
 
 #. module: payment_timbro
-#. odoo-python
-#: code:addons/payment_timbro/models/res_company.py:0
-msgid "Payments"
-msgstr "Pagos"
-
-#. module: payment_timbro
 #: model:ir.model.fields,help:payment_timbro.field_payment_provider__code
 msgid "The technical code of this payment provider."
 msgstr "El código técnico de este proveedor de pagos."
@@ -138,12 +132,11 @@ msgstr "Pagos con Timbro Checkout"
 #. module: payment_timbro
 #: model_terms:ir.ui.view,arch_db:payment_timbro.payment_provider_form
 msgid ""
-"Timbro Checkout uses the company's API key, in Invoicing › Configuration › "
-"Settings › Timbro. The key's mode sets test or live."
+"Timbro Checkout uses the company's Timbro connection, in Invoicing › "
+"Configuration › Settings › Timbro, and its test or live mode."
 msgstr ""
-"Timbro Checkout usa la clave de API de la empresa, en Facturación › "
-"Configuración › Ajustes › Timbro. El modo de la clave define si cobra en "
-"prueba o en vivo."
+"Timbro Checkout usa la integración de la empresa con Timbro, en Facturación "
+"› Configuración › Ajustes › Timbro, y su modo de prueba o en vivo."
 
 #. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_setup_heading

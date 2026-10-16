@@ -1,5 +1,6 @@
 import os
 import time
+from pathlib import Path
 from unittest import skipUnless
 from unittest.mock import patch
 
@@ -8,15 +9,19 @@ from odoo.tests.common import TransactionCase, tagged
 
 from .common import dominican_company
 
-KEY = os.environ.get("TIMBRO_TEST_API_KEY")
+# An integration connected in test mode from another Odoo database: its client, key id, and private key file.
+CLIENT_ID = os.environ.get("TIMBRO_TEST_CLIENT_ID")
+KEY_ID = os.environ.get("TIMBRO_TEST_KEY_ID")
+PRIVATE_KEY_FILE = os.environ.get("TIMBRO_TEST_PRIVATE_KEY_FILE")
 RNC = os.environ.get("TIMBRO_TEST_RNC")
 BASE_URL = os.environ.get("TIMBRO_BASE_URL")
 
 
 @tagged("-standard", "external", "post_install", "-at_install")
 @skipUnless(
-    KEY and KEY.startswith("sk_test_") and RNC,
-    "Set TIMBRO_TEST_API_KEY (sk_test_) and TIMBRO_TEST_RNC to issue in Timbro test mode",
+    CLIENT_ID and KEY_ID and PRIVATE_KEY_FILE and RNC,
+    "Set TIMBRO_TEST_CLIENT_ID, TIMBRO_TEST_KEY_ID, TIMBRO_TEST_PRIVATE_KEY_FILE, and TIMBRO_TEST_RNC to issue in "
+    "Timbro test mode",
 )
 class TimbroSandboxSmokeTests(TransactionCase):
     """Issue one real E32 in Timbro test mode (DGII TesteCF, no fiscal value)."""
@@ -26,7 +31,7 @@ class TimbroSandboxSmokeTests(TransactionCase):
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
         if BASE_URL:
             self.enterContext(patch("odoo.addons.timbro.models.client.base_url", return_value=BASE_URL))
-        company._timbro_connect(KEY)
+        company._timbro_connect(CLIENT_ID, Path(PRIVATE_KEY_FILE).read_text(), KEY_ID)
         move = self.env["account.move"].create(
             {
                 "move_type": "out_invoice",

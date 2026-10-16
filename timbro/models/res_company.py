@@ -6,10 +6,9 @@ import re
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools.i18n import format_list
 from timbro_invoices import AuthenticationError, IntegrationCredential, TimbroError
 
-from .client import TimbroClient, api_key_mode
+from .client import TimbroClient
 from .timbro_integration import TIMBRO_INTEGRATIONS_URL
 
 SETUP_STATES = [
@@ -17,7 +16,7 @@ SETUP_STATES = [
     ("rnc_missing", "RNC missing"),
     ("not_connected", "Not connected"),
     ("database_copy", "Database copy"),
-    ("key_rejected", "Key rejected"),
+    ("revoked", "Approval revoked"),
     ("connected", "Connected"),
 ]
 
@@ -32,7 +31,7 @@ class ResCompany(models.Model):
     timbro_integration_ids = fields.One2many("timbro.integration", "company_id")
     timbro_integration_id = fields.Many2one("timbro.integration", compute="_compute_timbro_integration_id")
     timbro_connection_state = fields.Selection(
-        [("not_connected", "Not connected"), ("connected", "Connected"), ("key_rejected", "Key rejected")],
+        [("not_connected", "Not connected"), ("connected", "Connected"), ("revoked", "Approval revoked")],
         string="Timbro connection",
         compute="_compute_timbro_connection_state",
     )
@@ -58,7 +57,6 @@ class ResCompany(models.Model):
         "timbro_integration_ids.state",
         "timbro_integration_ids.mode",
         "timbro_integration_ids.database_uuid",
-        "timbro_integration_ids.client_id",
     )
     def _compute_timbro_setup(self):
         for company in self:
@@ -100,7 +98,6 @@ class ResCompany(models.Model):
                 self.env._("Add your company's RNC"),
                 self.env._("Enter it in your company's details. Odoo fills in the legal name from the DGII."),
             )
-        integration = self._timbro_integration()
         if state == "not_connected":
             return (
                 self.env._("Connect Odoo to Timbro"),
@@ -111,41 +108,23 @@ class ResCompany(models.Model):
                 self.env._("This database is a copy"),
                 self.env._("This copy does not talk to Timbro. To use it, connect it again."),
             )
-        if state == "key_rejected" and integration.credential_kind == "integration":
+        if state == "revoked":
             return (
                 self.env._("Timbro no longer accepts this integration"),
-                self.env._("It was disconnected in Timbro. Connect again."),
+                self.env._("Its approval was removed in Timbro or expired. Connect again."),
             )
-        if state == "key_rejected":
-            return (
-                self.env._("Timbro does not accept your API key"),
-                self.env._("Create a new key in Timbro, under Developer keys, and paste it here."),
-            )
-        if integration.mode == "live":
+        if self._timbro_integration().mode == "live":
             return (
                 self.env._("Connected to Timbro in live mode"),
                 self.env._("Timbro works for real: invoices have fiscal value and cards are charged."),
             )
-        if integration.credential_kind == "integration":
-            return (
-                self.env._("Connected to Timbro in test mode"),
-                self.env._(
-                    "Nothing has fiscal value and no card is charged. To go live, approve live mode in Timbro, "
-                    "under Settings › Connections, and switch here."
-                ),
-            )
         return (
             self.env._("Connected to Timbro in test mode"),
-            self.env._("Nothing has fiscal value and no card is charged. To go live, paste a live API key."),
+            self.env._(
+                "Nothing has fiscal value and no card is charged. To go live, approve live mode in Timbro, "
+                "under Settings › Connections, and switch here."
+            ),
         )
-
-    def _timbro_key_capabilities(self):
-        """Timbro's names for the access each installed add-on needs; the API key must have all of them."""
-        return []
-
-    def _timbro_key_access(self):
-        """The access to choose when creating the API key, such as "Invoices and Payments"."""
-        return format_list(self.env, self._timbro_key_capabilities())
 
     def _timbro_company_tax_id(self):
         self.ensure_one()
@@ -166,17 +145,15 @@ class ResCompany(models.Model):
         return self._timbro_integration()._hold(reason)
 
     def _timbro_client(self, application=None):
-        """The Timbro SDK on the company's credential; `application` names the add-on that calls it."""
+        """The Timbro SDK on the company's integration; `application` names the add-on that calls it."""
         self.ensure_one()
-        integration = self._timbro_integration()
         blocker = self._timbro_connection_blocker()
-        key = integration._credential()
-        if blocker or not key:
-            raise integration._hold(blocker or self.env._("The API key is missing"))
-        return TimbroClient(key, application=application)
+        if blocker:
+            raise self._timbro_connection_hold(blocker)
+        return TimbroClient(self._timbro_integration()._credential(), application=application)
 
-    def _timbro_mark_key_rejected(self):
-        self._timbro_integration()._mark_key_rejected()
+    def _timbro_mark_revoked(self):
+        self._timbro_integration()._mark_revoked()
 
     def _timbro_webhook_events(self):
         """The events the installed Timbro add-ons handle; Timbro sends each one to the company's endpoint."""
@@ -191,7 +168,9 @@ class ResCompany(models.Model):
             company._timbro_integration() and _digits(values["vat"]) != company._timbro_company_tax_id()
             for company in self
         ):
-            raise UserError(self.env._("Disconnect Timbro before changing the RNC. The API key belongs to this RNC."))
+            raise UserError(
+                self.env._("Disconnect Timbro before changing the RNC. The integration belongs to this RNC.")
+            )
         return super().write(values)
 
     def _timbro_check_connectable(self):
@@ -204,31 +183,17 @@ class ResCompany(models.Model):
         if state == "rnc_missing":
             raise UserError(self.env._("Enter your company's RNC before connecting Timbro."))
 
-    def _timbro_connect(self, key):
-        """Connect this company with a pasted Timbro API key."""
-        self.ensure_one()
-        self._timbro_check_connectable()
-        key = (key or "").strip()
-        mode = api_key_mode(key)
-        if not mode:
-            raise UserError(self.env._("That is not a complete Timbro API key. Copy all of it again."))
-        values = {"api_key": key, "client_id": False, "private_key": False, "key_id": False, "mode": mode}
-        self._timbro_save_connection(values, self._timbro_read_business(key, "api_key"))
-        return True
-
-    def _timbro_connect_integration(self, client_id, private_key, key_id):
+    def _timbro_connect(self, client_id, private_key, key_id):
         """Connect this company with the machine client it registered after an administrator approved it."""
         self.ensure_one()
         self._timbro_check_connectable()
-        values = {
-            "api_key": False,
-            "client_id": client_id,
-            "private_key": private_key,
-            "key_id": key_id,
-            "mode": "test",
-        }
         credential = IntegrationCredential(client_id=client_id, private_key=private_key, key_id=key_id, mode="test")
-        self._timbro_save_connection(values, self._timbro_read_business(credential, "integration"))
+        try:
+            business = TimbroClient(credential).business.retrieve()
+        except TimbroError as error:
+            raise UserError(self.env["timbro.integration"]._call_error_message(error)) from error
+        values = {"client_id": client_id, "private_key": private_key, "key_id": key_id, "mode": "test"}
+        self._timbro_save_connection(values, business)
         return True
 
     def _timbro_switch_to_live(self):
@@ -236,7 +201,7 @@ class ResCompany(models.Model):
         self.ensure_one()
         self.env["timbro.integration"]._assert_administrator()
         integration = self._timbro_integration()
-        if integration.credential_kind != "integration" or integration.mode != "test" or integration._blocker():
+        if not integration or integration.mode != "test" or integration._blocker():
             raise UserError(self.env._("Only a connected integration in test mode can switch to live mode."))
         credential = dataclasses.replace(integration._credential(), mode="live")
         try:
@@ -256,33 +221,16 @@ class ResCompany(models.Model):
         self._timbro_save_connection({"mode": "live"}, business)
         return True
 
-    def _timbro_read_business(self, credential, kind):
-        """The business a new credential acts for, read before Odoo stores the credential."""
-        try:
-            return TimbroClient(credential).business.retrieve()
-        except TimbroError as error:
-            raise UserError(self.env["timbro.integration"]._call_error_message(error, kind=kind)) from error
-
     def _timbro_save_connection(self, values, business):
-        """Store a checked credential, read what Timbro reports, and let each add-on resume its work."""
+        """Store a checked integration, read what Timbro reports, and let each add-on resume its work."""
         if _digits(business.get("rnc")) != self._timbro_company_tax_id():
-            business_rnc, company_rnc = _digits(business.get("rnc")), self._timbro_company_tax_id()
-            if values.get("client_id"):
-                raise UserError(
-                    self.env._(
-                        "You chose the business with RNC %(business)s, and your company has the RNC %(company)s. "
-                        "Remove that integration in Timbro, under Settings › Connections, and connect again "
-                        "choosing the business with RNC %(company)s.",
-                        business=business_rnc,
-                        company=company_rnc,
-                    )
-                )
             raise UserError(
                 self.env._(
-                    "The key belongs to the business with RNC %(business)s, and your company has the RNC "
-                    "%(company)s. Correct the RNC or paste a key for the business with RNC %(company)s.",
-                    business=business_rnc,
-                    company=company_rnc,
+                    "You chose the business with RNC %(business)s, and your company has the RNC %(company)s. "
+                    "Remove that integration in Timbro, under Settings › Connections, and connect again "
+                    "choosing the business with RNC %(company)s.",
+                    business=_digits(business.get("rnc")),
+                    company=self._timbro_company_tax_id(),
                 )
             )
         values = {**values, "database_uuid": self._timbro_current_database_uuid(), "state": "connected"}

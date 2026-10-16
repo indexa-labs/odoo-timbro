@@ -4,7 +4,7 @@ from unittest.mock import patch
 from odoo.tests import HttpCase, tagged
 from timbro_invoices.testing import invoice_event, sign_webhook
 
-from .common import API_KEY, WEBHOOK_SECRET, fake_timbro, timbro_company
+from .common import WEBHOOK_SECRET, connect_signed_in, fake_timbro, timbro_company
 
 
 @tagged("post_install", "-at_install")
@@ -18,7 +18,7 @@ class TimbroWebhookTests(HttpCase):
         self.enterContext(
             patch.object(self.registry["res.company"], "_timbro_webhook_events", lambda self: ["invoice.accepted"])
         )
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         self.token = self.company._timbro_integration().webhook_token
 
     def _deliver(self, event, *, token=None, secret=WEBHOOK_SECRET):

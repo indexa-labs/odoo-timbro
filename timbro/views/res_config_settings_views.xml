@@ -21,33 +21,22 @@
                             <field name="company_name" class="fw-bold d-inline ms-1"/>
                             · RNC <field name="timbro_company_rnc" class="d-inline"/>
                         </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'key_rejected', 'database_copy')">
-                            <div invisible="timbro_use_api_key">
-                                <button name="action_timbro_connect" type="object" string="Connect"
-                                        class="btn-primary" noSaveDialog="true"/>
-                            </div>
-                            <div invisible="not timbro_use_api_key">
-                                <field name="timbro_api_key" password="True" placeholder="Paste your API key"/>
-                                <button name="action_timbro_connect_api_key" type="object" string="Connect"
-                                        class="btn-primary ms-2" noSaveDialog="true"/>
-                            </div>
-                            <div class="mt-2">
-                                <field name="timbro_use_api_key" class="w-auto"/>
-                                <label for="timbro_use_api_key" class="text-muted"/>
-                            </div>
+                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'revoked', 'database_copy')">
+                            <button name="action_timbro_connect" type="object" string="Connect"
+                                    class="btn-primary" noSaveDialog="true"/>
                         </div>
                         <div class="mt-2" invisible="timbro_setup_state != 'connected'">
                             <button name="action_timbro_refresh_readiness" type="object" string="Check now"
                                     class="btn-secondary" noSaveDialog="true"/>
                             <button name="action_timbro_switch_to_live" type="object" string="Switch to live mode"
                                     class="btn-secondary ms-2" noSaveDialog="true"
-                                    invisible="timbro_credential_kind != 'integration' or timbro_mode != 'test'"
+                                    invisible="timbro_mode != 'test'"
                                     confirm="From now on, invoices have fiscal value and cards are charged. Switch to live mode?"/>
                         </div>
                         <div class="mt-2 text-muted" invisible="not timbro_last_checked_at or timbro_setup_state != 'connected'">
                             Last check: <field name="timbro_last_checked_at" readonly="1" class="d-inline"/>
                         </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('connected', 'key_rejected')">
+                        <div class="mt-2" invisible="timbro_setup_state not in ('connected', 'revoked')">
                             <button name="action_timbro_disconnect" type="object" string="Disconnect"
                                     class="btn-link p-0" noSaveDialog="true"
                                     confirm="Odoo forgets its Timbro credential and stops sending invoices and taking payments until you connect again. Disconnect?"/>

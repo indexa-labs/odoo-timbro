@@ -11,7 +11,6 @@ from __future__ import annotations
 import ast
 import logging
 import os
-import re
 import sys
 import threading
 from pathlib import Path
@@ -40,9 +39,6 @@ DEFAULT_API_ORIGIN = "https://api.timbro.do"
 # once Timbro reports them ready, and a read timeout bounds the gap between bytes rather than the whole
 # body, so a fiscal PDF or XML fits. Three SDK attempts stay inside Odoo's 120-second request limit.
 REQUEST_TIMEOUT_SECONDS = 10
-
-# An API key is its mode prefix followed by unpadded URL-safe base64; the contract promises no length.
-API_KEY_PATTERN = re.compile(r"sk_(test|live)_[A-Za-z0-9_-]+")
 
 _http_client: httpx.Client | None = None
 _http_client_lock = threading.Lock()
@@ -74,19 +70,6 @@ def base_url() -> str | None:
 def api_origin() -> str:
     """The Timbro API origin Odoo calls and signs in against."""
     return base_url() or DEFAULT_API_ORIGIN
-
-
-def credential_arguments(credential: str | IntegrationCredential) -> dict:
-    """The SDK constructor argument for a company's credential: a pasted API key or the integration's own key."""
-    if isinstance(credential, IntegrationCredential):
-        return {"credential": credential}
-    return {"api_key": credential}
-
-
-def api_key_mode(api_key) -> str | None:
-    """Return "test" or "live" for a complete API key, or None for anything else."""
-    match = API_KEY_PATTERN.fullmatch(api_key) if isinstance(api_key, str) else None
-    return match[1] if match else None
 
 
 class Source(str):
@@ -191,29 +174,15 @@ def _error_copy(error: TimbroError, env) -> tuple[str, str]:
     copy = by_code.get("outcome_unknown" if error.outcome_unknown else error.code)
     if copy:
         return copy
-    integration = env.company._timbro_integration().credential_kind == "integration"
-    if isinstance(error, AuthenticationError) and integration:
+    if isinstance(error, AuthenticationError):
         return (
             env._("Timbro no longer accepts this integration"),
             env._("Connect again in Invoicing › Configuration › Settings."),
         )
-    if isinstance(error, AuthenticationError):
-        return (
-            env._("Timbro does not recognize the API key"),
-            env._("Paste a current API key in Invoicing › Configuration › Settings."),
-        )
-    if isinstance(error, PermissionDeniedError) and integration:
+    if isinstance(error, PermissionDeniedError):
         return (
             env._("The integration does not have permission for this operation"),
             env._("Approve live mode for it in Timbro, under Settings › Connections."),
-        )
-    if isinstance(error, PermissionDeniedError):
-        return (
-            env._("The API key does not have permission for this operation"),
-            env._(
-                "Create an API key in Timbro with access to %(access)s and paste it in Settings.",
-                access=env.company._timbro_key_access(),
-            ),
         )
     if isinstance(error, RateLimitError):
         return env._("Timbro received too many requests"), retry
@@ -243,14 +212,14 @@ def error_text(error: TimbroError, env) -> str:
 
 
 class TimbroClient(TimbroInvoices):
-    """The SDK on the shared connection pool, with a pasted API key or the integration's own key.
+    """The SDK on the shared connection pool, signed with the company's integration key.
 
     `application` names the add-on that makes the calls, so Timbro can tell them apart.
     """
 
     def __init__(
         self,
-        credential: str | IntegrationCredential,
+        credential: IntegrationCredential,
         *,
         application: str | None = None,
         http_client: httpx.Client | None = None,
@@ -258,7 +227,7 @@ class TimbroClient(TimbroInvoices):
         options = {"base_url": base_url()} if base_url() else {}
         try:
             super().__init__(
-                **credential_arguments(credential),
+                credential=credential,
                 http_client=http_client or shared_http_client(),
                 application=application or APPLICATION,
                 **options,

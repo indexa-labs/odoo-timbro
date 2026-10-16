@@ -4,12 +4,13 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import httpx
+from odoo.addons.timbro.tests.common import FakeAuthorizationServer
 from timbro_payments import testing
 
 from ..models.res_company import payments_client
 
 
-class FakeCheckout:
+class FakeCheckout(FakeAuthorizationServer):
     """Timbro Checkout's payments and refunds behind `httpx.MockTransport`, so tests run the real Payments SDK.
 
     Every read answers with `payment_status` or `refund_status`; set them to move the payer or Timbro along.
@@ -18,6 +19,7 @@ class FakeCheckout:
     """
 
     def __init__(self):
+        super().__init__()
         self.payments = {}
         self.refunds = {}
         self.invoice_totals = {}
@@ -27,6 +29,9 @@ class FakeCheckout:
         self.refund_status = "operator_required"
 
     def __call__(self, request):
+        answer = self.authorize(request) or self.authorized(request)
+        if answer is not None:
+            return answer
         path, method = request.url.path, request.method
         if method == "POST" and path == "/v1/payments":
             payment_id = f"payment_{len(self.payments) + 1:026d}"
@@ -86,8 +91,8 @@ def fake_checkout():
     checkout = FakeCheckout()
     transport = httpx.Client(transport=httpx.MockTransport(checkout))
 
-    def client(key, origin, **_kwargs):
-        return payments_client(key, origin, http_client=transport)
+    def client(credential, origin, **_kwargs):
+        return payments_client(credential, origin, http_client=transport)
 
     with patch("odoo.addons.payment_timbro.models.res_company.payments_client", side_effect=client):
         yield checkout

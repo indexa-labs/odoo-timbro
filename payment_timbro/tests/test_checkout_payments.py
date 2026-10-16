@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.addons.timbro.tests.common import API_KEY, connect_timbro, fake_timbro, timbro_company
+from odoo.addons.timbro.tests.common import connect_signed_in, connect_timbro, fake_timbro, timbro_company
 from odoo.tests.common import TransactionCase, tagged
 
 from .common import fake_checkout
@@ -128,16 +128,16 @@ class TimbroCheckoutPaymentTests(TransactionCase):
         self.assertNotIn("tax", request)
         self.assertNotIn("invoicing", request)
 
-    def test_the_provider_follows_the_mode_of_the_connected_key(self):
+    def test_the_provider_follows_the_mode_of_the_integration(self):
         self.company.write(
             {"country_id": self.env.ref("base.do").id, "account_fiscal_country_id": self.env.ref("base.do").id}
         )
 
-        self.company._timbro_connect("sk_live_odoo_native")
-        self.assertTrue(self.provider.is_live)
-
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         self.assertFalse(self.provider.is_live)
+
+        self.company._timbro_switch_to_live()
+        self.assertTrue(self.provider.is_live)
 
     def test_a_payment_says_why_it_cannot_start_while_the_company_is_not_connected(self):
         self.company._timbro_disconnect()

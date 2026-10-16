@@ -5,7 +5,7 @@ from odoo.addons.l10n_do_fiscal.tests.common import SUN LABS_PAYLOAD, fake_taxpa
 from odoo.addons.timbro.wizards.timbro_sign_in import TimbroSignIn
 from odoo.tests import HttpCase, TransactionCase, tagged
 
-from .common import API_KEY, business, dominican_company, fake_timbro
+from .common import business, connect_signed_in, dominican_company, fake_timbro
 
 SUN LABS_RNC = "133662574"
 
@@ -30,11 +30,11 @@ class TimbroSetupPanelTests(TransactionCase):
         self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
 
-    def test_steps_follow_the_company_and_reopen_when_timbro_refuses_the_key(self):
+    def test_steps_follow_the_company_and_reopen_when_timbro_revokes_the_integration(self):
         self.assertEqual(step_states(self.env), ["not_done"] * 4)
         self.company.vat = SUN LABS_RNC
         self.timbro.business = business(rnc=SUN LABS_RNC, invoices="pending")
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         self.assertEqual(step_states(self.env), ["done", "done", "not_done", "not_done"])
 
         self.timbro.business = business(rnc=SUN LABS_RNC)
@@ -42,7 +42,7 @@ class TimbroSetupPanelTests(TransactionCase):
         self.company._timbro_integration().action_send_test_invoice()
         self.assertFalse(panel(self.env), "a finished setup hides the panel")
 
-        self.company._timbro_mark_key_rejected()
+        self.company._timbro_mark_revoked()
         self.assertEqual(step_states(self.env), ["done", "not_done", "not_done", "done"])
 
     def test_steps_done_in_settings_have_no_link(self):
@@ -52,11 +52,12 @@ class TimbroSetupPanelTests(TransactionCase):
         )
         self.company.vat = SUN LABS_RNC
         self.timbro.business = business(rnc=SUN LABS_RNC)
-        self.company._timbro_connect(API_KEY.replace("sk_test_", "sk_live_"))
+        connect_signed_in(self.company)
+        self.company._timbro_switch_to_live()
         self.assertEqual(
             panel(self.env)["steps"][3]["action"],
             "action_open_step_timbro_test_invoice",
-            "a live key has no test e-CF, so the step opens a new invoice",
+            "live mode has no test e-CF, so the step opens a new invoice",
         )
 
     def test_a_company_outside_the_dominican_republic_has_no_panel(self):
@@ -90,5 +91,4 @@ class TimbroSetupTourTests(HttpCase):
             )
         self.assertEqual(company.vat, SUN LABS_RNC)
         self.assertEqual(company.timbro_setup_state, "connected")
-        self.assertEqual(company._timbro_integration().credential_kind, "integration")
         self.assertEqual(company._timbro_integration().invoices_test_invoice["status"], "accepted")

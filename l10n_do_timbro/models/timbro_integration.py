@@ -23,13 +23,11 @@ class TimbroIntegration(models.Model):
     invoices_status_message = fields.Text(string="Pending in Timbro", readonly=True, copy=False)
     can_record_sequences = fields.Boolean(compute="_compute_can_record_sequences")
 
-    @api.depends("client_id", "mode")
+    @api.depends("mode")
     def _compute_can_record_sequences(self):
         # Live mode for an integration is approved with `sequences:live`, the scope that records sequences.
         for integration in self:
-            integration.can_record_sequences = (
-                integration.credential_kind == "integration" and integration.mode == "live"
-            )
+            integration.can_record_sequences = integration.mode == "live"
 
     def _apply_business(self, business):
         """Store what Checkout reports about electronic invoicing in this mode: what remains to activate it."""

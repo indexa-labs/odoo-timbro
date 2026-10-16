@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 11:38+0000\n"
-"PO-Revision-Date: 2026-10-16 11:38+0000\n"
+"POT-Creation-Date: 2026-10-16 18:17+0000\n"
+"PO-Revision-Date: 2026-10-16 18:17+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -114,17 +114,17 @@ msgid ""
 "Existing terminal requests and their recovery remain with Odoo's payment interface.\n"
 "\n"
 "The browser receives the selected fiscal family and the final consumer.\n"
-"The API key stays on the server.\n"
+"The Timbro credential stays on the server.\n"
 "\n"
 "### Connection\n"
 "\n"
-"Checkout payments use the company's Timbro API key from the `timbro` add-on\n"
-"(**Invoicing › Configuration › Settings › Timbro**) through the\n"
-"`timbro-payments` Python SDK (`>=0.16,<0.17`). The key needs the Payments\n"
-"capability as well as Invoices. Its prefix sets the mode: `sk_test_` for test\n"
-"payments and `sk_live_` for live ones. The `timbro_base_url` server option\n"
-"changes the API origin for both add-ons. POS managers cannot read or replace\n"
-"the key, and the browser never receives it.\n"
+"Checkout payments use the company's Timbro connection from the `timbro`\n"
+"add-on (**Invoicing › Configuration › Settings › Timbro**) through the\n"
+"`timbro-payments` Python SDK (`>=0.18,<0.19`). An integration holds the\n"
+"payments and refunds scopes of its mode: test payments in test mode and live\n"
+"ones once the business approves live mode. The `timbro_base_url` server\n"
+"option changes the API origin for both add-ons. POS managers cannot read or\n"
+"replace the credential, and the browser never receives it.\n"
 "\n"
 "### Timbro Checkout payment method\n"
 "\n"
@@ -291,18 +291,18 @@ msgstr ""
 "terminal y su recuperación siguen a cargo de la interfaz de pagos de Odoo.\n"
 "\n"
 "El navegador recibe la familia fiscal seleccionada y el consumidor final. La\n"
-"clave de API se queda en el servidor.\n"
+"credencial de Timbro se queda en el servidor.\n"
 "\n"
 "### Integración\n"
 "\n"
-"Los pagos de Checkout usan la clave de API de Timbro de la empresa que viene del\n"
+"Los pagos de Checkout usan la integración de la empresa con Timbro que viene del\n"
 "módulo `timbro` (**Facturación › Configuración › Ajustes › Timbro**) mediante el\n"
-"SDK de Python `timbro-payments` (`>=0.16,<0.17`). La clave necesita la capacidad\n"
-"de Pagos además de la de Facturas. Su prefijo define el modo: `sk_test_` para\n"
-"pagos de prueba y `sk_live_` para pagos en vivo. La opción de servidor\n"
+"SDK de Python `timbro-payments` (`>=0.18,<0.19`). Una integración tiene los\n"
+"permisos de pagos y reembolsos de su modo: pagos de prueba en modo de prueba y\n"
+"pagos en vivo cuando el negocio activa el modo real. La opción de servidor\n"
 "`timbro_base_url` cambia el origen de la API para ambos módulos. Los gerentes del\n"
-"punto de venta no pueden leer ni reemplazar la clave, y el navegador nunca la\n"
-"recibe.\n"
+"punto de venta no pueden leer ni reemplazar la credencial, y el navegador nunca\n"
+"la recibe.\n"
 "\n"
 "### Método de pago Timbro Checkout\n"
 "\n"
@@ -426,22 +426,20 @@ msgstr "Los datos fiscales de una orden POS pagada no se pueden modificar."
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
-msgid ""
-"Ask your Odoo administrator to paste a valid API key in Invoicing › "
-"Configuration › Settings."
+msgid "Ask your Odoo administrator to approve live mode for it in Timbro."
 msgstr ""
-"Pide a quien administra Odoo que pegue una clave de API vigente en "
-"Facturación › Ajustes."
+"Pide a tu administrador de Odoo que active el modo real de la integración en"
+" Timbro."
 
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid ""
-"Ask your Odoo administrator to use an API key with access to Invoices and "
-"Payments."
+"Ask your Odoo administrator to connect Timbro again in Invoicing › "
+"Configuration › Settings."
 msgstr ""
-"Pide a quien administra Odoo que use una clave de API con acceso a Facturas "
-"y Pagos."
+"Pide a tu administrador de Odoo que conecte Timbro de nuevo en Facturación ›"
+" Configuración › Ajustes."
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__l10n_do_export_authority_reference
@@ -525,7 +523,7 @@ msgstr "Elige el tipo de factura antes de cobrar."
 #. module: pos_timbro
 #: model:ir.model,name:pos_timbro.model_res_company
 msgid "Company"
-msgstr "Empresa"
+msgstr "Compañía"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_res_partner__l10n_do_commercial_buyer_identity
@@ -1088,12 +1086,6 @@ msgstr "Impuesto"
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/checkout_client.py:0
-msgid "The API key is not allowed to collect payments."
-msgstr "La clave de API no tiene permiso para cobrar."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_payment_method.py:0
 msgid "The Checkout payment attempt is not valid."
 msgstr "El intento de cobro con Checkout no es válido."
@@ -1214,6 +1206,12 @@ msgid ""
 msgstr ""
 "El e-CF está listo, pero el cliente no tiene correo electrónico. Usa Enviar "
 "para entregarlo."
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "The integration is not allowed to collect payments in this mode."
+msgstr "La integración no puede cobrar en este modo."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1403,8 +1401,8 @@ msgstr "Timbro no pudo completar la solicitud (%(code)s)."
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
-msgid "Timbro does not recognize this company's API key."
-msgstr "Timbro no reconoce la clave de API de esta empresa."
+msgid "Timbro no longer accepts this company's integration."
+msgstr "Timbro ya no acepta la integración de esta empresa."
 
 #. module: pos_timbro
 #. odoo-python

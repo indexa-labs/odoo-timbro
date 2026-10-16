@@ -10,12 +10,16 @@ import httpx
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-API_KEY = "sk_test_odoo_native"
+from ..wizards.timbro_sign_in import callback_uri, new_signing_key
+
 # The SDK's default origin, which Odoo signs in against when `timbro_base_url` is not set.
 ISSUER = "https://api.timbro.do"
 CONNECT_TOKEN = "connect_token_for_one_business"
 TEST_SCOPES = ["invoices:test", "payments:test", "refunds:test"]
 LIVE_SCOPES = ["invoices:live", "sequences:live", "payments:live", "refunds:live"]
+# An integration the fake already registered and approved for both modes, as if an administrator had signed in.
+CLIENT_ID = "MMgKoObJOsPXpTuaWygBdDHuydNtlylR"
+PRIVATE_KEY, PUBLIC_JWK = new_signing_key()
 WEBHOOK_SECRET = "whsec_" + base64.b64encode(b"odoo-native-webhook-secret-0001").decode()
 ISSUER_TAX_ID = "131793916"
 
@@ -66,11 +70,13 @@ def business(*, rnc=ISSUER_TAX_ID, invoices="active", payments="active", require
     }
 
 
-def connect_timbro(company, *, key=API_KEY, **values):
-    """Store an API key and a ready test-mode integration without calling Timbro."""
+def connect_timbro(company, **values):
+    """Store a ready test-mode integration without calling Timbro."""
     env = company.env
     values = {
-        "api_key": key,
+        "client_id": CLIENT_ID,
+        "private_key": PRIVATE_KEY,
+        "key_id": PUBLIC_JWK["kid"],
         "mode": "test",
         "database_uuid": env["ir.config_parameter"].sudo().get_str("database.uuid"),
         "state": "connected",
@@ -85,6 +91,11 @@ def connect_timbro(company, *, key=API_KEY, **values):
         env["timbro.integration"].sudo().create({"company_id": company.id, **values})
 
 
+def connect_signed_in(company):
+    """Connect `company` with the integration the fake already approved, as Odoo does after a sign-in."""
+    return company._timbro_connect(CLIENT_ID, PRIVATE_KEY, PUBLIC_JWK["kid"])
+
+
 def _b64decode(value):
     return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
 
@@ -93,25 +104,38 @@ def _b64int(value):
     return int.from_bytes(_b64decode(value), "big")
 
 
-class FakeTimbro:
-    """The business, webhook, and sign-in endpoints of the Timbro API behind `httpx.MockTransport`, so tests run
-    the real SDK.
+class FakeAuthorizationServer:
+    """Timbro's authorization server behind `httpx.MockTransport`, so tests run the real sign-in and SDK.
 
-    `business` is what `GET /v1/business` answers. Sign-in follows Timbro's authorization server: `approve` stands
-    for the administrator approving in Timbro, and machine tokens are issued only for an assertion signed with
-    the key Odoo registered. Add-ons that call more of the API subclass it and answer their own routes before
-    delegating here.
+    `approve` stands for the administrator approving in Timbro. Machine tokens are issued only for an assertion
+    signed with a registered key; `CLIENT_ID` is registered and approved for both modes from the start. Fakes of
+    other Timbro APIs subclass it and send each request to `authorize` first.
     """
 
     def __init__(self):
-        self.business = business()
-        self.webhook_endpoints = {}
         self.codes = {}
         self.device_approved = None
         self.registration_tokens = set()
-        self.clients = {}
+        self.clients = {
+            CLIENT_ID: {"jwks": {"keys": [PUBLIC_JWK]}, "scopes": [*TEST_SCOPES, *LIVE_SCOPES], "metadata": {}}
+        }
         self.access_tokens = {}
-        self.business_reads = []
+        self.verify_signatures = True
+
+    def authorized(self, request):
+        """None when the request carries a machine token this fake issued, or the refusal Timbro sends."""
+        if request.headers.get("authorization", "").removeprefix("Bearer ") in self.access_tokens:
+            return None
+        return httpx.Response(
+            401,
+            json={
+                "code": "integration_token_invalid",
+                "requestId": "request_7nwwgq8r4pcks60hcwx9kdgh",
+                "status": 401,
+                "title": "Integration token invalid",
+                "type": "about:blank",
+            },
+        )
 
     def approve(self, authorize_url):
         """The administrator signs in to Timbro and approves: the callback URL Timbro sends them back to."""
@@ -123,11 +147,12 @@ class FakeTimbro:
         return f"{query['redirect_uri']}?{urlencode({'code': code, 'state': query['state'], 'iss': ISSUER})}"
 
     def grant_live(self):
-        """An owner approves live mode for every registered integration in Timbro."""
+        """An owner approves live mode for every integration registered in Timbro."""
         for client in self.clients.values():
             client["scopes"] = [*TEST_SCOPES, *LIVE_SCOPES]
 
-    def __call__(self, request):
+    def authorize(self, request):
+        """The authorization server's answer to `request`, or None for any other route."""
         path, method = request.url.path, request.method
         if method == "GET" and path == "/.well-known/oauth-authorization-server":
             return httpx.Response(200, json=self._metadata())
@@ -163,39 +188,7 @@ class FakeTimbro:
             )
         if method == "POST" and path == "/v1/merchant_auth/oauth2/register":
             return self._register(request)
-        if method == "GET" and path == "/v1/business":
-            authorization = request.headers.get("authorization", "")
-            self.business_reads.append(authorization)
-            token = authorization.removeprefix("Bearer ")
-            if not token.startswith("sk_") and token not in self.access_tokens:
-                return httpx.Response(
-                    401,
-                    json={
-                        "code": "integration_token_invalid",
-                        "requestId": "request_7nwwgq8r4pcks60hcwx9kdgh",
-                        "status": 401,
-                        "title": "Integration token invalid",
-                        "type": "about:blank",
-                    },
-                )
-            return httpx.Response(200, json=self.business)
-        if method == "POST" and path == "/v1/webhook-endpoints":
-            endpoint = {
-                "id": f"we_{len(self.webhook_endpoints) + 1:026d}",
-                "object": "webhook_endpoint",
-                **json.loads(request.content),
-                "status": "active",
-                "secretCreatedAt": "2026-10-01T12:00:00Z",
-                "previousSecretExpiresAt": None,
-                "createdAt": "2026-10-01T12:00:00Z",
-                "secret": WEBHOOK_SECRET,
-            }
-            self.webhook_endpoints[endpoint["id"]] = endpoint
-            return httpx.Response(201, json=endpoint)
-        match = re.fullmatch(r"/v1/webhook-endpoints/([^/]+)", path)
-        if method == "DELETE" and match and self.webhook_endpoints.pop(match[1], None):
-            return httpx.Response(204)
-        raise AssertionError(f"unexpected Timbro call {method} {path}")
+        return None
 
     def _metadata(self):
         """The endpoints of a Checkout sandbox's metadata, at the production origins."""
@@ -261,12 +254,13 @@ class FakeTimbro:
             return httpx.Response(401, json={"error": "invalid_client", "error_description": "unknown client"})
         jwk = next(key for key in client["jwks"]["keys"] if key["kid"] == header["kid"])
         public = rsa.RSAPublicNumbers(e=_b64int(jwk["e"]), n=_b64int(jwk["n"])).public_key()
-        public.verify(
-            _b64decode(signature_b64),
-            f"{header_b64}.{claims_b64}".encode(),
-            padding.PKCS1v15(),
-            hashes.SHA256(),
-        )
+        if self.verify_signatures:
+            public.verify(
+                _b64decode(signature_b64),
+                f"{header_b64}.{claims_b64}".encode(),
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
         scopes = form["scope"].split()
         if not set(scopes) <= set(client["scopes"]):
             invalid = " ".join(sorted(set(scopes) - set(client["scopes"])))
@@ -318,12 +312,55 @@ class FakeTimbro:
         )
 
 
+class FakeTimbro(FakeAuthorizationServer):
+    """The business, webhook, and sign-in endpoints of the Timbro API behind `httpx.MockTransport`.
+
+    `business` is what `GET /v1/business` answers. Add-ons that call more of the API subclass it and answer
+    their own routes before delegating here.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.business = business()
+        self.webhook_endpoints = {}
+        self.business_reads = []
+
+    def __call__(self, request):
+        answer = self.authorize(request)
+        if answer is not None:
+            return answer
+        path, method = request.url.path, request.method
+        if path.startswith(("/v1/business", "/v1/webhook-endpoints")) and (refused := self.authorized(request)):
+            return refused
+        if method == "GET" and path == "/v1/business":
+            self.business_reads.append(request.headers["authorization"])
+            return httpx.Response(200, json=self.business)
+        if method == "POST" and path == "/v1/webhook-endpoints":
+            endpoint = {
+                "id": f"we_{len(self.webhook_endpoints) + 1:026d}",
+                "object": "webhook_endpoint",
+                **json.loads(request.content),
+                "status": "active",
+                "secretCreatedAt": "2026-10-01T12:00:00Z",
+                "previousSecretExpiresAt": None,
+                "createdAt": "2026-10-01T12:00:00Z",
+                "secret": WEBHOOK_SECRET,
+            }
+            self.webhook_endpoints[endpoint["id"]] = endpoint
+            return httpx.Response(201, json=endpoint)
+        match = re.fullmatch(r"/v1/webhook-endpoints/([^/]+)", path)
+        if method == "DELETE" and match and self.webhook_endpoints.pop(match[1], None):
+            return httpx.Response(204)
+        raise AssertionError(f"unexpected Timbro call {method} {path}")
+
+
 def sign_in(company, timbro):
     """Connect `company` the way an administrator does: start in Settings, approve in Timbro, come back.
 
-    Odoo is served at a public HTTPS address, so Timbro sends the administrator back to it.
+    Odoo is served at a public HTTPS address unless it already has one Timbro accepts as a callback.
     """
-    company.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
+    if not callback_uri(company.get_base_url()):
+        company.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
     action = company.env["timbro.sign.in"]._start(company)
     callback = urlsplit(timbro.approve(action["url"]))
     query = {name: values[0] for name, values in parse_qs(callback.query).items()}

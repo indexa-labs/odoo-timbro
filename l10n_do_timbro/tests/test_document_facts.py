@@ -9,7 +9,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 from ..mapping.values import UNITS
-from .common import API_KEY, dominican_company, fake_timbro
+from .common import connect_signed_in, dominican_company, fake_timbro
 
 
 @tagged("post_install", "-at_install")
@@ -24,7 +24,7 @@ class TimbroDocumentFactsTests(TransactionCase):
         super().setUp()
         self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
 
     def _sale(self, lines=None, partner=None, **values):
         return self.env["account.move"].create(

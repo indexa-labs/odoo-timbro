@@ -5,10 +5,10 @@ from contextlib import contextmanager
 
 import httpx
 from odoo.addons.timbro.tests.common import (
-    API_KEY,
     ISSUER_TAX_ID,
     WEBHOOK_SECRET,
     business,
+    connect_signed_in,
     connect_timbro,
     routed_to,
     sign_in,
@@ -16,7 +16,7 @@ from odoo.addons.timbro.tests.common import (
 from odoo.addons.timbro.tests.common import FakeTimbro as FakeTimbroBusiness
 from timbro_invoices import testing
 
-__all__ = ["API_KEY", "ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_timbro", "sign_in"]
+__all__ = ["ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_signed_in", "connect_timbro", "sign_in"]
 
 XML = b"<ECF/>"
 PDF = b"%PDF-1.7\n"
@@ -55,6 +55,8 @@ class FakeTimbro(FakeTimbroBusiness):
 
     def __call__(self, request):
         path, method = request.url.path, request.method
+        if path.startswith("/v1/invoices") and (refused := self.authorized(request)):
+            return refused
         if method == "POST" and path == "/v1/business/record-sequence":
             token = request.headers.get("authorization", "").removeprefix("Bearer ")
             if "sequences:live" not in self.access_tokens.get(token, []):

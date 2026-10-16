@@ -28,6 +28,6 @@ class PaymentProvider(models.Model):
         return {"card"}
 
     def _timbro_sync_mode(self):
-        """Checkout charges in the mode of the company's API key; the provider shows the same mode."""
+        """Checkout charges in the mode of the company's Timbro integration; the provider shows the same mode."""
         for provider in self.filtered(lambda provider: provider.code == "timbro"):
             provider.is_live = provider.company_id._timbro_integration().mode == "live"

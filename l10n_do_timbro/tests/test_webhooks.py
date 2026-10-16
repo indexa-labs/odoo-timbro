@@ -6,7 +6,7 @@ from odoo import Command, fields
 from odoo.tests import HttpCase, tagged
 from timbro_invoices.testing import invoice_event, sign_webhook
 
-from .common import API_KEY, WEBHOOK_SECRET, business, dominican_company, fake_timbro
+from .common import WEBHOOK_SECRET, business, connect_signed_in, dominican_company, fake_timbro
 
 
 @tagged("post_install", "-at_install")
@@ -17,7 +17,7 @@ class TimbroWebhookTests(HttpCase):
         self.env, self.company, self.journal, self.tax = dominican_company(self.env)
         self.timbro = self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
 
     def _deliver(self, event, secret=WEBHOOK_SECRET):
         body = json.dumps(event).encode()

@@ -28,7 +28,7 @@ class OnboardingOnboardingStep(models.Model):
 
     @api.model
     def action_open_step_timbro_test_invoice(self):
-        """Settings send the test e-CF with a test key; a live key has no test, so its first invoice is real."""
+        """Settings send the test e-CF in test mode; live mode has no test, so its first invoice is real."""
         if self.env.company._timbro_integration().mode == "live":
             return self.action_open_step_create_invoice()
         return self._timbro_settings_action()

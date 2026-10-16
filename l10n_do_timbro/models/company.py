@@ -176,9 +176,6 @@ class ResCompany(models.Model):
                 }
             )
 
-    def _timbro_key_capabilities(self):
-        return [*super()._timbro_key_capabilities(), self.env._("Invoices")]
-
     def _timbro_webhook_events(self):
         return [*super()._timbro_webhook_events(), *INVOICE_EVENTS]
 

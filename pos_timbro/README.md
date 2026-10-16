@@ -101,9 +101,8 @@ The Timbro credential stays on the server.
 Checkout payments use the company's Timbro connection from the `timbro`
 add-on (**Invoicing › Configuration › Settings › Timbro**) through the
 `timbro-payments` Python SDK (`>=0.18,<0.19`). An integration holds the
-payments and refunds scopes of its mode. A pasted API key needs the Payments
-capability as well as Invoices, and its prefix sets the mode: `sk_test_` for
-test payments and `sk_live_` for live ones. The `timbro_base_url` server
+payments and refunds scopes of its mode: test payments in test mode and live
+ones once the business approves live mode. The `timbro_base_url` server
 option changes the API origin for both add-ons. POS managers cannot read or
 replace the credential, and the browser never receives it.
 
