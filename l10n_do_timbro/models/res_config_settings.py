@@ -17,6 +17,7 @@ class ResConfigSettings(models.TransientModel):
         related="company_id.timbro_integration_id.invoices_setup_checklist", sanitize=False
     )
     timbro_setup_panel = fields.Json(compute="_compute_timbro_setup_panel")
+    timbro_can_record_sequences = fields.Boolean(related="company_id.timbro_integration_id.can_record_sequences")
 
     @api.depends("company_id")
     def _compute_timbro_setup_panel(self):
@@ -50,6 +51,17 @@ class ResConfigSettings(models.TransientModel):
     def action_timbro_send_test_invoice(self):
         self.ensure_one()
         return self.company_id._timbro_integration().action_send_test_invoice()
+
+    def action_timbro_record_sequence(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Record e-NCF sequence"),
+            "res_model": "l10n_do_timbro.sequence.record",
+            "views": [(False, "form")],
+            "target": "new",
+            "context": {"default_company_id": self.company_id.id},
+        }
 
     def action_timbro_open_invoices(self):
         return self.env["ir.actions.act_window"]._for_xml_id("account.action_move_out_invoice_type")

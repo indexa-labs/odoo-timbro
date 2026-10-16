@@ -31,6 +31,9 @@
                         <button name="action_timbro_send_test_invoice" type="object" string="Send a test e-CF"
                                 class="btn-secondary" noSaveDialog="true"
                                 invisible="timbro_mode != 'test'"/>
+                        <button name="action_timbro_record_sequence" type="object" string="Record e-NCF sequence"
+                                class="btn-secondary" noSaveDialog="true"
+                                invisible="not timbro_can_record_sequences"/>
                     </div>
                 </setting>
                 <setting id="timbro_ecf_sender" string="e-CF email to the customer"

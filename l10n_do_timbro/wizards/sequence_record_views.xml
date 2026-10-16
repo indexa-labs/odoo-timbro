@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sequence_record_view_form" model="ir.ui.view">
+        <field name="name">l10n_do_timbro.sequence.record.view.form</field>
+        <field name="model">l10n_do_timbro.sequence.record</field>
+        <field name="arch" type="xml">
+            <form string="Record e-NCF sequence">
+                <p class="text-muted">Enter the sequence as the DGII shows it in its Oficina Virtual.</p>
+                <group>
+                    <field name="company_id" invisible="1"/>
+                    <field name="document_type"/>
+                    <field name="first_number" options="{'format': false}"/>
+                    <field name="last_number" options="{'format': false}"/>
+                    <field name="expires_on"/>
+                </group>
+                <footer>
+                    <button name="action_record" type="object" string="Record" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

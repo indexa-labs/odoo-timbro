@@ -11,11 +11,13 @@ class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
     timbro_api_key = fields.Char(string="API Key")
+    timbro_use_api_key = fields.Boolean(string="Use an API key instead")
     timbro_company_rnc = fields.Char(related="company_id.vat", string="RNC")
     timbro_setup_state = fields.Selection(related="company_id.timbro_setup_state")
     timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
     timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")
     timbro_mode = fields.Selection(related="company_id.timbro_integration_id.mode")
+    timbro_credential_kind = fields.Selection(related="company_id.timbro_integration_id.credential_kind")
     timbro_last_checked_at = fields.Datetime(related="company_id.timbro_integration_id.last_checked_at")
 
     def execute(self):
@@ -23,6 +25,11 @@ class ResConfigSettings(models.TransientModel):
         return super().execute()
 
     def action_timbro_connect(self):
+        """Send the administrator to Timbro to sign in and approve the connection."""
+        self.ensure_one()
+        return self.env["timbro.sign.in"]._start(self.company_id)
+
+    def action_timbro_connect_api_key(self):
         self.ensure_one()
         key = self.timbro_api_key
         self.timbro_api_key = False
@@ -42,6 +49,20 @@ class ResConfigSettings(models.TransientModel):
                     "next": {"type": "ir.actions.client", "tag": "soft_reload"},
                 },
             }
+
+    def action_timbro_switch_to_live(self):
+        self.ensure_one()
+        self.company_id._timbro_switch_to_live()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": self.env._("Live mode"),
+                "message": self.company_id.timbro_setup_heading,
+                "type": "success",
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
 
     def action_timbro_disconnect(self):
         self.ensure_one()

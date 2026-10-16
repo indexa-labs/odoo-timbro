@@ -1,3 +1,4 @@
 id,name,model_id,group_id/id,operation,domain
 access_timbro_integration_user,Timbro integration user,timbro.integration,base.group_user,r,
 rule_timbro_integration_company,Timbro integration company isolation,timbro.integration,,crud,"[(""company_id"", ""in"", company_ids)]"
+access_timbro_sign_in_system,Timbro sign-in of its administrator,timbro.sign.in,base.group_system,crud,"[(""create_uid"", ""="", user.id)]"

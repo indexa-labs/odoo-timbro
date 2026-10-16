@@ -3,8 +3,9 @@
 Adds the **Timbro Checkout** payment provider (code `timbro`) for invoice payment
 links and other online payments in Odoo 20 Community.
 
-The provider holds no credentials. It uses the company's Timbro API key from
-the `timbro` add-on, and its live or test mode follows that key's prefix. A
+The provider holds no credentials. It uses the company's Timbro connection
+from the `timbro` add-on, an integration or an API key, and its live or test
+mode follows that connection. A
 payment sends the payer to Checkout's hosted page. Odoo learns the outcome when
 the payer returns, from the company's webhook, or both, and refetches the
 payment from Checkout before recording it. Tips and split payments are off, so

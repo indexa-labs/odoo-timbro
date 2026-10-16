@@ -133,11 +133,13 @@ class TimbroIntegrationTests(TransactionCase):
         self.assertEqual(self.company.timbro_connection_state, "connected")
         self.assertFalse(self.company._timbro_connection_blocker())
 
-    def test_a_refused_key_is_reported_when_checking_the_status(self):
+    def test_a_refused_key_is_reported_and_remembered_when_checking_the_status(self):
         self._connect()
         with routed_to(lambda request: refusal(401, "invalid_api_key")):
-            with self.assertRaisesRegex(UserError, "does not accept this API key"):
-                self.company.action_timbro_refresh_readiness()
+            notification = self.company.action_timbro_refresh_readiness()
+        self.assertEqual(notification["params"]["type"], "danger")
+        self.assertIn("does not accept this API key", notification["params"]["message"])
+        self.assertEqual(self.company.timbro_setup_state, "key_rejected")
 
     def test_a_copied_database_does_not_call_timbro_until_it_is_connected_again(self):
         integration = self._connect()
@@ -211,7 +213,7 @@ class TimbroIntegrationTests(TransactionCase):
         settings = self.env["res.config.settings"].create({"timbro_api_key": "sk_live_" + "a" * 20})
         self.timbro.business = business(rnc="101010101")
 
-        notification = settings.action_timbro_connect()
+        notification = settings.action_timbro_connect_api_key()
 
         self.assertEqual(notification["params"]["type"], "danger")
         self.assertIn("belongs to the business with RNC 101010101", notification["params"]["message"])
@@ -221,7 +223,7 @@ class TimbroIntegrationTests(TransactionCase):
     def test_connect_in_settings_connects_the_company_and_shows_its_mode(self):
         settings = self.env["res.config.settings"].create({"timbro_api_key": API_KEY})
 
-        settings.action_timbro_connect()
+        settings.action_timbro_connect_api_key()
 
         self.assertEqual(settings.timbro_setup_state, "connected")
         self.assertEqual(settings.timbro_mode, "test")

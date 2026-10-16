@@ -150,8 +150,8 @@ class ResCompany(models.Model):
             raise self._timbro_connection_hold(blocker)
         return self._timbro_client(application=APPLICATION)
 
-    def _timbro_connect(self, key):
-        result = super()._timbro_connect(key)
+    def _timbro_connected(self):
+        result = super()._timbro_connected()
         self._timbro_release_held_work()
         return result
 
@@ -204,7 +204,7 @@ class ResCompany(models.Model):
 
     def action_timbro_refresh_readiness(self):
         action = super().action_timbro_refresh_readiness()
-        if self.timbro_invoicing_state:
+        if self.timbro_invoicing_state and action["params"]["type"] != "danger":
             action["params"].update(
                 message=self.timbro_invoicing_heading,
                 type="warning" if self.timbro_invoicing_state != "ready" else "success",

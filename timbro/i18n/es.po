@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 11:38+0000\n"
-"PO-Revision-Date: 2026-10-16 11:38+0000\n"
+"POT-Creation-Date: 2026-10-16 17:58+0000\n"
+"PO-Revision-Date: 2026-10-16 17:58+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -24,28 +24,50 @@ msgid ""
 "invoicing) and `payment_timbro` (Timbro Checkout) use this connection, so a\n"
 "company that only takes online payments does not install electronic invoicing.\n"
 "\n"
-"The connection holds the company's API key, whether it works in test or live\n"
-"mode (the key's prefix sets it), the webhook endpoint Timbro delivers events\n"
-"to, and the status of each capability that Timbro reports for the business. An\n"
-"administrator connects, checks, and disconnects it in **Invoicing ›\n"
-"Configuration › Settings › Timbro**.\n"
+"The connection holds the company's credential, whether it works in test or\n"
+"live mode, the webhook endpoint Timbro delivers events to, and the status of\n"
+"each capability that Timbro reports for the business. An administrator\n"
+"connects, checks, and disconnects it in **Invoicing › Configuration › Settings\n"
+"› Timbro**.\n"
 "\n"
-"- **One connection per company.** The key must belong to the business with the\n"
-"  same RNC as the company, and the RNC cannot change while the company is\n"
-"  connected.\n"
+"- **Connect.** The administrator signs in to Timbro, chooses the business, and\n"
+"  approves (authorization code with PKCE for the public client `odoo`). Odoo\n"
+"  then asks Timbro for a single-use registration token, generates an RSA key\n"
+"  for the company, and registers its own machine client with\n"
+"  `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.\n"
+"  Timbro sends the administrator back to `/timbro/oauth/callback` on Odoo's\n"
+"  HTTPS address or on a `127.0.0.1` loopback address; otherwise Odoo shows a\n"
+"  device code to enter in Timbro.\n"
+"- **Live mode.** An integration starts in test mode. Once an owner or\n"
+"  administrator of the business approves live mode in Timbro, **Switch to live\n"
+"  mode** moves it, and its live token also records e-NCF sequences.\n"
+"- **API key.** A pasted `sk_test_` or `sk_live_` key still connects; its\n"
+"  prefix sets the mode.\n"
+"\n"
+"- **One connection per company.** The credential must act for the business\n"
+"  with the same RNC as the company, and the RNC cannot change while the\n"
+"  company is connected.\n"
 "- **Secrets stay on the server.** Only the system administrators' fields hold\n"
-"  the API key and the webhook secret. Odoo never shows the key again or sends\n"
-"  it to the browser.\n"
-"- **Webhook.** On an HTTPS server, connecting registers a webhook endpoint for\n"
-"  the company with the events of the installed Timbro add-ons. Without HTTPS,\n"
-"  the add-ons poll Timbro.\n"
+"  the private key, the API key, and the webhook secret. Odoo never shows them\n"
+"  or sends them to the browser. Disconnecting deletes them. Timbro keeps\n"
+"  listing a disconnected integration, which can no longer sign a request,\n"
+"  until someone removes it in Portal Timbro under **Settings › Connections**.\n"
+"- **Webhook.** On an HTTPS server, connecting with an API key registers a\n"
+"  webhook endpoint for the company with the events of the installed Timbro\n"
+"  add-ons. Timbro does not accept webhook registration from an integration\n"
+"  yet, so integrations, like servers without HTTPS, poll Timbro.\n"
 "- **Copied databases.** A copy of the database does not call Timbro until an\n"
-"  administrator connects it with a key of its own. `data/neutralize.sql` removes\n"
-"  the connections from a neutralized copy.\n"
+"  administrator connects it again. `data/neutralize.sql` removes the\n"
+"  connections and pending sign-ins from a neutralized copy.\n"
 "- **Status.** Odoo asks Timbro for the business again every 30 minutes and\n"
 "  when an administrator clicks **Check now**.\n"
+"- **Exchange rates.** Every six hours, Odoo records today's DGII reference rate\n"
+"  for each active US dollar or euro currency, unless the company already has a\n"
+"  rate for that day.\n"
 "\n"
-"Other add-ons read the key only through `timbro.integration._credential()`.\n"
+"Other add-ons read the credential only through `timbro.integration._credential()`,\n"
+"which returns the API key or an `IntegrationCredential`, and add their work\n"
+"after a connection through `res.company._timbro_connected()`.\n"
 msgstr ""
 "# Integración con Timbro\n"
 "\n"
@@ -110,6 +132,7 @@ msgstr "Clave de API"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__api_key
+#: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__credential_kind__api_key
 msgid "API key"
 msgstr "Clave de API"
 
@@ -129,6 +152,28 @@ msgstr "Agregar RNC"
 #: code:addons/timbro/models/res_company.py:0
 msgid "Add your company's RNC"
 msgstr "Agrega el RNC de tu empresa"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/client.py:0
+msgid "Approve live mode for it in Timbro, under Settings › Connections."
+msgstr ""
+"Activa el modo real de la integración en Timbro, en Ajustes › Conexiones."
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
+msgid "Back to Settings"
+msgstr "Volver a Ajustes"
+
+#. module: timbro
+#: model:ir.model.fields.selection,name:timbro.selection__timbro_sign_in__flow__code
+msgid "Browser"
+msgstr "Navegador"
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
+msgid "Cancel"
+msgstr "Cancelar"
 
 #. module: timbro
 #. odoo-python
@@ -160,8 +205,19 @@ msgstr ""
 " automáticamente."
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__user_code
+msgid "Code"
+msgstr "Código"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__code_verifier
+msgid "Code Verifier"
+msgstr ""
+
+#. module: timbro
 #: model:ir.model,name:timbro.model_res_company
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__company_id
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__company_id
 msgid "Company"
 msgstr "Empresa"
 
@@ -178,8 +234,20 @@ msgstr "Conectar"
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
+msgid "Connect Odoo to Timbro"
+msgstr "Conecta Odoo con Timbro"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
 msgid "Connect Odoo to Timbro in Invoicing › Configuration › Settings."
 msgstr "Conecta Odoo con Timbro en Facturación › Configuración › Ajustes."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/client.py:0
+msgid "Connect again in Invoicing › Configuration › Settings."
+msgstr "Conéctala de nuevo en Facturación › Configuración › Ajustes."
 
 #. module: timbro
 #: model:ir.module.module,summary:base.module_timbro
@@ -190,9 +258,11 @@ msgstr ""
 "en línea"
 
 #. module: timbro
-#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
-msgid "Connect this copy"
-msgstr "Conectar esta copia"
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
+msgid "Connect with Timbro"
+msgstr "Conectar con Timbro"
 
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_connection_state__connected
@@ -205,6 +275,12 @@ msgstr "Conectado"
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__database_uuid
 msgid "Connected database"
 msgstr "Base de datos conectada"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid "Connected to Timbro"
+msgstr "Conectado con Timbro"
 
 #. module: timbro
 #. odoo-python
@@ -242,29 +318,37 @@ msgstr ""
 "Crea en Timbro una clave de API con acceso a %(access)s y pégala en Ajustes."
 
 #. module: timbro
-#. odoo-python
-#: code:addons/timbro/models/res_company.py:0
-msgid ""
-"Create it in Timbro (%(url)s), under Developer keys, with access to "
-"%(access)s."
-msgstr ""
-"Créala en Timbro (%(url)s), en Claves para desarrolladores, con acceso a "
-"%(access)s."
-
-#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__create_uid
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__create_uid
 msgid "Created by"
 msgstr "Creado por"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__create_date
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__create_date
 msgid "Created on"
 msgstr "Creado el"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_credential_kind
+#: model:ir.model.fields,field_description:timbro.field_timbro_integration__credential_kind
+msgid "Credential Kind"
+msgstr "Tipo de credencial"
 
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_setup_state__database_copy
 msgid "Database copy"
 msgstr "Copia de la base de datos"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__device_code
+msgid "Device Code"
+msgstr "Código del dispositivo"
+
+#. module: timbro
+#: model:ir.model.fields.selection,name:timbro.selection__timbro_sign_in__flow__device
+msgid "Device code"
+msgstr "Código"
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
@@ -283,6 +367,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:timbro.field_res_company__display_name
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__display_name
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__display_name
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__display_name
 msgid "Display Name"
 msgstr "Nombre para mostrar"
 
@@ -308,15 +393,40 @@ msgid "Enter your company's RNC before connecting Timbro."
 msgstr "Escribe el RNC de tu empresa antes de conectar Timbro."
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__expires_at
+msgid "Expires At"
+msgstr "Vence el"
+
+#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Fix timbro_base_url in the Odoo configuration file."
 msgstr "Corrige timbro_base_url en el archivo de configuración de Odoo."
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__flow
+msgid "Flow"
+msgstr "Forma de conectar"
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
+msgid ""
+"From now on, invoices have fiscal value and cards are charged. Switch to "
+"live mode?"
+msgstr ""
+"Desde ahora, las facturas tienen valor fiscal y se cobra a las tarjetas. "
+"¿Cambiar a modo en vivo?"
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
+msgid "I approved it"
+msgstr "Ya lo aprobé"
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__id
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__id
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__id
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__id
 msgid "ID"
 msgstr ""
 
@@ -333,9 +443,35 @@ msgid "Inactive"
 msgstr "Inactivo"
 
 #. module: timbro
+#: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__credential_kind__integration
+msgid "Integration"
+msgstr "Integración"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_integration__client_id
+msgid "Integration client"
+msgstr "Cliente de la integración"
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__is_database_copy
 msgid "Is Database Copy"
 msgstr "Es una copia de la base de datos"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__issuer
+msgid "Issuer"
+msgstr ""
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid "It was disconnected in Timbro. Connect again."
+msgstr "Se desconectó en Timbro. Conéctala de nuevo."
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_integration__key_id
+msgid "Key"
+msgstr "Llave"
 
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_connection_state__key_rejected
@@ -346,11 +482,13 @@ msgstr "Clave rechazada"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__write_uid
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__write_uid
 msgid "Last Updated by"
 msgstr "Última actualización por"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__write_date
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__write_date
 msgid "Last Updated on"
 msgstr "Última actualización el"
 
@@ -371,6 +509,12 @@ msgid "Live"
 msgstr "En vivo"
 
 #. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_config_settings.py:0
+msgid "Live mode"
+msgstr "Modo en vivo"
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_mode
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__mode
 msgid "Mode"
@@ -386,11 +530,35 @@ msgstr "Sin conectar"
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
+"Nothing has fiscal value and no card is charged. To go live, approve live "
+"mode in Timbro, under Settings › Connections, and switch here."
+msgstr ""
+"Nada tiene valor fiscal y no se cobra a ninguna tarjeta. Para pasar a modo "
+"en vivo, actívalo en Timbro, en Ajustes › Conexiones, y cambia aquí."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid ""
 "Nothing has fiscal value and no card is charged. To go live, paste a live "
 "API key."
 msgstr ""
 "Nada tiene valor fiscal y no se cobra ninguna tarjeta. Para pasar al modo en"
 " vivo, pega una clave en vivo."
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__oauth_state
+msgid "Oauth State"
+msgstr ""
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
+msgid ""
+"Odoo forgets its Timbro credential and stops sending invoices and taking "
+"payments until you connect again. Disconnect?"
+msgstr ""
+"Odoo olvida su credencial de Timbro y deja de enviar facturas y de cobrar "
+"hasta que conectes de nuevo. ¿Desconectar?"
 
 #. module: timbro
 #. odoo-python
@@ -399,13 +567,12 @@ msgid "Odoo sends it when the Timbro connection is ready again."
 msgstr "Odoo la envía cuando la integración con Timbro vuelva a estar lista."
 
 #. module: timbro
-#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
-msgid ""
-"Odoo will stop sending invoices and taking payments through Timbro until you"
-" paste an API key again. Disconnect?"
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid "Only a connected integration in test mode can switch to live mode."
 msgstr ""
-"Odoo dejará de enviar facturas y de cobrar con Timbro hasta que pegues una "
-"clave de API otra vez. ¿Desconectar?"
+"Solo una integración conectada en modo de prueba puede cambiar a modo en "
+"vivo."
 
 #. module: timbro
 #. odoo-python
@@ -413,6 +580,20 @@ msgstr ""
 msgid "Only an Odoo administrator can change the Timbro connection."
 msgstr ""
 "Solo un administrador de Odoo puede cambiar la integración con Timbro."
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
+msgid "Open Timbro"
+msgstr "Abrir Timbro"
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
+msgid ""
+"Open Timbro, sign in, and enter this code. Then choose your business and "
+"approve."
+msgstr ""
+"Abre Timbro, inicia sesión y escribe este código. Luego elige tu negocio y "
+"aprueba."
 
 #. module: timbro
 #. odoo-python
@@ -427,15 +608,14 @@ msgid "Paste your API key"
 msgstr "Pega tu clave de API"
 
 #. module: timbro
-#. odoo-python
-#: code:addons/timbro/models/res_company.py:0
-msgid "Paste your Timbro API key"
-msgstr "Pega tu clave de API de Timbro"
-
-#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__payments_status
 msgid "Payments"
 msgstr "Pagos"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_integration__private_key
+msgid "Private Key"
+msgstr "Llave privada"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_company_rnc
@@ -448,6 +628,11 @@ msgid "RNC missing"
 msgstr "Falta el RNC"
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__redirect_uri
+msgid "Redirect Uri"
+msgstr ""
+
+#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
@@ -456,6 +641,13 @@ msgid ""
 msgstr ""
 "Pon República Dominicana como país fiscal de la empresa y el peso dominicano"
 " (DOP) como su moneda."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid "Sign in to Timbro and choose your business. Odoo starts in test mode."
+msgstr ""
+"Inicia sesión en Timbro y elige tu negocio. Odoo empieza en modo de prueba."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__state
@@ -467,6 +659,11 @@ msgstr "Estado"
 #: code:addons/timbro/models/res_company.py:0
 msgid "Status checked"
 msgstr "Estado revisado"
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
+msgid "Switch to live mode"
+msgstr "Cambiar a modo en vivo"
 
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__mode__test
@@ -500,6 +697,32 @@ msgstr "La dirección de la API de Timbro debe empezar con https://"
 
 #. module: timbro
 #. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid "The answer did not come from Timbro. Connect again from Settings."
+msgstr "La respuesta no vino de Timbro. Conecta de nuevo desde Ajustes."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid "The code expired. Close this window and connect again."
+msgstr "El código venció. Cierra esta ventana y conecta de nuevo."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid ""
+"The connection was declined in Timbro. Close this window to start over."
+msgstr ""
+"La conexión se rechazó en Timbro. Cierra esta ventana para empezar de nuevo."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/client.py:0
+msgid "The integration does not have permission for this operation"
+msgstr "La integración no tiene permiso para esta operación"
+
+#. module: timbro
+#. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
 "The key belongs to the business with RNC %(business)s, and your company has "
@@ -523,12 +746,9 @@ msgstr ""
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
-msgid ""
-"This copy does not talk to Timbro. To use it, paste an API key other than "
-"the original database's."
+msgid "This copy does not talk to Timbro. To use it, connect it again."
 msgstr ""
-"Esta copia no se comunica con Timbro. Para usarla, pega una clave de API "
-"distinta de la de la base de datos original."
+"Esta copia no se comunica con Timbro. Para usarla, conéctala de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -547,6 +767,13 @@ msgstr ""
 "Facturación › Configuración › Ajustes."
 
 #. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid "This sign-in expired. Connect again from Settings."
+msgstr "Este inicio de sesión venció. Conecta de nuevo desde Ajustes."
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__verification_url
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
 msgid "Timbro"
 msgstr ""
@@ -603,6 +830,28 @@ msgstr "Timbro no pudo completar la solicitud (%(code)s)"
 
 #. module: timbro
 #. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid ""
+"Timbro could not connect this company (%(code)s). Connect again; if it keeps"
+" happening, contact us."
+msgstr ""
+"Timbro no pudo conectar esta empresa (%(code)s). Conecta de nuevo; si sigue "
+"pasando, contáctanos."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid "Timbro did not complete the sign-in (%(code)s)."
+msgstr "Timbro no completó el inicio de sesión (%(code)s)."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/timbro_integration.py:0
+msgid "Timbro did not let this integration read your business."
+msgstr "Timbro no dejó que esta integración leyera tu negocio."
+
+#. module: timbro
+#. odoo-python
 #: code:addons/timbro/models/timbro_integration.py:0
 msgid ""
 "Timbro does not accept this API key. Check that you copied all of it, or "
@@ -634,9 +883,31 @@ msgid "Timbro does not recognize the API key"
 msgstr "Timbro no reconoce la clave de API"
 
 #. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid ""
+"Timbro has not approved live mode for this integration yet. In Timbro "
+"(%(url)s), an owner or administrator of your business clicks Turn on live "
+"mode next to it."
+msgstr ""
+"Timbro todavía no aprobó el modo en vivo para esta integración. En Timbro "
+"(%(url)s), una persona dueña o administradora de tu negocio pulsa Activar "
+"modo real junto a ella."
+
+#. module: timbro
 #: model:ir.model,name:timbro.model_timbro_integration
 msgid "Timbro integration"
 msgstr "Integración con Timbro"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid ""
+"Timbro is still waiting for your approval. Enter the code, approve, and try "
+"again."
+msgstr ""
+"Timbro todavía espera tu aprobación. Escribe el código, aprueba e intenta de"
+" nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -644,6 +915,29 @@ msgstr "Integración con Timbro"
 msgid ""
 "Timbro may have received it. Odoo will look for it before sending it again."
 msgstr "Timbro pudo haberla recibido; Odoo la buscará antes de repetirla."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/client.py:0
+#: code:addons/timbro/models/res_company.py:0
+msgid "Timbro no longer accepts this integration"
+msgstr "Timbro ya no acepta esta integración"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/timbro_integration.py:0
+msgid ""
+"Timbro no longer accepts this integration. Connect again in Invoicing › "
+"Configuration › Settings."
+msgstr ""
+"Timbro ya no acepta esta integración. Conéctala de nuevo en Facturación › "
+"Configuración › Ajustes."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/timbro_integration.py:0
+msgid "Timbro no longer accepts this integration. Connect again."
+msgstr "Timbro ya no acepta esta integración. Conéctala de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -662,6 +956,11 @@ msgstr "Timbro rechazó la solicitud (%(code)s)"
 #: code:addons/timbro/models/client.py:0
 msgid "Timbro rejected these fields (%(code)s): %(paths)s"
 msgstr "Timbro rechazó estos campos (%(code)s): %(paths)s"
+
+#. module: timbro
+#: model:ir.model,name:timbro.model_timbro_sign_in
+msgid "Timbro sign-in"
+msgstr "Inicio de sesión en Timbro"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_setup_state
@@ -701,6 +1000,16 @@ msgid "Timbro: check the connection status"
 msgstr "Timbro: revisar el estado de la integración"
 
 #. module: timbro
+#: model:ir.actions.server,name:timbro.ir_cron_timbro_exchange_rates_ir_actions_server
+msgid "Timbro: import DGII exchange rates"
+msgstr "Timbro: importar las tasas de cambio de la DGII"
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__token_endpoint
+msgid "Token Endpoint"
+msgstr ""
+
+#. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_setup_state__unsupported
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__invoices_status__unavailable
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__payments_status__unavailable
@@ -714,8 +1023,20 @@ msgid "Under review"
 msgstr "En revisión"
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_use_api_key
+msgid "Use an API key instead"
+msgstr "Usar una clave de API"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid "We could not check the status"
+msgstr "No pudimos comprobar el estado"
+
+#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_config_settings.py:0
+#: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
 msgid "We could not connect to Timbro"
 msgstr "No pudimos conectar Timbro"
 
@@ -728,6 +1049,7 @@ msgstr "No pudimos comunicarnos con Timbro"
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/timbro_integration.py:0
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
 msgid ""
 "We could not reach Timbro. Check Odoo's Internet connection and try again."
 msgstr ""
@@ -761,6 +1083,24 @@ msgstr "Token del webhook"
 msgid "You can use '/' to indicate that the customer has no Tax ID."
 msgstr ""
 "Puedes usar «/» para indicar que el cliente no tiene identificación fiscal."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid ""
+"You chose the business with RNC %(business)s, and your company has the RNC "
+"%(company)s. Remove that integration in Timbro, under Settings › "
+"Connections, and connect again choosing the business with RNC %(company)s."
+msgstr ""
+"Elegiste el negocio con RNC %(business)s y tu empresa tiene el RNC "
+"%(company)s. Quita esa integración en Timbro, en Ajustes › Conexiones, y "
+"conecta de nuevo eligiendo el negocio con RNC %(company)s."
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid "You did not approve the connection in Timbro."
+msgstr "No aprobaste la conexión en Timbro."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form

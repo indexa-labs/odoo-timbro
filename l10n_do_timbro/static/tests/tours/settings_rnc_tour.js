@@ -44,8 +44,8 @@ registry.category("web_tour.tours").add("l10n_do_timbro_settings_rnc", {
             trigger: `${connection} div[name='timbro_company']:contains('SUN LABS SRL'):contains('133662574')`,
         },
         {
-            content: "the setting now asks for the API key",
-            trigger: `${connection}:contains('Paste your Timbro API key')`,
+            content: "the setting now asks to connect",
+            trigger: `${connection}:contains('Connect Odoo to Timbro') button[name='action_timbro_connect']`,
         },
     ],
 });

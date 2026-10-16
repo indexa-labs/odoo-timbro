@@ -1,3 +1,4 @@
 id,name,model_id,group_id/id,operation,domain
 access_timbro_outbox_manager,Invoices queued for Timbro manager,l10n_do_timbro.outbox,account.group_account_manager,r,
 rule_timbro_outbox_company,Invoices queued for Timbro company isolation,l10n_do_timbro.outbox,,crud,"[(""company_id"", ""in"", company_ids)]"
+access_timbro_sequence_record_system,Record an e-NCF sequence,l10n_do_timbro.sequence.record,base.group_system,crud,

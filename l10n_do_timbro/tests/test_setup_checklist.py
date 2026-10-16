@@ -6,7 +6,7 @@ from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 
 from ..models.setup_progress import setup_progress
-from .common import API_KEY, business, dominican_company, fake_timbro
+from .common import API_KEY, business, dominican_company, fake_timbro, sign_in
 
 CERTIFICATE_MISSING = {
     "code": "signing_certificate_required",
@@ -341,3 +341,36 @@ class TimbroTestInvoiceTests(TransactionCase):
         with self.assertRaisesRegex(UserError, "Only a test API key"):
             self.company._timbro_integration().action_send_test_invoice()
         self.assertEqual(self.timbro.created, [])
+
+
+@tagged("post_install", "-at_install")
+class TimbroSequenceRecordTests(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.env, cls.company, _journal, _tax = dominican_company(cls.env)
+
+    def setUp(self):
+        super().setUp()
+        self.timbro = self.enterContext(fake_timbro())
+
+    def can_record(self):
+        return self.env["res.config.settings"].create({}).timbro_can_record_sequences
+
+    def test_an_integration_approved_for_live_mode_records_a_sequence_from_odoo(self):
+        sign_in(self.company, self.timbro)
+        self.assertFalse(self.can_record(), "sequences are recorded only in live mode")
+        self.timbro.grant_live()
+        self.company._timbro_switch_to_live()
+        self.assertTrue(self.can_record())
+
+        self.timbro.business = business(live={})
+        self.env["l10n_do_timbro.sequence.record"].create(
+            {"document_type": "E32", "first_number": 1, "last_number": 500, "expires_on": "2027-12-31"}
+        ).action_record()
+
+        self.assertEqual(
+            self.timbro.recorded_sequences,
+            [{"documentType": "E32", "firstNumber": 1, "lastNumber": 500, "expiresOn": "2027-12-31"}],
+        )
+        self.assertEqual(self.company._timbro_integration().invoices_setup_progress["live"]["status"], "active")

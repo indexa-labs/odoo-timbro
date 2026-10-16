@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from odoo import Command
 from odoo.addons.l10n_do_fiscal.tests.common import SUN LABS_PAYLOAD, fake_taxpayer_directory, payload_response
+from odoo.addons.timbro.wizards.timbro_sign_in import TimbroSignIn
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 from .common import API_KEY, business, dominican_company, fake_timbro
@@ -70,6 +71,16 @@ class TimbroSetupTourTests(HttpCase):
         self.env.ref("base.user_admin").write({"company_ids": [Command.link(company.id)], "company_id": company.id})
         timbro = self.enterContext(fake_timbro())
         timbro.business = business(rnc=SUN LABS_RNC)
+        # The administrator approves in Timbro at once, and Timbro sends them back to Odoo's callback.
+        self.env["ir.config_parameter"].sudo().set_str("web.base.url", self.base_url())
+        authorization_url = TimbroSignIn._authorization_url
+        self.enterContext(
+            patch.object(
+                self.registry["timbro.sign.in"],
+                "_authorization_url",
+                lambda sign_in, endpoint: timbro.approve(authorization_url(sign_in, endpoint)),
+            )
+        )
         with fake_taxpayer_directory({SUN LABS_RNC: payload_response(SUN LABS_PAYLOAD)}):
             self.start_tour(
                 "/odoo/accounting",
@@ -79,4 +90,5 @@ class TimbroSetupTourTests(HttpCase):
             )
         self.assertEqual(company.vat, SUN LABS_RNC)
         self.assertEqual(company.timbro_setup_state, "connected")
+        self.assertEqual(company._timbro_integration().credential_kind, "integration")
         self.assertEqual(company._timbro_integration().invoices_test_invoice["status"], "accepted")

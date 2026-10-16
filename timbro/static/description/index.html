@@ -18,9 +18,9 @@
   <div class="mt-4">
     <h4 style="color: #311964;">Connect in three steps</h4>
     <ol class="pl-4">
-      <li class="mb-2">In Portal Timbro, create an API key for your business with access to Invoices, Payments, or both. A test key works in test mode: invoices go to the DGII's test environment, they have no fiscal value, and no card is charged. A live key works for real.</li>
-      <li class="mb-2">In Odoo, open Invoicing › Configuration › Settings › Timbro, paste the key, and click Connect.</li>
-      <li class="mb-2">Odoo accepts only a key from the business that has the same RNC as your company. Click Check now at any time to read the business again.</li>
+      <li class="mb-2">In Odoo, open Invoicing › Configuration › Settings › Timbro and click Connect.</li>
+      <li class="mb-2">Sign in to Timbro, choose your business, and approve. Odoo connects in test mode: invoices go to the DGII's test environment, they have no fiscal value, and no card is charged.</li>
+      <li class="mb-2">When your business is ready, approve live mode in Timbro and click Switch to live mode in Odoo. Odoo connects only to the business that has the same RNC as your company.</li>
     </ol>
   </div>
 
@@ -31,11 +31,11 @@
     </div>
     <div class="col-md-4 mb-3">
       <h5 style="color: #311964;">The key stays on the server</h5>
-      <p class="text-muted">Odoo never shows the API key again and never sends it to the browser. Only system administrators can read or change it.</p>
+      <p class="text-muted">Odoo generates the integration's private key and keeps it on the server; Timbro receives only the public half. You can also connect with a Timbro API key.</p>
     </div>
     <div class="col-md-4 mb-3">
       <h5 style="color: #311964;">Safe copies for testing</h5>
-      <p class="text-muted">A copy of your database does not call Timbro until an administrator connects it with a key of its own, so a test copy cannot send real invoices.</p>
+      <p class="text-muted">A copy of your database does not call Timbro until an administrator connects it again, so a test copy cannot send real invoices.</p>
     </div>
     <div class="col-md-4 mb-3">
       <h5 style="color: #311964;">Stays up to date</h5>

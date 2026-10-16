@@ -22,6 +22,7 @@ from odoo.tools.translate import get_translated_module, get_translation
 from timbro_invoices import (
     APIError,
     AuthenticationError,
+    IntegrationCredential,
     PermissionDeniedError,
     RateLimitError,
     TimbroError,
@@ -31,7 +32,10 @@ from timbro_invoices import (
 _logger = logging.getLogger(__name__)
 
 _MANIFEST = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())
-APPLICATION = f"odoo-timbro/{_MANIFEST['version']}"
+VERSION = _MANIFEST["version"]
+APPLICATION = f"odoo-timbro/{VERSION}"
+# The SDK's own default origin, which Odoo signs in against when `timbro_base_url` is not set.
+DEFAULT_API_ORIGIN = "https://api.timbro.do"
 # Each connect, write, read, and pool wait gets 10 seconds, as in pos_timbro. Files are downloaded only
 # once Timbro reports them ready, and a read timeout bounds the gap between bytes rather than the whole
 # body, so a fiscal PDF or XML fits. Three SDK attempts stay inside Odoo's 120-second request limit.
@@ -65,6 +69,18 @@ def shared_http_client() -> httpx.Client:
 def base_url() -> str | None:
     """The Timbro API origin, or None for the SDK's production default; staging sets `timbro_base_url`."""
     return config.get("timbro_base_url") or None
+
+
+def api_origin() -> str:
+    """The Timbro API origin Odoo calls and signs in against."""
+    return base_url() or DEFAULT_API_ORIGIN
+
+
+def credential_arguments(credential: str | IntegrationCredential) -> dict:
+    """The SDK constructor argument for a company's credential: a pasted API key or the integration's own key."""
+    if isinstance(credential, IntegrationCredential):
+        return {"credential": credential}
+    return {"api_key": credential}
 
 
 def api_key_mode(api_key) -> str | None:
@@ -175,10 +191,21 @@ def _error_copy(error: TimbroError, env) -> tuple[str, str]:
     copy = by_code.get("outcome_unknown" if error.outcome_unknown else error.code)
     if copy:
         return copy
+    integration = env.company._timbro_integration().credential_kind == "integration"
+    if isinstance(error, AuthenticationError) and integration:
+        return (
+            env._("Timbro no longer accepts this integration"),
+            env._("Connect again in Invoicing › Configuration › Settings."),
+        )
     if isinstance(error, AuthenticationError):
         return (
             env._("Timbro does not recognize the API key"),
             env._("Paste a current API key in Invoicing › Configuration › Settings."),
+        )
+    if isinstance(error, PermissionDeniedError) and integration:
+        return (
+            env._("The integration does not have permission for this operation"),
+            env._("Approve live mode for it in Timbro, under Settings › Connections."),
         )
     if isinstance(error, PermissionDeniedError):
         return (
@@ -216,16 +243,22 @@ def error_text(error: TimbroError, env) -> str:
 
 
 class TimbroClient(TimbroInvoices):
-    """The SDK on the shared connection pool.
+    """The SDK on the shared connection pool, with a pasted API key or the integration's own key.
 
     `application` names the add-on that makes the calls, so Timbro can tell them apart.
     """
 
-    def __init__(self, api_key: str, *, application: str | None = None, http_client: httpx.Client | None = None):
+    def __init__(
+        self,
+        credential: str | IntegrationCredential,
+        *,
+        application: str | None = None,
+        http_client: httpx.Client | None = None,
+    ):
         options = {"base_url": base_url()} if base_url() else {}
         try:
             super().__init__(
-                api_key,
+                **credential_arguments(credential),
                 http_client=http_client or shared_http_client(),
                 application=application or APPLICATION,
                 **options,

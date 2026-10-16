@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 
 from odoo import models
-from odoo.addons.timbro.models.client import base_url
+from odoo.addons.timbro.models.client import base_url, credential_arguments
 from odoo.exceptions import UserError
 from timbro_payments import TimbroError, TimbroPayments
 
@@ -18,10 +18,10 @@ PAYMENT_EVENTS = ["payment.succeeded", "payment.declined", "payment.canceled", "
 REFUND_EVENTS = ["refund.succeeded", "refund.declined", "refund.operator_required"]
 
 
-def payments_client(api_key, origin, *, http_client=None):
+def payments_client(credential, origin, *, http_client=None):
     """Return a Payments client for one unit of work; use it as a context manager. `None` keeps the SDK origin."""
     return TimbroPayments(
-        api_key,
+        **credential_arguments(credential),
         **({"base_url": origin} if origin else {}),
         timeout=10,
         max_retries=1,
@@ -34,15 +34,15 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     def _timbro_payments_client(self):
-        """A Payments client on the company's Timbro API key; use it as a context manager."""
+        """A Payments client on the company's Timbro credential; use it as a context manager."""
         self.ensure_one()
         blocker = self._timbro_connection_blocker()
         if blocker:
             raise UserError(blocker)
         return payments_client(self._timbro_integration()._credential(), base_url())
 
-    def _timbro_connect(self, key):
-        result = super()._timbro_connect(key)
+    def _timbro_connected(self):
+        result = super()._timbro_connected()
         self.env["payment.provider"].sudo().search([("company_id", "=", self.id)])._timbro_sync_mode()
         return result
 

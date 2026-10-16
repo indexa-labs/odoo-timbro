@@ -1,4 +1,3 @@
-import { markup } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { stepUtils } from "@web_tour/tour_utils";
@@ -11,7 +10,6 @@ const addRnc = `${connection} button[name='action_timbro_open_company']`;
 const companyForm = ".o_form_view .o_field_widget[name='vat']";
 // True from the settings that ask for the RNC until the company form that takes it closes.
 const rncFlow = `${addRnc}, ${companyForm}`;
-const apiKey = `${connection} div[name='timbro_api_key'] input`;
 const connect = `${connection} button[name='action_timbro_connect']`;
 const finishInTimbro = `${invoicing} button[name='action_timbro_open_workspace']`;
 const sendTestInvoice = `${checklist} button[name='action_timbro_send_test_invoice']`;
@@ -85,18 +83,11 @@ registry.category("web_tour.tours").add("l10n_do_timbro_setup_tour", {
             run: "click",
         },
         ...goToTimbroSettings(),
-        // The key steps apply only while Settings ask for a key; the next steps wait for the connection itself.
-        {
-            isActive: [apiKey],
-            trigger: apiKey,
-            content: markup(_t("Paste the API key you created in Timbro, under <b>Developer keys</b>.")),
-            tooltipPosition: "bottom",
-            run: "edit sk_test_tour",
-        },
+        // The connect step applies only while Settings ask for a connection; the next steps wait for it.
         {
             isActive: [connect],
             trigger: connect,
-            content: _t("Click Connect."),
+            content: _t("Click Connect, then sign in to Timbro, choose your business, and approve."),
             tooltipPosition: "bottom",
             run: "click",
         },

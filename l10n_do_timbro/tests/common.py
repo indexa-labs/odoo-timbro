@@ -11,11 +11,12 @@ from odoo.addons.timbro.tests.common import (
     business,
     connect_timbro,
     routed_to,
+    sign_in,
 )
 from odoo.addons.timbro.tests.common import FakeTimbro as FakeTimbroBusiness
 from timbro_invoices import testing
 
-__all__ = ["API_KEY", "ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_timbro"]
+__all__ = ["API_KEY", "ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_timbro", "sign_in"]
 
 XML = b"<ECF/>"
 PDF = b"%PDF-1.7\n"
@@ -50,9 +51,16 @@ class FakeTimbro(FakeTimbroBusiness):
         self.created = []
         self.refusal = None
         self.invoice_overrides = {}
+        self.recorded_sequences = []
 
     def __call__(self, request):
         path, method = request.url.path, request.method
+        if method == "POST" and path == "/v1/business/record-sequence":
+            token = request.headers.get("authorization", "").removeprefix("Bearer ")
+            if "sequences:live" not in self.access_tokens.get(token, []):
+                return problem(403, "operation_not_permitted")
+            self.recorded_sequences.append(json.loads(request.content))
+            return httpx.Response(200, json=self.business)
         if method == "POST" and path == "/v1/invoices":
             return self.refusal or self._accept(json.loads(request.content))
         if method == "GET" and path == "/v1/invoices":

@@ -16,7 +16,7 @@
         "timbro",
         "web_tour",
     ],
-    "external_dependencies": {"python": ["timbro-invoices>=0.18,<0.19"]},
+    "external_dependencies": {"python": ["timbro-invoices[integration]>=0.18,<0.19"]},
     "data": [
         "security/ir.access.csv",
         "data/uom_uom_data.xml",
@@ -30,6 +30,7 @@
         "views/account_move_views.xml",
         "views/uom_uom_views.xml",
         "wizards/account_move_reversal_views.xml",
+        "wizards/sequence_record_views.xml",
     ],
     "assets": {
         "web.assets_backend": ["l10n_do_timbro/static/src/**/*"],
