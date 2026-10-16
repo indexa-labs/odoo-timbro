@@ -85,6 +85,7 @@ registry.category("web_tour.tours").add("l10n_do_timbro_setup_tour", {
             run: "click",
         },
         ...goToTimbroSettings(),
+        // The key steps apply only while Settings ask for a key; the next steps wait for the connection itself.
         {
             isActive: [apiKey],
             trigger: apiKey,
