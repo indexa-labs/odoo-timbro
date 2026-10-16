@@ -24,5 +24,8 @@ Configuration › Settings › Timbro**.
   the connections from a neutralized copy.
 - **Status.** Odoo asks Timbro for the business again every 30 minutes and
   when an administrator clicks **Check now**.
+- **Exchange rates.** Every six hours, Odoo records today's DGII reference rate
+  for each active US dollar or euro currency, unless the company already has a
+  rate for that day.
 
 Other add-ons read the key only through `timbro.integration._credential()`.

@@ -3,6 +3,8 @@
 
 import logging
 import secrets
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -20,6 +22,9 @@ CAPABILITY_STATUSES = [
     ("inactive", "Inactive"),
     ("unavailable", "Unavailable"),
 ]
+# The foreign currencies Timbro publishes DGII's reference rate for.
+RATE_CURRENCIES = ("USD", "EUR")
+DOMINICAN_TIME = ZoneInfo("America/Santo_Domingo")
 _logger = logging.getLogger(__name__)
 
 
@@ -202,8 +207,47 @@ class TimbroIntegration(models.Model):
             self._delete_webhook(self.company_id._timbro_client())
         self.sudo().unlink()
 
+    def _import_exchange_rates(self):
+        """Record today's DGII reference rate for each active foreign currency Timbro publishes.
+
+        Timbro answers, for a Santo Domingo date, the rate it applies to invoices of that date, so the rate is
+        stored under the same date. A rate the company already has for the day, entered by hand or imported
+        earlier, is kept.
+        """
+        self.ensure_one()
+        company = self.company_id.root_id
+        currencies = self.env["res.currency"].search([("name", "in", RATE_CURRENCIES)])
+        if company.currency_id.name != "DOP" or not currencies or self._blocker():
+            return
+        today = datetime.now(DOMINICAN_TIME).date()
+        rates = self.env["res.currency.rate"].sudo()
+        dated = rates.search(
+            [("currency_id", "in", currencies.ids), ("company_id", "=", company.id), ("name", "=", today)]
+        )
+        for currency in currencies - dated.currency_id:
+            try:
+                client = self.company_id._timbro_client()
+                observation = client.exchange_rates.retrieve(currency.name, date=today.isoformat())
+            except TimbroError as error:
+                _logger.info("Timbro has no %s rate for %s: %s", currency.name, today, error.code)
+                continue
+            rates.create(
+                {
+                    "currency_id": currency.id,
+                    "company_id": company.id,
+                    "name": today,
+                    "inverse_company_rate": float(observation["rate"]),
+                }
+            )
+
     @api.model
     def _cron_refresh_readiness(self):
         for integration in self.sudo().search([("state", "=", "connected")], limit=50):
             with self.env.cr.savepoint():
                 integration._refresh_readiness()
+
+    @api.model
+    def _cron_import_exchange_rates(self):
+        for integration in self.sudo().search([("state", "=", "connected")]):
+            with self.env.cr.savepoint():
+                integration._import_exchange_rates()
