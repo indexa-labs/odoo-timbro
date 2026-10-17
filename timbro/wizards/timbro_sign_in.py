@@ -26,6 +26,8 @@ DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 # Timbro accepts a callback on any HTTPS host, or an RFC 8252 loopback address on any port.
 LOOPBACK_HOSTS = ("127.0.0.1", "::1")
 SIGN_IN_LIFETIME = timedelta(minutes=10)
+# RFC 8628 §3.2 and §3.5: the polling interval when Timbro names none, and the step a slow_down adds to it.
+DEVICE_INTERVAL = 5
 _logger = logging.getLogger(__name__)
 
 
@@ -70,8 +72,8 @@ class TimbroSignIn(models.TransientModel):
     """An administrator's sign-in to Timbro that connects a company, from the start until Odoo registers.
 
     In a browser that can come back to Odoo, the sign-in is an authorization request with PKCE. Otherwise
-    the administrator enters a device code in Timbro. Either way, the person's token only lets Odoo
-    register the company's own machine client, whose private key never leaves Odoo.
+    Odoo opens Timbro with a device code and waits until the administrator approves it. Either way, the
+    person's token only lets Odoo register the company's own machine client, whose private key never leaves Odoo.
     """
 
     _name = "timbro.sign.in"
@@ -87,6 +89,7 @@ class TimbroSignIn(models.TransientModel):
     device_code = fields.Char(groups="base.group_system")
     user_code = fields.Char(string="Code", readonly=True)
     verification_url = fields.Char(string="Timbro", readonly=True)
+    interval = fields.Integer(readonly=True)
     expires_at = fields.Datetime(readonly=True)
 
     @api.model
@@ -128,6 +131,7 @@ class TimbroSignIn(models.TransientModel):
                 "device_code": answer["device_code"],
                 "user_code": answer["user_code"],
                 "verification_url": answer.get("verification_uri_complete") or answer["verification_uri"],
+                "interval": answer.get("interval") or DEVICE_INTERVAL,
                 "expires_at": fields.Datetime.now() + timedelta(seconds=answer["expires_in"]),
             }
         )
@@ -194,38 +198,54 @@ class TimbroSignIn(models.TransientModel):
         self._register_client(self.company_id, self.issuer, token)
         self.sudo().unlink()
 
-    def action_continue(self):
-        """Check whether the administrator approved the device code, and connect when they did."""
+    def poll_approval(self):
+        """Ask Timbro once whether the administrator approved the device code, and connect when they did.
+
+        The dialog calls this until it gets an outcome: ``pending`` with the seconds to wait before asking
+        again, ``declined`` or ``expired`` with what to tell the administrator, or ``connected`` with the
+        action that shows the result.
+        """
         self.ensure_one()
+        if self.expires_at <= fields.Datetime.now():
+            return self._device_expired()
         status, answer = self._request(
             "POST",
             self.token_endpoint,
             form={"grant_type": DEVICE_GRANT, "device_code": self.device_code, "client_id": CLIENT_ID},
         )
         error = answer.get("error") if status != 200 else None
+        if error == "slow_down":
+            self.interval += DEVICE_INTERVAL
         if error in ("authorization_pending", "slow_down"):
-            raise UserError(
-                self.env._("Timbro is still waiting for your approval. Enter the code, approve, and try again.")
-            )
+            return {"status": "pending", "interval": self.interval}
         if error == "access_denied":
-            raise UserError(self.env._("The connection was declined in Timbro. Close this window to start over."))
+            return {
+                "status": "declined",
+                "message": self.env._("The connection was declined in Timbro. Close this window to start over."),
+            }
         if error == "expired_token":
-            raise UserError(self.env._("The code expired. Close this window and connect again."))
-        if status != 200:
+            return self._device_expired()
+        if status != 200 or not answer.get("access_token"):
             raise self._unexpected(status, answer)
         company = self.company_id
         self._register_client(company, self.issuer, answer["access_token"])
         self.sudo().unlink()
         return {
-            "type": "ir.actions.client",
-            "tag": "display_notification",
-            "params": {
-                "title": self.env._("Connected to Timbro"),
-                "message": company.timbro_setup_heading,
-                "type": "success",
-                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            "status": "connected",
+            "action": {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": self.env._("Connected to Timbro"),
+                    "message": company.timbro_setup_heading,
+                    "type": "success",
+                    "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+                },
             },
         }
+
+    def _device_expired(self):
+        return {"status": "expired", "message": self.env._("The code expired. Close this window and connect again.")}
 
     @api.model
     def _connect_approved_company(self, company, connect_token):

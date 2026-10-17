@@ -15,6 +15,7 @@
         "views/sign_in_templates.xml",
         "wizards/timbro_sign_in_views.xml",
     ],
+    "assets": {"web.assets_backend": ["timbro/static/src/**/*"]},
     "installable": True,
     "application": False,
 }

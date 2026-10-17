@@ -109,14 +109,15 @@ def _b64int(value):
 class FakeAuthorizationServer:
     """Timbro's authorization server behind `httpx.MockTransport`, so tests run the real sign-in and SDK.
 
-    `approve` stands for the administrator approving in Timbro. Machine tokens are issued only for an assertion
+    `approve` stands for the administrator approving in Timbro; `device_error` is the token endpoint's answer to a
+    device code until it is None, once they approved it there. Machine tokens are issued only for an assertion
     signed with a registered key; `CLIENT_ID` is registered and approved for both modes from the start. Fakes of
     other Timbro APIs subclass it and send each request to `authorize` first.
     """
 
     def __init__(self):
         self.codes = {}
-        self.device_approved = None
+        self.device_error = "authorization_pending"
         self.registration_tokens = set()
         self.clients = {
             CLIENT_ID: {"jwks": {"keys": [PUBLIC_JWK]}, "scopes": [*TEST_SCOPES, *LIVE_SCOPES], "metadata": {}}
@@ -233,12 +234,8 @@ class FakeAuthorizationServer:
                 )
             return self._connect_token()
         if grant == "urn:ietf:params:oauth:grant-type:device_code":
-            if self.device_approved is None:
-                return httpx.Response(
-                    400, json={"error": "authorization_pending", "error_description": "Authorization pending"}
-                )
-            if not self.device_approved:
-                return httpx.Response(400, json={"error": "access_denied", "error_description": "denied"})
+            if self.device_error:
+                return httpx.Response(400, json={"error": self.device_error, "error_description": self.device_error})
             return self._connect_token()
         assert grant == "client_credentials", form
         return self._machine_token(form)

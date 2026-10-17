@@ -1,6 +1,7 @@
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.modules.neutralize import get_installed_modules, get_neutralization_queries
 from odoo.tests import new_test_user
@@ -47,18 +48,51 @@ class TimbroSignInTests(TransactionCase):
         self.assertRecordValues(integration, [{"mode": "test", "state": "connected"}])
         self.assertEqual(self.company.vat, "131793916")
 
-    def test_without_a_callback_address_the_administrator_enters_a_code_in_timbro(self):
+    def test_without_a_callback_address_odoo_waits_for_the_approval_in_timbro(self):
         self.env["ir.config_parameter"].sudo().set_str("web.base.url", "http://odoo.lan:8069")
         action = self.env["timbro.sign.in"]._start(self.company)
         device = self.env["timbro.sign.in"].browse(action["res_id"])
-        self.assertEqual((device.flow, device.user_code), ("device", "ATXESQXK"))
+        self.assertRecordValues(
+            device,
+            [
+                {
+                    "flow": "device",
+                    "user_code": "ATXESQXK",
+                    "verification_url": "https://app.timbro.do/oauth/device?user_code=ATXESQXK",
+                    "interval": 5,
+                }
+            ],
+        )
 
-        with self.assertRaisesRegex(UserError, "still waiting"):
-            device.action_continue()
-        self.timbro.device_approved = True
-        device.action_continue()
+        self.assertEqual(device.poll_approval(), {"status": "pending", "interval": 5})
+        self.timbro.device_error = "slow_down"
+        self.assertEqual(device.poll_approval(), {"status": "pending", "interval": 10})
+        self.timbro.device_error = "authorization_pending"
+        self.assertEqual(device.poll_approval(), {"status": "pending", "interval": 10}, "a slow_down lasts")
+        self.timbro.device_error = None
+        outcome = device.poll_approval()
 
+        self.assertEqual(outcome["status"], "connected")
+        self.assertEqual(outcome["action"]["params"]["message"], "Connected to Timbro in test mode")
         self.assertEqual(self.company.timbro_setup_state, "connected")
+        self.assertFalse(device.exists(), "a finished sign-in is forgotten")
+
+    def test_a_declined_or_expired_device_code_connects_nothing(self):
+        self.env["ir.config_parameter"].sudo().set_str("web.base.url", "http://odoo.lan:8069")
+        SignIn = self.env["timbro.sign.in"]
+
+        self.timbro.device_error = "access_denied"
+        declined = SignIn.browse(SignIn._start(self.company)["res_id"]).poll_approval()
+        self.timbro.device_error = "expired_token"
+        expired = SignIn.browse(SignIn._start(self.company)["res_id"]).poll_approval()
+        self.timbro.device_error = None
+        late = SignIn.browse(SignIn._start(self.company)["res_id"])
+        late.expires_at = fields.Datetime.now()
+
+        self.assertRegex(declined["message"], "declined")
+        self.assertEqual((declined["status"], expired["status"]), ("declined", "expired"))
+        self.assertEqual(late.poll_approval(), expired, "Odoo stops asking once the code expired")
+        self.assertFalse(self.company._timbro_integration())
 
     def test_a_callback_odoo_did_not_start_or_from_another_issuer_connects_nothing(self):
         self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
