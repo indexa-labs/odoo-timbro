@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 14:00+0000\n"
-"PO-Revision-Date: 2026-10-17 14:00+0000\n"
+"POT-Creation-Date: 2026-10-17 14:52+0000\n"
+"PO-Revision-Date: 2026-10-17 14:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -1682,6 +1682,12 @@ msgstr "Abre Facturación."
 #: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
 msgid "Open Settings."
 msgstr "Abre Ajustes."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "Open Timbro settings"
+msgstr "Abrir ajustes de Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python

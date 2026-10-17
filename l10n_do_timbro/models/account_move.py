@@ -4,7 +4,7 @@
 import re
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import RedirectWarning, UserError, ValidationError
 
 from ..mapping import (
     HELD_FOR_REVIEW_ERROR_CODES,
@@ -314,6 +314,14 @@ class AccountMove(models.Model):
         self.ensure_one()
         return self.timbro_invoice_status != "imported"
 
+    def _timbro_settings_redirect(self, message):
+        """Why an e-CF cannot be confirmed yet, with a button to the Timbro settings that fix it."""
+        return RedirectWarning(
+            message,
+            self.env.ref("account.action_account_config")._get_action_dict(),
+            self.env._("Open Timbro settings"),
+        )
+
     def _timbro_assert_posting_readiness(self):
         refreshed = self.env["res.company"]
         for move in self.filtered(
@@ -322,13 +330,13 @@ class AccountMove(models.Model):
             company = move.company_id
             blocker = company._timbro_invoicing_blocker()
             if blocker:
-                raise UserError(blocker)
+                raise move._timbro_settings_redirect(blocker)
             code = move._l10n_do_document_code()
             if not company._timbro_can_issue(code) and company not in refreshed:
                 refreshed |= company
                 company._timbro_refresh_readiness()
             if not company._timbro_can_issue():
-                raise UserError(
+                raise move._timbro_settings_redirect(
                     company._timbro_integration().invoices_status_message
                     or self.env._("Finish the Timbro setup before confirming electronic invoices.")
                 )
