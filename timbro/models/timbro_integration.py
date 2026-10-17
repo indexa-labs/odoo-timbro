@@ -31,6 +31,8 @@ CAPABILITY_STATUSES = [
     ("inactive", "Inactive"),
     ("unavailable", "Unavailable"),
 ]
+# The scope family that each webhook event's object belongs to; Timbro delivers only the families a token holds.
+EVENT_FAMILIES = {"invoice": "invoices", "payment": "payments", "refund": "refunds"}
 # The foreign currencies Timbro publishes DGII's reference rate for.
 RATE_CURRENCIES = ("USD", "EUR")
 DOMINICAN_TIME = ZoneInfo("America/Santo_Domingo")
@@ -148,15 +150,24 @@ class TimbroIntegration(models.Model):
             )
         return message
 
+    def _granted_families(self):
+        """The scope families Timbro granted this integration's token in its mode, such as {"invoices"}.
+
+        SDK 0.19.0 does not report the granted scopes, so this answers only what every connection holds.
+        """
+        self.ensure_one()
+        return {"invoices"}
+
     def _register_webhook(self):
         """Replace this company's webhook endpoint; without one, Odoo keeps polling."""
         self.ensure_one()
         company = self.company_id
         client = company._timbro_client()
         self._delete_webhook(client)
-        # Timbro subscribes an integration only to events of the families its token holds, and the token of
-        # `_timbro_client()` holds only invoices; payments and refunds are read again when Odoo needs them.
-        events = [event for event in company._timbro_webhook_events() if event.startswith("invoice.")]
+        families = self._granted_families()
+        events = [
+            event for event in company._timbro_webhook_events() if EVENT_FAMILIES[event.split(".")[0]] in families
+        ]
         token = secrets.token_urlsafe(32)
         url = f"{company.get_base_url()}/timbro/webhook/{token}"
         if not events or not url.startswith("https://"):

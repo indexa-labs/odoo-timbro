@@ -7,7 +7,7 @@ from odoo.tests.common import TransactionCase, tagged
 from ..models.client import TimbroRefusal, describe_error, error_text
 from .common import CLIENT_ID, business, connect_signed_in, connect_timbro, fake_timbro, timbro_company
 
-EVENTS = ["invoice.accepted", "payment.succeeded"]
+EVENTS = ["invoice.accepted", "payment.succeeded", "refund.succeeded"]
 
 
 @tagged("post_install", "-at_install")
@@ -158,6 +158,14 @@ class TimbroIntegrationTests(TransactionCase):
         [endpoint] = self.timbro.webhook_endpoints.values()
         self.assertEqual(endpoint["url"], f"https://odoo.example/timbro/webhook/{integration.webhook_token}")
         self.assertEqual(endpoint["enabledEvents"], ["invoice.accepted"], "the token holds only invoices")
+
+        granted = patch.object(
+            self.registry["timbro.integration"], "_granted_families", lambda self: {"invoices", "refunds"}
+        )
+        with granted:
+            integration = self._connect()
+        [endpoint] = self.timbro.webhook_endpoints.values()
+        self.assertEqual(endpoint["enabledEvents"], ["invoice.accepted", "refund.succeeded"])
         self.assertEqual(integration.webhook_endpoint_id, endpoint["id"])
         self.assertTrue(integration.webhook_secret)
 
