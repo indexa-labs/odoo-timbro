@@ -87,5 +87,5 @@ msgstr "Transacción de pago"
 
 #. module: payment_timbro_invoicing
 #: model:ir.module.module,shortdesc:base.module_payment_timbro_invoicing
-msgid "e-CF Payments with Timbro Checkout"
+msgid "Timbro Checkout e-CF"
 msgstr "Pagos de e-CF con Timbro Checkout"
