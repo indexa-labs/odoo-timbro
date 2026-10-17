@@ -66,11 +66,9 @@ class AccountMove(models.Model):
         weights = {"itbis": [], "income_tax": []}
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
             taxes = line.tax_ids.flatten_taxes_hierarchy()
-            # A withholding at payment books nothing on the bill, so it is neither a base tax nor withheld here.
             base_taxes = taxes.filtered(
                 lambda tax: tax.l10n_do_tax_classification not in DO_WITHHOLDING_CLASSIFICATIONS
             )
-            withholding_taxes = self._timbro_bill_withholdings(taxes)
             if len(base_taxes) > 1 or (
                 base_taxes and base_taxes.l10n_do_tax_classification not in DO_BASE_TAX_CLASSIFICATIONS
             ):
@@ -82,14 +80,7 @@ class AccountMove(models.Model):
                 )
             treatment = base_taxes.l10n_do_tax_classification or "exempt"
             computed = self._timbro_tax_totals(line)
-            itbis_withheld = -self._timbro_tax_amount(
-                computed,
-                withholding_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "itbis_withholding"),
-            )
-            income_tax_withheld = -self._timbro_tax_amount(
-                computed,
-                withholding_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "isr_withholding"),
-            )
+            itbis_withheld, income_tax_withheld = self._timbro_line_withholdings(line)
             if (
                 document_type == "41"
                 and treatment not in {"itbis_18", "itbis_16"}
@@ -133,7 +124,9 @@ class AccountMove(models.Model):
                     "tax_treatment": treatment,
                 }
             )
-        withheld = self._timbro_withheld_totals()
+        # The document states what the buyer withholds, whether the bill books it or its payment will.
+        withheld = {kind: self.currency_id.round(sum(amounts)) for kind, amounts in weights.items()}
+        booked = self._timbro_withheld_totals()
         rounding = self._timbro_cash_rounding()
         payment_type, payment_due = self._timbro_payment_terms()
         if document_type == "43" or (document_type == "47" and payment_type != "2"):
@@ -172,10 +165,10 @@ class AccountMove(models.Model):
             "internal_order_number": self.id,
             "amount_untaxed": self.currency_id.round(self.amount_untaxed - rounding["untaxed"]),
             "amount_tax": self.currency_id.round(
-                self.amount_tax - rounding["tax"] + withheld["itbis"] + withheld["income_tax"]
+                self.amount_tax - rounding["tax"] + booked["itbis"] + booked["income_tax"]
             ),
             "amount_total": self.currency_id.round(
-                self.amount_total - rounding["untaxed"] - rounding["tax"] + withheld["itbis"] + withheld["income_tax"]
+                self.amount_total - rounding["untaxed"] - rounding["tax"] + booked["itbis"] + booked["income_tax"]
             ),
             "lines": lines,
             "payment_type": payment_type,
@@ -521,9 +514,19 @@ class AccountMove(models.Model):
             rounding["tax" if line.tax_repartition_line_id else "untaxed"] += self.direction_sign * line.amount_currency
         return {kind: self.currency_id.round(amount) for kind, amount in rounding.items()}
 
-    def _timbro_tax_amount(self, computed, taxes):
-        """Sum Odoo's unrounded per-line amounts for the given (flattened) taxes."""
-        return sum(tax["amount"] for tax in computed["taxes"] if tax["id"] in taxes.ids)
+    def _timbro_line_withholdings(self, line):
+        """Return the ITBIS and ISR that `line` withholds, booked on the bill or withheld at its payment."""
+        AccountTax = self.env["account.tax"]
+        base_line = AccountTax._prepare_base_line_for_taxes_computation(
+            line, price_unit=line.price_unit, quantity=line.quantity, calculate_withholding_taxes=True
+        )
+        AccountTax._add_tax_details_in_base_line(base_line, self.company_id)
+        AccountTax._round_base_lines_tax_details([base_line], self.company_id)
+        withheld = {"itbis_withholding": 0.0, "isr_withholding": 0.0}
+        for tax_data in base_line["tax_details"]["taxes_data"]:
+            if tax_data["tax"].l10n_do_tax_classification in withheld:
+                withheld[tax_data["tax"].l10n_do_tax_classification] -= tax_data["tax_amount_currency"]
+        return withheld["itbis_withholding"], withheld["isr_withholding"]
 
     def _timbro_invoiced_itbis(self):
         """Return the ITBIS booked on the move's tax lines."""

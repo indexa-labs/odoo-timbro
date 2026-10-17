@@ -188,7 +188,7 @@ class TimbroDocumentFactsTests(TransactionCase):
                 {"reason": "x" * 91}
             )
 
-    def test_a_purchase_receipt_reports_its_itbis_and_isr_withholdings(self):
+    def test_a_purchase_receipt_states_the_withholdings_its_payment_will_make(self):
         chart = self.env["account.chart.template"].with_company(self.company)
         journal = self.env["account.journal"].search(
             [("company_id", "=", self.company.id), ("type", "=", "purchase")], limit=1
@@ -216,6 +216,8 @@ class TimbroDocumentFactsTests(TransactionCase):
                 ],
             }
         )
+        # The bill books no withholding; its payment will withhold it, and the E41 states it now.
+        self.assertEqual((bill.amount_total, bill.withholding_total_amount_currency), (1180, 330))
         [item] = self._request(bill)["items"]
         self.assertEqual(item["unit"], "hour")
         self.assertEqual(item["withholding"], {"itbisAmount": "180.00", "incomeTaxAmount": "150.00"})
