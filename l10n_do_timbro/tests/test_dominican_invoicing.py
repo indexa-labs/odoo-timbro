@@ -218,7 +218,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
                 "defaultIncomeType": "02",
             },
         }
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         self.assertEqual(self.company.name, "Colmado Timbro")
         self.assertEqual(self.company.street, "Calle El Conde 1")
         self.assertEqual(self.company.city, "Santo Domingo de Guzmán")
@@ -238,7 +238,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(move.timbro_security_code, "ABC123")
         self.assertFalse(self._row(move))
 
-        self.company._timbro_connect(API_KEY)
+        connect_signed_in(self.company)
         reversal = (
             self.env["account.move.reversal"]
             .with_context(active_model="account.move", active_ids=move.ids)
