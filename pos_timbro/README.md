@@ -100,7 +100,7 @@ The Timbro credential stays on the server.
 
 Checkout payments use the company's Timbro connection from the `timbro`
 add-on (**Invoicing › Configuration › Settings › Timbro**) through the
-`timbro-payments` Python SDK (`>=0.18,<0.19`). An integration holds the
+`timbro-payments` Python SDK (`>=0.19,<0.20`). An integration holds the
 payments and refunds scopes of its mode: test payments in test mode and live
 ones once the business approves live mode. The `timbro_base_url` server
 option changes the API origin for both add-ons. POS managers cannot read or

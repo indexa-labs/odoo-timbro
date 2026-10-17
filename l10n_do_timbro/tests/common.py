@@ -58,8 +58,7 @@ class FakeTimbro(FakeTimbroBusiness):
         if path.startswith("/v1/invoices") and (refused := self.authorized(request)):
             return refused
         if method == "POST" and path == "/v1/business/record-sequence":
-            token = request.headers.get("authorization", "").removeprefix("Bearer ")
-            if "sequences:live" not in self.access_tokens.get(token, []):
+            if "sequences:live" not in self.scopes_of(request):
                 return problem(403, "operation_not_permitted")
             self.recorded_sequences.append(json.loads(request.content))
             return httpx.Response(200, json=self.business)

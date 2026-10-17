@@ -124,9 +124,16 @@ class FakeAuthorizationServer:
         self.access_tokens = {}
         self.verify_signatures = True
 
+    def scopes_of(self, request):
+        """The scopes of the request's machine token; none once its client is gone, as Timbro re-reads it."""
+        client_id, scopes = self.access_tokens.get(
+            request.headers.get("authorization", "").removeprefix("Bearer "), (None, [])
+        )
+        return scopes if client_id in self.clients else []
+
     def authorized(self, request):
-        """None when the request carries a machine token this fake issued, or the refusal Timbro sends."""
-        if request.headers.get("authorization", "").removeprefix("Bearer ") in self.access_tokens:
+        """None when the request carries a machine token of a registered client, or the refusal Timbro sends."""
+        if self.scopes_of(request):
             return None
         return httpx.Response(
             401,
@@ -263,13 +270,13 @@ class FakeAuthorizationServer:
                 padding.PKCS1v15(),
                 hashes.SHA256(),
             )
-        scopes = form["scope"].split()
-        if not set(scopes) <= set(client["scopes"]):
-            invalid = " ".join(sorted(set(scopes) - set(client["scopes"])))
-            description = f"The following scopes are invalid: {invalid}"
+        # Timbro grants the requested scopes the client holds, and refuses a request it holds none of.
+        scopes = [scope for scope in form["scope"].split() if scope in client["scopes"]]
+        if not scopes:
+            description = f"The following scopes are invalid: {form['scope']}"
             return httpx.Response(400, json={"error_description": description, "error": "invalid_scope"})
         token = f"machine_token_{len(self.access_tokens) + 1}"
-        self.access_tokens[token] = scopes
+        self.access_tokens[token] = (claims["iss"], scopes)
         return httpx.Response(
             200,
             json={
@@ -277,7 +284,7 @@ class FakeAuthorizationServer:
                 "expires_in": 600,
                 "expires_at": 1792172578,
                 "token_type": "Bearer",
-                "scope": form["scope"],
+                "scope": " ".join(scopes),
             },
         )
 
@@ -338,7 +345,7 @@ class FakeTimbro(FakeAuthorizationServer):
             self.business_reads.append(request.headers["authorization"])
             return httpx.Response(200, json=self.business)
         if method == "POST" and path == "/v1/webhook-endpoints":
-            scopes = self.access_tokens[request.headers["authorization"].removeprefix("Bearer ")]
+            scopes = self.scopes_of(request)
             families = {scope.split(":")[0] for scope in scopes}
             for index, event in enumerate(json.loads(request.content)["enabledEvents"]):
                 if EVENT_FAMILIES[event.split(".")[0]] not in families:

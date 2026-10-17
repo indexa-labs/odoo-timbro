@@ -86,7 +86,7 @@ class TimbroSignInTests(TransactionCase):
 
         self.assertEqual(integration.mode, "live")
         self.assertEqual(self.company.timbro_setup_heading, "Connected to Timbro in live mode")
-        self.assertIn("sequences:live", list(self.timbro.access_tokens.values())[-1])
+        self.assertIn("sequences:live", list(self.timbro.access_tokens.values())[-1][1])
 
     def test_a_disconnected_or_copied_integration_forgets_its_client_and_key(self):
         sign_in(self.company, self.timbro)
