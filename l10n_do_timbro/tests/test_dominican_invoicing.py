@@ -207,10 +207,13 @@ class TimbroDominicanInvoicingTests(TransactionCase):
     def test_an_e_cf_issued_before_timbro_keeps_its_number_and_is_never_sent(self):
         self.company._timbro_disconnect()
         move = self._sale([("Café", 100)])
-        move._timbro_import_issued_document("E320000000123", security_code="ABC123")
+        move._timbro_import_issued_document(
+            "E320000000123", security_code="ABC123", verification_url="https://fc.dgii.gov.do/eCF/ConsultaTimbreFC"
+        )
         move.action_post()
         self.assertEqual(move.name, "E320000000123")
         self.assertEqual(move.timbro_invoice_status, "imported")
+        self.assertEqual(move.timbro_security_code, "ABC123")
         self.assertFalse(self._row(move))
 
         self.company._timbro_connect(API_KEY)

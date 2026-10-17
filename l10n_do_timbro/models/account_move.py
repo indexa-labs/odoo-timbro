@@ -289,7 +289,9 @@ class AccountMove(models.Model):
             if held:
                 outbox._hold_for_review(held)
 
-    def _timbro_import_issued_document(self, fiscal_number, *, security_code=None, signed_at=None, accepted_at=None):
+    def _timbro_import_issued_document(
+        self, fiscal_number, *, security_code=None, signed_at=None, accepted_at=None, verification_url=None
+    ):
         """Record an e-CF that another issuer numbered before the company used Timbro.
 
         The draft keeps that e-NCF when posted, and Timbro never receives it.
@@ -304,6 +306,7 @@ class AccountMove(models.Model):
                 "timbro_security_code": security_code,
                 "timbro_signed_at": signed_at,
                 "timbro_accepted_at": accepted_at,
+                "timbro_verification_url": verification_url,
             }
         )
 
