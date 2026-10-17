@@ -6,7 +6,7 @@ from odoo.modules.neutralize import get_installed_modules, get_neutralization_qu
 from odoo.tests import new_test_user
 from odoo.tests.common import HttpCase, TransactionCase, tagged
 
-from .common import CLIENT_ID, ISSUER, business, fake_timbro, sign_in, timbro_company
+from .common import CLIENT_ID, CONNECT_TOKEN, ISSUER, business, fake_timbro, sign_in, timbro_company
 
 
 @tagged("post_install", "-at_install")
@@ -39,6 +39,15 @@ class TimbroSignInTests(TransactionCase):
         accountant.company_ids |= self.company
         with self.assertRaises(AccessError):
             integration.with_user(accountant).with_context(allowed_company_ids=self.company.ids).read(["private_key"])
+
+    def test_a_database_timbro_creates_connects_with_the_approval_given_in_portal(self):
+        self.company.vat = False
+        integration = self.env["timbro.sign.in"]._connect_with_connect_token(self.company, CONNECT_TOKEN)
+
+        self.assertRecordValues(integration, [{"mode": "test", "state": "connected"}])
+        self.assertEqual(self.company.vat, "131793916")
+        self.assertNotIn("d", self.timbro.clients[integration.client_id]["metadata"]["jwks"]["keys"][0])
+        self.assertFalse(self.env["timbro.sign.in"].search([]))
 
     def test_without_a_callback_address_the_administrator_enters_a_code_in_timbro(self):
         self.env["ir.config_parameter"].sudo().set_str("web.base.url", "http://odoo.lan:8069")

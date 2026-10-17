@@ -225,6 +225,27 @@ class TimbroSignIn(models.TransientModel):
             },
         }
 
+    @api.model
+    def _connect_with_connect_token(self, company, connect_token):
+        """Connect `company` with a connect token issued after its administrator approved in Portal Timbro.
+
+        A database that Timbro creates for a business arrives connected this way: the person already chose the
+        business and approved in Portal, so Odoo only registers its own key, as at the end of a sign-in.
+        """
+        company._timbro_check_connectable()
+        metadata = self._discover()
+        sign_in = self.sudo().create(
+            {
+                "company_id": company.id,
+                "flow": "code",
+                "issuer": metadata["issuer"],
+                "token_endpoint": metadata["token_endpoint"],
+                "expires_at": fields.Datetime.now() + SIGN_IN_LIFETIME,
+            }
+        )
+        sign_in._register_client(connect_token)
+        return company._timbro_integration()
+
     def _register_client(self, connect_token):
         """Register the company's machine client with the person's connect token, then connect with it."""
         self.ensure_one()
