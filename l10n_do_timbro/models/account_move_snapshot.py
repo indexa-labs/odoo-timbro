@@ -392,6 +392,7 @@ class AccountMove(models.Model):
             )
         affected_move = self.debit_origin_id or self.reversed_entry_id
         affected_invoice_id = None
+        external_original = None
         original_source_id = None
         original_source_version = None
         affected_document_type = None
@@ -399,18 +400,22 @@ class AccountMove(models.Model):
         affected_government_authority_reference = None
         if document_type in self._timbro_adjustment_document_codes:
             if affected_move.timbro_invoice_status == "imported":
-                raise MappingError(
-                    "affected_invoice_issued_before_timbro",
-                    _lt("The original invoice was issued before Timbro, which cannot correct it yet"),
-                    _lt("Issue this note from the system that issued the original invoice."),
-                )
-            if not affected_move or affected_move.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
+                # Issued before Timbro: the note names the original by its e-NCF and date.
+                external_original = {
+                    "fiscal_number": affected_move.timbro_fiscal_number,
+                    "issued_on": affected_move.invoice_date,
+                    "total": abs(affected_move.amount_total_signed),
+                }
+            elif not affected_move or affected_move.timbro_invoice_status not in {
+                "accepted",
+                "accepted_with_findings",
+            }:
                 raise MappingError(
                     "affected_invoice_not_accepted",
                     _lt("The note is not linked to an invoice accepted by Timbro"),
                     _lt("Confirm the original invoice, wait for it to be accepted, and try again."),
                 )
-            affected_invoice_id = affected_move.timbro_invoice_id
+            affected_invoice_id = affected_move.timbro_invoice_id or None
             family_move = self._timbro_affected_family_move(affected_move)
             original_source_id = family_move.timbro_source_id
             original_source_version = family_move.timbro_source_version
@@ -485,6 +490,7 @@ class AccountMove(models.Model):
             "government_entity_kind": self.l10n_do_government_entity_kind,
             "government_authority_reference": self.l10n_do_government_authority_reference,
             "affected_invoice_id": affected_invoice_id,
+            "external_original": external_original,
             "original_source_id": original_source_id,
             "original_source_version": original_source_version,
             "affected_document_type": affected_document_type,

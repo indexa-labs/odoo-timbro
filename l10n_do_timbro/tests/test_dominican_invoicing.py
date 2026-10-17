@@ -245,8 +245,13 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             .create({"journal_id": move.journal_id.id, "reason": "Devolución"})
         )
         note = self.env["account.move"].browse(reversal.refund_moves()["res_id"])
-        with self.assertRaisesRegex(UserError, "issued before Timbro"):
-            note.action_post()
+        note.action_post()
+        wire = json.loads(self._row(note).payload_json)
+        self.assertNotIn("originalInvoiceId", wire)
+        self.assertEqual(
+            wire["externalOriginal"],
+            {"fiscalNumber": "E320000000123", "issuedOn": move.invoice_date.isoformat(), "total": "118.00"},
+        )
 
     def test_taxable_sale_sends_net_prices_whose_itbis_matches_odoo(self):
         move = self._sale([("Queso", 45.99), ("Pan", 8.75)])

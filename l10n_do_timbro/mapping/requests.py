@@ -265,10 +265,11 @@ def _sale_request(snapshot: dict, code: str) -> dict:
 
 
 def _note_request(snapshot: dict, code: str) -> dict:
-    """E33 and E34: a debit or credit note on an invoice Timbro accepted."""
+    """E33 and E34: a debit or credit note on an invoice Timbro accepted, or on an e-CF issued before Timbro."""
     require_dop(snapshot, _lt("notes"))
     original_id = snapshot.get("affected_invoice_id")
-    if not original_id or not UUID_RE.fullmatch(str(original_id)):
+    external = snapshot.get("external_original")
+    if not external and (not original_id or not UUID_RE.fullmatch(str(original_id))):
         raise MappingError(
             "affected_invoice_missing",
             _lt("The note needs the original invoice accepted by Timbro"),
@@ -286,7 +287,6 @@ def _note_request(snapshot: dict, code: str) -> dict:
     request.update(
         {
             "incomeType": _income_type(snapshot),
-            "originalInvoiceId": str(original_id),
             "modificationCode": modification_code,
             "reason": text(snapshot.get("adjustment_reason"), _lt("correction reason"), 90),
             # A credit note carries no payment table.
@@ -295,7 +295,39 @@ def _note_request(snapshot: dict, code: str) -> dict:
             "expectedTotals": _expected_totals(snapshot),
         }
     )
+    if external:
+        request["externalOriginal"] = _external_original(external, snapshot)
+    else:
+        request["originalInvoiceId"] = str(original_id)
     return request
+
+
+def _external_original(external: dict, snapshot: dict) -> dict:
+    """The original of a note that Timbro did not issue: its e-NCF, issue date, and buyer.
+
+    The DGII asks for the original's total only on a note against a consumer invoice (E32).
+    """
+    fiscal_number = text(external.get("fiscal_number"), _lt("original e-NCF"), 13)
+    original = {
+        "fiscalNumber": fiscal_number,
+        "issuedOn": iso_date(external.get("issued_on"), _lt("original issue date")),
+    }
+    if fiscal_number.startswith("E32"):
+        original["total"] = format(snapshot_money(external.get("total")), ".2f")
+    buyer = snapshot.get("buyer") or {}
+    if buyer.get("identity_kind") == "foreign" and buyer.get("foreign_identifier"):
+        original["buyer"] = {
+            "kind": "foreign",
+            "foreignId": text(buyer.get("foreign_identifier"), _lt("customer foreign identification"), 20),
+            "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
+        }
+    elif buyer.get("tax_id"):
+        original["buyer"] = {
+            "kind": "domestic",
+            "taxId": tax_id(buyer.get("tax_id"), _lt("customer RNC or cédula")),
+            "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
+        }
+    return original
 
 
 def _purchase_request(snapshot: dict) -> dict:
