@@ -34,7 +34,7 @@ class ResPartner(models.Model):
             ("automatic", "Automatic"),
             ("domestic", "Dominican"),
             ("foreign", "Foreign"),
-            ("special_regime", "Dominican Taxpayer (Special Regimes, E44)"),
+            ("special_regime", "Dominican Taxpayer (Comprobante para Regímenes Especiales, E44)"),
             ("foreign_diplomat", "Foreign Diplomat (Comprobante para Regímenes Especiales, E44)"),
         ],
         string="Buyer Identity",

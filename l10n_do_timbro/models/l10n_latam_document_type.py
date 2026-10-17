@@ -15,18 +15,6 @@ DOCUMENT_TYPE_XMLIDS = {
     "46": "l10n_do_fiscal.l10n_do_document_type_e46",
     "47": "l10n_do_fiscal.l10n_do_document_type_e47",
 }
-DOCUMENT_TYPE_NAMES = {
-    "31": "Factura de Crédito Fiscal",
-    "32": "Factura de Consumo",
-    "33": "Nota de Débito",
-    "34": "Nota de Crédito",
-    "41": "Comprobante de Compras",
-    "43": "Comprobante para Gastos Menores",
-    "44": "Comprobante para Regímenes Especiales",
-    "45": "Factura Gubernamental",
-    "46": "Factura de Exportación",
-    "47": "Comprobante para Pagos al Exterior",
-}
 
 
 class L10nLatamDocumentType(models.Model):
