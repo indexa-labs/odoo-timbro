@@ -56,15 +56,6 @@ class TimbroIntegration(models.Model):
                 "invoices_setup_progress": setup_progress(business, self.mode),
             }
         )
-        details = business.get("fiscalDetails") or {}
-        self.company_id.sudo()._l10n_do_fill_from_business(
-            legal_name=business.get("legalName"),
-            address=details.get("address"),
-            city=(details.get("location") or {}).get("name"),
-            phone=details.get("phone"),
-            email=details.get("email"),
-            income_type=details.get("defaultIncomeType"),
-        )
         return result
 
     def _refresh_readiness(self, *, raise_on_error=False):

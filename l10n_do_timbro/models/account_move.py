@@ -312,16 +312,12 @@ class AccountMove(models.Model):
 
     def _timbro_requires_posting_readiness(self):
         self.ensure_one()
-        return True
+        return self.timbro_invoice_status != "imported"
 
     def _timbro_assert_posting_readiness(self):
         refreshed = self.env["res.company"]
         for move in self.filtered(
-            lambda record: (
-                record._timbro_is_supported_document()
-                and record._timbro_requires_posting_readiness()
-                and record.timbro_invoice_status != "imported"
-            )
+            lambda record: record._timbro_is_supported_document() and record._timbro_requires_posting_readiness()
         ):
             company = move.company_id
             blocker = company._timbro_invoicing_blocker()
@@ -388,11 +384,7 @@ class AccountMove(models.Model):
     def action_timbro_retry(self):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""
         for move in self:
-            if move.timbro_fiscal_number or move.timbro_invoice_status in {
-                "accepted",
-                "accepted_with_findings",
-                "imported",
-            }:
+            if move.timbro_fiscal_number or move.timbro_invoice_status in {"accepted", "accepted_with_findings"}:
                 raise UserError(self.env._("An accepted invoice cannot be issued again."))
             if move.timbro_invoice_status == "outcome_unknown":
                 raise UserError(

@@ -150,6 +150,19 @@ class ResCompany(models.Model):
             raise self._timbro_connection_hold(blocker)
         return self._timbro_client(application=APPLICATION)
 
+    def _timbro_save_connection(self, values, business):
+        result = super()._timbro_save_connection(values, business)
+        details = business.get("fiscalDetails") or {}
+        self.sudo()._l10n_do_fiscal_fill_missing_details(
+            legal_name=business.get("legalName"),
+            address=details.get("address"),
+            city=(details.get("location") or {}).get("name"),
+            phone=details.get("phone"),
+            email=details.get("email"),
+            income_type=details.get("defaultIncomeType"),
+        )
+        return result
+
     def _timbro_connected(self):
         result = super()._timbro_connected()
         self._timbro_release_held_work()

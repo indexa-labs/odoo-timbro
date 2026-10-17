@@ -3649,20 +3649,8 @@ msgstr "RNC o cédula del cliente"
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
-msgid "customer address"
-msgstr "dirección del cliente"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "customer contact"
 msgstr "contacto del cliente"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/requests.py:0
-msgid "customer email"
-msgstr "correo del cliente"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3906,20 +3894,8 @@ msgstr "RNC o cédula del proveedor"
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
-msgid "supplier address"
-msgstr "dirección del proveedor"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "supplier contact"
 msgstr "contacto del proveedor"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/requests.py:0
-msgid "supplier email"
-msgstr "correo del proveedor"
 
 #. module: l10n_do_timbro
 #. odoo-python

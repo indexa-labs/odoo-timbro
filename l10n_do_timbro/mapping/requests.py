@@ -19,6 +19,7 @@ from .values import (
     PAYMENT_METHODS,
     TAX_KINDS,
     UUID_RE,
+    contact_details,
     decimal_text,
     document_type,
     exchange,
@@ -38,8 +39,6 @@ ONE = Decimal("1")
 # One mapping per label set: a marker call that a tuple follows confuses the translation extractor.
 CUSTOMER_LABELS = {
     "contact_name": _lt("customer contact"),
-    "email": _lt("customer email"),
-    "address": _lt("customer address"),
     "municipality_code": _lt("customer municipality"),
     "province_code": _lt("customer province"),
     "purchase_order_number": _lt("customer purchase order"),
@@ -47,8 +46,6 @@ CUSTOMER_LABELS = {
 }
 SUPPLIER_LABELS = {
     "contact_name": _lt("supplier contact"),
-    "email": _lt("supplier email"),
-    "address": _lt("supplier address"),
     "internal_code": _lt("supplier internal code"),
 }
 WITHHELD_LABELS = {"itbis_withheld": _lt("withheld ITBIS"), "income_tax_withheld": _lt("withheld ISR")}
@@ -202,6 +199,21 @@ def _require_billing_indicator(line: dict, indicator: str, code: str, message: s
         raise MappingError(code, message, action)
 
 
+def _identified_buyer(buyer: dict) -> dict | None:
+    """A Dominican or foreign buyer named by its identification, or None for any other buyer."""
+    kind = buyer.get("identity_kind")
+    if kind == "domestic" or (kind is None and buyer.get("tax_id")):
+        identification = {"kind": "domestic", "taxId": tax_id(buyer.get("tax_id"), _lt("customer RNC or cédula"))}
+    elif kind == "foreign":
+        identification = {
+            "kind": "foreign",
+            "foreignId": text(buyer.get("foreign_identifier"), _lt("customer foreign identification"), 20),
+        }
+    else:
+        return None
+    return identification | {"legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150)}
+
+
 def _sale_buyer(snapshot: dict, code: str) -> dict | None:
     buyer = snapshot.get("buyer") or {}
     kind = buyer.get("identity_kind")
@@ -225,24 +237,10 @@ def _sale_buyer(snapshot: dict, code: str) -> dict | None:
             "taxId": tax_id(buyer.get("tax_id"), _lt("customer RNC or cédula")),
             "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
         }
-        for key, maximum in (("email", 80), ("address", 100)):
-            if buyer.get(key) not in (None, False, ""):
-                result[key] = text(buyer[key], CUSTOMER_LABELS[key], maximum)
-        return result
-    if kind == "domestic" or (kind is None and buyer.get("tax_id")):
-        return {
-            "kind": "domestic",
-            "taxId": tax_id(buyer.get("tax_id"), _lt("customer RNC or cédula")),
-            "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
-        }
-    if kind == "foreign":
-        return {
-            "kind": "foreign",
-            "foreignId": text(buyer.get("foreign_identifier"), _lt("customer foreign identification"), 20),
-            "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
-        }
-    if kind in (None, "anonymous"):
-        return None
+        return result | contact_details(buyer)
+    identified = _identified_buyer(buyer)
+    if identified or kind in (None, "anonymous"):
+        return identified
     raise MappingError(
         "invoice_buyer_unsupported",
         _lt("The customer identity type is not allowed on the Factura de Consumo (E32)"),
@@ -270,11 +268,9 @@ def _note_request(snapshot: dict, code: str) -> dict:
     external = snapshot.get("external_original")
     # A foreign note on a Timbro original is capped by what Timbro already credited; no such history exists for
     # an external original, so it is priced at its own exchange rate like any foreign invoice.
-    if external:
-        rate, _currency = exchange(snapshot)
-    else:
+    if not external:
         require_dop(snapshot, _lt("notes"))
-        rate = ONE
+    rate, _currency = exchange(snapshot)
     if not external and (not original_id or not UUID_RE.fullmatch(str(original_id))):
         raise MappingError(
             "affected_invoice_missing",
@@ -320,19 +316,9 @@ def _external_original(external: dict, snapshot: dict) -> dict:
     }
     if fiscal_number.startswith("E32"):
         original["total"] = format(snapshot_money(external.get("total")), ".2f")
-    buyer = snapshot.get("buyer") or {}
-    if buyer.get("identity_kind") == "foreign" and buyer.get("foreign_identifier"):
-        original["buyer"] = {
-            "kind": "foreign",
-            "foreignId": text(buyer.get("foreign_identifier"), _lt("customer foreign identification"), 20),
-            "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
-        }
-    elif buyer.get("tax_id"):
-        original["buyer"] = {
-            "kind": "domestic",
-            "taxId": tax_id(buyer.get("tax_id"), _lt("customer RNC or cédula")),
-            "legalName": text(buyer.get("legal_name"), _lt("customer legal name"), 150),
-        }
+    buyer = _identified_buyer(snapshot.get("buyer") or {})
+    if buyer:
+        original["buyer"] = buyer
     return original
 
 
@@ -363,12 +349,11 @@ def _purchase_request(snapshot: dict) -> dict:
     }
     for key, target, maximum in (
         ("contact_name", "contactName", 80),
-        ("email", "email", 80),
-        ("address", "address", 100),
         ("internal_code", "internalCode", 20),
     ):
         if supplier.get(key) not in (None, False, ""):
             request_supplier[target] = text(supplier[key], SUPPLIER_LABELS[key], maximum)
+    request_supplier |= contact_details(supplier)
     if municipality:
         request_supplier["municipalityCode"] = municipality
     if province:
@@ -523,8 +508,6 @@ def _government_request(snapshot: dict) -> dict:
     }
     for key, target, maximum in (
         ("contact_name", "contactName", 80),
-        ("email", "email", 80),
-        ("address", "address", 100),
         ("municipality_code", "municipalityCode", 6),
         ("province_code", "provinceCode", 6),
         ("purchase_order_number", "purchaseOrderNumber", 20),
@@ -532,6 +515,7 @@ def _government_request(snapshot: dict) -> dict:
     ):
         if buyer.get(key) not in (None, False) and str(buyer[key]).strip():
             request_buyer[target] = text(buyer[key], CUSTOMER_LABELS[key], maximum)
+    request_buyer |= contact_details(buyer)
     entity_kind = snapshot.get("government_entity_kind")
     authority = snapshot.get("government_authority_reference")
     if entity_kind not in GOVERNMENT_KINDS or not isinstance(authority, str) or not authority.strip():

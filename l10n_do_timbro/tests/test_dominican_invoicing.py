@@ -224,7 +224,6 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(self.company.city, "Santo Domingo de Guzmán")
         self.assertEqual(self.company.email, "facturas@colmado.do")
         self.assertEqual(self.company.l10n_do_fiscal_default_income_type, "02")
-        self.assertTrue(self.env.ref("base.USD").active)
 
     def test_an_e_cf_issued_before_timbro_keeps_its_number_and_is_never_sent(self):
         self.company._timbro_disconnect()

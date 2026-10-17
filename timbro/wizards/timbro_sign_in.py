@@ -191,7 +191,8 @@ class TimbroSignIn(models.TransientModel):
                 "resource": f"{self.issuer}/v1",
             }
         )
-        self._register_client(token)
+        self._register_client(self.company_id, self.issuer, token)
+        self.sudo().unlink()
 
     def action_continue(self):
         """Check whether the administrator approved the device code, and connect when they did."""
@@ -213,7 +214,8 @@ class TimbroSignIn(models.TransientModel):
         if status != 200:
             raise self._unexpected(status, answer)
         company = self.company_id
-        self._register_client(answer["access_token"])
+        self._register_client(company, self.issuer, answer["access_token"])
+        self.sudo().unlink()
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
@@ -226,33 +228,21 @@ class TimbroSignIn(models.TransientModel):
         }
 
     @api.model
-    def _connect_with_connect_token(self, company, connect_token):
+    def _connect_approved_company(self, company, connect_token):
         """Connect `company` with a connect token issued after its administrator approved in Portal Timbro.
 
         A database that Timbro creates for a business arrives connected this way: the person already chose the
         business and approved in Portal, so Odoo only registers its own key, as at the end of a sign-in.
         """
         company._timbro_check_connectable()
-        metadata = self._discover()
-        sign_in = self.sudo().create(
-            {
-                "company_id": company.id,
-                "flow": "code",
-                "issuer": metadata["issuer"],
-                "token_endpoint": metadata["token_endpoint"],
-                "expires_at": fields.Datetime.now() + SIGN_IN_LIFETIME,
-            }
-        )
-        sign_in._register_client(connect_token)
+        self._register_client(company, self._discover()["issuer"], connect_token)
         return company._timbro_integration()
 
-    def _register_client(self, connect_token):
+    @api.model
+    def _register_client(self, company, issuer, connect_token):
         """Register the company's machine client with the person's connect token, then connect with it."""
-        self.ensure_one()
-        issued = self._send(
-            "POST", f"{self.issuer}/v1/integrations/registration-tokens", bearer=connect_token, expected=201
-        )
-        if _origin(issued["registrationEndpoint"]) != self.issuer:
+        issued = self._send("POST", f"{issuer}/v1/integrations/registration-tokens", bearer=connect_token, expected=201)
+        if _origin(issued["registrationEndpoint"]) != issuer:
             raise self._unexpected(201, {"error": "registration_endpoint_mismatch"})
         private_key, public_key = new_signing_key()
         registered = self._send(
@@ -260,7 +250,7 @@ class TimbroSignIn(models.TransientModel):
             issued["registrationEndpoint"],
             bearer=issued["token"],
             body={
-                "client_name": f"Odoo · {self.company_id.name}",
+                "client_name": f"Odoo · {company.name}",
                 "token_endpoint_auth_method": "private_key_jwt",
                 "grant_types": ["client_credentials"],
                 "jwks": {"keys": [public_key]},
@@ -270,8 +260,7 @@ class TimbroSignIn(models.TransientModel):
             },
             expected=201,
         )
-        self.company_id._timbro_connect(registered["client_id"], private_key, public_key["kid"])
-        self.sudo().unlink()
+        company._timbro_connect(registered["client_id"], private_key, public_key["kid"])
 
     def _token(self, form):
         status, answer = self._request("POST", self.token_endpoint, form=form)

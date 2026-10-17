@@ -192,6 +192,26 @@ def text(value, field: str, maximum: int) -> str:
     return result
 
 
+def item_name(value) -> str:
+    """The first line of a label, cut at a word to fit the DGII's 80-character item name."""
+    name = next(iter(str(value or "").strip().splitlines()), "").strip()
+    if len(name) <= 80:
+        return name
+    return f"{name[:79].rsplit(' ', 1)[0].rstrip(' ,;:-')}…"
+
+
+def contact_details(party: dict) -> dict:
+    """The optional email and address of an e-CF party; one that does not fit the DGII's limits is left out."""
+    details = {}
+    email = re.split(r"[;,\s]+", str(party.get("email") or "").strip())[0]
+    if email and len(email) <= 80:
+        details["email"] = email
+    address = str(party.get("address") or "").strip()
+    if address and len(address) <= 100:
+        details["address"] = address
+    return details
+
+
 def iso_date(value, field: str) -> str:
     """Validate a date and return the ISO form the Invoice API uses."""
     if not value:
@@ -368,7 +388,7 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
         )
     result = {
         "source_line_id": identifier,
-        "name": text(entry.get("description"), _lt("line description"), 80),
+        "name": text(item_name(entry.get("description")), _lt("line description"), 80),
         "quantity": positive_decimal_text(
             entry.get("quantity"), 2, _lt("quantity of line %(identifier)s", identifier=identifier)
         ),

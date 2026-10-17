@@ -1,8 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
+
 # `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
 # pylint: disable=prefer-env-translation
-import re
+
 from decimal import Decimal
 
 from odoo import fields, models
@@ -28,26 +29,8 @@ from ..mapping.errors import _lt
 FISCAL_CREDIT_DOCUMENT_CODES = frozenset({"31", "33", "34", "45"})
 
 
-# The DGII caps an e-CF item name at 80 characters and accepts one buyer email.
-ITEM_DESCRIPTION_MAX = 80
-EMAIL_RE = re.compile(r"^[^@\s;,]+@[^@\s;,]+\.[^@\s;,]+$")
-
-
-def _item_description(text):
-    """The first line of an invoice line's label, cut at a word to fit the e-CF item name."""
-    first = (text or "").strip().splitlines()[0].strip() if (text or "").strip() else ""
-    if len(first) <= ITEM_DESCRIPTION_MAX:
-        return first
-    cut = first[: ITEM_DESCRIPTION_MAX - 1].rsplit(" ", 1)[0].rstrip(" ,;:-")
-    return f"{cut}…"
-
-
-def _single_email(value):
-    """The first well-formed address of an email field that may list several."""
-    for candidate in re.split(r"[;,\s]+", value or ""):
-        if len(candidate) <= 80 and EMAIL_RE.match(candidate):
-            return candidate
-    return None
+def _street_address(partner):
+    return ", ".join(part.strip() for part in (partner.street, partner.street2, partner.city) if part and part.strip())
 
 
 class AccountMove(models.Model):
@@ -70,15 +53,9 @@ class AccountMove(models.Model):
             "legal_name": buyer_entity.name,
             "tax_id": tax_id or buyer_entity.vat,
         }
-        # The e-CF's buyer email and address are optional and capped by the DGII; one that does not fit is
-        # left out rather than blocking the invoice.
-        email = _single_email(partner.email)
-        if email:
-            buyer["email"] = email
-        address = ", ".join(
-            part.strip() for part in (partner.street, partner.street2, partner.city) if part and part.strip()
-        )
-        if address and len(address) <= 100:
+        if partner.email:
+            buyer["email"] = partner.email
+        if address := _street_address(partner):
             buyer["address"] = address
         return buyer
 
@@ -143,7 +120,7 @@ class AccountMove(models.Model):
             lines.append(
                 {
                     "source_line_id": str(line.id),
-                    "description": _item_description(line.name or line.product_id.display_name),
+                    "description": line.name or line.product_id.display_name,
                     "item_codes": (
                         [{"type_code": "Interna", "code": line.product_id.default_code}]
                         if line.product_id and line.product_id.default_code
@@ -220,7 +197,7 @@ class AccountMove(models.Model):
                 "identity_number": self.partner_id.vat,
                 "legal_name": self.partner_id.name,
                 "email": self.partner_id.email,
-                "address": self.partner_id.contact_address or self.partner_id.street,
+                "address": _street_address(self.partner_id),
                 "municipality_code": self.partner_id.l10n_do_municipality_code,
                 "province_code": self.partner_id.l10n_do_province_code,
                 "internal_code": self.partner_id.ref,
@@ -372,7 +349,7 @@ class AccountMove(models.Model):
             lines.append(
                 {
                     "source_line_id": line.id,
-                    "description": _item_description(line.name or line.product_id.display_name),
+                    "description": line.name or line.product_id.display_name,
                     "item_codes": (
                         [{"type_code": "Interna", "code": line.product_id.default_code}]
                         if line.product_id and line.product_id.default_code
