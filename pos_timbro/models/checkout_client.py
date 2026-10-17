@@ -44,11 +44,11 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
         ),
         "outcome_unknown": (
             env._("We do not know whether Timbro completed the request."),
-            env._("Do not charge again. The payment will be checked again with the same request."),
+            env._("Do not collect the payment again. It will be checked again with the same request."),
         ),
         "response_identity_mismatch": (
-            env._("Timbro responded with a different resource than the one requested."),
-            env._("Do not charge again. The payment will be checked again."),
+            env._("Timbro responded with a different payment than the one requested."),
+            env._("Do not collect the payment again. It will be checked again."),
         ),
     }
     # A server failure after an earlier attempt reached Timbro keeps the server's code.
@@ -63,12 +63,12 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
     if isinstance(error, PermissionDeniedError):
         return (
             env._("The integration is not allowed to collect payments in this mode."),
-            env._("Ask your Odoo administrator to approve live mode for it in Timbro."),
+            env._("Ask your Odoo administrator to turn on live mode for it in Timbro."),
         )
     if is_refused(error):
         return (
             env._("Timbro rejected the request (%(code)s).", code=error.code),
-            env._("Fix the account and charge again. This request will not be retried."),
+            env._("Fix the account and collect the payment again. This request will not be repeated."),
         )
     if isinstance(error, RateLimitError):
         return (

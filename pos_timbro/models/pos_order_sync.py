@@ -43,23 +43,36 @@ def _has_foreign_identifier(partner):
 def _special_regime_issue(partner, basis_kind, authority_reference):
     buyer_kind = partner._timbro_special_regime_buyer_kind()
     if not buyer_kind:
-        return partner.env._("Type E44 requires a customer marked as a special regime buyer.")
+        return partner.env._(
+            "A Comprobante para Regímenes Especiales (E44) needs a customer marked as a special regime buyer."
+        )
     if buyer_kind == "domestic" and not partner._l10n_do_valid_domestic_tax_id():
-        return partner.env._("Type E44 for a Dominican taxpayer requires their RNC or cédula.")
+        return partner.env._(
+            "A Comprobante para Regímenes Especiales (E44) needs the RNC or cédula of the Dominican taxpayer."
+        )
     if buyer_kind == "foreign_diplomat" and not _has_foreign_identifier(partner):
         return partner.env._(
-            "Type E44 for a diplomat requires a customer with a foreign identity and their identification."
+            "A Comprobante para Regímenes Especiales (E44) for a diplomat needs a customer with a foreign identity and "
+            "their identification."
         )
     if basis_kind not in SPECIAL_REGIME_BASIS_KINDS or not _is_explicit_reference(authority_reference):
-        return partner.env._("Type E44 requires an explicit legal basis and authority reference.")
+        return partner.env._(
+            "For a Comprobante para Regímenes Especiales (E44), choose the legal basis and enter the authority "
+            "reference."
+        )
     return False
 
 
 def _export_issue(partner, exporter_kind, authority_reference):
     if not _has_foreign_identifier(partner):
-        return partner.env._("Type E46 requires a customer abroad with their identification.")
+        return partner.env._(
+            "A Comprobante para Exportaciones (E46) needs a customer abroad with their identification."
+        )
     if exporter_kind not in EXPORTER_KINDS or not _is_explicit_reference(authority_reference):
-        return partner.env._("Type E46 requires the exporter classification and the authority reference.")
+        return partner.env._(
+            "For a Comprobante para Exportaciones (E46), choose the exporter classification and enter the authority "
+            "reference."
+        )
     return False
 
 
@@ -85,10 +98,12 @@ class PosOrder(models.Model):
             payment_method_id = command[2].get("payment_method_id")
             payment_method = self.env["pos.payment.method"].browse(payment_method_id).exists()
             if not payment_method:
-                raise ValidationError(self.env._("The POS order's payment method does not exist."))
+                raise ValidationError(self.env._("The order's payment method does not exist."))
             if payment_method.company_id != config.company_id or payment_method not in allowed_methods:
                 raise ValidationError(
-                    self.env._("The payment method does not belong to the authoritative POS session and configuration.")
+                    self.env._(
+                        "The payment method does not belong to the session or configuration of this point of sale."
+                    )
                 )
 
     @api.model
@@ -119,19 +134,19 @@ class PosOrder(models.Model):
         self._l10n_do_pos_ensure_buyer(order, config.company_id)
         partner = self.env["res.partner"].browse(order["partner_id"])
         if partner.company_id and partner.company_id != config.company_id:
-            raise ValidationError(self.env._("The POS order's buyer does not belong to the POS company."))
+            raise ValidationError(self.env._("The order's buyer does not belong to the company of the point of sale."))
         if refund_candidate:
             # The return's credit note (E34) follows the refunded invoice; it takes no ordinary type.
             order["is_refund"] = True
             if order.get("l10n_do_document_code"):
                 raise ValidationError(
-                    self.env._("A native POS return does not allow choosing an ordinary fiscal code.")
+                    self.env._("You cannot choose a sales invoice type for a return from the point of sale.")
                 )
             self._timbro_clear_other_eligibility(order, None)
             return order
         code = order.get("l10n_do_document_code") or _document_code_for_partner(partner)
         if code not in ORDINARY_DOCUMENT_CODES:
-            raise ValidationError(self.env._("This POS document type is not enabled for this flow."))
+            raise ValidationError(self.env._("This invoice type is not available for sales at the point of sale."))
         self._timbro_clear_other_eligibility(order, code)
         rnc = partner._l10n_do_valid_domestic_tax_id()
         if code in {"31", "45"} and not rnc:
@@ -150,7 +165,8 @@ class PosOrder(models.Model):
         ):
             raise ValidationError(
                 self.env._(
-                    "Type E45 requires an explicit government classification and authority reference before payment."
+                    "A Comprobante Gubernamental (E45) needs the type of government entity and the authority reference "
+                    "before collecting payment."
                 )
             )
         issue = self._timbro_eligibility_issue(code, partner, order)
@@ -190,8 +206,10 @@ class PosOrder(models.Model):
         if all(_line_taxes_fit(line.tax_ids_after_fiscal_position, code) for line in self.lines):
             return False
         if code == "44":
-            return self.env._("Type E44 requires an exempt tax on every line.")
-        return self.env._("Type E46 requires zero-rated ITBIS on every line, with no additional taxes.")
+            return self.env._("A Comprobante para Regímenes Especiales (E44) needs an exempt tax on every line.")
+        return self.env._(
+            "A Comprobante para Exportaciones (E46) needs zero-rated ITBIS on every line, with no additional taxes."
+        )
 
     def _timbro_validate_persisted_payment_methods(self):
         for order in self:
@@ -202,8 +220,8 @@ class PosOrder(models.Model):
                 if method.company_id != order.company_id or method not in allowed_methods:
                     raise ValidationError(
                         self.env._(
-                            "The stored payment method does not belong to the authoritative POS "
-                            "session and configuration."
+                            "The saved payment method does not belong to the session or configuration "
+                            "of this point of sale."
                         )
                     )
 
@@ -227,11 +245,16 @@ class PosOrder(models.Model):
                 )
                 if not invoice_accepted:
                     raise ValidationError(
-                        self.env._("The POS return requires an original sale with an accepted fiscal operation.")
+                        self.env._(
+                            "The return from the point of sale requires an original sale with an accepted invoice."
+                        )
                     )
                 if order.amount_total >= 0 or not order.lines.filtered("refunded_orderline_id"):
                     raise ValidationError(
-                        self.env._("The POS return must have linked native lines and a negative total.")
+                        self.env._(
+                            "The return from the point of sale must have lines linked to the original sale and a "
+                            "negative total."
+                        )
                     )
                 order._timbro_validate_persisted_payment_methods()
                 continue
@@ -239,7 +262,7 @@ class PosOrder(models.Model):
             if not anonymous_partner or anonymous_partner.vat:
                 raise ValidationError(self.env._("The anonymous final consumer must exist and have no tax ID."))
             if order.l10n_do_document_code not in ORDINARY_DOCUMENT_CODES:
-                raise ValidationError(self.env._("The POS order has no valid ordinary document type."))
+                raise ValidationError(self.env._("The point of sale order has no valid sales invoice type."))
             if order.l10n_do_document_code in {"31", "45"} and not partner._l10n_do_valid_domestic_tax_id():
                 raise ValidationError(
                     self.env._(
@@ -252,14 +275,19 @@ class PosOrder(models.Model):
                 and not (partner._l10n_do_valid_domestic_tax_id() or _has_foreign_identifier(partner))
                 and order._timbro_requires_consumer_identity()
             ):
-                raise ValidationError(self.env._("For sales of RD$250,000 or more, add the customer's RNC or cédula."))
+                raise ValidationError(
+                    self.env._("For sales of RD$ 250,000.00 or more, add the customer's RNC or cédula.")
+                )
             if order.l10n_do_document_code == "45" and (
                 order.l10n_do_government_entity_kind not in GOVERNMENT_ENTITY_KINDS
                 or not isinstance(order.l10n_do_government_authority_reference, str)
                 or not order.l10n_do_government_authority_reference.strip()
             ):
                 raise ValidationError(
-                    self.env._("Type E45 requires an explicit government classification and authority reference.")
+                    self.env._(
+                        "A Comprobante Gubernamental (E45) needs the type of government entity and the authority "
+                        "reference."
+                    )
                 )
             issue = (
                 order._timbro_eligibility_issue(

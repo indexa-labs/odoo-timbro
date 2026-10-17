@@ -73,7 +73,7 @@ class TimbroSetupChecklistTests(TransactionCase):
 
         for mode in ("test", "live"):
             [entry] = item(self.company, mode, "signing_certificate_required")
-            self.assertIn("Upload your signing certificate", entry.text_content())
+            self.assertIn("Upload your digital certificate", entry.text_content())
             self.assertEqual(link([entry]), [f"{PORTAL}/onboarding"])
         self.assertIn("Affects: E31, E32", item(self.company, "live", "signing_certificate_required")[0].text_content())
         self.assertFalse(item(self.company, "test", "sequence_required"))
@@ -184,7 +184,7 @@ class TimbroSetupChecklistTests(TransactionCase):
     def test_a_certificate_that_is_not_missing_is_replaced_in_settings(self):
         self._connect(live={"E32": ["signing_certificate_expired"]})
         [entry] = item(self.company, "live", "signing_certificate_required")
-        self.assertIn("Replace your signing certificate", entry.text_content())
+        self.assertIn("Replace your digital certificate", entry.text_content())
         self.assertIn("The certificate has expired.", entry.text_content())
         self.assertEqual(link([entry]), [f"{PORTAL}/settings/business?tab=invoicing"])
 

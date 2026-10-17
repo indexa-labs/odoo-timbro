@@ -1,7 +1,7 @@
 {
     "name": "Timbro Connection",
     "summary": "Connect the company to Timbro for electronic invoicing and online payments",
-    "version": "20.0.1.1.1",
+    "version": "20.0.1.1.2",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",

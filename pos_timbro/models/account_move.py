@@ -56,7 +56,7 @@ class AccountMove(models.Model):
             except PaymentProjectionError as error:
                 raise UserError(
                     self.env._(
-                        "The order's payments cannot be shown in the fiscal payment table: %(error)s",
+                        "The order's payments cannot be shown in the invoice's table of payment forms: %(error)s",
                         error=str(error),
                     )
                 ) from error
@@ -89,7 +89,7 @@ class AccountMove(models.Model):
             _logger.warning("POS e-CF delivery of %s failed: %s", self.display_name, error)
             self.message_post(
                 body=self.env._(
-                    "The e-CF is ready, but it could not be sent automatically: %(error)s Use Send to retry.",
+                    "The e-CF is ready, but it could not be sent automatically: %(error)s Use Send to try again.",
                     error=str(error),
                 )
             )

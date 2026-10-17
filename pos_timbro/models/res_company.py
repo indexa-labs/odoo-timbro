@@ -15,7 +15,9 @@ class ResCompany(models.Model):
             if not partner and self.env["pos.config"].search_count(
                 [("company_id", "=", company.id), ("l10n_do_pos_fiscal_family", "=", "e")]
             ):
-                raise ValidationError(self.env._("The company needs a final consumer while it uses Timbro POS."))
+                raise ValidationError(
+                    self.env._("The company needs a final consumer while it uses Timbro at the point of sale.")
+                )
 
     def _timbro_handle_webhook_event(self, event):
         result = super()._timbro_handle_webhook_event(event)

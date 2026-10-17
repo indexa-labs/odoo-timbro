@@ -7,16 +7,16 @@ from odoo.exceptions import UserError
 from timbro_invoices import TimbroError
 
 DOCUMENT_TYPES = [
-    ("E31", "E31 Tax credit invoice"),
-    ("E32", "E32 Consumer invoice"),
-    ("E33", "E33 Debit note"),
-    ("E34", "E34 Credit note"),
-    ("E41", "E41 Purchases"),
-    ("E43", "E43 Minor expenses"),
-    ("E44", "E44 Special regimes"),
-    ("E45", "E45 Government"),
-    ("E46", "E46 Exports"),
-    ("E47", "E47 Payments abroad"),
+    ("E31", "Factura de Crédito Fiscal (E31)"),
+    ("E32", "Factura de Consumo (E32)"),
+    ("E33", "Nota de Débito (E33)"),
+    ("E34", "Nota de Crédito (E34)"),
+    ("E41", "Comprobante de Compras (E41)"),
+    ("E43", "Comprobante para Gastos Menores (E43)"),
+    ("E44", "Comprobante para Regímenes Especiales (E44)"),
+    ("E45", "Comprobante Gubernamental (E45)"),
+    ("E46", "Comprobante para Exportaciones (E46)"),
+    ("E47", "Comprobante para Pagos al Exterior (E47)"),
 ]
 
 
@@ -37,7 +37,7 @@ class SequenceRecord(models.TransientModel):
         integration = self.company_id._timbro_integration()
         integration._assert_administrator()
         if not integration.can_record_sequences:
-            raise UserError(self.env._("Approve live mode for this integration in Timbro first."))
+            raise UserError(self.env._("Turn on live mode for this integration in Timbro first."))
         if not 0 < self.first_number <= self.last_number:
             raise UserError(self.env._("The first number must be positive and not greater than the last one."))
         request = {

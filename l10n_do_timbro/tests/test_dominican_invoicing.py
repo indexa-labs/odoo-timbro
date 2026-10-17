@@ -77,7 +77,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
         connect_signed_in(self.company)
         self.assertEqual(self.company.timbro_invoicing_state, "action_required")
-        with self.assertRaisesRegex(RedirectWarning, "You still need to finish your company setup"):
+        with self.assertRaisesRegex(RedirectWarning, "You still need to finish setting up your business"):
             self._posted_sale()
 
         self.timbro.business = business()

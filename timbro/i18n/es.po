@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 14:00+0000\n"
-"PO-Revision-Date: 2026-10-17 14:00+0000\n"
+"POT-Creation-Date: 2026-10-17 18:34+0000\n"
+"PO-Revision-Date: 2026-10-17 18:34+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -166,13 +166,6 @@ msgstr "Activa"
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__state__revoked
 msgid "Approval revoked"
 msgstr "Aprobación retirada"
-
-#. module: timbro
-#. odoo-python
-#: code:addons/timbro/models/client.py:0
-msgid "Approve live mode for it in Timbro, under Settings › Connections."
-msgstr ""
-"Activa el modo en vivo de la integración en Timbro, en Ajustes › Conexiones."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
@@ -419,6 +412,12 @@ msgid "Interval"
 msgstr "Intervalo"
 
 #. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/res_company.py:0
+msgid "Invoices have fiscal value and cards are charged."
+msgstr "Las facturas tienen valor fiscal y se cobra a las tarjetas."
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__is_database_copy
 msgid "Is Database Copy"
 msgstr "Es una copia de la base de datos"
@@ -501,19 +500,25 @@ msgid "Oauth State"
 msgstr ""
 
 #. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/timbro_integration.py:0
+msgid "Odoo sends it when the Timbro connection is ready again."
+msgstr "Odoo la envía cuando la integración con Timbro vuelva a estar lista."
+
+#. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
 msgid ""
-"Odoo forgets its Timbro credential and stops sending invoices and taking "
-"payments until you connect again. Disconnect?"
+"Odoo stops sending invoices and collecting payments until you connect it to "
+"Timbro again. Disconnect?"
 msgstr ""
 "Odoo deja de enviar facturas y de cobrar hasta que lo vuelvas a conectar con"
 " Timbro. ¿Desconectar?"
 
 #. module: timbro
 #. odoo-python
-#: code:addons/timbro/models/timbro_integration.py:0
-msgid "Odoo sends it when the Timbro connection is ready again."
-msgstr "Odoo la envía cuando la integración con Timbro vuelva a estar lista."
+#: code:addons/timbro/models/client.py:0
+msgid "Odoo will look for it in Timbro before sending it again."
+msgstr "Odoo la buscará en Timbro antes de enviarla de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -705,7 +710,7 @@ msgstr "Ayuda de la configuración de Timbro"
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
-msgid "Timbro answered for a different resource than the one requested"
+msgid "Timbro answered with a different record than the one Odoo asked for"
 msgstr "Timbro respondió con un registro distinto del que pidió Odoo"
 
 #. module: timbro
@@ -755,9 +760,9 @@ msgstr "Timbro no dejó que esta integración leyera tu negocio."
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"Timbro has not approved live mode for this integration yet. In Timbro "
-"(%(url)s), an owner or administrator of your business clicks Turn on live "
-"mode next to it."
+"Timbro has not approved live mode for this integration yet. An owner or "
+"administrator of your business must turn it on in Timbro (%(url)s), under "
+"Settings › Connections."
 msgstr ""
 "Timbro todavía no aprobó el modo en vivo para esta integración. Una persona "
 "propietaria o administradora de tu negocio debe activarlo en Timbro "
@@ -767,13 +772,6 @@ msgstr ""
 #: model:ir.model,name:timbro.model_timbro_integration
 msgid "Timbro integration"
 msgstr "Integración con Timbro"
-
-#. module: timbro
-#. odoo-python
-#: code:addons/timbro/models/client.py:0
-msgid ""
-"Timbro may have received it. Odoo will look for it before sending it again."
-msgstr "Odoo la buscará en Timbro antes de enviarla de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -841,13 +839,6 @@ msgstr "Webhook de Timbro"
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
-msgid ""
-"Timbro works for real: invoices have fiscal value and cards are charged."
-msgstr "Las facturas tienen valor fiscal y se cobra a las tarjetas."
-
-#. module: timbro
-#. odoo-python
-#: code:addons/timbro/models/res_company.py:0
 msgid "Timbro works only for companies in the Dominican Republic"
 msgstr "Timbro solo funciona para empresas de la República Dominicana"
 
@@ -865,6 +856,15 @@ msgstr "Timbro: importar las tasas de cambio de la DGII"
 #: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__token_endpoint
 msgid "Token Endpoint"
 msgstr ""
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/models/client.py:0
+msgid ""
+"Turn on live mode for the integration in Timbro, under Settings › "
+"Connections."
+msgstr ""
+"Activa el modo en vivo de la integración en Timbro, en Ajustes › Conexiones."
 
 #. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_setup_state__unsupported

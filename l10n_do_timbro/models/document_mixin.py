@@ -75,7 +75,7 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("delivered", "Delivered"),
             ("bounced", "Bounced"),
             ("failed", "Failed"),
-            ("suppressed", "Suppressed"),
+            ("suppressed", "Not emailed"),
         ],
         string="e-CF Email",
         readonly=True,

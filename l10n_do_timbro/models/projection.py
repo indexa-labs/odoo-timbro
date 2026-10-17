@@ -82,7 +82,7 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         for field, value in expected.items():
             if value is None or returned[field] != value:
                 raise _invalid(
-                    _lt("Timbro returned an invoice different from the retained source (%(field)s)"), field=field
+                    _lt("Timbro returned an invoice that does not match the one Odoo sent (%(field)s)"), field=field
                 )
 
     fiscal_identity = projection.get("fiscalIdentity")
@@ -90,7 +90,7 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         if not isinstance(fiscal_identity, dict):
             raise _invalid(_lt("Timbro sent the invoice status without a fiscal identity"))
         if fiscal_identity.get("type") != projection.get("type"):
-            raise _invalid(_lt("Timbro sent a fiscal identity of another invoice type"))
+            raise _invalid(_lt("Timbro sent a fiscal identity of another document type"))
     fiscal_number = fiscal_identity.get("eNcf") if isinstance(fiscal_identity, dict) else None
     signature = fiscal_identity.get("signature") if isinstance(fiscal_identity, dict) else None
     if signature is not None and not (

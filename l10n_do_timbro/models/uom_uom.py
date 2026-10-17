@@ -14,7 +14,7 @@ class UomUom(models.Model):
         string="DGII Unit",
         copy=False,
         index=True,
-        help="DGII UnidadMedida of this unit. e-CF lines in a unit without one are reported as units (43).",
+        help="DGII unit code for this unit of measure. e-CF lines in a unit without a code are reported as Unit (43).",
     )
     _l10n_do_unit_code_unique = models.Constraint(
         "unique(l10n_do_unit_code)",

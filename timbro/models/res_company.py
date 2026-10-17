@@ -110,7 +110,7 @@ class ResCompany(models.Model):
         if self._timbro_integration().mode == "live":
             return (
                 self.env._("Connected to Timbro in live mode"),
-                self.env._("Timbro works for real: invoices have fiscal value and cards are charged."),
+                self.env._("Invoices have fiscal value and cards are charged."),
             )
         return (
             self.env._("Connected to Timbro in test mode"),
@@ -203,8 +203,8 @@ class ResCompany(models.Model):
                 raise UserError(integration._call_error_message(error)) from error
             raise UserError(
                 self.env._(
-                    "Timbro has not approved live mode for this integration yet. In Timbro (%(url)s), an owner or "
-                    "administrator of your business clicks Turn on live mode next to it.",
+                    "Timbro has not approved live mode for this integration yet. An owner or administrator of your "
+                    "business must turn it on in Timbro (%(url)s), under Settings › Connections.",
                     url=TIMBRO_INTEGRATIONS_URL,
                 )
             ) from error

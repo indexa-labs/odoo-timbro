@@ -223,7 +223,7 @@ def _sale_buyer(snapshot: dict, code: str) -> dict | None:
     if any(value not in (None, False, "", []) for key, value in buyer.items() if key not in supported):
         raise MappingError(
             "invoice_buyer_field_unsupported",
-            _lt("The canonical invoice does not support all the customer data yet"),
+            _lt("Timbro cannot accept all of this customer's data yet"),
             _lt("Remove the extra customer data or wait for Timbro to support it."),
         )
     if code == "31":
@@ -398,7 +398,7 @@ def _minor_expense_request(snapshot: dict) -> dict:
     if terms and terms["type"] == "credit":
         raise MappingError(
             "invoice_payment_terms_unsupported",
-            _lt("Type E43 does not allow credit payment terms on the canonical invoice"),
+            _lt("The Comprobante para Gastos Menores (E43) does not allow credit payment terms"),
             _lt("Remove the credit term from the Comprobante para Gastos Menores (E43)."),
         )
     items = []
@@ -439,7 +439,7 @@ def _special_regime_request(snapshot: dict) -> dict:
         raise MappingError(
             "invoice_buyer_unsupported",
             _lt("The Comprobante para Regímenes Especiales (E44) needs a Dominican or diplomatic buyer"),
-            _lt("Choose a supported identity for the E44 buyer."),
+            _lt("Choose a supported identity for the buyer of the Comprobante para Regímenes Especiales (E44)."),
         )
     basis = snapshot.get("special_regime_basis")
     if (
@@ -468,7 +468,10 @@ def _special_regime_request(snapshot: dict) -> dict:
             if len(additional) > 2:
                 raise MappingError(
                     "special_regime_additional_tax_invalid",
-                    _lt("E44 allows up to two valid additional tax codes per line"),
+                    _lt(
+                        "The Comprobante para Regímenes Especiales (E44) allows up to two valid additional tax codes "
+                        "per line"
+                    ),
                     _lt("Check the additional taxes on each line."),
                 )
             item["additionalTaxCodes"] = additional
@@ -499,7 +502,7 @@ def _government_request(snapshot: dict) -> dict:
     ):
         raise MappingError(
             "government_buyer_invalid",
-            _lt("The Factura Gubernamental (E45) needs an identified Dominican customer"),
+            _lt("The Comprobante Gubernamental (E45) needs an identified Dominican customer"),
             _lt("Choose a customer with a Dominican RNC or cédula."),
         )
     request_buyer = {
@@ -521,7 +524,7 @@ def _government_request(snapshot: dict) -> dict:
     if entity_kind not in GOVERNMENT_KINDS or not isinstance(authority, str) or not authority.strip():
         raise MappingError(
             "government_eligibility_invalid",
-            _lt("The government classification of the Factura Gubernamental (E45) is missing"),
+            _lt("The government classification of the Comprobante Gubernamental (E45) is missing"),
             _lt("Choose the government entity, enter its reference on the invoice, and try again."),
         )
     request = _header(snapshot, "45", layout="a4")
@@ -546,7 +549,7 @@ def _export_request(snapshot: dict) -> dict:
     if buyer.get("identity_kind") != "foreign":
         raise MappingError(
             "export_buyer_invalid",
-            _lt("The Factura de Exportación (E46) needs an identified foreign customer"),
+            _lt("The Comprobante para Exportaciones (E46) needs an identified foreign customer"),
             _lt("Choose a foreign customer with a name and identification."),
         )
     eligibility = snapshot.get("export_eligibility")
@@ -558,7 +561,7 @@ def _export_request(snapshot: dict) -> dict:
     ):
         raise MappingError(
             "export_eligibility_invalid",
-            _lt("The exporter classification of the Factura de Exportación (E46) is missing"),
+            _lt("The exporter classification of the Comprobante para Exportaciones (E46) is missing"),
             _lt("Choose the exporter classification, enter its reference on the invoice, and try again."),
         )
     items = []
@@ -567,7 +570,7 @@ def _export_request(snapshot: dict) -> dict:
             line,
             "3",
             "export_tax_invalid",
-            _lt("The lines of the Factura de Exportación (E46) must carry zero-rated ITBIS"),
+            _lt("The lines of the Comprobante para Exportaciones (E46) must carry zero-rated ITBIS"),
             _lt("Use a zero-rate tax on each line."),
         )
         items.append(_item(line))

@@ -28,7 +28,9 @@ class PosConfig(models.Model):
         for config in self.filtered(lambda record: record.l10n_do_pos_fiscal_family == "e"):
             if config.company_id.country_id.code != "DO":
                 raise ValidationError(
-                    self.env._("Timbro POS can only be enabled for a company in the Dominican Republic.")
+                    self.env._(
+                        "Timbro can only be enabled in the point of sale of a company in the Dominican Republic."
+                    )
                 )
             if not config.company_id.l10n_do_final_consumer_partner_id:
                 raise ValidationError(self.env._("Set up the anonymous final consumer before enabling Timbro."))
@@ -52,9 +54,9 @@ class PosConfig(models.Model):
         self._check_company(["journal_id", "closing_journal_id"])
         for config in self:
             if not config.journal_id or config.journal_id.type != "sale":
-                raise ValidationError(self.env._("Select a sales journal for invoices in the POS settings"))
+                raise ValidationError(self.env._("Select a sales journal for invoices in the POS settings."))
             if not config.closing_journal_id or config.closing_journal_id.type != "sale":
-                raise ValidationError(self.env._("Select a sales journal for session closing in the POS settings"))
+                raise ValidationError(self.env._("Select a sales journal for session closing in the POS settings."))
 
     def check_timbro_sale_readiness(self, document_code, session_id=None):
         """Check a new collection; never call this to reconcile an existing payment."""
@@ -63,7 +65,7 @@ class PosConfig(models.Model):
         if session_id:
             session = self.env["pos.session"].browse(session_id).exists()
             if len(session) != 1 or session.config_id != self:
-                raise AccessError(self.env._("The selected POS session does not belong to this register."))
+                raise AccessError(self.env._("The selected session does not belong to this register."))
             session.check_access("read")
             route_is_e = session.l10n_do_pos_fiscal_family == "e"
         else:
@@ -71,7 +73,7 @@ class PosConfig(models.Model):
         if not route_is_e:
             return True
         if document_code not in ORDINARY_DOCUMENT_CODES:
-            raise UserError(self.env._("This invoice type is unavailable at this register"))
+            raise UserError(self.env._("This invoice type is unavailable at this register."))
         self._timbro_validate_sale_journals()
         # The caller's config access scopes this read to its company. No secrets are returned.
         company = self.company_id.sudo()

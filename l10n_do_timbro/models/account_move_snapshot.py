@@ -404,7 +404,7 @@ class AccountMove(models.Model):
                 raise MappingError(
                     "purchase_order_number_too_long",
                     _lt(
-                        "On a Factura Gubernamental (E45), the customer reference is the purchase order number and "
+                        "On a Comprobante Gubernamental (E45), the customer reference is the purchase order number and "
                         "allows up to 20 characters"
                     ),
                     _lt("Shorten the customer reference and try again."),

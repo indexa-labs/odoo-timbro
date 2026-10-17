@@ -279,5 +279,5 @@ class TaxpayerDirectoryDocumentTests(TransactionCase):
         self.assertRecordValues(
             partner, [{"vat": "131793916", "l10n_do_default_document": False, "l10n_do_dgii_status": "ACTIVO"}]
         )
-        self.assertIn("Export no longer applies", partner.message_ids[0].body)
+        self.assertIn("Comprobante para Exportaciones no longer applies", partner.message_ids[0].body)
         self.assertEqual(partner.l10n_do_document_prefixes["e"][0], "E31")

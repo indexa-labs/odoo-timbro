@@ -332,7 +332,7 @@ class PosFiscalOriginTests(CommonPosTest):
 
         # A return waits for the original e-CF to be accepted.
         pending = self._sync("pos-return-pending", qty=1)
-        with self.assertRaisesRegex(ValidationError, "accepted fiscal operation"), self.cr.savepoint():
+        with self.assertRaisesRegex(ValidationError, "an accepted invoice"), self.cr.savepoint():
             self._sync("pos-return-early", qty=-1, refunded_line=pending.lines)
 
         sale = self._sync("pos-return-sale", qty=2)

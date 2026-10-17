@@ -6,7 +6,7 @@ registry.category("web_tour.tours").add("l10n_do_timbro_checklist_certificate", 
     steps: () => [
         {
             content: "the checklist asks for the test certificate and links to the Timbro page that takes it",
-            trigger: `${checklist} [data-mode='test'] li[data-code='signing_certificate_required']:contains('Upload your signing certificate') a[href='https://app.timbro.do/onboarding']`,
+            trigger: `${checklist} [data-mode='test'] li[data-code='signing_certificate_required']:contains('Upload your digital certificate') a[href='https://app.timbro.do/onboarding']`,
         },
         {
             content: "live asks for it too, for the types it names",

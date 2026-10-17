@@ -82,7 +82,7 @@ patch(PosStore.prototype, {
         } catch (error) {
             this.dialog.add(AlertDialog, {
                 title: _t("Review the invoice"),
-                body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment"),
+                body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment."),
             });
             return false;
         }
@@ -139,10 +139,10 @@ patch(PosOrder.prototype, {
         const code = this.l10n_do_document_code;
         const partner = this.getPartner();
         if (code === "45" && !partner?.l10n_do_tax_id_valid) {
-            return _t("A government invoice needs the entity's valid RNC. Correct it in the customer's details.");
+            return _t("A Comprobante Gubernamental (E45) needs the entity's valid RNC. Correct it in the customer's details.");
         }
         if (code === "45" && !this.l10n_do_government_entity_kind) {
-            return _t("A government invoice needs the kind of government entity. Choose it in the customer's details.");
+            return _t("A Comprobante Gubernamental (E45) needs the type of government entity. Choose it in the customer's details.");
         }
         const specialRegimeBuyerKind = this.getTimbroSpecialRegimeBuyerKind();
         if (code === "44" && !specialRegimeBuyerKind) {
@@ -300,7 +300,7 @@ patch(PosOrder.prototype, {
             !(this.partner_id?.l10n_do_tax_id_valid || this.hasTimbroForeignIdentifier()) &&
             this.priceIncl >= this.config._timbro_consumer_identity_threshold
         ) {
-            return _t("For sales of RD$250,000 or more, add the customer's RNC or cédula.");
+            return _t("For sales of RD$ 250,000.00 or more, add the customer's RNC or cédula.");
         }
         return this.getTimbroTotalsIssue();
     },
@@ -443,7 +443,7 @@ patch(TicketScreen.prototype, {
             this.dialog.add(AlertDialog, {
                 title: _t("Refund"),
                 body: _t(
-                    "This sale does not have an accepted invoice yet. Wait until it is issued and try the refund again."
+                    "This sale does not have an accepted invoice yet. Try again once it is issued."
                 ),
             });
             return;

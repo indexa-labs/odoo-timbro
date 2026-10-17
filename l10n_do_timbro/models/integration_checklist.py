@@ -122,14 +122,14 @@ class TimbroIntegrationChecklist(models.Model):
                 ONBOARDING,
             ),
             "signing_certificate_required": (
-                env._("Upload your signing certificate")
+                env._("Upload your digital certificate")
                 if certificate_missing
-                else env._("Replace your signing certificate"),
+                else env._("Replace your digital certificate"),
                 env._("Timbro signs each e-CF with your digital certificate. Upload it in Timbro, never in Odoo."),
                 ONBOARDING if certificate_missing else BUSINESS_SETTINGS,
             ),
             "signing_certificate_expiring": (
-                env._("Replace your signing certificate before it expires"),
+                env._("Replace your digital certificate before it expires"),
                 env._("Without a valid certificate, Timbro cannot sign your e-CF."),
                 BUSINESS_SETTINGS,
             ),
@@ -303,7 +303,7 @@ class TimbroIntegrationChecklist(models.Model):
         self.ensure_one()
         self._assert_administrator()
         if self.mode != "test":
-            raise UserError(self.env._("Only test mode sends a test e-CF. Live mode issues real e-CF."))
+            raise UserError(self.env._("Only test mode sends a test e-CF. Live mode issues e-CF with fiscal value."))
         try:
             client = self.company_id._timbro_invoices_client()
             if (self.invoices_test_invoice or {}).get("status") == "processing":

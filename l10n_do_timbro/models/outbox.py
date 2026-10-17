@@ -90,7 +90,7 @@ class TimbroOutbox(models.Model):
         move.ensure_one()
         move.check_access("write")
         if not move.try_lock_for_update(allow_referencing=True):
-            raise UserError(self.env._("This invoice is being processed. Try again shortly"))
+            raise UserError(self.env._("This invoice is being processed. Try again shortly."))
         return self._admit_request(
             request,
             {"company_id": move.company_id.id, "move_id": move.id},
@@ -119,7 +119,7 @@ class TimbroOutbox(models.Model):
                 raise UserError(
                     self.env._(
                         "This document differs from its saved fiscal version. "
-                        "Check its status in Timbro before correcting it"
+                        "Check its status in Timbro before correcting it."
                     )
                 )
             return existing
@@ -241,9 +241,12 @@ class TimbroOutbox(models.Model):
             if missing:
                 raise TimbroRefusal(
                     "fiscal_identity_missing",
-                    self.env._("Timbro accepted the document without sending: %(missing)s", missing=", ".join(missing)),
+                    self.env._(
+                        "Timbro accepted the e-CF but did not send these details: %(missing)s",
+                        missing=", ".join(missing),
+                    ),
                     retryable=False,
-                    action=self.env._("Check the document in Timbro. Odoo keeps it pending."),
+                    action=self.env._("Check the e-CF in Timbro. Odoo keeps it pending."),
                 )
         for stored, returned, name in (
             (origin.timbro_invoice_id, invoice_id, self.env._("identifier")),
@@ -255,7 +258,7 @@ class TimbroOutbox(models.Model):
                     "fiscal_identity_conflict",
                     self.env._("Timbro changed the “%(name)s” value that the document already had", name=name),
                     retryable=False,
-                    action=self.env._("Check the document in Timbro. Odoo did not change it."),
+                    action=self.env._("Check the e-CF in Timbro. Odoo did not change it."),
                 )
         values = {
             "timbro_invoice_status": status,
@@ -346,7 +349,10 @@ class TimbroOutbox(models.Model):
                 if artifact.headers.file_sha256 != normalized[digest_key]:
                     raise TimbroRefusal(
                         "artifact_projection_mismatch",
-                        self.env._("The %(file)s does not match its hash", file=self._file_label(kind)),
+                        self.env._(
+                            "The %(file)s that Odoo received does not match the one in Timbro",
+                            file=self._file_label(kind),
+                        ),
                         retryable=True,
                         action=self.env._("We will try again automatically."),
                     )
@@ -465,7 +471,7 @@ class TimbroOutbox(models.Model):
                 "artifact_identity_conflict",
                 self.env._("This fiscal file is already saved on another document"),
                 retryable=False,
-                action=self.env._("Check the attachment and the document in Timbro before trying again."),
+                action=self.env._("Check the attachment and the e-CF in Timbro before trying again."),
             )
         domain = self._artifact_attachment_domain(artifact.headers.invoice_id, artifact.headers.file_sha256, kind)
         existing = Attachment.search(domain, limit=1)
@@ -501,7 +507,7 @@ class TimbroOutbox(models.Model):
                     "artifact_identity_conflict",
                     self.env._("This fiscal file is already saved on another document"),
                     retryable=False,
-                    action=self.env._("Check the attachment and the document in Timbro before trying again."),
+                    action=self.env._("Check the attachment and the e-CF in Timbro before trying again."),
                 ) from exc
             if identity_existing:
                 return identity_existing

@@ -73,22 +73,24 @@ class AccountMove(models.Model):
             ("ratified_contract", "Ratified contract"),
             ("ratified_agreement", "Ratified agreement"),
         ],
-        string="Legal Basis (Special Regimes, E44)",
+        string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
         copy=False,
     )
     l10n_do_special_regime_authority_reference = fields.Char(
-        string="Authority Reference (Special Regimes, E44)", copy=False
+        string="Authority Reference (Comprobante para Regímenes Especiales, E44)", copy=False
     )
     l10n_do_exporter_kind = fields.Selection(
         [("national_exporter", "National exporter"), ("free_zone_business", "Free zone company")],
-        string="Exporter Type (Exports, E46)",
+        string="Exporter Type (Comprobante para Exportaciones, E46)",
         copy=False,
     )
-    l10n_do_export_authority_reference = fields.Char(string="Authority Reference (Exports, E46)", copy=False)
+    l10n_do_export_authority_reference = fields.Char(
+        string="Authority Reference (Comprobante para Exportaciones, E46)", copy=False
+    )
     l10n_do_withholding_authority_reference = fields.Char(
-        string="Withholding Legal Reference (Payments Abroad, E47)",
+        string="Withholding Legal Reference (Comprobante para Pagos al Exterior, E47)",
         copy=False,
-        help="Explicit legal reference for the withholding on E47 payments abroad.",
+        help="Explicit legal reference for the withholding on the Comprobante para Pagos al Exterior (E47).",
     )
 
     _timbro_fiscal_number_company_unique = models.Constraint(
