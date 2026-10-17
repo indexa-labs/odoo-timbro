@@ -39,6 +39,8 @@ class PaymentTransaction(models.Model):
                 payment = client.payments.create(request)
         except TimbroError as error:
             self._set_error(error_text(error, self.env))
+            if self.env.context.get("timbro_raise_create_error"):
+                raise
             return {}
         except UserError as error:
             self._set_error(str(error))
