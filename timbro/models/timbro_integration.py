@@ -151,12 +151,9 @@ class TimbroIntegration(models.Model):
         return message
 
     def _granted_families(self):
-        """The scope families Timbro granted this integration's token in its mode, such as {"invoices"}.
-
-        SDK 0.19.0 does not report the granted scopes, so this answers only what every connection holds.
-        """
+        """The scope families Timbro granted this integration in its mode, such as {"invoices", "payments"}."""
         self.ensure_one()
-        return {"invoices"}
+        return self.company_id._timbro_client().granted_families()
 
     def _register_webhook(self):
         """Replace this company's webhook endpoint; without one, Odoo keeps polling."""
@@ -164,16 +161,19 @@ class TimbroIntegration(models.Model):
         company = self.company_id
         client = company._timbro_client()
         self._delete_webhook(client)
-        families = self._granted_families()
-        events = [
-            event for event in company._timbro_webhook_events() if EVENT_FAMILIES[event.split(".")[0]] in families
-        ]
         token = secrets.token_urlsafe(32)
         url = f"{company.get_base_url()}/timbro/webhook/{token}"
-        if not events or not url.startswith("https://"):
+        if not url.startswith("https://"):
             # Timbro delivers only to HTTPS, so a local or intranet server relies on polling.
             return
         try:
+            families = self._granted_families()
+            # Timbro refuses an event of a family the integration was not granted.
+            events = [
+                event for event in company._timbro_webhook_events() if EVENT_FAMILIES[event.split(".")[0]] in families
+            ]
+            if not events:
+                return
             endpoint = client.webhook_endpoints.create(
                 {"url": url, "enabledEvents": events},
                 idempotency_key=f"odoo:{self.database_uuid}:{company.id}:webhook:{token}",

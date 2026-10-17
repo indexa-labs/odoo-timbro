@@ -157,7 +157,7 @@ class TimbroIntegrationTests(TransactionCase):
         integration = self._connect()
         [endpoint] = self.timbro.webhook_endpoints.values()
         self.assertEqual(endpoint["url"], f"https://odoo.example/timbro/webhook/{integration.webhook_token}")
-        self.assertEqual(endpoint["enabledEvents"], ["invoice.accepted"], "the token holds only invoices")
+        self.assertEqual(endpoint["enabledEvents"], EVENTS, "one endpoint for every family Timbro granted")
 
         granted = patch.object(
             self.registry["timbro.integration"], "_granted_families", lambda self: {"invoices", "refunds"}

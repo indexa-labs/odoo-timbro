@@ -7,7 +7,7 @@
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["account"],
-    "external_dependencies": {"python": ["timbro-invoices[integration]>=0.19,<0.20", "cryptography>=42"]},
+    "external_dependencies": {"python": ["timbro-invoices[integration]>=0.19.1,<0.20", "cryptography>=42"]},
     "data": [
         "security/ir.access.csv",
         "data/ir_cron_data.xml",

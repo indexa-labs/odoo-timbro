@@ -16,7 +16,7 @@
         "timbro",
         "web_tour",
     ],
-    "external_dependencies": {"python": ["timbro-invoices[integration]>=0.19,<0.20"]},
+    "external_dependencies": {"python": ["timbro-invoices[integration]>=0.19.1,<0.20"]},
     "data": [
         "security/ir.access.csv",
         "data/uom_uom_data.xml",
