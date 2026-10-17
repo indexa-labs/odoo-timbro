@@ -52,7 +52,6 @@ class ResCompany(models.Model):
     @api.depends(
         "account_fiscal_country_id",
         "currency_id",
-        "vat",
         "timbro_integration_ids.state",
         "timbro_integration_ids.mode",
         "timbro_integration_ids.database_uuid",
@@ -93,7 +92,10 @@ class ResCompany(models.Model):
         if state == "not_connected":
             return (
                 self.env._("Connect Odoo to Timbro"),
-                self.env._("Sign in to Timbro and choose your business. Odoo starts in test mode."),
+                self.env._(
+                    "Sign in to Timbro and choose your business. Odoo fills in what your company is missing "
+                    "and starts in test mode."
+                ),
             )
         if state == "database_copy":
             return (

@@ -13,7 +13,7 @@
             <xpath expr="//setting[@id='timbro_connection']" position="after">
                 <setting id="timbro_invoicing" invisible="not timbro_invoicing_state">
                     <div class="fw-bold"><field name="timbro_invoicing_heading" readonly="1"/></div>
-                    <div class="text-muted"><field name="timbro_invoicing_help" readonly="1"/></div>
+                    <div class="text-muted" invisible="not timbro_invoicing_help"><field name="timbro_invoicing_help" readonly="1"/></div>
                     <div class="mt-2" invisible="timbro_invoicing_state == 'conflict'">
                         <button name="action_timbro_open_invoices" type="object" string="View invoices"
                                 class="btn-primary" noSaveDialog="true"

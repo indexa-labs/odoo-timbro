@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 13:52+0000\n"
-"PO-Revision-Date: 2026-10-17 13:52+0000\n"
+"POT-Creation-Date: 2026-10-17 14:00+0000\n"
+"PO-Revision-Date: 2026-10-17 14:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -1257,13 +1257,6 @@ msgstr "Factura en Timbro"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__invoice_sending_method
 msgid "Invoice sending"
 msgstr "Envío de facturas"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/company.py:0
-msgid "Invoices go to the DGII's test environment and have no fiscal value."
-msgstr ""
-"Las facturas van al ambiente de pruebas de la DGII y no tienen valor fiscal."
 
 #. module: l10n_do_timbro
 #: model:ir.module.module,summary:base.module_l10n_do_timbro
@@ -3593,12 +3586,6 @@ msgstr "Yarda (41)"
 #: code:addons/l10n_do_timbro/models/timbro_integration.py:0
 msgid "You still need to finish your company setup in Timbro"
 msgstr "Te falta completar la configuración de la empresa en Timbro"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/company.py:0
-msgid "Your electronic invoices go to the DGII and have fiscal value."
-msgstr "Tus facturas electrónicas van a la DGII y tienen valor fiscal."
 
 #. module: l10n_do_timbro
 #. odoo-python

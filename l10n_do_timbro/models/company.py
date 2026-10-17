@@ -91,14 +91,8 @@ class ResCompany(models.Model):
             return self.env._("Another electronic invoicing module is installed"), self.timbro_conflict_message
         if state == "ready":
             if self._timbro_integration().mode == "live":
-                return (
-                    self.env._("Ready to invoice in live mode"),
-                    self.env._("Your electronic invoices go to the DGII and have fiscal value."),
-                )
-            return (
-                self.env._("Ready to invoice in test mode"),
-                self.env._("Invoices go to the DGII's test environment and have no fiscal value."),
-            )
+                return self.env._("Ready to invoice in live mode"), False
+            return self.env._("Ready to invoice in test mode"), False
         if state == "action_required":
             return (
                 self._timbro_integration().invoices_status_message or self.env._("Finish the setup in Timbro"),
