@@ -21,7 +21,7 @@
                             <field name="company_name" class="fw-bold d-inline ms-1"/>
                             · RNC <field name="timbro_company_rnc" class="d-inline"/>
                         </div>
-                        <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'revoked', 'database_copy')">
+                        <div class="mt-2" invisible="timbro_setup_state not in ('rnc_missing', 'not_connected', 'revoked', 'database_copy')">
                             <button name="action_timbro_connect" type="object" string="Connect"
                                     class="btn-primary" noSaveDialog="true"/>
                         </div>

@@ -180,8 +180,6 @@ class ResCompany(models.Model):
         state = self._timbro_setup_state_value()
         if state == "unsupported":
             raise UserError(self._timbro_setup_copy(state)[0])
-        if state == "rnc_missing":
-            raise UserError(self.env._("Enter your company's RNC before connecting Timbro."))
 
     def _timbro_connect(self, client_id, private_key, key_id):
         """Connect this company with the machine client it registered after an administrator approved it."""
@@ -223,6 +221,9 @@ class ResCompany(models.Model):
 
     def _timbro_save_connection(self, values, business):
         """Store a checked integration, read what Timbro reports, and let each add-on resume its work."""
+        if not self.vat and not self._timbro_integration():
+            # The administrator chose one business, so a company without an RNC takes that business's.
+            self.vat = _digits(business.get("rnc"))
         if _digits(business.get("rnc")) != self._timbro_company_tax_id():
             raise UserError(
                 self.env._(

@@ -57,13 +57,14 @@ class TimbroIntegrationTests(TransactionCase):
         self._connect()
         self.assertEqual(self.env["timbro.integration"].sudo().search_count([("company_id", "=", self.company.id)]), 1)
 
-    def test_a_company_without_an_rnc_or_pesos_cannot_connect(self):
+    def test_a_company_without_an_rnc_takes_the_rnc_of_the_business_it_connects(self):
         self.company.vat = False
-        with self.assertRaisesRegex(UserError, "Enter your company's RNC"):
-            connect_signed_in(self.company)
         self.assertEqual(self.company.timbro_setup_state, "rnc_missing")
+        connect_signed_in(self.company)
+        self.assertEqual(self.company.vat, "131793916")
+        self.assertEqual(self.company.timbro_setup_state, "connected")
 
-        self.company.vat = "131793916"
+    def test_a_company_without_pesos_cannot_connect(self):
         self.company.currency_id = self.env.ref("base.USD")
         with self.assertRaisesRegex(UserError, "works only for companies in the Dominican Republic"):
             connect_signed_in(self.company)
