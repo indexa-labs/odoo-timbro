@@ -16,9 +16,8 @@ Configuration › Settings › Timbro**.
   for the company, and registers its own machine client with
   `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.
   Timbro sends the administrator back to `/timbro/oauth/callback` on Odoo's
-  HTTPS address or on a `127.0.0.1` loopback address. Otherwise Odoo opens
-  Timbro with a device code and connects as soon as the administrator
-  approves it.
+  HTTPS address or on a `127.0.0.1` loopback address, so Odoo connects only
+  from one of them.
 - **Live mode.** An integration starts in test mode. Once an owner or
   administrator of the business approves live mode in Timbro, **Switch to live
   mode** moves it, and its live token also records e-NCF sequences.

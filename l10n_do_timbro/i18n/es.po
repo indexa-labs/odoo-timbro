@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 20:41+0000\n"
-"PO-Revision-Date: 2026-10-17 20:41+0000\n"
+"POT-Creation-Date: 2026-10-17 21:27+0000\n"
+"PO-Revision-Date: 2026-10-17 21:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -31,11 +31,6 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.setup_checklist
 msgid "<span class=\"fw-bold\">Test e-CF</span>:"
 msgstr "<span class=\"fw-bold\">e-CF de prueba</span>:"
-
-#. module: l10n_do_timbro
-#: model_terms:web_tour.tour,rainbow_man_message:l10n_do_timbro.timbro_setup_tour
-msgid "<span><b>Done.</b> Settings show anything still missing.</span>"
-msgstr "<span><b>Listo.</b> Los ajustes muestran lo que aún falte.</span>"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -544,14 +539,6 @@ msgid "Cigarette pack (7)"
 msgstr "Cajetilla (7)"
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid ""
-"Click Connect, then sign in to Timbro, choose your business, and approve."
-msgstr ""
-"Haz clic en Conectar, inicia sesión en Timbro, elige tu negocio y aprueba."
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Combine the payments into fewer payment forms and try again."
@@ -563,11 +550,6 @@ msgstr "Junta los pagos en menos formas de pago e inténtalo de nuevo."
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__company_id
 msgid "Company"
 msgstr "Empresa"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,title:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-msgid "Complete the setup checklist"
-msgstr "Completar la lista de configuración"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -640,11 +622,6 @@ msgstr "Confirma tu correo de contacto"
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Connect Timbro again in the original mode to send it."
 msgstr "Conecta Timbro de nuevo en el modo original para enviarlo."
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,title:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
-msgid "Connect to Timbro"
-msgstr "Conectar con Timbro"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_res_partner
@@ -868,8 +845,6 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_latam_document_type__display_name
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_onboarding_onboarding__display_name
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_onboarding_onboarding_step__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__display_name
@@ -897,12 +872,6 @@ msgstr "Dominicano"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_buyer_identity__special_regime
 msgid "Dominican Taxpayer (Comprobante para Regímenes Especiales, E44)"
 msgstr "Contribuyente dominicano (Comprobante para Regímenes Especiales, E44)"
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/setup_panel/setup_panel.xml:0
-msgid "Done"
-msgstr "Hecho"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__13
@@ -1213,8 +1182,6 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_latam_document_type__id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_onboarding_onboarding__id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_onboarding_onboarding_step__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__id
@@ -1248,11 +1215,6 @@ msgstr "Envío de facturas"
 #: model:ir.module.module,summary:base.module_l10n_do_timbro
 msgid "Issue Dominican e-CF with Timbro"
 msgstr "Emite los e-CF dominicanos con Timbro"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,title:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
-msgid "Issue your first e-CF"
-msgstr "Emitir el primer e-CF"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__imported
@@ -1376,13 +1338,6 @@ msgstr "Reservado hasta"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_special_regime_basis_kind
 msgid "Legal Basis (Comprobante para Regímenes Especiales, E44)"
 msgstr "Base legal (Comprobante para Regímenes Especiales, E44)"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-#: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
-#: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
-msgid "Let's do it"
-msgstr "Empezar"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1603,23 +1558,6 @@ msgstr ""
 "llevar su código de impuesto adicional"
 
 #. module: l10n_do_timbro
-#: model:ir.model,name:l10n_do_timbro.model_onboarding_onboarding
-msgid "Onboarding"
-msgstr "Incorporación"
-
-#. module: l10n_do_timbro
-#: model:ir.model,name:l10n_do_timbro.model_onboarding_onboarding_step
-msgid "Onboarding Step"
-msgstr "Paso de incorporación"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-#: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
-#: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
-msgid "Onboarding Step Image"
-msgstr "Imagen del paso de configuración"
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Only a credit payment has a due date"
@@ -1669,24 +1607,6 @@ msgid "Only the Timbro connection can update these fiscal details."
 msgstr "Solo la integración con Timbro puede actualizar estos datos fiscales."
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Open Configuration."
-msgstr "Abre Configuración."
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Open Invoicing."
-msgstr "Abre Facturación."
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Open Settings."
-msgstr "Abre Ajustes."
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "Open Timbro settings"
@@ -1713,12 +1633,6 @@ msgid ""
 msgstr ""
 "Ábrelo en Facturación › Configuración › Impuestos, elige su clasificación "
 "DGII e inténtalo de nuevo."
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Open the apps menu."
-msgstr "Abre el menú de aplicaciones."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__other_noncommercial_government
@@ -2076,16 +1990,6 @@ msgid "Send a test e-CF"
 msgstr "Enviar un e-CF de prueba"
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid ""
-"Send a test e-CF. It goes to the DGII's test environment and has no fiscal "
-"value."
-msgstr ""
-"Envía un e-CF de prueba. Va al ambiente de pruebas de la DGII y no tiene "
-"valor fiscal."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__processing
 msgid "Sending"
 msgstr "Enviando"
@@ -2114,11 +2018,6 @@ msgstr "Secuencia registrada"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__10
 msgid "Set (10)"
 msgstr "Conjunto (10)"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding,name:l10n_do_timbro.onboarding_onboarding_timbro_setup
-msgid "Set up electronic invoicing"
-msgstr "Configurar la facturación electrónica"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2152,12 +2051,6 @@ msgstr "Funciones compartidas del asistente de envío de facturas"
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Shorten the customer reference and try again."
 msgstr "Acorta la referencia del cliente e inténtalo de nuevo."
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/setup_panel/setup_panel.xml:0
-msgid "Show me how"
-msgstr "Muéstrame cómo"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__ir_attachment__timbro_file_kind__xml
@@ -2236,13 +2129,6 @@ msgstr "Yarda cuadrada (42)"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__state
 msgid "Status"
 msgstr "Estado"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-#: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
-#: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
-msgid "Step Completed!"
-msgstr "¡Listo!"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_files_status__ready
@@ -2543,14 +2429,6 @@ msgstr "El certificado venció."
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "The certificate is not valid yet."
 msgstr "El certificado todavía no es válido."
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid ""
-"The checklist below shows what Timbro still needs. Finish it in Timbro."
-msgstr ""
-"La lista de abajo muestra lo que Timbro aún necesita. Termínalo en Timbro."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3002,11 +2880,6 @@ msgid "Timbro Invoicing Help"
 msgstr "Ayuda de la facturación con Timbro"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_panel
-msgid "Timbro Setup Panel"
-msgstr "Panel de configuración de Timbro"
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Timbro accepted the e-CF but did not send these details: %(missing)s"
@@ -3303,12 +3176,6 @@ msgid "Tin (47)"
 msgstr "Lata (47)"
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/setup_panel/setup_panel.xml:0
-msgid "To do"
-msgstr "Pendiente"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__pending
 msgid "To send"
 msgstr "En cola"
@@ -3573,12 +3440,6 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
 msgid "What Timbro still needs to issue e-CF, and where to do it."
 msgstr "Lo que Timbro aún necesita para emitir e-CF y dónde hacerlo."
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "When you finish in Timbro, check again here."
-msgstr "Cuando termines en Timbro, revisa otra vez aquí."
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form

@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 20:41+0000\n"
-"PO-Revision-Date: 2026-10-17 20:41+0000\n"
+"POT-Creation-Date: 2026-10-17 21:27+0000\n"
+"PO-Revision-Date: 2026-10-17 21:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -1405,12 +1405,6 @@ msgstr ""
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "The submitted company does not match the POS session."
 msgstr "La empresa enviada no coincide con la sesión del punto de venta."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/tests/test_pos_timbro_tours.py:0
-msgid "The test refuses customers from the directory."
-msgstr "La prueba rechaza clientes del directorio."
 
 #. module: pos_timbro
 #. odoo-javascript

@@ -14,8 +14,6 @@ from . import (
     integration_checklist,
     l10n_latam_document_type,
     module_lifecycle,
-    onboarding_onboarding,
-    onboarding_onboarding_step,
     outbox,
     projection,
     res_config_settings,

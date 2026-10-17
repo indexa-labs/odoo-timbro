@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 20:41+0000\n"
-"PO-Revision-Date: 2026-10-17 20:41+0000\n"
+"POT-Creation-Date: 2026-10-17 21:27+0000\n"
+"PO-Revision-Date: 2026-10-17 21:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -36,9 +36,8 @@ msgid ""
 "  for the company, and registers its own machine client with\n"
 "  `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.\n"
 "  Timbro sends the administrator back to `/timbro/oauth/callback` on Odoo's\n"
-"  HTTPS address or on a `127.0.0.1` loopback address. Otherwise Odoo opens\n"
-"  Timbro with a device code and connects as soon as the administrator\n"
-"  approves it.\n"
+"  HTTPS address or on a `127.0.0.1` loopback address, so Odoo connects only\n"
+"  from one of them.\n"
 "- **Live mode.** An integration starts in test mode. Once an owner or\n"
 "  administrator of the business approves live mode in Timbro, **Switch to live\n"
 "  mode** moves it, and its live token also records e-NCF sequences.\n"
@@ -91,8 +90,7 @@ msgstr ""
 "  RSA para la empresa y registra su propio cliente con `private_key_jwt`. Los\n"
 "  SDK reciben ese cliente como un `IntegrationCredential`. Timbro devuelve al\n"
 "  administrador a `/timbro/oauth/callback` en la dirección HTTPS de Odoo o en una\n"
-"  dirección local `127.0.0.1`; si no, Odoo muestra un código para escribirlo en\n"
-"  Timbro.\n"
+"  dirección local `127.0.0.1`, así que Odoo solo se conecta desde una de ellas.\n"
 "- **Modo en vivo.** Una integración empieza en modo de prueba. Cuando una\n"
 "  persona propietaria o administradora del negocio activa el modo en vivo en Timbro,\n"
 "  **Cambiar a modo en vivo** la pasa a ese modo, y su token en vivo también\n"
@@ -173,16 +171,6 @@ msgid "Back to Settings"
 msgstr "Volver a Ajustes"
 
 #. module: timbro
-#: model:ir.model.fields.selection,name:timbro.selection__timbro_sign_in__flow__code
-msgid "Browser"
-msgstr "Navegador"
-
-#. module: timbro
-#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
-msgid "Cancel"
-msgstr "Cancelar"
-
-#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Check it in Timbro before trying again."
@@ -210,11 +198,6 @@ msgid ""
 msgstr ""
 "Revisa la conexión a Internet del servidor de Odoo; lo intentaremos otra vez"
 " automáticamente."
-
-#. module: timbro
-#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__user_code
-msgid "Code"
-msgstr "Código"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__code_verifier
@@ -265,13 +248,6 @@ msgstr ""
 " línea"
 
 #. module: timbro
-#. odoo-python
-#: code:addons/timbro/wizards/timbro_sign_in.py:0
-#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
-msgid "Connect with Timbro"
-msgstr "Conectar con Timbro"
-
-#. module: timbro
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_connection_state__connected
 #: model:ir.model.fields.selection,name:timbro.selection__res_company__timbro_setup_state__connected
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__state__connected
@@ -319,16 +295,6 @@ msgid "Database copy"
 msgstr "Copia de la base de datos"
 
 #. module: timbro
-#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__device_code
-msgid "Device Code"
-msgstr "Código del dispositivo"
-
-#. module: timbro
-#: model:ir.model.fields.selection,name:timbro.selection__timbro_sign_in__flow__device
-msgid "Device code"
-msgstr "Código"
-
-#. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
 msgid "Disconnect"
 msgstr "Desconectar"
@@ -368,11 +334,6 @@ msgid "Fix timbro_base_url in the Odoo configuration file."
 msgstr "Corrige timbro_base_url en el archivo de configuración de Odoo."
 
 #. module: timbro
-#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__flow
-msgid "Flow"
-msgstr "Forma de conectar"
-
-#. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
 msgid ""
 "From now on, invoices have fiscal value and cards are charged. Switch to "
@@ -405,11 +366,6 @@ msgstr "Inactivo"
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__client_id
 msgid "Integration client"
 msgstr "Cliente de la integración"
-
-#. module: timbro
-#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__interval
-msgid "Interval"
-msgstr "Intervalo"
 
 #. module: timbro
 #. odoo-python
@@ -536,18 +492,6 @@ msgstr ""
 "Solo un administrador de Odoo puede cambiar la integración con Timbro."
 
 #. module: timbro
-#. odoo-javascript
-#: code:addons/timbro/static/src/device_sign_in/device_sign_in.xml:0
-msgid "Open Timbro"
-msgstr "Abrir Timbro"
-
-#. module: timbro
-#. odoo-javascript
-#: code:addons/timbro/static/src/device_sign_in/device_sign_in.xml:0
-msgid "Open Timbro again"
-msgstr "Abrir Timbro de nuevo"
-
-#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__payments_status
 msgid "Payments"
 msgstr "Pagos"
@@ -588,15 +532,6 @@ msgstr ""
 "tu empresa y empieza en modo de prueba."
 
 #. module: timbro
-#: model_terms:ir.ui.view,arch_db:timbro.timbro_sign_in_view_form
-msgid ""
-"Sign in to Timbro, check that it shows this code, choose your business, and "
-"approve."
-msgstr ""
-"Inicia sesión en Timbro, verifica que muestre este código, elige tu negocio "
-"y aprueba."
-
-#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__state
 msgid "State"
 msgstr "Estado"
@@ -628,20 +563,6 @@ msgstr "La dirección de la API de Timbro debe empezar con https://"
 #: code:addons/timbro/wizards/timbro_sign_in.py:0
 msgid "The answer did not come from Timbro. Connect again from Settings."
 msgstr "La respuesta no vino de Timbro. Conecta de nuevo desde Ajustes."
-
-#. module: timbro
-#. odoo-python
-#: code:addons/timbro/wizards/timbro_sign_in.py:0
-msgid "The code expired. Close this window and connect again."
-msgstr "El código venció. Cierra esta ventana y conecta de nuevo."
-
-#. module: timbro
-#. odoo-python
-#: code:addons/timbro/wizards/timbro_sign_in.py:0
-msgid ""
-"The connection was declined in Timbro. Close this window to start over."
-msgstr ""
-"La conexión se rechazó en Timbro. Cierra esta ventana para empezar de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -679,7 +600,6 @@ msgid "This sign-in expired. Connect again from Settings."
 msgstr "Este inicio de sesión venció. Conecta de nuevo desde Ajustes."
 
 #. module: timbro
-#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__verification_url
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
 msgid "Timbro"
 msgstr ""
@@ -772,6 +692,16 @@ msgstr ""
 #: model:ir.model,name:timbro.model_timbro_integration
 msgid "Timbro integration"
 msgstr "Integración con Timbro"
+
+#. module: timbro
+#. odoo-python
+#: code:addons/timbro/wizards/timbro_sign_in.py:0
+msgid ""
+"Timbro needs Odoo's HTTPS address to bring you back after you sign in. Open "
+"Odoo at its HTTPS address and connect again."
+msgstr ""
+"Timbro necesita la dirección HTTPS de Odoo para traerte de vuelta después de"
+" iniciar sesión. Abre Odoo en su dirección HTTPS y conéctate de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -878,12 +808,6 @@ msgstr "No disponible"
 #: model:ir.model.fields.selection,name:timbro.selection__timbro_integration__payments_status__pending
 msgid "Under review"
 msgstr "En revisión"
-
-#. module: timbro
-#. odoo-javascript
-#: code:addons/timbro/static/src/device_sign_in/device_sign_in.xml:0
-msgid "Waiting for your approval"
-msgstr "Esperando tu aprobación"
 
 #. module: timbro
 #. odoo-python

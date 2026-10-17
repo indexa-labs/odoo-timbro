@@ -110,29 +110,6 @@ class ResCompany(models.Model):
         unready = (integration.invoices_unready_document_codes or "").split(",")
         return integration.invoices_status == "active" and document_code not in unready
 
-    def _timbro_has_accepted_ecf(self):
-        """Whether the DGII has accepted an e-CF of this company: the setup test invoice or an issued invoice."""
-        self.ensure_one()
-        if (self._timbro_integration().invoices_test_invoice or {}).get("status") == "accepted":
-            return True
-        return bool(
-            self.env["account.move"]
-            .sudo()
-            .search_count(
-                [("company_id", "=", self.id), ("timbro_invoice_status", "in", ("accepted", "accepted_with_findings"))],
-                limit=1,
-            )
-        )
-
-    def _timbro_onboarding_facts(self):
-        """Each setup panel step's completion, read from the company's actual state, by panel action."""
-        self.ensure_one()
-        return {
-            "action_open_step_timbro_connect": self._timbro_setup_state_value() == "connected",
-            "action_open_step_timbro_checklist": self._timbro_invoicing_state_value() == "ready",
-            "action_open_step_timbro_test_invoice": self._timbro_has_accepted_ecf(),
-        }
-
     def _timbro_invoicing_blocker(self):
         """Return why this company cannot send invoices to Timbro now, or False."""
         self.ensure_one()
