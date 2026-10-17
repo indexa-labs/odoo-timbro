@@ -2884,6 +2884,12 @@ msgid "The unit of measure “%(unit_code)s” is not in the DGII catalog"
 msgstr "La unidad de medida «%(unit_code)s» no está en el catálogo de la DGII"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "There is no exchange rate for %(currency)s on the invoice date"
+msgstr "No hay tasa de cambio de %(currency)s para la fecha de la factura"
+
+#. module: l10n_do_timbro
 #: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_timbro_invoice_company_unique
 msgid "This Timbro issuance already belongs to another document."
 msgstr "Esta emisión de Timbro ya pertenece a otro comprobante."
@@ -3519,6 +3525,15 @@ msgstr "Versión enviada a Timbro"
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
 msgid "View invoices"
 msgstr "Ver facturas"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"Wait for today's DGII rate or enter the rate on the invoice, and try again."
+msgstr ""
+"Espera la tasa de la DGII de hoy o escribe la tasa en la factura, e "
+"inténtalo otra vez."
 
 #. module: l10n_do_timbro
 #. odoo-python

@@ -252,6 +252,15 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             {"fiscalNumber": "E320000000123", "issuedOn": move.invoice_date.isoformat(), "total": "118.00"},
         )
 
+    def test_a_usd_invoice_carries_the_rate_odoo_booked_and_needs_one(self):
+        move = self._sale([("Consultoría", 100)])
+        move.currency_id = self.env.ref("base.USD")
+        with self.assertRaisesRegex(UserError, "no exchange rate for USD"), self.env.cr.savepoint():
+            move.action_post()
+        move.invoice_currency_rate = 1 / 61.1477
+        move.action_post()
+        self.assertEqual(json.loads(self._row(move).payload_json)["exchangeRate"], {"rate": "61.1477"})
+
     def test_taxable_sale_sends_net_prices_whose_itbis_matches_odoo(self):
         move = self._sale([("Queso", 45.99), ("Pan", 8.75)])
         move.action_post()

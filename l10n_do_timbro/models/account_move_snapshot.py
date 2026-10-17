@@ -161,20 +161,7 @@ class AccountMove(models.Model):
             for line, share in zip(lines, shares, strict=True):
                 line[key] = share
         currency = self.currency_id.name
-        exchange_rate = None
-        if currency != "DOP":
-            if self.company_currency_id.name != "DOP":
-                raise MappingError(
-                    "company_currency_unsupported",
-                    _lt("Timbro needs your company's currency to be the Dominican peso (DOP)"),
-                    _lt("Change the company currency to DOP and try again."),
-                )
-            exchange_rate = self.currency_id._get_conversion_rate(
-                self.currency_id,
-                self.company_currency_id,
-                self.company_id,
-                self.invoice_date or fields.Date.context_today(self),
-            )
+        exchange_rate = self._timbro_exchange_rate()
         return {
             "source_id": self._timbro_source_identity(),
             "source_version": self.timbro_source_version or "v1",
@@ -431,20 +418,7 @@ class AccountMove(models.Model):
                 )
             buyer["purchase_order_number"] = purchase_order_number
         currency = self.currency_id.name
-        exchange_rate = None
-        if currency != "DOP":
-            if self.company_currency_id.name != "DOP":
-                raise MappingError(
-                    "company_currency_unsupported",
-                    _lt("Timbro needs your company's currency to be the Dominican peso (DOP)"),
-                    _lt("Change the company currency to DOP and try again."),
-                )
-            exchange_rate = self.currency_id._get_conversion_rate(
-                self.currency_id,
-                self.company_currency_id,
-                self.company_id,
-                self.invoice_date or fields.Date.context_today(self),
-            )
+        exchange_rate = self._timbro_exchange_rate()
         rounding = self._timbro_cash_rounding()
         payment_type, payment_due = self._timbro_payment_terms()
         snapshot = {
@@ -495,6 +469,26 @@ class AccountMove(models.Model):
                 "authority_reference": self.l10n_do_special_regime_authority_reference,
             }
         return snapshot
+
+    def _timbro_exchange_rate(self):
+        """Return the pesos per unit of the move's currency that Odoo booked it at, or None for a peso move."""
+        if self.currency_id.name == "DOP":
+            return None
+        if self.company_currency_id.name != "DOP":
+            raise MappingError(
+                "company_currency_unsupported",
+                _lt("Timbro needs your company's currency to be the Dominican peso (DOP)"),
+                _lt("Change the company currency to DOP and try again."),
+            )
+        # Odoo falls back to a rate of 1 when the currency has no rate at all.
+        if self.invoice_currency_rate == 1:
+            raise MappingError(
+                "exchange_rate_missing",
+                _lt("There is no exchange rate for %(currency)s on the invoice date"),
+                _lt("Wait for today's DGII rate or enter the rate on the invoice, and try again."),
+                currency=self.currency_id.name,
+            )
+        return round(1 / self.invoice_currency_rate, 4)
 
     def _timbro_payment_terms(self):
         """Return the DGII TipoPago and, for credit, its due date.

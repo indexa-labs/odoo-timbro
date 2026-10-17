@@ -237,11 +237,11 @@ class TimbroIntegration(models.Model):
         self.sudo().unlink()
 
     def _import_exchange_rates(self):
-        """Record today's DGII reference rate for each active foreign currency Timbro publishes.
+        """Record the DGII reference rate Timbro applies to today's invoices, for each active foreign currency.
 
-        Timbro answers, for a Santo Domingo date, the rate it applies to invoices of that date, so the rate is
-        stored under the same date. A rate the company already has for the day, entered by hand or imported
-        earlier, is kept.
+        Timbro answers with its latest observation before today and dates it with `rateDate`. Odoo 20 applies a rate
+        from the day after its date, so storing it under `rateDate` gives today's invoices the rate Timbro applies. A
+        rate the company already has for that date, entered by hand or imported earlier, is kept.
         """
         self.ensure_one()
         company = self.company_id.root_id
@@ -250,21 +250,23 @@ class TimbroIntegration(models.Model):
             return
         today = datetime.now(DOMINICAN_TIME).date()
         rates = self.env["res.currency.rate"].sudo()
-        dated = rates.search(
-            [("currency_id", "in", currencies.ids), ("company_id", "=", company.id), ("name", "=", today)]
-        )
-        for currency in currencies - dated.currency_id:
+        for currency in currencies:
             try:
                 client = self.company_id._timbro_client()
                 observation = client.exchange_rates.retrieve(currency.name, date=today.isoformat())
             except TimbroError as error:
                 _logger.info("Timbro has no %s rate for %s: %s", currency.name, today, error.code)
                 continue
+            rate_date = fields.Date.to_date(observation["rateDate"])
+            if rates.search_count(
+                [("currency_id", "=", currency.id), ("company_id", "=", company.id), ("name", "=", rate_date)], limit=1
+            ):
+                continue
             rates.create(
                 {
                     "currency_id": currency.id,
                     "company_id": company.id,
-                    "name": today,
+                    "name": rate_date,
                     "inverse_company_rate": float(observation["rate"]),
                 }
             )
