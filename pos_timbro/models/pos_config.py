@@ -16,6 +16,11 @@ class PosConfig(models.Model):
         ondelete={"e": "set null"},
     )
 
+    @api.model
+    def _l10n_do_pos_default_fiscal_family(self, company):
+        family = super()._l10n_do_pos_default_fiscal_family(company)
+        return "e" if family and company.sudo().timbro_connection_state == "connected" else family
+
     def _timbro_pos_route_is_e(self):
         self.ensure_one()
         session = self.current_session_id

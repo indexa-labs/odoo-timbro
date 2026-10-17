@@ -77,6 +77,9 @@ class ResCompany(models.Model):
             company.timbro_invoicing_heading = heading
             company.timbro_invoicing_help = help_text
 
+    def _l10n_do_fiscal_issues_ecf(self):
+        return super()._l10n_do_fiscal_issues_ecf() or self.timbro_connection_state == "connected"
+
     def _timbro_invoicing_state_value(self):
         """The state of electronic invoicing, or False while the company is not connected to Timbro."""
         self.ensure_one()

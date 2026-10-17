@@ -86,6 +86,8 @@ class ExistingDatabaseTests(CommonPosTest):
                 "use_pricelist": True,
                 "available_pricelist_ids": [Command.set(cls.pricelist.ids)],
                 "pricelist_id": cls.pricelist.id,
+                # The register predates the add-ons, so it has no fiscal family.
+                "l10n_do_pos_fiscal_family": False,
             }
         )
         cls.legacy_pos_journal = cls.config.journal_id
