@@ -87,7 +87,11 @@ class PaymentTransaction(models.Model):
         return None
 
     def _timbro_refresh(self):
-        """Read each transaction's payment or refund from Checkout and queue it for processing."""
+        """Read each transaction's payment or refund from Checkout and queue it for processing.
+
+        Return the transactions whose status was read.
+        """
+        read = self.browse()
         for tx in self.filtered(lambda tx: tx.provider_code == "timbro" and tx.provider_reference):
             try:
                 with tx.company_id._timbro_payments_client() as client:
@@ -97,6 +101,8 @@ class PaymentTransaction(models.Model):
                 _logger.warning("Timbro Checkout status of transaction %s not read: %s", tx.reference, error)
                 continue
             tx._record(data)
+            read |= tx
+        return read
 
     def _apply_updates(self, payment_data):
         if self.provider_code != "timbro":
