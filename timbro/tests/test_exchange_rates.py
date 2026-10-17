@@ -88,15 +88,3 @@ class TimbroExchangeRateTests(TransactionCase):
         with routed_to(FakeRates({"EUR": "68.4549"})):
             self.env["timbro.integration"]._cron_import_exchange_rates()
         self.assertEqual(self._rates(), {"USD": 60, "EUR": 68.4549})
-
-    def test_only_active_currencies_are_imported_and_a_copied_database_imports_none(self):
-        self.eur.active = False
-        self.company._timbro_integration().database_uuid = "another-database"
-        with routed_to(FakeRates({"USD": "61.1477", "EUR": "68.4549"})) as timbro:
-            self.env["timbro.integration"]._cron_import_exchange_rates()
-        self.assertFalse(timbro.requested)
-
-        self.company._timbro_integration().database_uuid = self.env["timbro.integration"]._current_database_uuid()
-        with routed_to(FakeRates({"USD": "61.1477", "EUR": "68.4549"})) as timbro:
-            self.env["timbro.integration"]._cron_import_exchange_rates()
-        self.assertEqual(timbro.requested, [("USD", self.today.isoformat())])

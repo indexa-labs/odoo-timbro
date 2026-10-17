@@ -156,11 +156,6 @@ class FakeAuthorizationServer:
         self.codes[code] = query
         return f"{query['redirect_uri']}?{urlencode({'code': code, 'state': query['state'], 'iss': ISSUER})}"
 
-    def grant_live(self):
-        """An owner approves live mode for every integration registered in Timbro."""
-        for client in self.clients.values():
-            client["scopes"] = [*TEST_SCOPES, *LIVE_SCOPES]
-
     def authorize(self, request):
         """The authorization server's answer to `request`, or None for any other route."""
         path, method = request.url.path, request.method

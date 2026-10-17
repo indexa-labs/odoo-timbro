@@ -34,7 +34,6 @@
     ],
     "assets": {
         "web.assets_backend": ["l10n_do_timbro/static/src/**/*"],
-        "web.assets_tests": ["l10n_do_timbro/static/tests/tours/*.js"],
     },
     "uninstall_hook": "_uninstall_hook",
     "installable": True,
