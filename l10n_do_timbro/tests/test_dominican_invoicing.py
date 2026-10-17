@@ -126,6 +126,22 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         with self.assertRaisesRegex(TimbroRefusal, "acceptance date"):
             row._apply_projection({**projection, "acceptedAt": "2026-10-01T12:00:01Z"})
 
+    def test_only_a_connected_company_proposes_e_cf(self):
+        buyer = self.env["res.partner"].create({"name": "Cliente con RNC", "vat": "101850043"})
+        consumer = self.company.l10n_do_final_consumer_partner_id
+
+        def proposed():
+            return [
+                self._sale([("Café", 100)], partner).l10n_latam_document_type_id.doc_code_prefix
+                for partner in (buyer, consumer)
+            ]
+
+        self.assertEqual(proposed(), ["E31", "E32"])
+        self.company._timbro_switch_to_live()
+        self.assertEqual(proposed(), ["E31", "E32"])
+        self.company._timbro_mark_revoked()
+        self.assertEqual(proposed(), ["B01", "B02"])
+
     def test_taxpayer_invoice_is_issued_as_e31_to_the_buyer(self):
         buyer = self.env["res.partner"].create(
             {
@@ -238,6 +254,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
     def test_an_e_cf_issued_before_timbro_keeps_its_number_and_is_never_sent(self):
         self.company._timbro_disconnect()
         move = self._sale([("Café", 100)])
+        move.l10n_latam_document_type_id = self.env.ref("l10n_do.ecf_32")
         move._timbro_import_issued_document(
             "E320000000123", security_code="ABC123", verification_url="https://fc.dgii.gov.do/eCF/ConsultaTimbreFC"
         )
