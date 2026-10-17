@@ -248,8 +248,20 @@ def _sale_buyer(snapshot: dict, code: str) -> dict | None:
     )
 
 
+def _require_dop_consumer_invoice(snapshot: dict, message: str, action: str) -> None:
+    # Timbro refuses a foreign-priced Type 32 and any note against one until Ley 358-05 Art. 87 is settled.
+    if str(snapshot.get("currency") or "DOP").upper() != "DOP":
+        raise MappingError("consumer_invoice_currency_unsupported", message, action)
+
+
 def _sale_request(snapshot: dict, code: str) -> dict:
-    """E31 and E32, priced in DOP or in another currency the DGII accepts."""
+    """E31, priced in DOP or in another currency the DGII accepts, and E32, priced in DOP."""
+    if code == "32":
+        _require_dop_consumer_invoice(
+            snapshot,
+            _lt("The Factura de Consumo (E32) is issued in Dominican pesos"),
+            _lt("Change the invoice currency to DOP."),
+        )
     rate, _currency = exchange(snapshot)
     request = _header(snapshot, code, layout="receipt80mm" if code == "32" else "a4", rate=rate)
     request["incomeType"] = _income_type(snapshot)
@@ -270,6 +282,12 @@ def _note_request(snapshot: dict, code: str) -> dict:
     # an external original, so it is priced at its own exchange rate like any foreign invoice.
     if not external:
         require_dop(snapshot, _lt("notes"))
+    elif str(external.get("fiscal_number") or "").startswith("E32"):
+        _require_dop_consumer_invoice(
+            snapshot,
+            _lt("Notes on a Factura de Consumo (E32) are issued in Dominican pesos"),
+            _lt("Change the note currency to DOP."),
+        )
     rate, _currency = exchange(snapshot)
     if not external and (not original_id or not UUID_RE.fullmatch(str(original_id))):
         raise MappingError(

@@ -263,13 +263,23 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
 
     def test_a_usd_invoice_carries_the_rate_odoo_booked_and_needs_one(self):
-        move = self._sale([("Consultoría", 100)])
+        buyer = self.env["res.partner"].create(
+            {"name": "Cliente con RNC", "vat": "101010101", "country_id": self.env.ref("base.do").id}
+        )
+        move = self._sale([("Consultoría", 100)], buyer)
         move.currency_id = self.env.ref("base.USD")
         with self.assertRaisesRegex(UserError, "no exchange rate for USD"), self.env.cr.savepoint():
             move.action_post()
         move.invoice_currency_rate = 1 / 61.1477
         move.action_post()
         self.assertEqual(json.loads(self._row(move).payload_json)["exchangeRate"], {"rate": "61.1477"})
+
+    def test_a_usd_consumer_invoice_is_refused_before_timbro(self):
+        move = self._sale([("Café", 100)])
+        move.currency_id = self.env.ref("base.USD")
+        move.invoice_currency_rate = 1 / 61.1477
+        with self.assertRaisesRegex(UserError, r"Dominican pesos\. Change the invoice currency to DOP\."):
+            move.action_post()
 
     def test_taxable_sale_sends_net_prices_whose_itbis_matches_odoo(self):
         move = self._sale([("Queso", 45.99), ("Pan", 8.75)])

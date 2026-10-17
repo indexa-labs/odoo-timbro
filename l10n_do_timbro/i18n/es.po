@@ -384,6 +384,18 @@ msgid "Change the company currency to DOP and try again."
 msgstr "Cambia la moneda de la empresa a DOP e inténtalo otra vez."
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Change the invoice currency to DOP."
+msgstr "Cambia la moneda de la factura a DOP."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Change the note currency to DOP."
+msgstr "Cambia la moneda de la nota a DOP."
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
 msgid "Check fiscal status"
 msgstr "Consultar estado fiscal"
@@ -1532,6 +1544,13 @@ msgstr "Sin enviar"
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Notes on a Factura de Consumo (E32) are issued in Dominican pesos"
+msgstr ""
+"Las notas de una Factura de Consumo (E32) se emiten en pesos dominicanos"
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Nothing to do now. Check again in a few minutes."
 msgstr "No tienes nada que hacer ahora. Vuelve a revisar en unos minutos."
@@ -2462,6 +2481,12 @@ msgstr "Los registros de la DGII todavía no muestran la secuencia vigente."
 msgid "The Factura Gubernamental (E45) needs an identified Dominican customer"
 msgstr ""
 "La Factura Gubernamental (E45) necesita un cliente dominicano identificado"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "The Factura de Consumo (E32) is issued in Dominican pesos"
+msgstr "La Factura de Consumo (E32) se emite en pesos dominicanos"
 
 #. module: l10n_do_timbro
 #. odoo-python
