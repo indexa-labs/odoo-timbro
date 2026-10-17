@@ -127,7 +127,7 @@ msgstr "Asistente para añadir nota de débito"
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Add a line and try again."
-msgstr "Añade una línea e inténtalo otra vez."
+msgstr "Agrega una línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -220,7 +220,7 @@ msgstr "Otro módulo instalado"
 #. odoo-python
 #: code:addons/l10n_do_timbro/wizards/sequence_record.py:0
 msgid "Approve live mode for this integration in Timbro first."
-msgstr "Primero activa el modo real de esta integración en Timbro."
+msgstr "Primero activa el modo en vivo de esta integración en Timbro."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -356,15 +356,15 @@ msgid ""
 "Amounts when you will credit only part of it, or Correct Text to fix its "
 "wording."
 msgstr ""
-"Anular cuando la nota de crédito revierte toda la factura. Elige «Corregir "
-"montos» si acreditarás solo una parte, o «Corregir texto» para corregir su "
-"redacción."
+"Elige «Anular» cuando la nota de crédito revierta toda la factura. Elige "
+"«Corregir montos» si vas a acreditar solo una parte, o «Corregir texto» para"
+" corregir su redacción."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Canonical issuance of %(documents)s supports only Dominican pesos"
-msgstr "La emisión canónica de %(documents)s solo admite pesos dominicanos"
+msgstr "Timbro todavía solo emite %(documents)s en pesos dominicanos"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__8
@@ -381,7 +381,7 @@ msgstr "Gobierno central"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Change the company currency to DOP and try again."
-msgstr "Cambia la moneda de la empresa a DOP e inténtalo otra vez."
+msgstr "Cambia la moneda de la empresa a DOP e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
@@ -392,7 +392,7 @@ msgstr "Consultar estado fiscal"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Check it in Timbro before trying again."
-msgstr "Revísalo en Timbro antes de intentarlo otra vez."
+msgstr "Revísalo en Timbro antes de intentarlo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -405,32 +405,31 @@ msgstr "Revisa los impuestos adicionales de cada línea."
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Check the attachment and the document in Timbro before trying again."
 msgstr ""
-"Revisa el archivo adjunto y el comprobante en Timbro antes de intentarlo "
-"otra vez."
+"Revisa el archivo adjunto y el e-CF en Timbro antes de intentarlo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Check the document in Timbro. Odoo did not change it."
-msgstr "Revisa el comprobante en Timbro; Odoo no la cambió."
+msgstr "Revisa el e-CF en Timbro. Odoo no lo cambió."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Check the document in Timbro. Odoo keeps it pending."
-msgstr "Revisa el comprobante en Timbro; Odoo la mantiene pendiente."
+msgstr "Revisa el e-CF en Timbro. Odoo lo mantiene pendiente."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Check the invoice payments and try again."
-msgstr "Revisa los pagos de la factura e inténtalo otra vez."
+msgstr "Revisa los pagos de la factura e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Check the product type and try again."
-msgstr "Revisa el tipo del producto e inténtalo otra vez."
+msgstr "Revisa el tipo del producto e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -450,8 +449,8 @@ msgstr "Elige Facturas como servicio de tu negocio."
 msgid ""
 "Choose a DGII unit from the catalog on the unit of measure and try again."
 msgstr ""
-"Elige una unidad DGII del catálogo en la unidad de medida e inténtalo otra "
-"vez."
+"Elige una unidad DGII del catálogo en la unidad de medida e inténtalo de "
+"nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -485,26 +484,28 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Choose a supported identity for the E44 buyer."
-msgstr "Elige una identidad admitida para el comprador E44."
+msgstr ""
+"Elige una identidad admitida para el comprador del Comprobante para "
+"Regímenes Especiales (E44)."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Choose another correction type and try again."
-msgstr "Elige otro tipo de corrección e inténtalo otra vez."
+msgstr "Elige otro tipo de corrección e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Choose the DGII payment form on the payment method and try again."
 msgstr ""
-"Elige la forma de pago para la DGII del método de pago e inténtalo otra vez."
+"Elige la forma de pago para la DGII del método de pago e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Choose the document type (E31 to E47) and try again."
-msgstr "Elige el tipo de comprobante (E31 a E47) e inténtalo otra vez."
+msgstr "Elige el tipo de comprobante (E31 a E47) e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -514,7 +515,7 @@ msgid ""
 "try again."
 msgstr ""
 "Elige la clasificación de exportador y escribe su referencia en la factura e"
-" inténtalo otra vez."
+" inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -524,14 +525,14 @@ msgid ""
 "again."
 msgstr ""
 "Elige la entidad gubernamental y escribe su referencia en la factura e "
-"inténtalo otra vez."
+"inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Choose the line's additional tax code and try again."
 msgstr ""
-"Elige el código de impuesto adicional de la línea e inténtalo otra vez."
+"Elige el código de impuesto adicional de la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -555,20 +556,21 @@ msgstr "Cajetilla (7)"
 #: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
 msgid ""
 "Click Connect, then sign in to Timbro, choose your business, and approve."
-msgstr "Pulsa Conectar, inicia sesión en Timbro, elige tu negocio y aprueba."
+msgstr ""
+"Haz clic en Conectar, inicia sesión en Timbro, elige tu negocio y aprueba."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Combine the payments into fewer payment forms and try again."
-msgstr "Junta los pagos en menos formas de pago e inténtalo otra vez."
+msgstr "Junta los pagos en menos formas de pago e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_res_company
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__company_id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__company_id
 msgid "Company"
-msgstr "Compañía"
+msgstr "Empresa"
 
 #. module: l10n_do_timbro
 #: model:onboarding.onboarding.step,title:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
@@ -603,7 +605,7 @@ msgstr "Ajustes de configuración"
 msgid ""
 "Confirm the original invoice, wait for it to be accepted, and try again."
 msgstr ""
-"Confirma la factura original, espera a que la acepten e inténtalo otra vez."
+"Confirma la factura original, espera a que la acepten e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -631,7 +633,7 @@ msgstr "Contacto"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Contact Timbro from the link."
-msgstr "Escribe a Timbro desde el enlace."
+msgstr "Escribe a Timbro desde el link."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -673,25 +675,25 @@ msgstr "Corregir texto"
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 #: code:addons/l10n_do_timbro/mapping/totals.py:0
 msgid "Correct the invoice payments and try again."
-msgstr "Corrige los pagos de la factura e inténtalo otra vez."
+msgstr "Corrige los pagos de la factura e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Correct the payment and try again."
-msgstr "Corrige el pago e inténtalo otra vez."
+msgstr "Corrige el pago e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Correct the payment term and try again."
-msgstr "Corrige el plazo de pago e inténtalo otra vez."
+msgstr "Corrige el plazo de pago e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Correct the quantity and try again."
-msgstr "Corrige la cantidad e inténtalo otra vez."
+msgstr "Corrige la cantidad e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -709,7 +711,7 @@ msgstr "Corrige tus datos fiscales"
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Correct “%(field)s” and try again."
-msgstr "Corrige «%(field)s» e inténtalo otra vez."
+msgstr "Corrige «%(field)s» e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -769,8 +771,8 @@ msgid ""
 "DGII UnidadMedida of this unit. e-CF lines in a unit without one are "
 "reported as units (43)."
 msgstr ""
-"UnidadMedida de la DGII para esta unidad. Las líneas de e-CF en una unidad "
-"sin ella se reportan como unidades (43)."
+"Código de unidad de la DGII para esta unidad de medida. Las líneas de e-CF "
+"en una unidad sin código se reportan como Unidad (43)."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__l10n_do_unit_code
@@ -782,7 +784,7 @@ msgstr "Unidad DGII"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_verification_url
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_document_mixin__timbro_verification_url
 msgid "DGII Verification Link"
-msgstr "Enlace de verificación de la DGII"
+msgstr "Link de verificación de la DGII"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__l10n_do_special_regime_additional_code
@@ -893,59 +895,60 @@ msgstr "Bidón (49)"
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e31
 msgid "E31 Tax credit invoice"
-msgstr "E31 Factura de crédito fiscal"
+msgstr "Factura de Crédito Fiscal (E31)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e32
 msgid "E32 Consumer invoice"
-msgstr "E32 Factura de consumo"
+msgstr "Factura de Consumo (E32)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e33
 msgid "E33 Debit note"
-msgstr "E33 Nota de débito"
+msgstr "Nota de Débito (E33)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e34
 msgid "E34 Credit note"
-msgstr "E34 Nota de crédito"
+msgstr "Nota de Crédito (E34)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e41
 msgid "E41 Purchases"
-msgstr "E41 Compras"
+msgstr "Comprobante de Compras (E41)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e43
 msgid "E43 Minor expenses"
-msgstr "E43 Gastos menores"
+msgstr "Comprobante para Gastos Menores (E43)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e44
 msgid "E44 Special regimes"
-msgstr "E44 Regímenes especiales"
+msgstr "Comprobante para Regímenes Especiales (E44)"
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "E44 allows up to two valid additional tax codes per line"
 msgstr ""
-"E44 admite hasta dos códigos válidos de impuestos adicionales por línea"
+"El Comprobante para Regímenes Especiales (E44) admite hasta dos códigos "
+"válidos de impuesto adicional por línea"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e45
 msgid "E45 Government"
-msgstr "E45 Gubernamental"
+msgstr "Comprobante Gubernamental (E45)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e46
 msgid "E46 Exports"
-msgstr "E46 Exportaciones"
+msgstr "Comprobante para Exportaciones (E46)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_sequence_record__document_type__e47
 msgid "E47 Payments abroad"
-msgstr "E47 Pagos al exterior"
+msgstr "Comprobante para Pagos al Exterior (E47)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -992,14 +995,14 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Enter the due date and try again."
-msgstr "Escribe la fecha de vencimiento e inténtalo otra vez."
+msgstr "Escribe la fecha de vencimiento e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Enter the legal basis and its reference on the invoice and try again."
 msgstr ""
-"Escribe la base legal y su referencia en la factura e inténtalo otra vez."
+"Escribe la base legal y su referencia en la factura e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1007,8 +1010,8 @@ msgstr ""
 msgid ""
 "Enter the legal reference of the withholding on the invoice and try again."
 msgstr ""
-"Escribe la referencia legal de la retención en la factura e inténtalo otra "
-"vez."
+"Escribe la referencia legal de la retención en la factura e inténtalo de "
+"nuevo."
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.sequence_record_view_form
@@ -1020,7 +1023,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Enter “%(field)s” and try again."
-msgstr "Escribe «%(field)s» e inténtalo otra vez."
+msgstr "Escribe «%(field)s» e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__36
@@ -1083,7 +1086,7 @@ msgstr "Terminar en Timbro"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/company.py:0
 msgid "Finish it in Timbro, then click “Check now”."
-msgstr "Termínala en Timbro y luego pulsa «Revisar ahora»."
+msgstr "Termínala en Timbro y luego haz clic en «Revisar ahora»."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1299,13 +1302,13 @@ msgstr "Reversión del asiento contable"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Keep a single legal tip per line and try again."
-msgstr "Deja una sola propina legal por línea e inténtalo otra vez."
+msgstr "Deja una sola propina legal por línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Keep one or two codes on the line and try again."
-msgstr "Deja uno o dos códigos en la línea e inténtalo otra vez."
+msgstr "Deja uno o dos códigos en la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__21
@@ -1324,8 +1327,8 @@ msgid ""
 "Kind of government buyer for the Factura Gubernamental (E45). Leave empty "
 "for any other customer."
 msgstr ""
-"Tipo de comprador gubernamental para la Factura Gubernamental (E45). Déjalo "
-"vacío para cualquier otro cliente."
+"Tipo de comprador gubernamental para el Comprobante Gubernamental (E45). "
+"Déjalo vacío para cualquier otro cliente."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_attempt_at
@@ -1396,7 +1399,7 @@ msgstr "Base legal (Regímenes Especiales, E44)"
 #: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
 #: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
 msgid "Let's do it"
-msgstr "¡Hagámoslo!"
+msgstr "Empezar"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1412,13 +1415,13 @@ msgid ""
 "again."
 msgstr ""
 "Relaciona la nota con una factura aceptada (E31, E32, E44, E45 o E46) e "
-"inténtalo otra vez."
+"inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Link the note to the original invoice and try again."
-msgstr "Relaciona la nota con la factura original e inténtalo otra vez."
+msgstr "Relaciona la nota con la factura original e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__24
@@ -1504,7 +1507,7 @@ msgstr "Próximo intento"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "No sequence is recorded for these types."
-msgstr "Ninguna secuencia registrada para estos tipos."
+msgstr "No hay ninguna secuencia registrada para estos tipos."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__not_applicable
@@ -1578,7 +1581,7 @@ msgstr ""
 " así que una venta con varios impuestos e importes de línea con fracciones "
 "de centavo puede diferir un centavo. Ajusta la cantidad o el precio para que"
 " el importe de cada impuesto sea de centavos exactos, o divide la venta, e "
-"inténtalo otra vez."
+"inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1597,8 +1600,8 @@ msgid ""
 "On a Factura Gubernamental (E45), the customer reference is the purchase "
 "order number and allows up to 20 characters"
 msgstr ""
-"En una Factura Gubernamental (E45), la referencia del cliente es el número "
-"de orden de compra y admite hasta 20 caracteres"
+"En un Comprobante Gubernamental (E45), la referencia del cliente es el "
+"número de orden de compra y admite hasta 20 caracteres"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_onboarding_onboarding
@@ -1644,7 +1647,7 @@ msgstr ""
 msgid "Only test mode sends a test e-CF. Live mode issues real e-CF."
 msgstr ""
 "Solo el modo de prueba envía un e-CF de prueba. El modo en vivo emite e-CF "
-"reales."
+"con valor fiscal."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1709,7 +1712,7 @@ msgid ""
 "classification, and try again."
 msgstr ""
 "Ábrelo en Facturación › Configuración › Impuestos, elige su clasificación "
-"DGII e inténtalo otra vez."
+"DGII e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-javascript
@@ -1822,7 +1825,7 @@ msgstr "Código de provincia (DGII)"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Put each withholding on the line that causes it and try again."
-msgstr "Pon cada retención en la línea que la origina e inténtalo otra vez."
+msgstr "Pon cada retención en la línea que la origina e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1962,31 +1965,31 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Remove that code from the line and try again."
-msgstr "Quítale ese código a la línea e inténtalo otra vez."
+msgstr "Quítale ese código a la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Remove the ISR withholding from the line and try again."
-msgstr "Quita la retención de ISR de la línea e inténtalo otra vez."
+msgstr "Quita la retención de ISR de la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Remove the ITBIS withholding from that line and try again."
-msgstr "Quita la retención de ITBIS de esa línea e inténtalo otra vez."
+msgstr "Quita la retención de ITBIS de esa línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Remove the ITBIS withholding from the line and try again."
-msgstr "Quita la retención de ITBIS de la línea e inténtalo otra vez."
+msgstr "Quita la retención de ITBIS de la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Remove the additional tax from the line and try again."
-msgstr "Quita el impuesto adicional de la línea e inténtalo otra vez."
+msgstr "Quita el impuesto adicional de la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2005,19 +2008,19 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Remove “%(tax)s” from the line and try again."
-msgstr "Quita «%(tax)s» de la línea e inténtalo otra vez."
+msgstr "Quita «%(tax)s» de la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Replace your signing certificate"
-msgstr "Reemplaza tu certificado de firma"
+msgstr "Reemplaza tu certificado digital"
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Replace your signing certificate before it expires"
-msgstr "Reemplaza tu certificado de firma antes de que venza"
+msgstr "Reemplaza tu certificado digital antes de que venza"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2038,7 +2041,7 @@ msgstr "Rollo (35)"
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Round “%(field)s” and try again."
-msgstr "Redondea «%(field)s» e inténtalo otra vez."
+msgstr "Redondea «%(field)s» e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__46
@@ -2125,7 +2128,7 @@ msgid ""
 "affect the base, and try again."
 msgstr ""
 "Configura la propina legal como impuesto del 10 % sin incluir en el precio "
-"ni afectar la base, e inténtalo otra vez."
+"ni afectar la base, e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_checklist
@@ -2148,7 +2151,7 @@ msgstr "Funciones compartidas del asistente de envío de facturas"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Shorten the customer reference and try again."
-msgstr "Acorta la referencia del cliente e inténtalo otra vez."
+msgstr "Acorta la referencia del cliente e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-javascript
@@ -2185,7 +2188,7 @@ msgid ""
 "(E41) issued for this supplier."
 msgstr ""
 "Código de seis dígitos de la Tabla III de la DGII. Opcional; solo se envía "
-"en el comprobante de compras (E41) emitido para este proveedor."
+"en el Comprobante de Compras (E41) emitido para este suplidor."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__social_security
@@ -2251,7 +2254,7 @@ msgstr "Guardado"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__suppressed
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__suppressed
 msgid "Suppressed"
-msgstr "Suprimido"
+msgstr "No enviado"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__38
@@ -2312,7 +2315,7 @@ msgstr "Ese e-NCF ya está en otra factura de esta empresa."
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "The %(file)s does not match its hash"
-msgstr "El %(file)s no coincide con su huella"
+msgstr "El %(file)s que recibió Odoo no coincide con el de Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2359,7 +2362,7 @@ msgid ""
 "and try again."
 msgstr ""
 "La DGII admite cuatro decimales por unidad. Ajusta el precio o el descuento "
-"de la línea e inténtalo otra vez."
+"de la línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2378,7 +2381,7 @@ msgstr "La DGII admite hasta siete formas de pago por factura"
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "The DGII code of the supplier's “%(field)s” must have six digits"
-msgstr "El código DGII de «%(field)s» del proveedor debe tener seis dígitos"
+msgstr "El código DGII de «%(field)s» del suplidor debe tener seis dígitos"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2461,7 +2464,8 @@ msgstr "Los registros de la DGII todavía no muestran la secuencia vigente."
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "The Factura Gubernamental (E45) needs an identified Dominican customer"
 msgstr ""
-"La Factura Gubernamental (E45) necesita un cliente dominicano identificado"
+"El Comprobante Gubernamental (E45) necesita un cliente dominicano "
+"identificado"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2477,7 +2481,8 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "The Factura de Exportación (E46) needs an identified foreign customer"
 msgstr ""
-"La Factura de Exportación (E46) necesita un cliente extranjero identificado"
+"El Comprobante para Exportaciones (E46) necesita un cliente extranjero "
+"identificado"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2514,7 +2519,7 @@ msgstr "El documento admitido y su contenido fiscal no se pueden cambiar"
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "The canonical invoice does not support all the customer data yet"
-msgstr "La factura canónica todavía no admite todos los datos del cliente"
+msgstr "Timbro todavía no recibe todos los datos de este cliente"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2592,7 +2597,8 @@ msgstr "La fecha de vencimiento de la secuencia registrada no es válida."
 msgid ""
 "The exporter classification of the Factura de Exportación (E46) is missing"
 msgstr ""
-"Falta la clasificación de exportador de la Factura de Exportación (E46)"
+"Falta la clasificación de exportador del Comprobante para Exportaciones "
+"(E46)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2620,7 +2626,7 @@ msgstr ""
 msgid ""
 "The government classification of the Factura Gubernamental (E45) is missing"
 msgstr ""
-"Falta la clasificación gubernamental de la Factura Gubernamental (E45)"
+"Falta la clasificación gubernamental del Comprobante Gubernamental (E45)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2727,7 +2733,8 @@ msgstr ""
 msgid ""
 "The lines of the Factura de Exportación (E46) must carry zero-rated ITBIS"
 msgstr ""
-"Las líneas de la Factura de Exportación (E46) deben llevar ITBIS tasa cero"
+"Las líneas del Comprobante para Exportaciones (E46) deben llevar ITBIS tasa "
+"cero"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2836,7 +2843,7 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "The supplier's municipality and province codes do not match each other"
 msgstr ""
-"Los códigos de municipio y provincia del proveedor no corresponden entre sí"
+"Los códigos de municipio y provincia del suplidor no corresponden entre sí"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2873,7 +2880,7 @@ msgstr ""
 "Esta empresa redondea el impuesto en cada línea y Timbro lo redondea una "
 "sola vez por impuesto, como el método «Redondeo por impuesto», el "
 "predeterminado de Odoo. Cámbialo en Facturación › Configuración › Ajustes, "
-"en «Método de redondeo», elige «Redondeo por impuesto» e inténtalo otra vez."
+"en «Método de redondeo», elige «Redondeo por impuesto» e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2883,7 +2890,7 @@ msgid ""
 "Timbro before correcting it"
 msgstr ""
 "Este documento difiere de su versión fiscal guardada. Revisa su estado en "
-"Timbro antes de corregirlo"
+"Timbro antes de corregirlo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2896,7 +2903,7 @@ msgstr "Este archivo fiscal ya está guardado en otro comprobante"
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "This fiscal submission is being checked. Try again shortly."
 msgstr ""
-"Este envío fiscal se está revisando. Inténtalo otra vez en unos momentos."
+"Este envío fiscal se está revisando. Inténtalo de nuevo en unos momentos."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2923,7 +2930,7 @@ msgstr "Esta factura no tiene un envío a Timbro guardado para consultar."
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "This invoice is being processed. Try again shortly"
-msgstr "Esta factura se está procesando. Inténtalo otra vez en unos momentos"
+msgstr "Esta factura se está procesando. Inténtalo de nuevo en unos momentos."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2932,7 +2939,7 @@ msgid ""
 "This invoice is unconfirmed. Check its status in Timbro before trying again."
 msgstr ""
 "Esta factura está sin confirmar; revisa su estado en Timbro antes de "
-"intentarlo otra vez."
+"intentarlo de nuevo."
 
 #. module: l10n_do_timbro
 #: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_source_version_company_unique
@@ -2989,7 +2996,7 @@ msgstr "Panel de configuración de Timbro"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Timbro accepted the document without sending: %(missing)s"
-msgstr "Timbro aceptó el comprobante sin enviar: %(missing)s"
+msgstr "Timbro aceptó el comprobante, pero no envió estos datos: %(missing)s"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3022,7 +3029,7 @@ msgid ""
 "Timbro cannot issue E%(code)s yet. Finish its setup in Timbro and try again."
 msgstr ""
 "Timbro todavía no puede emitir E%(code)s. Termina su configuración en Timbro"
-" e inténtalo otra vez."
+" e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3160,7 +3167,9 @@ msgstr "Timbro o la DGII están revisando tu configuración"
 #: code:addons/l10n_do_timbro/models/projection.py:0
 msgid ""
 "Timbro returned an invoice different from the retained source (%(field)s)"
-msgstr "Timbro devolvió una factura distinta al origen retenido (%(field)s)"
+msgstr ""
+"Timbro devolvió una factura que no coincide con la que Odoo envió "
+"(%(field)s)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3172,7 +3181,7 @@ msgstr "Timbro envió %(name)s en un formato que Odoo no reconoce"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/projection.py:0
 msgid "Timbro sent a fiscal identity of another invoice type"
-msgstr "Timbro envió una identidad fiscal de otro tipo de factura"
+msgstr "Timbro envió una identidad fiscal de otro tipo de comprobante"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3303,7 +3312,7 @@ msgstr "Onza troy (62)"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/client.py:0
 msgid "Try again; if it keeps happening, contact us."
-msgstr "Inténtalo otra vez; si se repite, escríbenos."
+msgstr "Inténtalo de nuevo; si se repite, escríbenos."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__40
@@ -3333,7 +3342,8 @@ msgstr "El tipo E%(document_type)s no admite retención de ITBIS"
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Type E43 does not allow credit payment terms on the canonical invoice"
 msgstr ""
-"El tipo E43 no admite términos de pago a crédito en la factura canónica"
+"El Comprobante para Gastos Menores (E43) no admite un plazo de pago a "
+"crédito"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__unavailable
@@ -3352,13 +3362,13 @@ msgstr "Unidad (43)"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Upload your signing certificate"
-msgstr "Sube tu certificado de firma"
+msgstr "Sube tu certificado digital"
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Use DOP or remove the legal tip and try again."
-msgstr "Usa DOP o quita la propina legal e inténtalo otra vez."
+msgstr "Usa DOP o quita la propina legal e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3378,7 +3388,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Use a billable or exempt line and try again."
-msgstr "Usa una línea facturable o exenta e inténtalo otra vez."
+msgstr "Usa una línea facturable o exenta e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3430,7 +3440,7 @@ msgid ""
 "exempt) plus the 10% legal tip, and try again."
 msgstr ""
 "Usa en la línea un solo impuesto ITBIS 18 %, ITBIS 16 %, tasa cero o exento,"
-" más la propina legal del 10 %, e inténtalo otra vez."
+" más la propina legal del 10 %, e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3442,7 +3452,7 @@ msgstr "Usa un impuesto de tasa cero en cada línea."
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Use a zero-rate tax on that line and try again."
-msgstr "Usa un impuesto de tasa cero en esa línea e inténtalo otra vez."
+msgstr "Usa un impuesto de tasa cero en esa línea e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3454,7 +3464,7 @@ msgstr "Usa un impuesto exento en cada línea."
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Use the legal tip or remove the tax and try again."
-msgstr "Usa la propina legal o quita el impuesto e inténtalo otra vez."
+msgstr "Usa la propina legal o quita el impuesto e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3494,7 +3504,7 @@ msgid ""
 "Wait for today's DGII rate or enter the rate on the invoice, and try again."
 msgstr ""
 "Espera la tasa de la DGII de hoy o escribe la tasa en la factura, e "
-"inténtalo otra vez."
+"inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3591,7 +3601,7 @@ msgstr "Yarda (41)"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/timbro_integration.py:0
 msgid "You still need to finish your company setup in Timbro"
-msgstr "Te falta completar la configuración de la empresa en Timbro"
+msgstr "Te falta completar la configuración de tu negocio en Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3871,25 +3881,25 @@ msgstr "XML firmado"
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "supplier RNC or cédula"
-msgstr "RNC o cédula del proveedor"
+msgstr "RNC o cédula del suplidor"
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "supplier contact"
-msgstr "contacto del proveedor"
+msgstr "contacto del suplidor"
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "supplier internal code"
-msgstr "código interno del proveedor"
+msgstr "código interno del suplidor"
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "supplier legal name"
-msgstr "razón social del proveedor"
+msgstr "razón social del suplidor"
 
 #. module: l10n_do_timbro
 #. odoo-python

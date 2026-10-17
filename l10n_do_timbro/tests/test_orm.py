@@ -109,7 +109,7 @@ class OdooIntegrationTests(TransactionCase):
         with self.assertRaises(UserError) as caught:
             move.with_context(lang="es_ES").action_post()
         self.assertIn("no tiene clasificación DGII", str(caught.exception))
-        self.assertIn("inténtalo otra vez", str(caught.exception))
+        self.assertIn("inténtalo de nuevo", str(caught.exception))
 
     def test_changed_admitted_invoice_never_creates_another_source_version(self):
         move = self._invoice()

@@ -80,7 +80,7 @@ class TimbroSetupChecklistTests(TransactionCase):
         self.assertEqual(self.company.timbro_invoicing_state, "action_required")
 
         spanish = item(self.company.with_context(lang="es_ES"), "live", "signing_certificate_required")[0]
-        self.assertIn("Sube tu certificado de firma", spanish.text_content())
+        self.assertIn("Sube tu certificado digital", spanish.text_content())
         self.assertIn("Afecta a: E31, E32", spanish.text_content())
         self.assertIn("Abrir en Timbro", spanish.text_content())
 
@@ -101,7 +101,7 @@ class TimbroSetupChecklistTests(TransactionCase):
 
         spanish = item(self.company.with_context(lang="es_ES"), "live", "sequence_required")[0]
         self.assertIn("Registra tus secuencias de e-NCF", spanish.text_content())
-        self.assertIn("Ninguna secuencia registrada para estos tipos.", spanish.text_content())
+        self.assertIn("No hay ninguna secuencia registrada para estos tipos.", spanish.text_content())
 
     def test_the_checklist_empties_when_everything_is_ready_and_follows_the_business(self):
         self._connect(requirements=[SEQUENCE_REQUIRED], live={"E32": ["sequence_missing"]})

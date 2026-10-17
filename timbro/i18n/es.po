@@ -87,24 +87,24 @@ msgstr ""
 "\n"
 "- **Conectar.** El administrador inicia sesión en Timbro, elige el negocio y\n"
 "  aprueba (código de autorización con PKCE para el cliente público `odoo`).\n"
-"  Luego Odoo pide a Timbro un token de registro de un solo uso, genera una llave\n"
+"  Luego Odoo pide a Timbro un token de registro de un solo uso, genera una clave\n"
 "  RSA para la empresa y registra su propio cliente con `private_key_jwt`. Los\n"
 "  SDK reciben ese cliente como un `IntegrationCredential`. Timbro devuelve al\n"
 "  administrador a `/timbro/oauth/callback` en la dirección HTTPS de Odoo o en una\n"
 "  dirección local `127.0.0.1`; si no, Odoo muestra un código para escribirlo en\n"
 "  Timbro.\n"
 "- **Modo en vivo.** Una integración empieza en modo de prueba. Cuando una\n"
-"  persona dueña o administradora del negocio activa el modo real en Timbro,\n"
+"  persona propietaria o administradora del negocio activa el modo en vivo en Timbro,\n"
 "  **Cambiar a modo en vivo** la pasa a ese modo, y su token en vivo también\n"
 "  registra secuencias de e-NCF.\n"
 "- **Una integración por empresa.** El negocio que elige el administrador debe\n"
 "  tener el mismo RNC que la empresa, y el RNC no puede cambiar mientras la\n"
 "  empresa esté conectada.\n"
-"- **Aprobación retirada.** Cuando Timbro deja de aceptar la llave de la\n"
+"- **Aprobación retirada.** Cuando Timbro deja de aceptar la clave de la\n"
 "  integración, porque alguien la quitó en Timbro o su aprobación venció, Odoo\n"
 "  detiene su trabajo y pide a un administrador que conecte de nuevo.\n"
 "- **Los secretos se quedan en el servidor.** Solo los administradores del\n"
-"  sistema pueden leer la llave privada y el secreto del webhook. Odoo nunca los\n"
+"  sistema pueden leer la clave privada y el secreto del webhook. Odoo nunca los\n"
 "  muestra ni los envía al navegador. Desconectar los borra. Timbro sigue\n"
 "  mostrando una integración desconectada, que ya no puede firmar, hasta que\n"
 "  alguien la quite en Portal Timbro, en **Ajustes › Conexiones**.\n"
@@ -112,11 +112,11 @@ msgstr ""
 "  la empresa con los eventos de los módulos de Timbro instalados. Sin HTTPS,\n"
 "  los módulos consultan a Timbro periódicamente.\n"
 "- **Bases de datos copiadas.** Una copia de la base de datos nunca llama a\n"
-"  Timbro con la llave de la original; un administrador la conecta de nuevo, lo\n"
+"  Timbro con la clave de la original; un administrador la conecta de nuevo, lo\n"
 "  que registra otra integración. `data/neutralize.sql` borra las integraciones,\n"
-"  sus llaves y los inicios de sesión pendientes de una copia neutralizada.\n"
+"  sus claves y los inicios de sesión pendientes de una copia neutralizada.\n"
 "- **Estado.** Odoo consulta el negocio en Timbro cada 30 minutos y cuando un\n"
-"  administrador pulsa **Revisar ahora**.\n"
+"  administrador hace clic en **Revisar ahora**.\n"
 "- **Tasas de cambio.** Cada seis horas, Odoo registra la tasa de referencia de\n"
 "  la DGII del día para cada moneda activa de dólar o euro, salvo que la empresa\n"
 "  ya tenga una tasa para ese día.\n"
@@ -172,7 +172,7 @@ msgstr "Aprobación retirada"
 #: code:addons/timbro/models/client.py:0
 msgid "Approve live mode for it in Timbro, under Settings › Connections."
 msgstr ""
-"Activa el modo real de la integración en Timbro, en Ajustes › Conexiones."
+"Activa el modo en vivo de la integración en Timbro, en Ajustes › Conexiones."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
@@ -193,7 +193,7 @@ msgstr "Cancelar"
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Check it in Timbro before trying again."
-msgstr "Revísalo en Timbro antes de intentarlo otra vez."
+msgstr "Revísalo en Timbro antes de intentarlo de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -201,7 +201,7 @@ msgstr "Revísalo en Timbro antes de intentarlo otra vez."
 msgid ""
 "Check it in Timbro before trying again; if it keeps happening, contact us."
 msgstr ""
-"Revísala en Timbro antes de intentarlo otra vez; si se repite, escríbenos."
+"Revísala en Timbro antes de intentarlo de nuevo; si se repite, escríbenos."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
@@ -233,7 +233,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__company_id
 #: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__company_id
 msgid "Company"
-msgstr "Compañía"
+msgstr "Empresa"
 
 #. module: timbro
 #: model:ir.model,name:timbro.model_res_config_settings
@@ -268,8 +268,8 @@ msgstr "Conéctala de nuevo en Facturación › Configuración › Ajustes."
 msgid ""
 "Connect the company to Timbro for electronic invoicing and online payments"
 msgstr ""
-"Conecta la empresa con Timbro para la facturación electrónica y los cobros "
-"en línea"
+"Conecta la empresa con Timbro para la facturación electrónica y los pagos en"
+" línea"
 
 #. module: timbro
 #. odoo-python
@@ -306,7 +306,7 @@ msgstr "Conectado a Timbro en modo de prueba"
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Correct them and try again."
-msgstr "Corrígelos e inténtalo otra vez."
+msgstr "Corrígelos e inténtalo de nuevo."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__create_uid
@@ -437,7 +437,7 @@ msgstr "Su aprobación se retiró en Timbro o venció. Conéctala de nuevo."
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__key_id
 msgid "Key"
-msgstr "Llave"
+msgstr "Clave"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__write_uid
@@ -506,8 +506,8 @@ msgid ""
 "Odoo forgets its Timbro credential and stops sending invoices and taking "
 "payments until you connect again. Disconnect?"
 msgstr ""
-"Odoo olvida su credencial de Timbro y deja de enviar facturas y de cobrar "
-"hasta que conectes de nuevo. ¿Desconectar?"
+"Odoo deja de enviar facturas y de cobrar hasta que lo vuelvas a conectar con"
+" Timbro. ¿Desconectar?"
 
 #. module: timbro
 #. odoo-python
@@ -550,7 +550,7 @@ msgstr "Pagos"
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__private_key
 msgid "Private Key"
-msgstr "Llave privada"
+msgstr "Clave privada"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_company_rnc
@@ -706,7 +706,7 @@ msgstr "Ayuda de la configuración de Timbro"
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Timbro answered for a different resource than the one requested"
-msgstr "Timbro respondió por un recurso distinto del solicitado"
+msgstr "Timbro respondió con un registro distinto del que pidió Odoo"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_connection_state
@@ -727,7 +727,7 @@ msgid ""
 " happening, contact us."
 msgstr ""
 "Timbro no pudo conectar esta empresa (%(code)s). Conecta de nuevo; si sigue "
-"pasando, contáctanos."
+"pasando, escríbenos."
 
 #. module: timbro
 #. odoo-python
@@ -736,8 +736,8 @@ msgid ""
 "Timbro could not read your business (%(code)s). Try again in a few minutes; "
 "if it keeps happening, contact us."
 msgstr ""
-"Timbro no pudo leer tu negocio (%(code)s). Intenta de nuevo en unos minutos;"
-" si sigue pasando, contáctanos."
+"Timbro no pudo leer tu negocio (%(code)s). Inténtalo de nuevo en unos "
+"minutos; si sigue pasando, escríbenos."
 
 #. module: timbro
 #. odoo-python
@@ -759,9 +759,9 @@ msgid ""
 "(%(url)s), an owner or administrator of your business clicks Turn on live "
 "mode next to it."
 msgstr ""
-"Timbro todavía no aprobó el modo en vivo para esta integración. En Timbro "
-"(%(url)s), una persona dueña o administradora de tu negocio pulsa Activar "
-"modo real junto a ella."
+"Timbro todavía no aprobó el modo en vivo para esta integración. Una persona "
+"propietaria o administradora de tu negocio debe activarlo en Timbro "
+"(%(url)s), en Ajustes › Conexiones."
 
 #. module: timbro
 #: model:ir.model,name:timbro.model_timbro_integration
@@ -773,7 +773,7 @@ msgstr "Integración con Timbro"
 #: code:addons/timbro/models/client.py:0
 msgid ""
 "Timbro may have received it. Odoo will look for it before sending it again."
-msgstr "Timbro pudo haberla recibido; Odoo la buscará antes de repetirla."
+msgstr "Odoo la buscará en Timbro antes de enviarla de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -843,9 +843,7 @@ msgstr "Webhook de Timbro"
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
 "Timbro works for real: invoices have fiscal value and cards are charged."
-msgstr ""
-"Timbro trabaja de verdad: las facturas tienen valor fiscal y se cobran las "
-"tarjetas."
+msgstr "Las facturas tienen valor fiscal y se cobra a las tarjetas."
 
 #. module: timbro
 #. odoo-python
@@ -896,7 +894,7 @@ msgstr "No pudimos comprobar el estado"
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
 msgid "We could not connect to Timbro"
-msgstr "No pudimos conectar Timbro"
+msgstr "No pudimos conectarnos con Timbro"
 
 #. module: timbro
 #. odoo-python
@@ -912,7 +910,7 @@ msgid ""
 "We could not reach Timbro. Check Odoo's Internet connection and try again."
 msgstr ""
 "No pudimos comunicarnos con Timbro. Revisa la conexión a Internet de Odoo e "
-"inténtalo otra vez."
+"inténtalo de nuevo."
 
 #. module: timbro
 #. odoo-python

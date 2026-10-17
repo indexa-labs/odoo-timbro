@@ -1,7 +1,7 @@
 {
     "name": "Timbro Checkout e-CF",
     "summary": "Collect accepted e-CF with Timbro Checkout and attach the E34 to its refunds",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Accounting/Payment Providers",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
