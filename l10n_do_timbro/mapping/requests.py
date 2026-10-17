@@ -266,9 +266,15 @@ def _sale_request(snapshot: dict, code: str) -> dict:
 
 def _note_request(snapshot: dict, code: str) -> dict:
     """E33 and E34: a debit or credit note on an invoice Timbro accepted, or on an e-CF issued before Timbro."""
-    require_dop(snapshot, _lt("notes"))
     original_id = snapshot.get("affected_invoice_id")
     external = snapshot.get("external_original")
+    # A foreign note on a Timbro original is capped by what Timbro already credited; no such history exists for
+    # an external original, so it is priced at its own exchange rate like any foreign invoice.
+    if external:
+        rate, _currency = exchange(snapshot)
+    else:
+        require_dop(snapshot, _lt("notes"))
+        rate = ONE
     if not external and (not original_id or not UUID_RE.fullmatch(str(original_id))):
         raise MappingError(
             "affected_invoice_missing",
@@ -283,16 +289,16 @@ def _note_request(snapshot: dict, code: str) -> dict:
             _lt("That correction type is not allowed on this document"),
             _lt("Choose another correction type and try again."),
         )
-    request = _header(snapshot, code, layout="a4")
+    request = _header(snapshot, code, layout="a4", rate=rate)
     request.update(
         {
             "incomeType": _income_type(snapshot),
             "modificationCode": modification_code,
             "reason": text(snapshot.get("adjustment_reason"), _lt("correction reason"), 90),
             # A credit note carries no payment table.
-            "paymentTerms": _payment_terms(snapshot, with_allocations=code != "34"),
+            "paymentTerms": _payment_terms(snapshot, rate, with_allocations=code != "34"),
             "items": _taxed_items(snapshot, code),
-            "expectedTotals": _expected_totals(snapshot),
+            "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
     if external:
