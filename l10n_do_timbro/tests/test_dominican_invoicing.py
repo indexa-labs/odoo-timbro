@@ -183,6 +183,46 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._drain()
         self.assertEqual(row.attempt_count, attempts)
 
+    def test_connecting_fills_the_company_from_what_it_declared_in_timbro(self):
+        self.company.write({"street": False, "phone": False, "email": False})
+        self.timbro.business = {
+            **business(),
+            "fiscalDetails": {
+                "commercialName": "Colmado",
+                "address": "Calle El Conde 1",
+                "location": {"municipalityCode": "010100", "name": "Santo Domingo de Guzmán", "kind": "municipality"},
+                "phone": "+18095550101",
+                "email": "facturas@colmado.do",
+                "defaultIncomeType": "02",
+            },
+        }
+        self.company._timbro_connect(API_KEY)
+        self.assertEqual(self.company.name, "Colmado Timbro")
+        self.assertEqual(self.company.street, "Calle El Conde 1")
+        self.assertEqual(self.company.city, "Santo Domingo de Guzmán")
+        self.assertEqual(self.company.email, "facturas@colmado.do")
+        self.assertEqual(self.company.l10n_do_fiscal_default_income_type, "02")
+        self.assertTrue(self.env.ref("base.USD").active)
+
+    def test_an_e_cf_issued_before_timbro_keeps_its_number_and_is_never_sent(self):
+        self.company._timbro_disconnect()
+        move = self._sale([("Café", 100)])
+        move._timbro_import_issued_document("E320000000123", security_code="ABC123")
+        move.action_post()
+        self.assertEqual(move.name, "E320000000123")
+        self.assertEqual(move.timbro_invoice_status, "imported")
+        self.assertFalse(self._row(move))
+
+        self.company._timbro_connect(API_KEY)
+        reversal = (
+            self.env["account.move.reversal"]
+            .with_context(active_model="account.move", active_ids=move.ids)
+            .create({"journal_id": move.journal_id.id, "reason": "Devolución"})
+        )
+        note = self.env["account.move"].browse(reversal.refund_moves()["res_id"])
+        with self.assertRaisesRegex(UserError, "issued before Timbro"):
+            note.action_post()
+
     def test_taxable_sale_sends_net_prices_whose_itbis_matches_odoo(self):
         move = self._sale([("Queso", 45.99), ("Pan", 8.75)])
         move.action_post()

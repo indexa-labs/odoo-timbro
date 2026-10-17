@@ -371,6 +371,12 @@ class AccountMove(models.Model):
         affected_government_entity_kind = None
         affected_government_authority_reference = None
         if document_type in self._timbro_adjustment_document_codes:
+            if affected_move.timbro_invoice_status == "imported":
+                raise MappingError(
+                    "affected_invoice_issued_before_timbro",
+                    _lt("The original invoice was issued before Timbro, which cannot correct it yet"),
+                    _lt("Issue this note from the system that issued the original invoice."),
+                )
             if not affected_move or affected_move.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
                 raise MappingError(
                     "affected_invoice_not_accepted",

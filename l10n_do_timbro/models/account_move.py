@@ -250,7 +250,13 @@ class AccountMove(models.Model):
     def _timbro_enqueue_issue(self):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
-        for move in self.filtered(lambda record: record._timbro_is_supported_document() and record.state == "posted"):
+        for move in self.filtered(
+            lambda record: (
+                record._timbro_is_supported_document()
+                and record.state == "posted"
+                and record.timbro_invoice_status != "imported"
+            )
+        ):
             held = None
             try:
                 request = move._timbro_issue_request()
@@ -283,6 +289,24 @@ class AccountMove(models.Model):
             if held:
                 outbox._hold_for_review(held)
 
+    def _timbro_import_issued_document(self, fiscal_number, *, security_code=None, signed_at=None, accepted_at=None):
+        """Record an e-CF that another issuer numbered before the company used Timbro.
+
+        The draft keeps that e-NCF when posted, and Timbro never receives it.
+        """
+        for move in self:
+            if move.state != "draft" or not move._timbro_is_supported_document():
+                raise UserError(self.env._("Only a draft electronic document can be recorded as issued before Timbro."))
+        self.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {
+                "timbro_invoice_status": "imported",
+                "timbro_fiscal_number": fiscal_number,
+                "timbro_security_code": security_code,
+                "timbro_signed_at": signed_at,
+                "timbro_accepted_at": accepted_at,
+            }
+        )
+
     def _timbro_requires_posting_readiness(self):
         self.ensure_one()
         return True
@@ -290,7 +314,11 @@ class AccountMove(models.Model):
     def _timbro_assert_posting_readiness(self):
         refreshed = self.env["res.company"]
         for move in self.filtered(
-            lambda record: record._timbro_is_supported_document() and record._timbro_requires_posting_readiness()
+            lambda record: (
+                record._timbro_is_supported_document()
+                and record._timbro_requires_posting_readiness()
+                and record.timbro_invoice_status != "imported"
+            )
         ):
             company = move.company_id
             blocker = company._timbro_invoicing_blocker()
@@ -357,7 +385,11 @@ class AccountMove(models.Model):
     def action_timbro_retry(self):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""
         for move in self:
-            if move.timbro_fiscal_number or move.timbro_invoice_status in {"accepted", "accepted_with_findings"}:
+            if move.timbro_fiscal_number or move.timbro_invoice_status in {
+                "accepted",
+                "accepted_with_findings",
+                "imported",
+            }:
                 raise UserError(self.env._("An accepted invoice cannot be issued again."))
             if move.timbro_invoice_status == "outcome_unknown":
                 raise UserError(

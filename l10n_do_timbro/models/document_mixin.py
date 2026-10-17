@@ -54,6 +54,7 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("outcome_unknown", "Awaiting DGII confirmation"),
             ("intervention_required", "Action required"),
             ("blocked", "Blocked"),
+            ("imported", "Issued before Timbro"),
         ],
         string="e-CF Status",
         default="not_queued",
