@@ -43,16 +43,5 @@ class ResConfigSettings(models.TransientModel):
         self.ensure_one()
         return self.company_id.action_timbro_refresh_readiness()
 
-    def action_timbro_open_company(self):
-        """Open the company form, where the RNC is entered and looked up in the taxpayer directory."""
-        self.ensure_one()
-        return {
-            "type": "ir.actions.act_window",
-            "res_model": "res.company",
-            "res_id": self.company_id.id,
-            "views": [(False, "form")],
-            "target": "current",
-        }
-
     def action_timbro_open_workspace(self):
         return {"type": "ir.actions.act_url", "url": TIMBRO_WORKSPACE_URL, "target": "new"}

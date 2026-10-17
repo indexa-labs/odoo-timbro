@@ -59,7 +59,7 @@ class TimbroIntegrationTests(TransactionCase):
 
     def test_a_company_without_an_rnc_takes_the_rnc_of_the_business_it_connects(self):
         self.company.vat = False
-        self.assertEqual(self.company.timbro_setup_state, "rnc_missing")
+        self.assertEqual(self.company.timbro_setup_state, "not_connected", "Odoo asks for no RNC before connecting")
         connect_signed_in(self.company)
         self.assertEqual(self.company.vat, "131793916")
         self.assertEqual(self.company.timbro_setup_state, "connected")

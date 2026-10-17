@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 18:16+0000\n"
-"PO-Revision-Date: 2026-10-16 18:16+0000\n"
+"POT-Creation-Date: 2026-10-17 13:52+0000\n"
+"PO-Revision-Date: 2026-10-17 13:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -156,11 +156,6 @@ msgstr "Agrega el teléfono de tu negocio"
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Add your business's commercial name"
 msgstr "Agrega el nombre comercial de tu negocio"
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,title:l10n_do_timbro.onboarding_onboarding_step_timbro_company
-msgid "Add your company's RNC"
-msgstr "Agregar el RNC de la empresa"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__l10n_do_tax_classification__special_regime_additional
@@ -543,13 +538,6 @@ msgstr ""
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Choose your business's municipality"
 msgstr "Elige el municipio de tu negocio"
-
-#. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Choose your company. Odoo fills in its legal name from the DGII."
-msgstr ""
-"Elige tu empresa. Odoo completa su razón social con los datos de la DGII."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1092,11 +1080,6 @@ msgid "Finish in Timbro"
 msgstr "Terminar en Timbro"
 
 #. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,description:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-msgid "Finish in Timbro what it still needs."
-msgstr "Termina en Timbro lo que aún falta."
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/company.py:0
 msgid "Finish it in Timbro, then click “Check now”."
@@ -1255,11 +1238,6 @@ msgid "ID"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,description:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
-msgid "In test mode, it has no fiscal value."
-msgstr "En modo de prueba, no tiene valor fiscal."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__55
 msgid "Inch (55)"
 msgstr "Pulgada (55)"
@@ -1296,6 +1274,12 @@ msgstr "Emite los e-CF dominicanos con Timbro"
 #: model:onboarding.onboarding.step,title:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
 msgid "Issue your first e-CF"
 msgstr "Emitir el primer e-CF"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__imported
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_invoice_status__imported
+msgid "Issued before Timbro"
+msgstr "Emitido antes de Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1416,7 +1400,6 @@ msgstr "Base legal (Regímenes Especiales, E44)"
 
 #. module: l10n_do_timbro
 #: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-#: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_company
 #: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
 #: model:onboarding.onboarding.step,button_text:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
 msgid "Let's do it"
@@ -1443,11 +1426,6 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Link the note to the original invoice and try again."
 msgstr "Relaciona la nota con la factura original e inténtalo otra vez."
-
-#. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,description:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
-msgid "Link this company to your business in Timbro."
-msgstr "Vincula esta empresa con tu negocio en Timbro."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__24
@@ -1595,11 +1573,6 @@ msgid "Odoo"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:onboarding.onboarding.step,description:l10n_do_timbro.onboarding_onboarding_step_timbro_company
-msgid "Odoo fills in the legal name from the DGII."
-msgstr "Odoo completa la razón social con los datos de la DGII."
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/totals.py:0
 msgid ""
@@ -1646,7 +1619,6 @@ msgstr "Paso de incorporación"
 
 #. module: l10n_do_timbro
 #: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-#: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_company
 #: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
 #: model:onboarding.onboarding.step,step_image_alt:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
 msgid "Onboarding Step Image"
@@ -1663,6 +1635,15 @@ msgstr "Solo un pago a crédito lleva fecha de vencimiento"
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Only a credit sale has a due date"
 msgstr "Solo una venta a crédito lleva fecha de vencimiento"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Only a draft electronic document can be recorded as issued before Timbro."
+msgstr ""
+"Solo un documento electrónico en borrador puede registrarse como emitido "
+"antes de Timbro."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2066,12 +2047,6 @@ msgid "Sack (46)"
 msgstr "Saco (46)"
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Save the company."
-msgstr "Guarda la empresa."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__37
 msgid "Second (37)"
 msgstr "Segundo (37)"
@@ -2256,19 +2231,12 @@ msgid "Square yard (42)"
 msgstr "Yarda cuadrada (42)"
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Start with your company's RNC."
-msgstr "Empieza por el RNC de tu empresa."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__state
 msgid "Status"
 msgstr "Estado"
 
 #. module: l10n_do_timbro
 #: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_checklist
-#: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_company
 #: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_connect
 #: model:onboarding.onboarding.step,done_text:l10n_do_timbro.onboarding_onboarding_step_timbro_test_invoice
 msgid "Step Completed!"
@@ -3369,12 +3337,6 @@ msgstr ""
 "El tipo E43 no admite términos de pago a crédito en la factura canónica"
 
 #. module: l10n_do_timbro
-#. odoo-javascript
-#: code:addons/l10n_do_timbro/static/src/tours/setup_tour.js:0
-msgid "Type your RNC and choose your company."
-msgstr "Escribe tu RNC y elige tu empresa."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__unavailable
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__unavailable
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_pdf_status__unavailable
@@ -3863,6 +3825,18 @@ msgstr "municipio"
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "notes"
 msgstr "notas"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "original e-NCF"
+msgstr "e-NCF original"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "original issue date"
+msgstr "fecha de emisión original"
 
 #. module: l10n_do_timbro
 #. odoo-python

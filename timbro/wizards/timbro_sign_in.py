@@ -236,7 +236,6 @@ class TimbroSignIn(models.TransientModel):
                 "type": "ir.actions.client",
                 "tag": "display_notification",
                 "params": {
-                    "title": self.env._("Connected to Timbro"),
                     "message": company.timbro_setup_heading,
                     "type": "success",
                     "next": {"type": "ir.actions.client", "tag": "soft_reload"},

@@ -206,13 +206,22 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(row.attempt_count, attempts)
 
     def test_connecting_fills_the_company_from_what_it_declared_in_timbro(self):
-        self.company.write({"street": False, "phone": False, "email": False})
+        self.company.write({"street": False, "city": False, "state_id": False, "phone": False, "email": False})
         self.timbro.business = {
             **business(),
             "fiscalDetails": {
                 "commercialName": "Colmado",
                 "address": "Calle El Conde 1",
-                "location": {"municipalityCode": "010100", "name": "Santo Domingo de Guzmán", "kind": "municipality"},
+                "location": {
+                    "municipalityCode": "010100",
+                    "name": "Piantini",
+                    "kind": "barrio",
+                    "ancestors": [
+                        {"name": "República Dominicana", "kind": "country"},
+                        {"name": "Distrito Nacional", "kind": "national_district"},
+                        {"name": "Santo Domingo de Guzmán", "kind": "municipality"},
+                    ],
+                },
                 "phone": "+18095550101",
                 "email": "facturas@colmado.do",
                 "defaultIncomeType": "02",
@@ -222,6 +231,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(self.company.name, "Colmado Timbro")
         self.assertEqual(self.company.street, "Calle El Conde 1")
         self.assertEqual(self.company.city, "Santo Domingo de Guzmán")
+        self.assertEqual(self.company.state_id, self.env.ref("base.state_DO_01"))
         self.assertEqual(self.company.email, "facturas@colmado.do")
         self.assertEqual(self.company.l10n_do_fiscal_default_income_type, "02")
 

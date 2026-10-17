@@ -8,17 +8,6 @@ class OnboardingOnboardingStep(models.Model):
     _inherit = "onboarding.onboarding.step"
 
     @api.model
-    def action_open_step_timbro_company(self):
-        """The company form, where the RNC is entered and looked up in the DGII taxpayer directory."""
-        return {
-            "type": "ir.actions.act_window",
-            "res_model": "res.company",
-            "res_id": self.env.company.id,
-            "views": [(False, "form")],
-            "target": "current",
-        }
-
-    @api.model
     def action_open_step_timbro_connect(self):
         return self._timbro_settings_action()
 

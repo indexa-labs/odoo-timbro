@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 from odoo import Command
-from odoo.addons.l10n_do_fiscal.tests.common import SUN LABS_PAYLOAD, fake_taxpayer_directory, payload_response
 from odoo.addons.timbro.wizards.timbro_sign_in import TimbroSignIn
 from odoo.tests import HttpCase, TransactionCase, tagged
 
@@ -31,11 +30,10 @@ class TimbroSetupPanelTests(TransactionCase):
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
 
     def test_steps_follow_the_company_and_reopen_when_timbro_revokes_the_integration(self):
-        self.assertEqual(step_states(self.env), ["not_done"] * 4)
-        self.company.vat = SUN LABS_RNC
+        self.assertEqual(step_states(self.env), ["not_done"] * 3)
         self.timbro.business = business(rnc=SUN LABS_RNC, invoices="pending")
         connect_signed_in(self.company)
-        self.assertEqual(step_states(self.env), ["done", "done", "not_done", "not_done"])
+        self.assertEqual(step_states(self.env), ["done", "not_done", "not_done"])
 
         self.timbro.business = business(rnc=SUN LABS_RNC)
         self.company._timbro_refresh_readiness()
@@ -43,19 +41,18 @@ class TimbroSetupPanelTests(TransactionCase):
         self.assertFalse(panel(self.env), "a finished setup hides the panel")
 
         self.company._timbro_mark_revoked()
-        self.assertEqual(step_states(self.env), ["done", "not_done", "not_done", "done"])
+        self.assertEqual(step_states(self.env), ["not_done", "not_done", "done"])
 
     def test_steps_done_in_settings_have_no_link(self):
         self.assertEqual(
             [step["action"] for step in panel(self.env)["steps"]],
-            ["action_open_step_timbro_company", False, False, False],
+            [False, False, False],
         )
-        self.company.vat = SUN LABS_RNC
         self.timbro.business = business(rnc=SUN LABS_RNC)
         connect_signed_in(self.company)
         self.company._timbro_switch_to_live()
         self.assertEqual(
-            panel(self.env)["steps"][3]["action"],
+            panel(self.env)["steps"][2]["action"],
             "action_open_step_timbro_test_invoice",
             "live mode has no test e-CF, so the step opens a new invoice",
         )
@@ -82,13 +79,12 @@ class TimbroSetupTourTests(HttpCase):
                 lambda sign_in, endpoint: timbro.approve(authorization_url(sign_in, endpoint)),
             )
         )
-        with fake_taxpayer_directory({SUN LABS_RNC: payload_response(SUN LABS_PAYLOAD)}):
-            self.start_tour(
-                "/odoo/accounting",
-                "l10n_do_timbro_setup_tour",
-                code="odoo.startTour('l10n_do_timbro_setup_tour', {mode: 'manual', robot: true})",
-                login="admin",
-            )
+        self.start_tour(
+            "/odoo/accounting",
+            "l10n_do_timbro_setup_tour",
+            code="odoo.startTour('l10n_do_timbro_setup_tour', {mode: 'manual', robot: true})",
+            login="admin",
+        )
         self.assertEqual(company.vat, SUN LABS_RNC)
         self.assertEqual(company.timbro_setup_state, "connected")
         self.assertEqual(company._timbro_integration().invoices_test_invoice["status"], "accepted")

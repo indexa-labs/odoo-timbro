@@ -13,7 +13,6 @@ from .timbro_integration import TIMBRO_INTEGRATIONS_URL
 
 SETUP_STATES = [
     ("unsupported", "Unavailable"),
-    ("rnc_missing", "RNC missing"),
     ("not_connected", "Not connected"),
     ("database_copy", "Database copy"),
     ("revoked", "Approval revoked"),
@@ -75,8 +74,6 @@ class ResCompany(models.Model):
         self.ensure_one()
         if self.account_fiscal_country_id.code != "DO" or self.currency_id.name != "DOP":
             return "unsupported"
-        if not self.vat:
-            return "rnc_missing"
         integration = self._timbro_integration()
         if not integration:
             return "not_connected"
@@ -92,11 +89,6 @@ class ResCompany(models.Model):
                     "Set the company's fiscal country to the Dominican Republic and its currency to the Dominican "
                     "peso (DOP)."
                 ),
-            )
-        if state == "rnc_missing":
-            return (
-                self.env._("Add your company's RNC"),
-                self.env._("Enter it in your company's details. Odoo fills in the legal name from the DGII."),
             )
         if state == "not_connected":
             return (

@@ -131,7 +131,6 @@ class ResCompany(models.Model):
         """Each setup panel step's completion, read from the company's actual state, by panel action."""
         self.ensure_one()
         return {
-            "action_open_step_timbro_company": bool(self.vat),
             "action_open_step_timbro_connect": self._timbro_setup_state_value() == "connected",
             "action_open_step_timbro_checklist": self._timbro_invoicing_state_value() == "ready",
             "action_open_step_timbro_test_invoice": self._timbro_has_accepted_ecf(),
@@ -153,10 +152,14 @@ class ResCompany(models.Model):
     def _timbro_save_connection(self, values, business):
         result = super()._timbro_save_connection(values, business)
         details = business.get("fiscalDetails") or {}
+        location = details.get("location") or {}
+        # Timbro's place can be a neighborhood; its ancestors name the municipality.
+        places = {place["kind"]: place["name"] for place in [*location.get("ancestors", []), location] if place}
         self.sudo()._l10n_do_fiscal_fill_missing_details(
             legal_name=business.get("legalName"),
             address=details.get("address"),
-            city=(details.get("location") or {}).get("name"),
+            city=places.get("municipality"),
+            municipality_code=location.get("municipalityCode"),
             phone=details.get("phone"),
             email=details.get("email"),
             income_type=details.get("defaultIncomeType"),

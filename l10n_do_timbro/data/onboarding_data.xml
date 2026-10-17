@@ -1,27 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- The panel atop the Timbro settings. Each step completes from the company's state; see _timbro_onboarding_facts. -->
-    <record id="onboarding_onboarding_step_timbro_company" model="onboarding.onboarding.step">
-        <field name="title">Add your company's RNC</field>
-        <field name="description">Odoo fills in the legal name from the DGII.</field>
-        <field name="panel_step_open_action_name">action_open_step_timbro_company</field>
-        <field name="sequence" eval="1"/>
-    </record>
     <record id="onboarding_onboarding_step_timbro_connect" model="onboarding.onboarding.step">
         <field name="title">Connect to Timbro</field>
-        <field name="description">Link this company to your business in Timbro.</field>
         <field name="panel_step_open_action_name">action_open_step_timbro_connect</field>
         <field name="sequence" eval="2"/>
     </record>
     <record id="onboarding_onboarding_step_timbro_checklist" model="onboarding.onboarding.step">
         <field name="title">Complete the setup checklist</field>
-        <field name="description">Finish in Timbro what it still needs.</field>
         <field name="panel_step_open_action_name">action_open_step_timbro_checklist</field>
         <field name="sequence" eval="3"/>
     </record>
     <record id="onboarding_onboarding_step_timbro_test_invoice" model="onboarding.onboarding.step">
         <field name="title">Issue your first e-CF</field>
-        <field name="description">In test mode, it has no fiscal value.</field>
         <field name="panel_step_open_action_name">action_open_step_timbro_test_invoice</field>
         <field name="sequence" eval="4"/>
     </record>
@@ -29,7 +20,6 @@
         <field name="name">Set up electronic invoicing</field>
         <field name="route_name">l10n_do_timbro_setup</field>
         <field name="step_ids" eval="[
-            Command.link(ref('onboarding_onboarding_step_timbro_company')),
             Command.link(ref('onboarding_onboarding_step_timbro_connect')),
             Command.link(ref('onboarding_onboarding_step_timbro_checklist')),
             Command.link(ref('onboarding_onboarding_step_timbro_test_invoice')),

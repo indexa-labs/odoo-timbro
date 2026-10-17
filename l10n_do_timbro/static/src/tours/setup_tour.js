@@ -6,10 +6,6 @@ const connection = "#timbro_connection";
 const invoicing = "#timbro_invoicing";
 const checklist = "#timbro_setup_checklist";
 const awayFromSettings = `body:not(:has(${connection}))`;
-const addRnc = `${connection} button[name='action_timbro_open_company']`;
-const companyForm = ".o_form_view .o_field_widget[name='vat']";
-// True from the settings that ask for the RNC until the company form that takes it closes.
-const rncFlow = `${addRnc}, ${companyForm}`;
 const connect = `${connection} button[name='action_timbro_connect']`;
 const finishInTimbro = `${invoicing} button[name='action_timbro_open_workspace']`;
 const sendTestInvoice = `${checklist} button[name='action_timbro_send_test_invoice']`;
@@ -53,35 +49,6 @@ function goToTimbroSettings() {
 
 registry.category("web_tour.tours").add("l10n_do_timbro_setup_tour", {
     steps: () => [
-        ...goToTimbroSettings(),
-        {
-            isActive: [rncFlow],
-            trigger: addRnc,
-            content: _t("Start with your company's RNC."),
-            tooltipPosition: "bottom",
-            run: "click",
-        },
-        {
-            isActive: [rncFlow],
-            trigger: `${companyForm} input`,
-            content: _t("Type your RNC and choose your company."),
-            tooltipPosition: "bottom",
-            run: "edit 133662574",
-        },
-        {
-            isActive: [rncFlow],
-            trigger: ".o-autocomplete--dropdown-item.o_l10n_do_taxpayer_option",
-            content: _t("Choose your company. Odoo fills in its legal name from the DGII."),
-            tooltipPosition: "bottom",
-            run: "click",
-        },
-        {
-            isActive: [rncFlow],
-            trigger: ".o_form_view .o_form_button_save",
-            content: _t("Save the company."),
-            tooltipPosition: "bottom",
-            run: "click",
-        },
         ...goToTimbroSettings(),
         // The connect step applies only while Settings ask for a connection; the next steps wait for it.
         {

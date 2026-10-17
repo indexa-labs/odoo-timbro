@@ -9,12 +9,9 @@
                     <i t-if="step.state == 'done'" class="oi oi-filled me-2 fs-5 text-success"
                        data-icon="check_circle" role="img" aria-label="Done"/>
                     <i t-else="" class="oi me-2 fs-5 text-muted" data-icon="circle" role="img" aria-label="To do"/>
-                    <div>
-                        <a t-if="step.action" href="#" t-att-data-method="step.action" t-out="step.title"
-                           t-on-click.prevent="() => this.openStep(step)"/>
-                        <span t-else="" t-out="step.title"/>
-                        <div class="small text-muted" t-out="step.description"/>
-                    </div>
+                    <a t-if="step.action" href="#" t-att-data-method="step.action" t-out="step.title"
+                       t-on-click.prevent="() => this.openStep(step)"/>
+                    <span t-else="" t-out="step.title"/>
                 </li>
             </ol>
             <button type="button" class="btn btn-link px-0" t-on-click="this.startTour">Show me how</button>

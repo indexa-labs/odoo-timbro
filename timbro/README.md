@@ -16,14 +16,18 @@ Configuration › Settings › Timbro**.
   for the company, and registers its own machine client with
   `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.
   Timbro sends the administrator back to `/timbro/oauth/callback` on Odoo's
-  HTTPS address or on a `127.0.0.1` loopback address; otherwise Odoo shows a
-  device code to enter in Timbro.
+  HTTPS address or on a `127.0.0.1` loopback address. Otherwise Odoo opens
+  Timbro with a device code and connects as soon as the administrator
+  approves it.
 - **Live mode.** An integration starts in test mode. Once an owner or
   administrator of the business approves live mode in Timbro, **Switch to live
   mode** moves it, and its live token also records e-NCF sequences.
 - **One connection per company.** The business the administrator chooses must
   have the same RNC as the company, and the RNC cannot change while the
-  company is connected.
+  company is connected. A company without an RNC takes the business's, so
+  Odoo asks for none before connecting. With electronic invoicing installed,
+  the company's missing details are filled from what the business declared in
+  Timbro, as `l10n_do_fiscal` describes.
 - **Revoked approval.** When Timbro stops accepting the integration's key,
   because someone removed it in Timbro or its approval expired, Odoo holds its
   work and asks an administrator to connect again.

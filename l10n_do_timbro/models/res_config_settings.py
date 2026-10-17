@@ -38,7 +38,6 @@ class ResConfigSettings(models.TransientModel):
                     {
                         "id": step.id,
                         "title": step.title,
-                        "description": step.description,
                         "state": values["state"][step.id],
                         "action": step.panel_step_open_action_name
                         if getattr(Step, step.panel_step_open_action_name)()["res_model"] != self._name
