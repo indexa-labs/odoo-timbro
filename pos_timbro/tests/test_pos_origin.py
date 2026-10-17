@@ -207,6 +207,15 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertFalse(timbro.deliveries)
         return order, invoice
 
+    def test_a_new_register_starts_with_the_e_series_once_timbro_is_connected(self):
+        self.assertEqual(
+            self.env["pos.config"].default_get(["l10n_do_pos_fiscal_family"]), {"l10n_do_pos_fiscal_family": "e"}
+        )
+        unconnected = self.env["res.company"].create(
+            {"name": "Colmado sin Timbro", "country_id": self.company.country_id.id}
+        )
+        self.assertEqual(self.env["pos.config"]._l10n_do_pos_default_fiscal_family(unconnected), "b")
+
     def test_a_deferred_attempt_before_acceptance_delivers_through_timbro_once_the_files_are_archived(self):
         timbro = self.enterContext(fake_timbro())
         order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-defer-timbro-0001")

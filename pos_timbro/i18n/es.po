@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-16 18:17+0000\n"
-"PO-Revision-Date: 2026-10-16 18:17+0000\n"
+"POT-Creation-Date: 2026-10-17 17:52+0000\n"
+"PO-Revision-Date: 2026-10-17 17:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -467,6 +467,14 @@ msgstr ""
 "ofrecen el Comprobante para Regímenes Especiales (E44): un contribuyente "
 "dominicano con RNC o cédula, o un diplomático extranjero con su "
 "identificación."
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_config_view_form_fiscal_family
+#: model_terms:ir.ui.view,arch_db:pos_timbro.res_config_settings_view_form
+msgid "B uses the NCF the DGII authorized. E issues e-CF with Timbro."
+msgstr ""
+"B usa los NCF de la serie B autorizados por la DGII. E emite e-CF con "
+"Timbro."
 
 #. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__6
