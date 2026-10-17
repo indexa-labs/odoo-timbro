@@ -128,7 +128,14 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
     def test_taxpayer_invoice_is_issued_as_e31_to_the_buyer(self):
         buyer = self.env["res.partner"].create(
-            {"name": "Cliente con RNC", "vat": "101010101", "country_id": self.env.ref("base.do").id}
+            {
+                "name": "Cliente con RNC",
+                "vat": "101010101",
+                "street": "Calle El Conde 1",
+                "city": "Santo Domingo",
+                "country_id": self.env.ref("base.do").id,
+                "email": "cuentas-por-pagar-del-departamento-de-contabilidad@una-empresa-con-nombre-largo.com.do",
+            }
         )
         move = self._posted_sale(buyer)
         self.assertEqual(move.l10n_latam_document_type_id.code, "31")
@@ -136,8 +143,23 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._drain()
 
         self.assertEqual(self.timbro.created[0]["buyer"]["taxId"], "101010101")
+        self.assertEqual(self.timbro.created[0]["buyer"]["address"], "Calle El Conde 1, Santo Domingo")
+        self.assertNotIn("email", self.timbro.created[0]["buyer"])
         self.assertEqual(move.name, "E310000000001")
         self.assertEqual(set(self._fiscal_files(move)), {"xml", "pdf"})
+
+    def test_a_long_line_label_becomes_an_e_cf_item_name_that_fits(self):
+        label = (
+            "Emisión de comprobantes electrónicos para República Dominicana: de 01/09/2025 a 30/09/2025 (1 mes)\n"
+            "Plan anual"
+        )
+        move = self._sale([(label, 100)])
+        move.action_post()
+        description = json.loads(self._row(move).payload_json)["items"][0]["description"]
+        self.assertLessEqual(len(description), 80)
+        self.assertTrue(description.startswith("Emisión de comprobantes electrónicos para República Dominicana"))
+        self.assertTrue(description.endswith("…"))
+        self.assertEqual(move.invoice_line_ids.name, label)
 
     def test_timbro_emails_the_accepted_e_cf_and_odoo_never_does(self):
         buyer = self.env["res.partner"].create(
