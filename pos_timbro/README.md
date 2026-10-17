@@ -16,7 +16,8 @@ The `l10n_do_pos` fiscal-family field is the route owner. This
 adapter handles orders and sessions saved with the E-series family; an
 independent B adapter can be installed without Timbro. Sessions and orders keep the family selected when they were
 opened or created, so later configuration changes do not move a saved E sale
-to another issuer.
+to another issuer. New registers of a Dominican company start with the E-series
+family once the company is connected to Timbro, and with B before that.
 
 ### Choosing the fiscal document
 
