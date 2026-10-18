@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-18 15:35+0000\n"
-"PO-Revision-Date: 2026-10-18 15:35+0000\n"
+"POT-Creation-Date: 2026-10-18 21:46+0000\n"
+"PO-Revision-Date: 2026-10-18 21:46+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -842,6 +842,7 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_debit_note__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_journal__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_reversal__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_send__display_name
@@ -889,6 +890,12 @@ msgstr "Docena (13)"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__49
 msgid "Drum (49)"
 msgstr "Bidón (49)"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_journal.py:0
+msgid "E-Invoicing Settings"
+msgstr "Ajustes de facturación electrónica"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1179,6 +1186,7 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_debit_note__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_journal__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_reversal__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_send__id
@@ -1239,6 +1247,11 @@ msgstr "Es el tipo de ingreso de los e-CF que no indican otro."
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__3
 msgid "Jar (3)"
 msgstr "Bote (3)"
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_account_journal
+msgid "Journal"
+msgstr "Diario"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_account_move

@@ -4,6 +4,7 @@
 # Register the abstract model before its native accounting/POS consumers.
 from . import document_mixin
 from . import (
+    account_journal,
     account_move,
     account_move_snapshot,
     account_move_send,

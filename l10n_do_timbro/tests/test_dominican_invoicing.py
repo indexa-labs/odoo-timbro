@@ -101,6 +101,15 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.company._timbro_mark_revoked()
         self.assertEqual(proposed(), ["B01", "B02"])
 
+    def test_the_e_invoicing_step_opens_the_settings(self):
+        self.assertEqual(
+            self.journal._get_onboarding_action_data(),
+            {
+                "title": "E-Invoicing Settings",
+                "action": self.env.ref("account.action_account_config")._get_action_dict(),
+            },
+        )
+
     def test_an_e_cf_timbro_is_still_processing_is_confirmed_in_the_same_drain(self):
         self.timbro.invoice_overrides = {"status": "processing"}
         move = self._posted_sale()
