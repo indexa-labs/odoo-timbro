@@ -35,7 +35,7 @@
                         <div class="mt-2" invisible="timbro_setup_state not in ('connected', 'revoked')">
                             <button name="action_timbro_disconnect" type="object" string="Disconnect"
                                     class="btn-link p-0" noSaveDialog="true"
-                                    confirm="Odoo forgets its Timbro credential and stops sending invoices and taking payments until you connect again. Disconnect?"/>
+                                    confirm="Odoo stops sending invoices and collecting payments until you connect it to Timbro again. Disconnect?"/>
                         </div>
                     </setting>
                 </block>

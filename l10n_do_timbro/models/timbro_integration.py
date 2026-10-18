@@ -44,7 +44,7 @@ class TimbroIntegration(models.Model):
         message = False
         if capabilities["invoices"][self.mode]["status"] != "active":
             if any(requirement["owner"] == "merchant" for requirement in pending):
-                message = self.env._("You still need to finish your company setup in Timbro")
+                message = self.env._("You still need to finish setting up your business in Timbro")
             elif pending:
                 message = self.env._("Timbro or the DGII are reviewing your setup")
             else:

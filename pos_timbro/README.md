@@ -16,19 +16,19 @@ The `l10n_do_pos` fiscal-family field is the route owner. This
 adapter handles orders and sessions saved with the E-series family; an
 independent B adapter can be installed without Timbro. Sessions and orders keep the family selected when they were
 opened or created, so later configuration changes do not move a saved E sale
-to another issuer.
+to another issuer. New registers of a Dominican company start with the E-series
+family once the company is connected to Timbro, and with B before that.
 
 ### Choosing the fiscal document
 
-Every sale starts with the company's final consumer as a "Consumer · E32". The
+Every sale starts with the company's final consumer as a "Factura de Consumo · E32". The
 Invoice button is on and locked, because every sale is invoiced; an anonymous
 sale is invoiced to the final consumer.
 
 Beside it, the payment screen shows the fiscal document, for example
-"Consumer · E32". Tapping it offers the documents the customer can
-receive. With the final consumer it offers all of them: Consumer E32, Fiscal
-credit E31, Government E45, Special regimes E44, and Export E46. Choosing one
-other than Consumer opens the customer list; search by RNC, cédula, or name,
+"Factura de Consumo · E32". Tapping it offers the documents the customer can
+receive. With the final consumer it offers all of them: Factura de Consumo E32, Factura de Crédito Fiscal E31, Comprobante Gubernamental E45, Comprobante para Regímenes Especiales E44, and Comprobante para Exportaciones E46. Choosing one
+other than the Factura de Consumo opens the customer list; search by RNC, cédula, or name,
 and the document applies once a customer is chosen. A 9- or 11-digit search
 fills a new customer's tax ID.
 The list also offers taxpayers from the public taxpayer directory that are not
@@ -36,22 +36,20 @@ customers yet; tapping one adds and selects the customer. The lookup is
 advisory: Timbro verifies the buyer again when it issues the e-CF.
 
 Choosing a customer applies their "Default Fiscal Document". When it is empty,
-a customer with a Dominican RNC or cédula gets "Fiscal credit · E31", and
-anyone else, including a customer abroad such as a tourist, gets "Consumer ·
-E32". "Export · E46" is offered to a customer abroad, and proposed only when
-their default fiscal document is Export. The
+a customer with a Dominican RNC or cédula gets "Factura de Crédito Fiscal · E31", and
+anyone else, including a customer abroad such as a tourist, gets "Factura de Consumo · E32". "Comprobante para Exportaciones · E46" is offered to a customer abroad, and proposed only when
+their default fiscal document is the Comprobante para Exportaciones. The
 back-office invoice proposes the same document from the same rule: a tax ID is
 Dominican unless the customer's company is abroad or its "Buyer Identity" says
 so, and a cédula recorded as an identifier counts as the RNC of a natural
 person. The invoice names that company as the buyer.
 
-"Government · E45" uses the customer's "Government Entity" and sends "DGII
+"Comprobante Gubernamental · E45" uses the customer's "Government Entity" and sends "DGII
 RNC" and the customer's RNC as the authority reference. When the entity is
-missing, the register asks for it once and saves it on the customer. "Special
-regimes · E44" is offered only to a customer whose buyer identity is a special
+missing, the register asks for it once and saves it on the customer. "Comprobante para Regímenes Especiales · E44" is offered only to a customer whose buyer identity is a special
 regime; it asks for the legal basis and the authority reference. A "Dominican
 Taxpayer" needs a valid RNC or cédula, and a "Foreign Diplomat" needs their
-identification. "Export · E46" asks for the exporter type and the authority
+identification. "Comprobante para Exportaciones · E46" asks for the exporter type and the authority
 reference, and the customer needs its foreign identification.
 
 Before taking money, the register checks the customer: a fiscal credit or

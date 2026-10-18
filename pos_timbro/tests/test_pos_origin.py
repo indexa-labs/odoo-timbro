@@ -7,9 +7,8 @@ from unittest.mock import patch
 from odoo import Command, fields
 from odoo.addons.l10n_do_timbro.tests.common import PDF, XML, connect_timbro, fake_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import UserError
 from odoo.tests.common import tagged
-from timbro_payments import testing
 
 from .common import DECLINED_ATTEMPT, fake_checkout
 
@@ -207,6 +206,15 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertFalse(timbro.deliveries)
         return order, invoice
 
+    def test_a_new_register_starts_with_the_e_series_once_timbro_is_connected(self):
+        self.assertEqual(
+            self.env["pos.config"].default_get(["l10n_do_pos_fiscal_family"]), {"l10n_do_pos_fiscal_family": "e"}
+        )
+        unconnected = self.env["res.company"].create(
+            {"name": "Colmado sin Timbro", "country_id": self.company.country_id.id}
+        )
+        self.assertEqual(self.env["pos.config"]._l10n_do_pos_default_fiscal_family(unconnected), "b")
+
     def test_a_deferred_attempt_before_acceptance_delivers_through_timbro_once_the_files_are_archived(self):
         timbro = self.enterContext(fake_timbro())
         order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-defer-timbro-0001")
@@ -267,111 +275,6 @@ class PosFiscalOriginTests(CommonPosTest):
 
         self.assertEqual(len(timbro.deliveries), 1)
 
-    def test_an_anonymous_sale_is_invoiced_once_and_its_return_is_an_e34(self):
-        timbro = self.enterContext(fake_timbro())
-        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.pos_session = self._open_session()
-        order_data = self._ui_order_data("pos-origin-e32-0001")
-
-        # The register sends Invoice off; the server invoices every Dominican sale, also when it syncs twice.
-        first = self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
-        second = self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
-        order = self.env["pos.order"].browse(first["pos.order"][0]["id"])
-        self.assertEqual(second["pos.order"][0]["id"], order.id)
-        self.assertTrue(order.to_invoice)
-        invoice = order.account_move
-        self.assertEqual((invoice.state, invoice.partner_id), ("posted", self.anonymous))
-        self.assertEqual(invoice.l10n_latam_document_type_id.code, "32")
-
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        self.env.invalidate_all()
-
-        self.assertEqual([request["type"] for request in timbro.created], ["E32"])
-        self.assertEqual(order.timbro_fiscal_state, "fiscal_issued")
-        self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
-        files = (
-            self.env["ir.attachment"]
-            .sudo()
-            .search(
-                [("res_model", "=", "account.move"), ("res_id", "=", invoice.id), ("timbro_file_kind", "!=", False)]
-            )
-        )
-        self.assertEqual({file.timbro_file_kind: file.raw.content for file in files}, {"xml": XML, "pdf": PDF})
-        receipt = str(order.order_receipt_generate_html())
-        self.assertIn(">Ab3+9z</span>", receipt)
-        self.assertIn(">01-10-2026 08:00:00</span>", receipt)
-        self.assertIn('alt="DGII QR code"', receipt)
-
-        self._sync("pos-origin-e34-0001", qty=-1, refunded_line=order.lines)
-        credit_note = self.env["pos.order"].search([("uuid", "=", "pos-origin-e34-0001")]).account_move
-        self.assertEqual((credit_note.move_type, credit_note.reversed_entry_id), ("out_refund", invoice))
-        self.assertEqual(credit_note.l10n_latam_document_type_id.code, "34")
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        self.assertEqual([request["type"] for request in timbro.created], ["E32", "E34"])
-        # Session closing keeps the invoiced sale and return out of its own fiscal documents.
-        self.assertTrue(self.pos_session.close_session_from_ui()["status"])
-        self.assertEqual(self.pos_session.state, "closed")
-
-    def test_a_sale_in_hours_is_invoiced_as_dgii_unit_19(self):
-        timbro = self.enterContext(fake_timbro())
-        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.product.uom_id = self.env.ref("uom.product_uom_hour")
-        self.pos_session = self._open_session()
-        order = self._sync("pos-origin-hours-0001", qty=2)
-        self.assertEqual(order.lines.product_uom_id, self.env.ref("uom.product_uom_hour"))
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        [request] = timbro.created
-        [item] = request["items"]
-        self.assertEqual((item["unit"], item["quantity"]), ("hour", "2.00"))
-
-    def test_returns_are_e34_notes_of_an_accepted_invoice(self):
-        self.enterContext(fake_timbro())
-        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        self.pos_session = self._open_session()
-
-        # A return waits for the original e-CF to be accepted.
-        pending = self._sync("pos-return-pending", qty=1)
-        with self.assertRaisesRegex(ValidationError, "accepted fiscal operation"), self.cr.savepoint():
-            self._sync("pos-return-early", qty=-1, refunded_line=pending.lines)
-
-        sale = self._sync("pos-return-sale", qty=2)
-        self.env["l10n_do_timbro.outbox"]._cron_drain()
-        # Two partial returns correct the amounts; the last one does not cancel the whole sale.
-        for uuid in ("pos-return-1", "pos-return-2"):
-            note = self._sync(uuid, qty=-1, refunded_line=sale.lines).account_move
-            self.assertEqual(
-                (note.l10n_latam_document_type_id.code, note.l10n_do_adjustment_correction), ("34", "correct_amounts")
-            )
-            self.assertEqual(note.l10n_do_adjustment_reason, f"Return of {sale.pos_reference}")
-
-        # A return made from the back office is invoiced too: one note for the whole sale cancels it.
-        refund = pending._refund()
-        self.env["pos.make.payment"].with_context(active_id=refund.id).create(
-            {"amount": refund.amount_total, "payment_method_id": self.cash_method.id}
-        ).check()
-        note = refund.account_move
-        self.assertEqual(
-            (note.move_type, note.reversed_entry_id, note.l10n_latam_document_type_id.code),
-            ("out_refund", pending.account_move, "34"),
-        )
-        self.assertEqual(note.l10n_do_adjustment_correction, "cancel")
-
-    def test_a_negative_sale_that_is_not_a_return_is_refused(self):
-        self.pos_session = self._open_session()
-        with self.assertRaisesRegex(UserError, "Use Refund from the orders list"):
-            self._sync("pos-negative-sale", qty=-1)
-
-    def test_a_declined_attempt_leaves_the_checkout_payment_open_with_its_decline(self):
-        checkout = self.enterContext(fake_checkout(statuses=("requires_customer_action", DECLINED_ATTEMPT)))
-        created = self.checkout_method.create_timbro_payment("5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1d", 1, 118.0, 18.0)
-
-        self.assertEqual(checkout.payments[created["id"]]["expiresAfterSeconds"], 600)
-        self.assertIsNone(self.checkout_method.get_timbro_payment(created["id"])["lastDecline"])
-        declined = self.checkout_method.get_timbro_payment(created["id"])
-        self.assertEqual(declined["status"], "requires_customer_action")
-        self.assertEqual(declined["lastDecline"], testing.payment(declined=True)["lastDecline"])
-
     def test_a_checkout_line_is_recorded_only_once_checkout_confirms_it(self):
         checkout = self.enterContext(fake_checkout())
         self.pos_session = self._open_session()
@@ -396,3 +299,20 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertEqual(checkout.payments[created["id"]]["paymentReference"], f"odoo-pos-{line_uuid}-1")
         self.assertEqual(checkout.payments[created["id"]]["amount"], {"currency": "DOP", "value": "118.00"})
         self.assertEqual(checkout.payments[created["id"]]["tax"], {"includedAmount": "18.00"})
+
+    def test_a_sale_in_hours_is_invoiced_as_dgii_unit_19(self):
+        timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        self.product.uom_id = self.env.ref("uom.product_uom_hour")
+        self.pos_session = self._open_session()
+        order = self._sync("pos-origin-hours-0001", qty=2)
+        self.assertEqual(order.lines.product_uom_id, self.env.ref("uom.product_uom_hour"))
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        [request] = timbro.created
+        [item] = request["items"]
+        self.assertEqual((item["unit"], item["quantity"]), ("hour", "2.00"))
+
+    def test_a_negative_sale_that_is_not_a_return_is_refused(self):
+        self.pos_session = self._open_session()
+        with self.assertRaisesRegex(UserError, "Use Refund from the orders list"):
+            self._sync("pos-negative-sale", qty=-1)

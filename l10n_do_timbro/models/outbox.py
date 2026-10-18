@@ -17,9 +17,13 @@ from timbro_invoices import AuthenticationError, TimbroError
 from ..mapping import request_source_coordinate
 from .client import find_invoice
 from .projection import normalize_projection
-from .retry import retry_delay
 
 _logger = logging.getLogger(__name__)
+
+
+def retry_delay(failure_count):
+    """Bounded exponential delay for transport failures."""
+    return timedelta(minutes=min(60, 2 ** min(max(failure_count, 0), 6)))
 
 
 class TimbroOutbox(models.Model):
@@ -65,14 +69,12 @@ class TimbroOutbox(models.Model):
         index=True,
         readonly=True,
     )
-    attempt_count = fields.Integer(string="Attempts", default=0, readonly=True)
     failure_count = fields.Integer(default=0, readonly=True)
     next_attempt_at = fields.Datetime(string="Next attempt", default=fields.Datetime.now, readonly=True, index=True)
     # A crashed worker's claim expires, so another drain retries the row; a repeated send finds the same invoice.
     lease_until = fields.Datetime(readonly=True)
     last_error_code = fields.Char(string="Last problem code", readonly=True)
     last_error_message = fields.Text(string="Last problem", readonly=True)
-    submitted_at = fields.Datetime(string="Sent", readonly=True)
     completed_at = fields.Datetime(string="Completed", readonly=True)
 
     _source_version_company_unique = models.Constraint(
@@ -87,51 +89,35 @@ class TimbroOutbox(models.Model):
 
     @api.model
     def _create_from_move(self, move, request):
+        """Retain the move and its exact request for the request's source coordinate."""
         move.ensure_one()
         move.check_access("write")
         if not move.try_lock_for_update(allow_referencing=True):
-            raise UserError(self.env._("This invoice is being processed. Try again shortly"))
-        return self._admit_request(
-            request,
-            {"company_id": move.company_id.id, "move_id": move.id},
-            move._timbro_source_namespace(),
-        )
-
-    @api.model
-    def _admit_request(self, request, origin_values, source_namespace):
-        """Retain one typed origin and exact request for the source coordinate."""
+            raise UserError(self.env._("This invoice is being processed. Try again shortly."))
         source_id, version = request_source_coordinate(request)
         payload = json.dumps(request, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         existing = self.search(
-            [
-                ("company_id", "=", origin_values["company_id"]),
-                ("source_id", "=", source_id),
-                ("source_version", "=", version),
-            ],
+            [("company_id", "=", move.company_id.id), ("source_id", "=", source_id), ("source_version", "=", version)],
             limit=1,
         )
         if existing:
-            same_origin = all(
-                (existing[field].id if self._fields[field].type == "many2one" else existing[field]) == value
-                for field, value in origin_values.items()
-            )
-            if not same_origin or existing.payload_json != payload:
+            if existing.move_id != move or existing.payload_json != payload:
                 raise UserError(
                     self.env._(
                         "This document differs from its saved fiscal version. "
-                        "Check its status in Timbro before correcting it"
+                        "Check its status in Timbro before correcting it."
                     )
                 )
             return existing
-        company = self.env["res.company"].browse(origin_values["company_id"])
-        company.check_access("read")
+        move.company_id.check_access("read")
         row = (
             self.sudo()
             .with_context(timbro_internal_outbox=True)
             .create(
                 {
-                    **origin_values,
-                    **source_namespace,
+                    "company_id": move.company_id.id,
+                    "move_id": move.id,
+                    "mode": move.company_id._timbro_integration().mode,
                     "source_id": source_id,
                     "source_version": version,
                     "payload_json": payload,
@@ -185,11 +171,6 @@ class TimbroOutbox(models.Model):
             )
         return self.company_id._timbro_invoices_client()
 
-    def _origin_record(self):
-        """Return the native owner of this admitted fiscal source."""
-        self.ensure_one()
-        return self.move_id
-
     def _write_error(self, error, *, blocked=False):
         attempted_at = fields.Datetime.now()
         last_error_message = error_text(error, self.env)
@@ -203,59 +184,42 @@ class TimbroOutbox(models.Model):
         }
         self.with_context(timbro_internal_outbox=True).write(values)
         if blocked:
-            origin = self._origin_record().sudo()
-            origin.invalidate_recordset(["timbro_invoice_status"])
-            origin_values = {
+            move = self.move_id.sudo()
+            move.invalidate_recordset(["timbro_invoice_status"])
+            move_values = {
                 "timbro_last_error_code": error.code,
                 "timbro_last_error_message": last_error_message,
                 "timbro_last_attempt_at": attempted_at,
             }
-            if origin.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
-                origin_values["timbro_invoice_status"] = "blocked"
-            origin.with_context(l10n_do_timbro_internal_projection=True).write(origin_values)
+            if move.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
+                move_values["timbro_invoice_status"] = "blocked"
+            move.with_context(l10n_do_timbro_internal_projection=True).write(move_values)
 
     def _hold_for_review(self, error):
-        """Block a row that must not be sent as built, recording why on the row and its native origin."""
+        """Block a row that must not be sent as built, recording why on the row and its invoice."""
         self._write_error(
             TimbroRefusal(error.code, error.message, action=error.action, params=error.params),
             blocked=True,
         )
 
     def _apply_projection(self, projection):
-        origin = self._origin_record()
+        move = self.move_id
         request = json.loads(self.payload_json)
         normalized = normalize_projection(projection, request)
         status = normalized["status"]
         fiscal_number = normalized["fiscal_number"]
         invoice_id = projection.get("id")
-        if status in {"accepted", "accepted_with_findings"}:
-            missing = [
-                name
-                for value, name in (
-                    (invoice_id, self.env._("identifier")),
-                    (fiscal_number, "e-NCF"),
-                    (normalized["accepted_at"], self.env._("acceptance date")),
-                )
-                if not value
-            ]
-            if missing:
-                raise TimbroRefusal(
-                    "fiscal_identity_missing",
-                    self.env._("Timbro accepted the document without sending: %(missing)s", missing=", ".join(missing)),
-                    retryable=False,
-                    action=self.env._("Check the document in Timbro. Odoo keeps it pending."),
-                )
         for stored, returned, name in (
-            (origin.timbro_invoice_id, invoice_id, self.env._("identifier")),
-            (origin.timbro_fiscal_number, fiscal_number, "e-NCF"),
-            (origin.timbro_accepted_at, normalized["accepted_at"], self.env._("acceptance date")),
+            (move.timbro_invoice_id, invoice_id, self.env._("identifier")),
+            (move.timbro_fiscal_number, fiscal_number, "e-NCF"),
+            (move.timbro_accepted_at, normalized["accepted_at"], self.env._("acceptance date")),
         ):
             if stored and returned and stored != returned:
                 raise TimbroRefusal(
                     "fiscal_identity_conflict",
                     self.env._("Timbro changed the “%(name)s” value that the document already had", name=name),
                     retryable=False,
-                    action=self.env._("Check the document in Timbro. Odoo did not change it."),
+                    action=self.env._("Check the e-CF in Timbro. Odoo did not change it."),
                 )
         values = {
             "timbro_invoice_status": status,
@@ -316,13 +280,13 @@ class TimbroOutbox(models.Model):
                     "timbro_pdf_sha256": normalized["printed_sha256"],
                 }
             )
-        newly_accepted = status in {"accepted", "accepted_with_findings"} and origin.timbro_invoice_status not in {
+        newly_accepted = status in {"accepted", "accepted_with_findings"} and move.timbro_invoice_status not in {
             "accepted",
             "accepted_with_findings",
         }
-        origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
         if newly_accepted:
-            origin.sudo()._timbro_accepted()
+            move.sudo()._timbro_accepted()
         return normalized
 
     def _file_label(self, kind):
@@ -346,7 +310,10 @@ class TimbroOutbox(models.Model):
                 if artifact.headers.file_sha256 != normalized[digest_key]:
                     raise TimbroRefusal(
                         "artifact_projection_mismatch",
-                        self.env._("The %(file)s does not match its hash", file=self._file_label(kind)),
+                        self.env._(
+                            "The %(file)s that Odoo received does not match the one in Timbro",
+                            file=self._file_label(kind),
+                        ),
                         retryable=True,
                         action=self.env._("We will try again automatically."),
                     )
@@ -359,7 +326,7 @@ class TimbroOutbox(models.Model):
         """Retrieve and archive ready artifacts without changing fiscal authority state."""
         if normalized["status"] not in {"accepted", "accepted_with_findings"}:
             return []
-        origin = self._origin_record()
+        move = self.move_id
         if prepared is None:
             prepared = self._prepare_artifacts(client, invoice_id, normalized)
         specs = (
@@ -439,7 +406,7 @@ class TimbroOutbox(models.Model):
             archive_status = "pending"
         else:
             archive_status = "ready"
-        origin.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
             {
                 "timbro_files_status": archive_status,
             }
@@ -448,36 +415,23 @@ class TimbroOutbox(models.Model):
 
     def _create_artifact_attachment(self, artifact, invoice_id, kind):
         Attachment = self.env["ir.attachment"].sudo()
-        origin = self._origin_record()
+        move = self.move_id
         identity_domain = [
             ("company_id", "=", self.company_id.id),
             ("timbro_invoice_id", "=", artifact.headers.invoice_id),
             ("timbro_file_kind", "=", kind),
         ]
         identity_existing = Attachment.search(identity_domain, limit=1)
-        if identity_existing and (
-            identity_existing.res_model != origin._name
-            or identity_existing.res_id != origin.id
-            or identity_existing.timbro_invoice_id != invoice_id
-            or identity_existing.timbro_file_sha256 != artifact.headers.file_sha256
-        ):
-            raise TimbroRefusal(
-                "artifact_identity_conflict",
-                self.env._("This fiscal file is already saved on another document"),
-                retryable=False,
-                action=self.env._("Check the attachment and the document in Timbro before trying again."),
-            )
-        domain = self._artifact_attachment_domain(artifact.headers.invoice_id, artifact.headers.file_sha256, kind)
-        existing = Attachment.search(domain, limit=1)
-        if existing:
-            return existing
+        self._check_artifact_identity(identity_existing, move, invoice_id, artifact.headers.file_sha256)
+        if identity_existing:
+            return identity_existing
         values = {
-            "name": Attachment._timbro_fiscal_file_name(origin, artifact.headers.invoice_id, kind),
+            "name": Attachment._timbro_fiscal_file_name(move, artifact.headers.invoice_id, kind),
             "type": "binary",
             "raw": artifact.content,
             "mimetype": artifact.media_type,
-            "res_model": origin._name,
-            "res_id": origin.id,
+            "res_model": move._name,
+            "res_id": move.id,
             "company_id": self.company_id.id,
             "timbro_invoice_id": artifact.headers.invoice_id,
             "timbro_file_kind": kind,
@@ -486,37 +440,38 @@ class TimbroOutbox(models.Model):
         try:
             with self.env.cr.savepoint():
                 return Attachment.with_context(l10n_do_timbro_internal_artifact=True).create(values)
-        except IntegrityError as exc:
+        except IntegrityError:
             # A concurrent worker may have won the company-scoped identity
             # race. Re-read after the savepoint and reject a different owner
             # instead of turning the accepted operation into worker_failure.
             identity_existing = Attachment.search(identity_domain, limit=1)
-            if identity_existing and (
-                identity_existing.res_model != origin._name
-                or identity_existing.res_id != origin.id
-                or identity_existing.timbro_invoice_id != invoice_id
-                or identity_existing.timbro_file_sha256 != artifact.headers.file_sha256
-            ):
-                raise TimbroRefusal(
-                    "artifact_identity_conflict",
-                    self.env._("This fiscal file is already saved on another document"),
-                    retryable=False,
-                    action=self.env._("Check the attachment and the document in Timbro before trying again."),
-                ) from exc
+            self._check_artifact_identity(identity_existing, move, invoice_id, artifact.headers.file_sha256)
             if identity_existing:
                 return identity_existing
-            existing = Attachment.search(domain, limit=1)
-            if existing:
-                return existing
             raise
 
+    def _check_artifact_identity(self, attachment, move, invoice_id, sha256):
+        """Refuse a fiscal file that is already saved for another document or issuance."""
+        if attachment and (
+            attachment.res_model != move._name
+            or attachment.res_id != move.id
+            or attachment.timbro_invoice_id != invoice_id
+            or attachment.timbro_file_sha256 != sha256
+        ):
+            raise TimbroRefusal(
+                "artifact_identity_conflict",
+                self.env._("This fiscal file is already saved on another document"),
+                retryable=False,
+                action=self.env._("Check the attachment and the e-CF in Timbro before trying again."),
+            )
+
     def _artifact_attachment_domain(self, invoice_id, sha256, kind):
-        origin = self._origin_record()
+        move = self.move_id
         domain = [
             ("company_id", "=", self.company_id.id),
             ("timbro_invoice_id", "=", invoice_id),
-            ("res_model", "=", origin._name),
-            ("res_id", "=", origin.id),
+            ("res_model", "=", move._name),
+            ("res_id", "=", move.id),
             ("timbro_file_kind", "=", kind),
             ("timbro_file_sha256", "=", sha256),
         ]
@@ -543,7 +498,7 @@ class TimbroOutbox(models.Model):
                 normalized = normalize_projection(projection, request)
                 invoice_id = invoice_id or self.timbro_invoice_id
                 prepared = self._prepare_artifacts(client, invoice_id, normalized) if invoice_id else {}
-                with self._origin_record()._send_only_when_ready():
+                with self.move_id._send_only_when_ready():
                     normalized = self._apply_projection(projection)
                     status = normalized["status"]
                     invoice_id = invoice_id or self.timbro_invoice_id
@@ -593,7 +548,7 @@ class TimbroOutbox(models.Model):
                     "lease_until": False,
                 }
                 if invoice_id and not self.timbro_invoice_id:
-                    settlement.update({"timbro_invoice_id": invoice_id, "submitted_at": fields.Datetime.now()})
+                    settlement["timbro_invoice_id"] = invoice_id
                 self.with_context(timbro_internal_outbox=True).write(settlement)
                 if healthy_wait and not terminal:
                     self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
@@ -622,7 +577,7 @@ class TimbroOutbox(models.Model):
         now = fields.Datetime.now()
         self.env.cr.execute(
             f"""UPDATE {self._table}
-                SET state = 'processing', attempt_count = attempt_count + 1, lease_until = %s
+                SET state = 'processing', lease_until = %s
               WHERE id = (
                 SELECT id FROM {self._table}
                  WHERE company_id = ANY(%s)

@@ -14,13 +14,19 @@ class ResPartner(models.Model):
         string="Municipality Code (DGII)",
         size=6,
         copy=False,
-        help="Six-digit code from DGII Table III. Optional; sent only on purchase e-CF (E41) issued for this supplier.",
+        help=(
+            "Six-digit code from DGII Table III. Optional; sent only on the Comprobante de Compras (E41) issued for "
+            "this supplier."
+        ),
     )
     l10n_do_province_code = fields.Char(
         string="Province Code (DGII)",
         size=6,
         copy=False,
-        help="Six-digit code from DGII Table III. Optional; sent only on purchase e-CF (E41) issued for this supplier.",
+        help=(
+            "Six-digit code from DGII Table III. Optional; sent only on the Comprobante de Compras (E41) issued for "
+            "this supplier."
+        ),
     )
 
     l10n_do_buyer_identity = fields.Selection(
@@ -28,8 +34,8 @@ class ResPartner(models.Model):
             ("automatic", "Automatic"),
             ("domestic", "Dominican"),
             ("foreign", "Foreign"),
-            ("special_regime", "Dominican Taxpayer (Special Regimes, E44)"),
-            ("foreign_diplomat", "Foreign Diplomat (Special Regimes, E44)"),
+            ("special_regime", "Dominican Taxpayer (Comprobante para Regímenes Especiales, E44)"),
+            ("foreign_diplomat", "Foreign Diplomat (Comprobante para Regímenes Especiales, E44)"),
         ],
         string="Buyer Identity",
         default="automatic",
@@ -51,7 +57,7 @@ class ResPartner(models.Model):
             ("other_noncommercial_government", "Other noncommercial government entity"),
         ],
         string="Government Entity",
-        help="Kind of government buyer for the Factura Gubernamental (E45). Leave empty for any other customer.",
+        help="Kind of government buyer for the Comprobante Gubernamental (E45). Leave empty for any other customer.",
     )
 
     def _commercial_fields(self):

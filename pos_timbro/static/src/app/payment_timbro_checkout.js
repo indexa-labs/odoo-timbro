@@ -69,7 +69,7 @@ export class PaymentTimbroCheckout extends PaymentInterface {
             try {
                 const payment = await statusOf(this.payment_method_id, line.transaction_id);
                 if (payment.status === "succeeded") {
-                    this._showError(_t("The customer already paid this charge, so it was not canceled."));
+                    this._showError(_t("The customer already paid, so the payment was not canceled."));
                     return false;
                 }
                 if (FINAL_STATUSES.has(payment.status)) {

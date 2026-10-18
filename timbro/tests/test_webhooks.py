@@ -40,17 +40,6 @@ class TimbroWebhookTests(HttpCase):
         self.assertEqual(company, self.company)
         self.assertEqual(delivered["id"], "01930000-0000-7000-8000-000000000101")
 
-    def test_a_signed_retained_invoice_event_normalizes_its_connection_id(self):
-        event = invoice_event("invoice.accepted", "00000000-0000-4000-8000-000000000001")
-        event["apiVersion"] = "2026-09-08"
-        event["data"]["sourceConnectionId"] = event["data"].pop("integrationId")
-        with patch.object(self.registry["res.company"], "_timbro_handle_webhook_event", autospec=True) as handle:
-            self.assertEqual(self._deliver(event).status_code, 204)
-        delivered = handle.call_args.args[1]
-        self.assertEqual(delivered["apiVersion"], "2026-09-08")
-        self.assertEqual(delivered["data"]["integrationId"], "01930000-0000-7000-8000-000000000004")
-        self.assertNotIn("sourceConnectionId", delivered["data"])
-
     def test_an_event_signed_with_another_secret_is_refused(self):
         event = invoice_event(
             "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="01930000-0000-7000-8000-000000000102"

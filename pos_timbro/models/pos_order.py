@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
+from odoo.addons.l10n_do_fiscal.models.res_partner import CONSUMER_IDENTITY_THRESHOLD_DOP
 from odoo.exceptions import UserError, ValidationError
-
-from .pos_config import CONSUMER_IDENTITY_THRESHOLD_DOP
 
 
 class PosOrder(models.Model):
@@ -20,8 +19,8 @@ class PosOrder(models.Model):
             ("31", "Factura de Crédito Fiscal (E31)"),
             ("32", "Factura de Consumo (E32)"),
             ("44", "Comprobante para Regímenes Especiales (E44)"),
-            ("45", "Factura Gubernamental (E45)"),
-            ("46", "Factura de Exportación (E46)"),
+            ("45", "Comprobante Gubernamental (E45)"),
+            ("46", "Comprobante para Exportaciones (E46)"),
         ],
         string="Document Type",
         copy=False,
@@ -49,12 +48,12 @@ class PosOrder(models.Model):
             ("ratified_contract", "Ratified contract"),
             ("ratified_agreement", "Ratified agreement"),
         ],
-        string="Legal Basis (Special Regimes, E44)",
+        string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
         copy=False,
         readonly=True,
     )
     l10n_do_special_regime_authority_reference = fields.Char(
-        string="Authority Reference (Special Regimes, E44)",
+        string="Authority Reference (Comprobante para Regímenes Especiales, E44)",
         copy=False,
         readonly=True,
     )
@@ -63,18 +62,18 @@ class PosOrder(models.Model):
             ("national_exporter", "National exporter"),
             ("free_zone_business", "Free zone company"),
         ],
-        string="Exporter Type (Exports, E46)",
+        string="Exporter Type (Comprobante para Exportaciones, E46)",
         copy=False,
         readonly=True,
     )
     l10n_do_export_authority_reference = fields.Char(
-        string="Authority Reference (Exports, E46)",
+        string="Authority Reference (Comprobante para Exportaciones, E46)",
         copy=False,
         readonly=True,
     )
     timbro_fiscal_state = fields.Selection(
         selection=[
-            ("commercial_paid", "Paid commercially"),
+            ("commercial_paid", "No electronic invoice"),
             ("fiscal_pending", "Invoice in progress"),
             ("fiscal_issued", "Invoice issued"),
             ("fiscal_unknown", "Invoice unconfirmed"),
@@ -131,10 +130,10 @@ class PosOrder(models.Model):
             and invoice.timbro_xml_sha256
         )
 
-    def _l10n_do_pos_fiscal_route_is_unresolved(self):
+    def _l10n_do_pos_fiscal_series_is_unresolved(self):
         self.ensure_one()
         if self.l10n_do_pos_fiscal_family != "e" or self.state not in {"draft", "paid", "done", "invoiced"}:
-            return super()._l10n_do_pos_fiscal_route_is_unresolved()
+            return super()._l10n_do_pos_fiscal_series_is_unresolved()
         accepted = self.account_move.timbro_invoice_status in {"accepted", "accepted_with_findings"}
         return not (accepted and self._timbro_has_accepted_fiscal_identity())
 
@@ -173,7 +172,7 @@ class PosOrder(models.Model):
             for order in self.filtered(lambda record: record.state != "draft"):
                 current = order._convert_to_write({field: order[field] for field in requested})
                 if any(current[field] != (vals[field] or False) for field in requested):
-                    raise UserError(self.env._("A paid POS order's fiscal data cannot be changed."))
+                    raise UserError(self.env._("A paid sale's fiscal data cannot be changed."))
         return super().write(vals)
 
     def action_pos_order_paid(self):
@@ -203,7 +202,8 @@ class PosOrder(models.Model):
                 ):
                     raise ValidationError(
                         self.env._(
-                            "The E34 note can only be prepared from a POS return linked to an accepted operation."
+                            "A Nota de Crédito (E34) can only be prepared from a return from the point of sale linked "
+                            "to an accepted invoice."
                         )
                     )
                 fiscal_lines = self._timbro_refund_fiscal_lines()

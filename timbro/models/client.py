@@ -163,10 +163,10 @@ def _error_copy(error: TimbroError, env) -> tuple[str, str]:
         "request_timed_out": (env._("Timbro took too long to respond"), retry),
         "outcome_unknown": (
             env._("We do not know whether Timbro received the request"),
-            env._("Timbro may have received it. Odoo will look for it before sending it again."),
+            env._("Odoo will look for it in Timbro before sending it again."),
         ),
         "response_identity_mismatch": (
-            env._("Timbro answered for a different resource than the one requested"),
+            env._("Timbro answered with a different record than the one Odoo asked for"),
             env._("Check it in Timbro before trying again."),
         ),
     }
@@ -182,7 +182,7 @@ def _error_copy(error: TimbroError, env) -> tuple[str, str]:
     if isinstance(error, PermissionDeniedError):
         return (
             env._("The integration does not have permission for this operation"),
-            env._("Approve live mode for it in Timbro, under Settings › Connections."),
+            env._("Turn on live mode for the integration in Timbro, under Settings › Connections."),
         )
     if isinstance(error, RateLimitError):
         return env._("Timbro received too many requests"), retry

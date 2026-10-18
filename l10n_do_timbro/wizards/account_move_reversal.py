@@ -18,8 +18,8 @@ class AccountMoveReversal(models.TransientModel):
         [("cancel", "Cancel"), ("correct_text", "Correct Text"), ("correct_amounts", "Correct Amounts")],
         string="Correction Type",
         default="cancel",
-        help="Cancel when the credit note reverses the whole invoice. Choose Correct Amounts when you will credit "
-        "only part of it, or Correct Text to fix its wording.",
+        help="Choose “Cancel” when the credit note reverses the whole invoice. Choose “Correct Amounts” if you are "
+        "crediting only part of it, or “Correct Text” to fix its wording.",
     )
 
     @api.depends("move_ids")

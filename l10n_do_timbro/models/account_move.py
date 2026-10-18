@@ -73,22 +73,24 @@ class AccountMove(models.Model):
             ("ratified_contract", "Ratified contract"),
             ("ratified_agreement", "Ratified agreement"),
         ],
-        string="Legal Basis (Special Regimes, E44)",
+        string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
         copy=False,
     )
     l10n_do_special_regime_authority_reference = fields.Char(
-        string="Authority Reference (Special Regimes, E44)", copy=False
+        string="Authority Reference (Comprobante para Regímenes Especiales, E44)", copy=False
     )
     l10n_do_exporter_kind = fields.Selection(
         [("national_exporter", "National exporter"), ("free_zone_business", "Free zone company")],
-        string="Exporter Type (Exports, E46)",
+        string="Exporter Type (Comprobante para Exportaciones, E46)",
         copy=False,
     )
-    l10n_do_export_authority_reference = fields.Char(string="Authority Reference (Exports, E46)", copy=False)
+    l10n_do_export_authority_reference = fields.Char(
+        string="Authority Reference (Comprobante para Exportaciones, E46)", copy=False
+    )
     l10n_do_withholding_authority_reference = fields.Char(
-        string="Withholding Legal Reference (Payments Abroad, E47)",
+        string="Withholding Legal Reference (Comprobante para Pagos al Exterior, E47)",
         copy=False,
-        help="Explicit legal reference for the withholding on E47 payments abroad.",
+        help="Explicit legal reference for the withholding on the Comprobante para Pagos al Exterior (E47).",
     )
 
     _timbro_fiscal_number_company_unique = models.Constraint(
@@ -243,10 +245,6 @@ class AccountMove(models.Model):
         company = self.company_id
         return f"odoo:{company._timbro_current_database_uuid()}:{company.id}:account.move:{self.id}"
 
-    def _timbro_source_namespace(self):
-        self.ensure_one()
-        return {"mode": self.company_id._timbro_integration().mode}
-
     def _timbro_enqueue_issue(self):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
@@ -343,7 +341,9 @@ class AccountMove(models.Model):
             if not company._timbro_can_issue(code):
                 raise UserError(
                     self.env._(
-                        "Timbro cannot issue E%(code)s yet. Finish its setup in Timbro and try again.", code=code
+                        "Timbro cannot issue this document type yet (%(document)s). "
+                        "Finish its setup in Timbro and try again.",
+                        document=self.env["l10n_latam.document.type"]._timbro_for_code(code).name,
                     )
                 )
 
@@ -376,7 +376,7 @@ class AccountMove(models.Model):
                 ],
                 limit=1,
             )
-            if not source or source._origin_record() != origin:
+            if not source or source.move_id != origin:
                 raise UserError(self.env._("This invoice has no retained Timbro submission to check."))
             source._request_reconciliation()
         return {

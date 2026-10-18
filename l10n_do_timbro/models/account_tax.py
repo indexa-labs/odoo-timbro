@@ -9,12 +9,12 @@ class AccountTax(models.Model):
     _inherit = "account.tax"
 
     l10n_do_tax_classification = fields.Selection(
-        selection_add=[("special_regime_additional", "Additional Tax (Special Regimes, E44)")],
+        selection_add=[("special_regime_additional", "Additional Tax (Comprobante para Regímenes Especiales, E44)")],
         ondelete={"special_regime_additional": "set null"},
     )
     l10n_do_special_regime_additional_code = fields.Selection(
         [(code, code) for code in ("001", "002", "003", "004", "005")],
-        string="Additional Tax Code (Special Regimes, E44)",
+        string="Additional Tax Code (Comprobante para Regímenes Especiales, E44)",
         compute="_compute_l10n_do_special_regime_additional_code",
         store=True,
         readonly=False,

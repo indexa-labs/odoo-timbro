@@ -22,7 +22,7 @@ const BASE_TAX_CLASSIFICATIONS = new Set(["itbis_18", "itbis_16", "zero_rated", 
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
 const E_SERIES = "e";
 
-function hasESeriesRoute(record) {
+function isESeries(record) {
     return record?.l10n_do_pos_fiscal_family === E_SERIES;
 }
 
@@ -70,7 +70,7 @@ const SERVER_OWNED_FISCAL_FIELDS = new Set(["l10n_do_pos_fiscal_family", "timbro
 
 patch(PosStore.prototype, {
     async checkTimbroSaleReadiness(order) {
-        if (!hasESeriesRoute(order) || order.isRefund || order.finalized) {
+        if (!isESeries(order) || order.isRefund || order.finalized) {
             return true;
         }
         try {
@@ -82,7 +82,7 @@ patch(PosStore.prototype, {
         } catch (error) {
             this.dialog.add(AlertDialog, {
                 title: _t("Review the invoice"),
-                body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment"),
+                body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment."),
             });
             return false;
         }
@@ -120,29 +120,29 @@ patch(PosOrder.prototype, {
         return values;
     },
     getL10nDoDocumentPrefix() {
-        if (!hasESeriesRoute(this)) {
+        if (!isESeries(this)) {
             return super.getL10nDoDocumentPrefix(...arguments);
         }
         return this.l10n_do_document_code ? `E${this.l10n_do_document_code}` : false;
     },
     setL10nDoDocumentPrefix(prefix) {
-        if (!hasESeriesRoute(this)) {
+        if (!isESeries(this)) {
             return super.setL10nDoDocumentPrefix(...arguments);
         }
         this.setTimbroDocumentCode(prefix.slice(1));
     },
     getL10nDoBuyerIssue() {
         const issue = super.getL10nDoBuyerIssue(...arguments);
-        if (issue || !hasESeriesRoute(this)) {
+        if (issue || !isESeries(this)) {
             return issue;
         }
         const code = this.l10n_do_document_code;
         const partner = this.getPartner();
         if (code === "45" && !partner?.l10n_do_tax_id_valid) {
-            return _t("A government invoice needs the entity's valid RNC. Correct it in the customer's details.");
+            return _t("A Comprobante Gubernamental (E45) needs the entity's valid RNC. Correct it in the customer's details.");
         }
         if (code === "45" && !this.l10n_do_government_entity_kind) {
-            return _t("A government invoice needs the kind of government entity. Choose it in the customer's details.");
+            return _t("A Comprobante Gubernamental (E45) needs the type of government entity. Choose it in the customer's details.");
         }
         const specialRegimeBuyerKind = this.getTimbroSpecialRegimeBuyerKind();
         if (code === "44" && !specialRegimeBuyerKind) {
@@ -242,7 +242,7 @@ patch(PosOrder.prototype, {
         });
     },
     setPartner(partner) {
-        if (hasESeriesRoute(this) && !this.isRefund && partner !== this.partner_id) {
+        if (isESeries(this) && !this.isRefund && partner !== this.partner_id) {
             // The government entity belongs to the previous customer.
             this.l10n_do_government_entity_kind = false;
         }
@@ -298,9 +298,9 @@ patch(PosOrder.prototype, {
         if (
             code === "32" &&
             !(this.partner_id?.l10n_do_tax_id_valid || this.hasTimbroForeignIdentifier()) &&
-            this.priceIncl >= this.config._timbro_consumer_identity_threshold
+            this.priceIncl >= this.config._l10n_do_consumer_identity_threshold
         ) {
-            return _t("For sales of RD$250,000 or more, add the customer's RNC or cédula.");
+            return _t("For sales of RD$ 250,000.00 or more, add the customer's RNC or cédula.");
         }
         return this.getTimbroTotalsIssue();
     },
@@ -340,7 +340,7 @@ patch(GeneratePrinterData.prototype, {
         return data;
     },
     timbroFiscalStatus() {
-        if (!hasESeriesRoute(this.order) || !this.order.finalized) {
+        if (!isESeries(this.order) || !this.order.finalized) {
             return false;
         }
         return this.order.timbro_fiscal_state || "fiscal_pending";
@@ -353,7 +353,7 @@ patch(OrderPaymentValidation.prototype, {
             return false;
         }
         const issue =
-            hasESeriesRoute(this.order) && !this.order.isRefund && this.order.getTimbroBlockingIssue();
+            isESeries(this.order) && !this.order.isRefund && this.order.getTimbroBlockingIssue();
         if (issue) {
             this.pos.dialog.add(AlertDialog, {
                 title: _t("Review the invoice"),
@@ -372,7 +372,7 @@ patch(PaymentScreen.prototype, {
     async completeL10nDoDocument() {
         await super.completeL10nDoDocument(...arguments);
         const order = this.currentOrder;
-        const code = hasESeriesRoute(order) && order.l10n_do_document_code;
+        const code = isESeries(order) && order.l10n_do_document_code;
         if (code === "45" && !order.l10n_do_government_entity_kind) {
             await this._timbroAskGovernmentEntity(order);
         }
@@ -436,14 +436,14 @@ patch(TicketScreen.prototype, {
     async onDoRefund() {
         const sale = this.getSelectedOrder();
         if (
-            hasESeriesRoute(sale) &&
+            isESeries(sale) &&
             sale &&
             sale.timbro_fiscal_state !== "fiscal_issued"
         ) {
             this.dialog.add(AlertDialog, {
                 title: _t("Refund"),
                 body: _t(
-                    "This sale does not have an accepted invoice yet. Wait until it is issued and try the refund again."
+                    "This sale does not have an accepted invoice yet. Try again once it is issued."
                 ),
             });
             return;
@@ -452,7 +452,7 @@ patch(TicketScreen.prototype, {
         const refund = this.pos.getOrder();
         if (refund?.isRefund && sale) {
             refund.l10n_do_pos_fiscal_family = sale.l10n_do_pos_fiscal_family || false;
-            if (hasESeriesRoute(sale)) {
+            if (isESeries(sale)) {
                 refund.l10n_do_document_code = false;
             }
         }

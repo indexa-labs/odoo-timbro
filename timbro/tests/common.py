@@ -109,15 +109,13 @@ def _b64int(value):
 class FakeAuthorizationServer:
     """Timbro's authorization server behind `httpx.MockTransport`, so tests run the real sign-in and SDK.
 
-    `approve` stands for the administrator approving in Timbro; `device_error` is the token endpoint's answer to a
-    device code until it is None, once they approved it there. Machine tokens are issued only for an assertion
+    `approve` stands for the administrator approving in Timbro. Machine tokens are issued only for an assertion
     signed with a registered key; `CLIENT_ID` is registered and approved for both modes from the start. Fakes of
     other Timbro APIs subclass it and send each request to `authorize` first.
     """
 
     def __init__(self):
         self.codes = {}
-        self.device_error = "authorization_pending"
         self.registration_tokens = set()
         self.clients = {
             CLIENT_ID: {"jwks": {"keys": [PUBLIC_JWK]}, "scopes": [*TEST_SCOPES, *LIVE_SCOPES], "metadata": {}}
@@ -156,11 +154,6 @@ class FakeAuthorizationServer:
         self.codes[code] = query
         return f"{query['redirect_uri']}?{urlencode({'code': code, 'state': query['state'], 'iss': ISSUER})}"
 
-    def grant_live(self):
-        """An owner approves live mode for every integration registered in Timbro."""
-        for client in self.clients.values():
-            client["scopes"] = [*TEST_SCOPES, *LIVE_SCOPES]
-
     def authorize(self, request):
         """The authorization server's answer to `request`, or None for any other route."""
         path, method = request.url.path, request.method
@@ -168,18 +161,6 @@ class FakeAuthorizationServer:
             return httpx.Response(200, json=self._metadata())
         if method == "POST" and path == "/v1/merchant_auth/oauth2/token":
             return self._token(dict(parse_qs(request.content.decode()).items()))
-        if method == "POST" and path == "/v1/merchant_auth/device/code":
-            return httpx.Response(
-                200,
-                json={
-                    "device_code": "sPj7RVjvKUDkgTgAAZYQCuPyBpjmy2yOrUG5rhCs",
-                    "user_code": "ATXESQXK",
-                    "verification_uri": "https://app.timbro.do/oauth/device",
-                    "verification_uri_complete": "https://app.timbro.do/oauth/device?user_code=ATXESQXK",
-                    "expires_in": 600,
-                    "interval": 5,
-                },
-            )
         if method == "POST" and path == "/v1/integrations/registration-tokens":
             if request.headers.get("authorization") != f"Bearer {CONNECT_TOKEN}":
                 return httpx.Response(401, json={"code": "integration_token_invalid"})
@@ -232,10 +213,6 @@ class FakeAuthorizationServer:
                 return httpx.Response(
                     400, json={"error_description": "code verification failed", "error": "invalid_grant"}
                 )
-            return self._connect_token()
-        if grant == "urn:ietf:params:oauth:grant-type:device_code":
-            if self.device_error:
-                return httpx.Response(400, json={"error": self.device_error, "error_description": self.device_error})
             return self._connect_token()
         assert grant == "client_credentials", form
         return self._machine_token(form)

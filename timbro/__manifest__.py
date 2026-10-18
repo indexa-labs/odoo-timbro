@@ -1,7 +1,7 @@
 {
     "name": "Timbro Connection",
     "summary": "Connect the company to Timbro for electronic invoicing and online payments",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.1.3",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
@@ -13,9 +13,7 @@
         "data/ir_cron_data.xml",
         "views/res_config_settings_views.xml",
         "views/sign_in_templates.xml",
-        "wizards/timbro_sign_in_views.xml",
     ],
-    "assets": {"web.assets_backend": ["timbro/static/src/**/*"]},
     "installable": True,
     "application": False,
 }

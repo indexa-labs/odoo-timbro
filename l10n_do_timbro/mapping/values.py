@@ -311,7 +311,7 @@ def require_dop(snapshot: dict, documents: str = _lt("invoices")) -> None:
     if snapshot.get("currency", "DOP") != "DOP":
         raise MappingError(
             "invoice_currency_unsupported",
-            _lt("Canonical issuance of %(documents)s supports only Dominican pesos"),
+            _lt("For now, Timbro issues %(documents)s only in Dominican pesos"),
             _lt("Use Dominican pesos until Timbro supports %(documents)s in another currency."),
             documents=documents,
         )

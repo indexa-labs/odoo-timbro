@@ -10,7 +10,7 @@
                     <img t-att-src="image['timbro_verification_qr']" alt="DGII QR code" style="width: 50%"/>
                     <div>Security code: <span t-out="extra_data['timbro_security_code']" translate="no"/></div>
                     <div>Digital signature date: <span t-out="extra_data['timbro_signed_at']" translate="no"/></div>
-                    <div>Check this e-CF's validity with the QR code.</div>
+                    <div>Check this document's validity with the QR code.</div>
                 </div>
                 <t t-else="">Electronic invoice accepted</t>
             </div>
@@ -18,10 +18,10 @@
                 Electronic invoice pending
             </div>
             <div t-elif="extra_data['timbro_fiscal_status'] == 'fiscal_unknown'" class="timbro-fiscal-status w-100 text-center mt-2">
-                Fiscal status unconfirmed
+                Electronic invoice not confirmed
             </div>
             <div t-elif="extra_data['timbro_fiscal_status'] == 'action_required'" class="timbro-fiscal-status w-100 text-center mt-2">
-                Fiscal review required
+                Electronic invoice needs review
             </div>
         </xpath>
     </template>
