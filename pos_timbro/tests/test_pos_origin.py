@@ -219,6 +219,16 @@ class PosFiscalOriginTests(CommonPosTest):
         )
         self.assertEqual(self.env["pos.config"]._l10n_do_pos_default_fiscal_family(unconnected), "b")
 
+    def test_the_opening_warning_names_the_document_types_timbro_cannot_issue_yet(self):
+        integration = self.company._timbro_integration()
+        self.assertFalse(self.config._timbro_readiness_warning())
+        integration.invoices_unready_document_codes = "31,34,47"
+        warning = self.config._timbro_readiness_warning()
+        document_type = self.env["l10n_latam.document.type"]._timbro_for_code
+        self.assertIn(f"{document_type('31').name}, {document_type('34').name}.", warning)
+        self.assertNotIn(document_type("32").name, warning)
+        self.assertNotIn(document_type("47").name, warning)
+
     def test_a_deferred_attempt_before_acceptance_delivers_through_timbro_once_the_files_are_archived(self):
         timbro = self.enterContext(fake_timbro())
         order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-defer-timbro-0001")

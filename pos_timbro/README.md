@@ -89,7 +89,10 @@ A paid sale is never refused because of Timbro: its invoice waits in the outbox
 and is sent once the company is connected, and its ticket says it is not valid
 as an invoice until the DGII accepts the e-CF. When the company is not connected
 or Timbro has not activated its electronic invoices, opening a Timbro register
-warns that sales are recorded and their invoices stay pending. If Timbro refuses
+warns that sales are recorded and their invoices stay pending. When Timbro is
+active but cannot issue some of the invoice types a register uses yet (E31, E32,
+E44, E45, E46, or the E34 used for returns), the opening warning names those
+types by their DGII names, and the register keeps selling. If Timbro refuses
 an invoice before activation, the invoice shows that it needs action.
 
 Existing terminal requests and their recovery remain with Odoo's payment interface.

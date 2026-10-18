@@ -5,6 +5,7 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
+RETURN_DOCUMENT_CODE = "34"
 
 
 class PosConfig(models.Model):
@@ -54,11 +55,24 @@ class PosConfig(models.Model):
 
     def _timbro_readiness_warning(self):
         self.ensure_one()
-        company = self.company_id.sudo()
-        ready = company._timbro_can_issue() and not company._timbro_invoicing_blocker()
-        if not self._timbro_pos_is_e_series() or ready:
+        if not self._timbro_pos_is_e_series():
             return False
-        return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
+        company = self.company_id.sudo()
+        if not company._timbro_can_issue() or company._timbro_invoicing_blocker():
+            return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
+        DocumentType = self.env["l10n_latam.document.type"].sudo()
+        unready = DocumentType.union(
+            DocumentType._timbro_for_code(code)
+            for code in (*ORDINARY_DOCUMENT_CODES, RETURN_DOCUMENT_CODE)
+            if not company._timbro_can_issue(code)
+        )
+        if not unready:
+            return False
+        return self.env._(
+            "You cannot issue these invoice types yet: %(documents)s. "
+            "Sales that use them are recorded and their invoices stay pending.",
+            documents=", ".join(unready.mapped("name")),
+        )
 
     @api.model
     def _load_pos_data_read(self, records, config):

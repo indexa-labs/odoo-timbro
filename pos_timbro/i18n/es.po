@@ -1512,6 +1512,16 @@ msgstr ""
 "quedan pendientes."
 
 #. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_config.py:0
+msgid ""
+"You cannot issue these invoice types yet: %(documents)s. Sales that use them"
+" are recorded and their invoices stay pending."
+msgstr ""
+"Todavía no puedes emitir estos tipos de comprobante: %(documents)s. Las "
+"ventas con ellos se registran y sus facturas quedan pendientes."
+
+#. module: pos_timbro
 #: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_view_form_timbro
 msgid "e-NCF"
 msgstr ""
