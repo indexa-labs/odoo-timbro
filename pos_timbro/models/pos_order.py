@@ -2,9 +2,8 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
+from odoo.addons.l10n_do_fiscal.models.res_partner import CONSUMER_IDENTITY_THRESHOLD_DOP
 from odoo.exceptions import UserError, ValidationError
-
-from .pos_config import CONSUMER_IDENTITY_THRESHOLD_DOP
 
 
 class PosOrder(models.Model):
@@ -131,10 +130,10 @@ class PosOrder(models.Model):
             and invoice.timbro_xml_sha256
         )
 
-    def _l10n_do_pos_fiscal_route_is_unresolved(self):
+    def _l10n_do_pos_fiscal_series_is_unresolved(self):
         self.ensure_one()
         if self.l10n_do_pos_fiscal_family != "e" or self.state not in {"draft", "paid", "done", "invoiced"}:
-            return super()._l10n_do_pos_fiscal_route_is_unresolved()
+            return super()._l10n_do_pos_fiscal_series_is_unresolved()
         accepted = self.account_move.timbro_invoice_status in {"accepted", "accepted_with_findings"}
         return not (accepted and self._timbro_has_accepted_fiscal_identity())
 

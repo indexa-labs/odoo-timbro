@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 21:27+0000\n"
-"PO-Revision-Date: 2026-10-17 21:27+0000\n"
+"POT-Creation-Date: 2026-10-17 21:41+0000\n"
+"PO-Revision-Date: 2026-10-17 21:41+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -1424,6 +1424,16 @@ msgstr ""
 #. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
+msgid ""
+"This document type needs a customer with a valid RNC or cédula "
+"(%(document)s)."
+msgstr ""
+"Este tipo de comprobante necesita un cliente con un RNC o una cédula válida "
+"(%(document)s)."
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "This invoice type is not available for sales at the point of sale."
 msgstr ""
 "Este tipo de comprobante no está disponible para ventas del punto de venta."
@@ -1498,11 +1508,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_config.py:0
 msgid ""
-"Timbro cannot issue E%(code)s yet. Ask an accounting manager to finish its "
-"setup in Timbro."
+"Timbro cannot issue this document type yet (%(document)s). Ask an accounting"
+" manager to finish its setup in Timbro."
 msgstr ""
-"Timbro todavía no puede emitir E%(code)s. Pide a un responsable de "
-"contabilidad que termine su configuración en Timbro."
+"Timbro todavía no puede emitir este tipo de comprobante (%(document)s). Pide"
+" a un responsable de contabilidad que termine su configuración en Timbro."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1539,20 +1549,6 @@ msgstr "Timbro respondió con un pago distinto del solicitado."
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro took too long to respond."
 msgstr "Timbro tardó demasiado en responder."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid "Type E%(code)s requires an identified buyer."
-msgstr "El tipo E%(code)s requiere un comprador identificado."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_order_sync.py:0
-msgid ""
-"Type E%(code)s requires selecting a customer with a valid RNC or cédula."
-msgstr ""
-"El tipo E%(code)s requiere elegir un cliente con un RNC o una cédula válida."
 
 #. module: pos_timbro
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_payment_method__l10n_do_payment_form__5

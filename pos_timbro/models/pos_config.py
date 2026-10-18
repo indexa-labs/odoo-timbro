@@ -5,7 +5,6 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
-CONSUMER_IDENTITY_THRESHOLD_DOP = 250000
 
 
 class PosConfig(models.Model):
@@ -21,7 +20,7 @@ class PosConfig(models.Model):
         family = super()._l10n_do_pos_default_fiscal_family(company)
         return "e" if family and company.sudo().timbro_connection_state == "connected" else family
 
-    def _timbro_pos_route_is_e(self):
+    def _timbro_pos_is_e_series(self):
         self.ensure_one()
         session = self.current_session_id
         if session:
@@ -39,16 +38,6 @@ class PosConfig(models.Model):
                 )
             if not config.company_id.l10n_do_final_consumer_partner_id:
                 raise ValidationError(self.env._("Set up the anonymous final consumer before enabling Timbro."))
-
-    def _timbro_consumer_identity_threshold(self):
-        self.ensure_one()
-        dop = self.env.ref("base.DOP")
-        return dop._convert(
-            CONSUMER_IDENTITY_THRESHOLD_DOP,
-            self.currency_id,
-            self.company_id,
-            fields.Date.context_today(self),
-        )
 
     @api.constrains("l10n_do_pos_fiscal_family", "journal_id", "closing_journal_id", "company_id")
     def _check_timbro_sale_journals(self):
@@ -72,10 +61,10 @@ class PosConfig(models.Model):
             if len(session) != 1 or session.config_id != self:
                 raise AccessError(self.env._("The selected session does not belong to this register."))
             session.check_access("read")
-            route_is_e = session.l10n_do_pos_fiscal_family == "e"
+            is_e_series = session.l10n_do_pos_fiscal_family == "e"
         else:
-            route_is_e = self._timbro_pos_route_is_e()
-        if not route_is_e:
+            is_e_series = self._timbro_pos_is_e_series()
+        if not is_e_series:
             return True
         if document_code not in ORDINARY_DOCUMENT_CODES:
             raise UserError(self.env._("This invoice type is unavailable at this register."))
@@ -88,8 +77,9 @@ class PosConfig(models.Model):
         if company._timbro_can_issue() and not company._timbro_can_issue(document_code):
             raise UserError(
                 self.env._(
-                    "Timbro cannot issue E%(code)s yet. Ask an accounting manager to finish its setup in Timbro.",
-                    code=document_code,
+                    "Timbro cannot issue this document type yet (%(document)s). "
+                    "Ask an accounting manager to finish its setup in Timbro.",
+                    document=self.env["l10n_latam.document.type"]._timbro_for_code(document_code).name,
                 )
             )
         if not company._timbro_can_issue():
@@ -100,7 +90,7 @@ class PosConfig(models.Model):
 
     def _timbro_readiness_warning(self):
         self.ensure_one()
-        if not self._timbro_pos_route_is_e() or self.company_id.sudo()._timbro_can_issue():
+        if not self._timbro_pos_is_e_series() or self.company_id.sudo()._timbro_can_issue():
             return False
         return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
 
@@ -112,7 +102,6 @@ class PosConfig(models.Model):
             values["l10n_do_pos_fiscal_family"] = config.l10n_do_pos_fiscal_family
             for name in [name for name in values if name.startswith("timbro_")]:
                 del values[name]
-            if config._timbro_pos_route_is_e():
-                values["_timbro_consumer_identity_threshold"] = config._timbro_consumer_identity_threshold()
+            if config._timbro_pos_is_e_series():
                 values["_timbro_readiness_warning"] = config._timbro_readiness_warning()
         return result

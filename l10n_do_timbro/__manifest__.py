@@ -1,7 +1,7 @@
 {
     "name": "Timbro e-CF Invoicing",
     "summary": "Issue Dominican e-CF with Timbro",
-    "version": "20.0.6.2.3",
+    "version": "20.0.6.2.4",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",

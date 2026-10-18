@@ -1,9 +1,0 @@
-# Copyright 2026 Timbro contributors
-# SPDX-License-Identifier: LGPL-3.0-or-later
-
-from datetime import timedelta
-
-
-def retry_delay(attempt_count: int) -> timedelta:
-    """Bounded exponential delay for transport failures."""
-    return timedelta(minutes=min(60, 2 ** min(max(attempt_count, 0), 6)))

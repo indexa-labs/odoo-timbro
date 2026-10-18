@@ -142,9 +142,10 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(row.last_error_code, "validation_failed")
         self.assertIn("Timbro rejected these fields (validation_failed): /x", row.last_error_message)
         self.assertEqual(move.timbro_invoice_status, "blocked")
-        attempts = row.attempt_count
+        # Timbro would accept a resend now, so an empty log proves Odoo sent nothing more.
+        self.timbro.refusal = None
         self._drain()
-        self.assertEqual(row.attempt_count, attempts)
+        self.assertEqual(self.timbro.created, [])
 
     def test_an_e_cf_issued_before_timbro_keeps_its_number_and_is_never_sent(self):
         self.company._timbro_disconnect()

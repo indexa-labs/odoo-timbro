@@ -151,7 +151,10 @@ class PosOrder(models.Model):
         rnc = partner._l10n_do_valid_domestic_tax_id()
         if code in {"31", "45"} and not rnc:
             raise ValidationError(
-                self.env._("Type E%(code)s requires selecting a customer with a valid RNC or cédula.", code=code)
+                self.env._(
+                    "This document type needs a customer with a valid RNC or cédula (%(document)s).",
+                    document=self.env["l10n_latam.document.type"]._timbro_for_code(code).name,
+                )
             )
         if code == "45":
             buyer_entity_kind, buyer_reference = partner._l10n_do_government_eligibility()
@@ -266,8 +269,10 @@ class PosOrder(models.Model):
             if order.l10n_do_document_code in {"31", "45"} and not partner._l10n_do_valid_domestic_tax_id():
                 raise ValidationError(
                     self.env._(
-                        "Type E%(code)s requires an identified buyer.",
-                        code=order.l10n_do_document_code,
+                        "This document type needs a customer with a valid RNC or cédula (%(document)s).",
+                        document=order.env["l10n_latam.document.type"]
+                        ._timbro_for_code(order.l10n_do_document_code)
+                        .name,
                     )
                 )
             if (

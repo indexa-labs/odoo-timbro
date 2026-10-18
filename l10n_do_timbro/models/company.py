@@ -177,7 +177,7 @@ class ResCompany(models.Model):
                 [("company_id", "=", self.id), ("timbro_invoice_id", "=", event["data"]["id"])]
             )
             for row in rows:
-                row._origin_record()._timbro_refresh_delivery(event["data"]["deliveryId"])
+                row.move_id._timbro_refresh_delivery(event["data"]["deliveryId"])
         elif event["type"].startswith("invoice."):
             rows = self.env["l10n_do_timbro.outbox"].search(
                 [("company_id", "=", self.id), ("timbro_invoice_id", "=", event["data"]["id"])]

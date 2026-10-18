@@ -245,10 +245,6 @@ class AccountMove(models.Model):
         company = self.company_id
         return f"odoo:{company._timbro_current_database_uuid()}:{company.id}:account.move:{self.id}"
 
-    def _timbro_source_namespace(self):
-        self.ensure_one()
-        return {"mode": self.company_id._timbro_integration().mode}
-
     def _timbro_enqueue_issue(self):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
@@ -345,7 +341,9 @@ class AccountMove(models.Model):
             if not company._timbro_can_issue(code):
                 raise UserError(
                     self.env._(
-                        "Timbro cannot issue E%(code)s yet. Finish its setup in Timbro and try again.", code=code
+                        "Timbro cannot issue this document type yet (%(document)s). "
+                        "Finish its setup in Timbro and try again.",
+                        document=self.env["l10n_latam.document.type"]._timbro_for_code(code).name,
                     )
                 )
 
@@ -378,7 +376,7 @@ class AccountMove(models.Model):
                 ],
                 limit=1,
             )
-            if not source or source._origin_record() != origin:
+            if not source or source.move_id != origin:
                 raise UserError(self.env._("This invoice has no retained Timbro submission to check."))
             source._request_reconciliation()
         return {

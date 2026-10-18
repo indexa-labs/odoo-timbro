@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-17 21:27+0000\n"
-"PO-Revision-Date: 2026-10-17 21:27+0000\n"
+"POT-Creation-Date: 2026-10-17 21:40+0000\n"
+"PO-Revision-Date: 2026-10-17 21:40+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -224,11 +224,6 @@ msgid "Attachment"
 msgstr "Archivo adjunto"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__attempt_count
-msgid "Attempts"
-msgstr "Intentos"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_export_authority_reference
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_export_authority_reference
 msgid "Authority Reference (Comprobante para Exportaciones, E46)"
@@ -386,12 +381,6 @@ msgstr ""
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Check the e-CF in Timbro. Odoo did not change it."
 msgstr "Revisa el e-CF en Timbro. Odoo no lo cambió."
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/outbox.py:0
-msgid "Check the e-CF in Timbro. Odoo keeps it pending."
-msgstr "Revisa el e-CF en Timbro. Odoo lo mantiene pendiente."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1995,7 +1984,6 @@ msgid "Sending"
 msgstr "Enviando"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__submitted_at
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_delivery_state__submitted
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_document_mixin__timbro_delivery_state__submitted
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__state__succeeded
@@ -2881,12 +2869,6 @@ msgstr "Ayuda de la facturación con Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
-#: code:addons/l10n_do_timbro/models/outbox.py:0
-msgid "Timbro accepted the e-CF but did not send these details: %(missing)s"
-msgstr "Timbro aceptó el e-CF, pero no envió estos datos: %(missing)s"
-
-#. module: l10n_do_timbro
-#. odoo-python
 #: code:addons/l10n_do_timbro/models/projection.py:0
 msgid ""
 "Timbro accepted the invoice without an identifier, e-NCF, or acceptance date"
@@ -2917,20 +2899,21 @@ msgstr "Timbro todavía no recibe todos los datos de este cliente"
 
 #. module: l10n_do_timbro
 #. odoo-python
-#: code:addons/l10n_do_timbro/models/account_move.py:0
-msgid ""
-"Timbro cannot issue E%(code)s yet. Finish its setup in Timbro and try again."
-msgstr ""
-"Timbro todavía no puede emitir E%(code)s. Termina su configuración en Timbro"
-" e inténtalo de nuevo."
-
-#. module: l10n_do_timbro
-#. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Timbro cannot issue e-CF until your business details are complete."
 msgstr ""
 "Timbro no puede emitir e-CF hasta que los datos de tu negocio estén "
 "completos."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Timbro cannot issue this document type yet (%(document)s). Finish its setup "
+"in Timbro and try again."
+msgstr ""
+"Timbro todavía no puede emitir este tipo de comprobante (%(document)s). "
+"Termina su configuración en Timbro e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
 #. odoo-python
