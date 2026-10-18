@@ -3,69 +3,37 @@
   <div class="row">
     <div class="col-lg-9">
       <p class="text-uppercase text-muted small mb-2">Timbro for Odoo Point of Sale</p>
-      <h2 class="mb-3" style="color: #311964;">Issue an e-CF with every register sale</h2>
-      <p class="lead text-muted">Every sale is an Odoo invoice, an anonymous sale to the final consumer too. The cashier chooses the fiscal document on the payment screen, and the ticket prints the e-NCF once the DGII accepts the e-CF.</p>
+      <h2 class="mb-3" style="color: #311964;">Collect at the register with a Timbro Checkout QR</h2>
+      <p class="lead text-muted">The register and the customer display show a QR. The customer pays from their phone, the sale validates when Checkout approves the payment, and the cashier keeps serving other orders.</p>
     </div>
   </div>
 
   <div class="row mt-4">
-    <div class="col-12">
-      <img class="img-fluid border rounded" src="pos-fiscal-document.png" alt="The fiscal document choices on the Odoo point of sale payment screen: Consumer E32, Fiscal credit E31, Government E45, Special regimes E44, and Export E46"/>
-      <p class="text-muted small mt-2 mb-0">The payment screen of the register.</p>
+    <div class="col-md-6 mb-3">
+      <h5 style="color: #311964;">Only confirmed payments become sales</h5>
+      <p class="text-muted">Before Odoo records the sale, it asks Checkout whether the payment succeeded for its exact amount. A declined card keeps the QR live, so the customer can try another card until the payment expires.</p>
     </div>
-  </div>
-
-  <div class="row mt-4">
-    <div class="col-md-4 mb-3">
-      <h5 style="color: #311964;">The right document for each customer</h5>
-      <p class="text-muted">The button starts at Consumer · E32. Fiscal credit E31, Government E45, Special regimes E44, and Export E46 open the customer list, where the cashier searches by RNC, national ID (cédula), or name, including taxpayers who are not customers yet. Before taking money, the register asks for a missing RNC or government entity.</p>
-    </div>
-    <div class="col-md-4 mb-3">
-      <h5 style="color: #311964;">Collect by QR with Timbro Checkout</h5>
-      <p class="text-muted">With a Quick Pay (QR Code) payment method, the register and the customer display show a QR. The customer pays from their phone, the sale validates when Checkout approves it, and the cashier keeps serving other orders.</p>
-    </div>
-    <div class="col-md-4 mb-3">
-      <h5 style="color: #311964;">Returns become credit notes</h5>
-      <p class="text-muted">A return of a sale whose invoice the DGII accepted becomes the E34 credit note of that invoice, and its ticket shows the E34.</p>
+    <div class="col-md-6 mb-3">
+      <h5 style="color: #311964;">Works with or without e-CF</h5>
+      <p class="text-muted">With Timbro POS e-CF, a sale paid with Checkout is invoiced and issued like a cash sale. Without it, the register collects with Checkout like any other payment method.</p>
     </div>
   </div>
 
   <div class="mt-4">
     <h4 style="color: #311964;">Set up a register</h4>
     <ol class="pl-4">
-      <li class="mb-2">Connect your company with Timbro Connection and complete the setup checklist of Timbro e-CF Invoicing.</li>
-      <li class="mb-2">On the Point of Sale dashboard, open the register's menu (the three dots), click Configure, and set Fiscal document family to E-series (e-CF).</li>
-      <li class="mb-2">Open a session and sell. Every sale is invoiced and sent to Timbro.</li>
+      <li class="mb-2">Connect your company with Timbro Connection.</li>
+      <li class="mb-2">In Point of Sale › Configuration › Payment Methods, create a Quick Pay (QR Code) method with the Timbro Checkout provider.</li>
+      <li class="mb-2">Add the method to the register, open a session, and click Send on a Timbro Checkout payment line to show its QR.</li>
     </ol>
-  </div>
-
-  <div class="row mt-4">
-    <div class="col-12">
-      <img class="img-fluid border rounded" src="pos-configuration.png" alt="The point of sale configuration in Odoo with Fiscal document family set to E-series (e-CF)"/>
-      <p class="text-muted small mt-2 mb-0">Point of Sale dashboard › register menu › Configure</p>
-    </div>
-  </div>
-
-  <div class="mt-4 p-4 bg-light rounded">
-    <div class="row">
-      <div class="col-lg-5 mb-3">
-        <img class="img-fluid border rounded" src="pos-receipt.png" alt="A point of sale ticket with the document name, e-NCF, and DGII QR of the accepted e-CF"/>
-      </div>
-      <div class="col-lg-7">
-        <h4 style="color: #311964;">The ticket carries the e-CF</h4>
-        <p class="text-muted">Once the DGII accepts the invoice, the ticket shows the document name, the e-NCF, and the DGII QR. Until then it says it is not valid as an invoice yet. A paid sale is always recorded, and its invoice waits until Timbro can issue it.</p>
-        <h5 style="color: #311964;">B-series registers too</h5>
-        <p class="text-muted mb-0">A register set to B-series NCF assigns B01 or B02 to each sale and a B04 to each return, from the DGII authorizations you record in Odoo, without Timbro.</p>
-      </div>
-    </div>
   </div>
 
   <div class="mt-4">
     <h4 style="color: #311964;">Install</h4>
     <p class="text-muted">Works on Odoo Community 20.0, on Odoo.sh and on your own server. Odoo Online does not run add-ons that include Python code.</p>
     <ol class="pl-4">
-      <li class="mb-2">Install the Timbro Python packages on your server. <strong>Odoo.sh:</strong> add them to the <code>requirements.txt</code> at the root of your repository, one per line (<code>timbro-invoices[integration]&gt;=0.19.1,&lt;0.20</code> and <code>timbro-payments[integration]&gt;=0.19.1,&lt;0.20</code>), then push; Odoo.sh installs them when it builds. <strong>Self-hosted:</strong> run <code>pip install "timbro-invoices[integration]&gt;=0.19.1,&lt;0.20" "timbro-payments[integration]&gt;=0.19.1,&lt;0.20"</code> in the Python environment of your Odoo server, then restart Odoo.</li>
-      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro POS e-CF</strong> from Apps.</li>
+      <li class="mb-2">Install the Timbro Python package on your server. <strong>Odoo.sh:</strong> add <code>timbro-payments[integration]&gt;=0.19.1,&lt;0.20</code> to the <code>requirements.txt</code> at the root of your repository, then push; Odoo.sh installs it when it builds. <strong>Self-hosted:</strong> run <code>pip install "timbro-payments[integration]&gt;=0.19.1,&lt;0.20"</code> in the Python environment of your Odoo server, then restart Odoo.</li>
+      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository) and update the Apps list. <strong>POS Timbro Checkout</strong> installs by itself once Point of Sale and Timbro Checkout Payments are installed; you can also install it from Apps.</li>
       <li class="mb-2">Odoo refuses to install the add-on while a required Python package is missing, and says which one.</li>
     </ol>
   </div>
@@ -73,7 +41,7 @@
   <div class="mt-4 pt-3 border-top">
     <h4 style="color: #311964;">Support</h4>
     <p class="text-muted mb-2">Questions or a problem? Write to <a href="mailto:hola@timbro.do">hola@timbro.do</a> and tell us your Odoo version and the version of the add-on.</p>
-    <p class="text-muted small mb-0">The install is refused while a Dominican register has an open session: close it first. Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021. Free add-on, LGPL-3 license.</p>
+    <p class="text-muted small mb-0">Timbro is a product of INDEXA SRL, a DGII-authorized provider since 2021. Free add-on, LGPL-3 license.</p>
   </div>
 
 </div>

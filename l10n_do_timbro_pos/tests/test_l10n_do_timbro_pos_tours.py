@@ -6,7 +6,7 @@ from odoo.addons.l10n_do_fiscal.tests.common import fake_taxpayer_directory
 from odoo.addons.l10n_do_timbro.tests.common import fake_timbro
 from odoo.tests import tagged
 
-from .common import TimbroPosTourCommon, fake_checkout, fiscal_header
+from .common import TimbroPosTourCommon, fiscal_header
 
 
 @tagged("post_install", "-at_install")
@@ -15,16 +15,6 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def setUpClass(cls):
         super().setUpClass()
         cls.timbro_config = cls._create_timbro_config("Caja Timbro", "TCSH")
-        cls.checkout_method = cls.env["pos.payment.method"].create(
-            {
-                "name": "Timbro Checkout",
-                "type": "bank",
-                "payment_method_type": "external_qr",
-                "payment_provider": "timbro",
-                "journal_id": cls.bank_journal.id,
-            }
-        )
-        cls.timbro_config.write({"payment_method_ids": [(4, cls.checkout_method.id)]})
 
     def setUp(self):
         super().setUp()
@@ -91,7 +81,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         return order
 
     def test_cashier_cash_sale_is_invoiced_as_e32_to_the_final_consumer(self):
-        self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
+        self.start_pos_tour("l10n_do_timbro_pos_cash_sale", pos_config=self.timbro_config)
         self._issued_sale()
 
     def test_cashier_prints_a_credit_invoice_that_names_its_buyer_and_marks_its_exempt_line(self):
@@ -119,7 +109,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         # The drain writes, so the register's read runs on a read/write cursor.
         read_after_timbro_accepts._readonly = False
         self.enterContext(patch.object(PosOrder, "read", read_after_timbro_accepts))
-        self.start_pos_tour("pos_timbro_credit_invoice_ticket", pos_config=self.timbro_config)
+        self.start_pos_tour("l10n_do_timbro_pos_credit_invoice_ticket", pos_config=self.timbro_config)
 
         order = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)])
         self.assertEqual(order.partner_id, self.rnc_customer)
@@ -132,29 +122,5 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def test_cashier_sells_while_timbro_reviews_the_setup(self):
         # The sale is recorded and its invoice waits in the outbox until Timbro can issue it.
         self.timbro_config.company_id._timbro_integration().invoices_status = "pending"
-        self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
+        self.start_pos_tour("l10n_do_timbro_pos_cash_sale", pos_config=self.timbro_config)
         self._issued_sale()
-
-    def test_cashier_collects_with_checkout_and_the_sale_is_issued_as_e32(self):
-        checkout = self.enterContext(fake_checkout())
-        self.start_pos_tour("pos_timbro_checkout_payment", pos_config=self.timbro_config)
-        order = self._issued_sale()
-
-        payment = order.payment_ids
-        self.assertEqual(payment.payment_method_id, self.checkout_method)
-        self.assertEqual(payment.amount, 118)
-        self.assertRegex(
-            checkout.payments[payment.transaction_id]["paymentReference"], rf"^odoo-pos-{payment.uuid}-\d+$"
-        )
-        self.assertEqual(checkout.payments[payment.transaction_id]["amount"], {"currency": "DOP", "value": "118.00"})
-        self.assertEqual(checkout.payments[payment.transaction_id]["tax"], {"includedAmount": "18.00"})
-
-    def test_cashier_cancels_a_checkout_payment_and_no_sale_is_recorded(self):
-        checkout = self.enterContext(fake_checkout(statuses=("requires_customer_action",)))
-        self.start_pos_tour("pos_timbro_checkout_cancel", pos_config=self.timbro_config)
-
-        self.assertEqual(len(checkout.payments), 1)
-        self.assertEqual(checkout.canceled, set(checkout.payments))
-        self.assertFalse(
-            self.env["pos.order"].search([("config_id", "=", self.timbro_config.id), ("state", "!=", "draft")])
-        )

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 import hashlib
-from copy import deepcopy
 from unittest.mock import patch
 
 import httpx
@@ -15,7 +14,7 @@ from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
 
-from .common import DECLINED_ATTEMPT, fake_checkout, fiscal_header
+from .common import fiscal_header
 
 
 @tagged("post_install", "-at_install")
@@ -111,21 +110,11 @@ class PosFiscalOriginTests(CommonPosTest):
                 "journal_id": cash_journal.id,
             }
         )
-        cls.checkout_method = cls.env["pos.payment.method"].create(
-            {
-                "name": "Timbro Checkout",
-                "type": "bank",
-                "payment_method_type": "external_qr",
-                "payment_provider": "timbro",
-                "journal_id": cls.company_data["default_journal_bank"].id,
-                "company_id": cls.company.id,
-            }
-        )
         cls.config = cls.env["pos.config"].create(
             {
                 "name": "POS fiscal source",
                 "company_id": cls.company.id,
-                "payment_method_ids": [(6, 0, (cls.cash_method | cls.checkout_method).ids)],
+                "payment_method_ids": [(6, 0, cls.cash_method.ids)],
                 "use_pricelist": True,
                 "available_pricelist_ids": [(6, 0, cls.pricelist.ids)],
                 "pricelist_id": cls.pricelist.id,
@@ -399,31 +388,6 @@ class PosFiscalOriginTests(CommonPosTest):
 
         after = self._receipt_email_attachments(order, after_core=True)
         self.assertEqual([attachment.raw.content for attachment in after], [b"receipt", b"gift-card", PDF])
-
-    def test_a_checkout_line_is_recorded_only_once_checkout_confirms_it(self):
-        checkout = self.enterContext(fake_checkout())
-        self.pos_session = self._open_session()
-        line_uuid = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
-        created = self.checkout_method.create_timbro_payment(line_uuid, 1, 118.0, 18.0)
-        order_data = self._ui_order_data(
-            "pos-origin-checkout-0001",
-            payment={"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": line_uuid},
-        )
-
-        # Checkout first waits for the payer, then a card is declined and the payment keeps waiting: a client
-        # reporting success early is refused.
-        for _status in ("requires_customer_action", DECLINED_ATTEMPT):
-            with self.assertRaises(UserError), self.cr.savepoint():
-                self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
-        self.assertFalse(self.env["pos.payment"].search([("transaction_id", "=", created["id"])]))
-
-        result = self.env["pos.order"].sync_from_ui([deepcopy(order_data)])
-        order = self.env["pos.order"].browse(result["pos.order"][0]["id"])
-        self.assertEqual(order.state, "paid")
-        self.assertEqual(order.payment_ids.transaction_id, created["id"])
-        self.assertEqual(checkout.payments[created["id"]]["paymentReference"], f"odoo-pos-{line_uuid}-1")
-        self.assertEqual(checkout.payments[created["id"]]["amount"], {"currency": "DOP", "value": "118.00"})
-        self.assertEqual(checkout.payments[created["id"]]["tax"], {"includedAmount": "18.00"})
 
     def test_a_sale_in_hours_is_invoiced_as_dgii_unit_19(self):
         timbro = self.enterContext(fake_timbro())

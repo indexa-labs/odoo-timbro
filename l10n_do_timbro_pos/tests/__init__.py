@@ -1,0 +1,3 @@
+# Copyright 2026 Timbro contributors
+# SPDX-License-Identifier: LGPL-3.0-or-later
+from . import test_l10n_do_timbro_pos_tours, test_pos_origin
