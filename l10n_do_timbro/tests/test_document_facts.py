@@ -76,3 +76,37 @@ class TimbroDocumentFactsTests(TransactionCase):
         request = self._request(self._sale(partner=self._taxpayer(), ref="OC-2026-0043"))
         self.assertEqual(request["type"], "E31")
         self.assertNotIn("purchaseOrderNumber", request["buyer"])
+
+    def test_a_purchase_receipt_states_the_withholdings_its_payment_will_make(self):
+        chart = self.env["account.chart.template"].with_company(self.company)
+        journal = self.env["account.journal"].search(
+            [("company_id", "=", self.company.id), ("type", "=", "purchase")], limit=1
+        )
+        journal.l10n_latam_use_documents = True
+        service = self.env["product.product"].create({"name": "Honorarios", "type": "service"})
+        taxes = chart.ref("tax_18_purch_serv") | chart.ref("ret_100_tax_person") | chart.ref("ret_15_income_person")
+        bill = self.env["account.move"].create(
+            {
+                "move_type": "in_invoice",
+                "journal_id": journal.id,
+                "partner_id": self.env["res.partner"].create({"name": "Plomero", "vat": "00100000008"}).id,
+                "invoice_date": "2026-10-01",
+                "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("41").id,
+                "invoice_line_ids": [
+                    Command.create(
+                        {
+                            "product_id": service.id,
+                            "product_uom_id": self.env.ref("uom.product_uom_hour").id,
+                            "quantity": 1,
+                            "price_unit": 1000,
+                            "tax_ids": [Command.set(taxes.ids)],
+                        }
+                    )
+                ],
+            }
+        )
+        # The bill books no withholding; its payment will withhold it, and the E41 states it now.
+        self.assertEqual((bill.amount_total, bill.withholding_total_amount_currency), (1180, 330))
+        [item] = self._request(bill)["items"]
+        self.assertEqual(item["unit"], "hour")
+        self.assertEqual(item["withholding"], {"itbisAmount": "180.00", "incomeTaxAmount": "150.00"})

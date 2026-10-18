@@ -299,3 +299,20 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertEqual(checkout.payments[created["id"]]["paymentReference"], f"odoo-pos-{line_uuid}-1")
         self.assertEqual(checkout.payments[created["id"]]["amount"], {"currency": "DOP", "value": "118.00"})
         self.assertEqual(checkout.payments[created["id"]]["tax"], {"includedAmount": "18.00"})
+
+    def test_a_sale_in_hours_is_invoiced_as_dgii_unit_19(self):
+        timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        self.product.uom_id = self.env.ref("uom.product_uom_hour")
+        self.pos_session = self._open_session()
+        order = self._sync("pos-origin-hours-0001", qty=2)
+        self.assertEqual(order.lines.product_uom_id, self.env.ref("uom.product_uom_hour"))
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        [request] = timbro.created
+        [item] = request["items"]
+        self.assertEqual((item["unit"], item["quantity"]), ("hour", "2.00"))
+
+    def test_a_negative_sale_that_is_not_a_return_is_refused(self):
+        self.pos_session = self._open_session()
+        with self.assertRaisesRegex(UserError, "Use Refund from the orders list"):
+            self._sync("pos-negative-sale", qty=-1)
