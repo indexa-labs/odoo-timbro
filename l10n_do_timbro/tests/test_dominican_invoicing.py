@@ -147,6 +147,75 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._drain()
         self.assertEqual(self.timbro.created, [])
 
+    def test_a_closed_invoice_is_issued_again_under_a_new_e_ncf(self):
+        # Signing failed: Timbro assigned the e-NCF and never sent the e-CF to the DGII.
+        self.timbro.invoice_overrides = {
+            "status": "operatorRequired",
+            "fiscalIdentity": {"type": "E32", "eNcf": "E320000000001", "signature": None},
+        }
+        move = self._posted_sale()
+        self._drain()
+        closed_id = move.timbro_invoice_id
+        self.assertEqual((move.name, move.timbro_invoice_status), ("E320000000001", "intervention_required"))
+
+        # An administrator closes it in Timbro. No event announces the closure, so the user checks the status.
+        self.timbro.invoice_overrides = {}
+        self.timbro.invoices[closed_id]["status"] = "closed"
+        move.action_timbro_check_status()
+        self._drain()
+
+        source_id = move.timbro_source_id
+        self.assertEqual(self.timbro.replaced, [closed_id])
+        self.assertEqual(self.timbro.created[1]["invoiceReference"], f"{source_id}:v2")
+        self.assertEqual(self.timbro.created[1]["source"], {"id": source_id, "version": "v2"})
+        self.assertEqual((move.name, move.timbro_invoice_status), ("E320000000002", "accepted"))
+        self.assertEqual(self._fiscal_files(move), {"xml": XML, "pdf": PDF})
+        self.assertTrue(any("E320000000001" in body for body in move.message_ids.mapped("body")))
+
+        # A late event about the closed invoice leaves the reissued one as it is.
+        self.company._timbro_handle_webhook_event({"type": "invoice.operatorRequired", "data": {"id": closed_id}})
+        self._drain()
+        self.assertEqual((move.timbro_fiscal_number, move.timbro_last_error_code), ("E320000000002", False))
+
+    def test_a_closed_invoice_that_no_longer_maps_keeps_its_e_ncf_until_corrected(self):
+        coffee = self.env["product.product"].create({"name": "Café", "type": "service", "default_code": "CAFE"})
+        self.timbro.invoice_overrides = {
+            "status": "operatorRequired",
+            "fiscalIdentity": {"type": "E32", "eNcf": "E320000000001", "signature": None},
+        }
+        move = self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "journal_id": self.journal.id,
+                "partner_id": self.company.l10n_do_final_consumer_partner_id.id,
+                "invoice_line_ids": [
+                    Command.create({"product_id": coffee.id, "quantity": 1, "price_unit": 100, "tax_ids": self.tax.ids})
+                ],
+            }
+        )
+        move.action_post()
+        self._drain()
+        closed_id = move.timbro_invoice_id
+        self.timbro.invoice_overrides = {}
+        self.timbro.invoices[closed_id]["status"] = "closed"
+
+        # The product reference stops being a valid e-CF item code before Odoo reads the closure.
+        coffee.default_code = "C" * 36
+        move.action_timbro_check_status()
+        self._drain()
+        self.assertEqual(self.timbro.replaced, [])
+        self.assertEqual(
+            (move.name, move.timbro_fiscal_number, move.timbro_source_version, move.timbro_invoice_status),
+            ("E320000000001", "E320000000001", "v1", "closed"),
+        )
+        self.assertFalse(any("issuing this invoice again" in body for body in move.message_ids.mapped("body")))
+
+        coffee.default_code = "CAFE"
+        move.action_timbro_check_status()
+        self._drain()
+        self.assertEqual(self.timbro.replaced, [closed_id])
+        self.assertEqual((move.name, move.timbro_source_version), ("E320000000002", "v2"))
+
     def test_an_e_cf_issued_before_timbro_keeps_its_number_and_is_never_sent(self):
         self.company._timbro_disconnect()
         move = self._sale([("Café", 100)])

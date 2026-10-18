@@ -29,6 +29,7 @@ TEST_INVOICE_STATUSES = {
     "rejected": "rejected",
     "authority_rejected": "rejected",
     "intervention_required": "action_required",
+    "closed": "rejected",
 }
 
 

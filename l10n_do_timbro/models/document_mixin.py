@@ -53,6 +53,7 @@ class TimbroDocumentMixin(models.AbstractModel):
             ("authority_rejected", "Rejected by DGII"),
             ("outcome_unknown", "Awaiting DGII confirmation"),
             ("intervention_required", "Action required"),
+            ("closed", "Closed in Timbro"),
             ("blocked", "Blocked"),
             ("imported", "Issued before Timbro"),
         ],

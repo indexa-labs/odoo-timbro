@@ -78,11 +78,13 @@ def request_source_coordinate(request: dict) -> tuple[str, str]:
 
 def _header(snapshot: dict, code: str, *, layout: str, rate: Decimal = ONE) -> dict:
     source_id = text(snapshot.get("source_id"), _lt("invoice reference"), 128)
+    version = text(snapshot.get("source_version"), _lt("invoice version"), 128)
     currency = str(snapshot.get("currency") or "DOP").upper()
     header = {
-        "invoiceReference": source_id,
+        # Each later version replaces a closed Invoice, and Timbro gives every Invoice its own reference.
+        "invoiceReference": source_id if version == "v1" else f"{source_id}:{version}",
         "type": f"E{code}",
-        "source": {"id": source_id, "version": text(snapshot.get("source_version"), _lt("invoice version"), 128)},
+        "source": {"id": source_id, "version": version},
         "currency": currency,
         "pdfLayout": layout,
     }

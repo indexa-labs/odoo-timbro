@@ -40,7 +40,7 @@ class FakeTimbro(FakeTimbroBusiness):
 
     Every invoice it receives is accepted with a sequential e-NCF and ready XML and PDF. Set `refusal` to an
     `httpx.Response` to answer invoice creation with it instead, or `invoice_overrides` to change the invoices
-    it creates, such as their status.
+    it creates, such as their status. `replaced` lists the invoices that a replacement named.
     """
 
     def __init__(self):
@@ -52,6 +52,7 @@ class FakeTimbro(FakeTimbroBusiness):
         self.refusal = None
         self.invoice_overrides = {}
         self.recorded_sequences = []
+        self.replaced = []
 
     def __call__(self, request):
         path, method = request.url.path, request.method
@@ -64,6 +65,10 @@ class FakeTimbro(FakeTimbroBusiness):
             return httpx.Response(200, json=self.business)
         if method == "POST" and path == "/v1/invoices":
             return self.refusal or self._accept(json.loads(request.content))
+        match = re.fullmatch(r"/v1/invoices/([^/]+)/replacements", path)
+        if method == "POST" and match and match[1] in self.invoices:
+            self.replaced.append(match[1])
+            return self._accept(json.loads(request.content), replacesInvoiceId=match[1])
         if method == "GET" and path == "/v1/invoices":
             reference = request.url.params.get("invoiceReference")
             found = [invoice for invoice in self.invoices.values() if invoice["invoiceReference"] == reference]
@@ -84,7 +89,7 @@ class FakeTimbro(FakeTimbroBusiness):
             return self._file(invoice, match[2])
         return super().__call__(request)
 
-    def _accept(self, request):
+    def _accept(self, request, **resource):
         self.created.append(request)
         sequence = len(self.created)
         invoice_type = request["type"]
@@ -127,6 +132,7 @@ class FakeTimbro(FakeTimbroBusiness):
                     "signedSourceSha256": _sha256(XML),
                 },
             },
+            **resource,
         )
         invoice.update(self.invoice_overrides)
         self.invoices[invoice["id"]] = invoice

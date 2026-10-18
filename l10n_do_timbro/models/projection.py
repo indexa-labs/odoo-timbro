@@ -18,6 +18,7 @@ INVOICE_STATUSES = {
     "acceptedWithObservations": "accepted_with_findings",
     "authorityRejected": "authority_rejected",
     "operatorRequired": "intervention_required",
+    "closed": "closed",
 }
 
 

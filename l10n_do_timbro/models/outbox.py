@@ -38,6 +38,7 @@ class TimbroOutbox(models.Model):
             "source_id",
             "source_version",
             "payload_json",
+            "replaces_invoice_id",
         }
     )
 
@@ -53,6 +54,7 @@ class TimbroOutbox(models.Model):
     source_id = fields.Char(string="Reference sent to Timbro", required=True, index=True, readonly=True)
     source_version = fields.Char(string="Version sent to Timbro", required=True, index=True, readonly=True)
     payload_json = fields.Text(string="Data sent", required=True, readonly=True)
+    replaces_invoice_id = fields.Char(string="Replaced invoice in Timbro", readonly=True)
     mode = fields.Selection(MODES, readonly=True, copy=False)
     timbro_invoice_id = fields.Char(string="Invoice in Timbro", readonly=True, index=True)
     state = fields.Selection(
@@ -88,7 +90,7 @@ class TimbroOutbox(models.Model):
     )
 
     @api.model
-    def _create_from_move(self, move, request):
+    def _create_from_move(self, move, request, replaces_invoice_id=None):
         """Retain the move and its exact request for the request's source coordinate."""
         move.ensure_one()
         move.check_access("write")
@@ -121,6 +123,7 @@ class TimbroOutbox(models.Model):
                     "source_id": source_id,
                     "source_version": version,
                     "payload_json": payload,
+                    "replaces_invoice_id": replaces_invoice_id,
                 }
             )
         )
@@ -148,6 +151,9 @@ class TimbroOutbox(models.Model):
 
     def _request_reconciliation(self):
         self.ensure_one()
+        # A reissued sale is checked through its current version; the version it replaced stays settled.
+        if self.source_version != self.move_id.timbro_source_version:
+            return
         if not self.try_lock_for_update():
             raise UserError(self.env._("This fiscal submission is being checked. Try again shortly."))
         self.invalidate_recordset()
@@ -492,7 +498,9 @@ class TimbroOutbox(models.Model):
                     projection = client.invoices.retrieve(self.timbro_invoice_id)
                 else:
                     projection = find_invoice(client, request["invoiceReference"])
-                    if projection is None:
+                    if projection is None and self.replaces_invoice_id:
+                        projection = client.invoices.replace(self.replaces_invoice_id, request)
+                    elif projection is None:
                         projection = client.invoices.create(request)
                 invoice_id = projection.get("id")
                 normalized = normalize_projection(projection, request)
@@ -511,6 +519,7 @@ class TimbroOutbox(models.Model):
                     "rejected",
                     "authority_rejected",
                     "intervention_required",
+                    "closed",
                     "blocked",
                 }
                 artifacts_pending = status in {"accepted", "accepted_with_findings"} and (
@@ -550,6 +559,8 @@ class TimbroOutbox(models.Model):
                 if invoice_id and not self.timbro_invoice_id:
                     settlement["timbro_invoice_id"] = invoice_id
                 self.with_context(timbro_internal_outbox=True).write(settlement)
+                if status == "closed":
+                    self.move_id._timbro_reissue_closed(invoice_id)
                 if healthy_wait and not terminal:
                     self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
                         at=settlement["next_attempt_at"]

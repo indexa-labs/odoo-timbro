@@ -110,8 +110,11 @@ class AccountMove(models.Model):
                 if not (
                     self.env.su
                     and self.env.context.get("l10n_do_timbro_internal_projection")
-                    and move.name == f"* {move.id}"
-                    and vals["name"] == move.timbro_fiscal_number
+                    and (
+                        (move.name == f"* {move.id}" and vals["name"] == move.timbro_fiscal_number)
+                        # A closed e-NCF never reached the DGII, so the reissued sale waits for its next one.
+                        or (move.timbro_invoice_status == "closed" and vals["name"] == f"* {move.id}")
+                    )
                 ):
                     raise UserError(self.env._("The fiscal invoice number cannot be changed."))
         if vals.get("timbro_fiscal_number"):
@@ -245,7 +248,7 @@ class AccountMove(models.Model):
         company = self.company_id
         return f"odoo:{company._timbro_current_database_uuid()}:{company.id}:account.move:{self.id}"
 
-    def _timbro_enqueue_issue(self):
+    def _timbro_enqueue_issue(self, replaces_invoice_id=None):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
         for move in self.filtered(
@@ -273,7 +276,7 @@ class AccountMove(models.Model):
                     raise UserError(self.env._("%(message)s. %(action)s", message=message, action=action)) from error
                 held = error
                 request = move._timbro_issue_request(reconcile_totals=False)
-            outbox = Outbox.sudo()._create_from_move(move, request)
+            outbox = Outbox.sudo()._create_from_move(move, request, replaces_invoice_id)
             source_id, _source_version = request_source_coordinate(request)
             move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
                 {
@@ -286,6 +289,35 @@ class AccountMove(models.Model):
                 raise UserError(self.env._("The queued invoice does not belong to this company."))
             if held:
                 outbox._hold_for_review(held)
+
+    def _timbro_reissue_closed(self, closed_invoice_id):
+        """Issue the sale again under its next version, replacing the Invoice closed before the DGII received it."""
+        self.ensure_one()
+        if self.state != "posted":
+            return
+        closed_fiscal_number = self.timbro_fiscal_number
+        values = {
+            "timbro_source_version": f"v{int(self.timbro_source_version.removeprefix('v')) + 1}",
+            "timbro_invoice_id": False,
+            "timbro_fiscal_number": False,
+        }
+        if (
+            self.name == closed_fiscal_number
+            and not self.inalterable_hash
+            and not self._get_violated_lock_dates(self.date, self._affect_tax_report())
+        ):
+            values["name"] = f"* {self.id}"
+        # The closed e-NCF stays until the replacement is queued, so a sale that no longer maps is retried whole.
+        with self.env.cr.savepoint():
+            self.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
+            self.message_post(
+                body=self.env._(
+                    "e-NCF %(fiscal_number)s was closed in Timbro before it reached the DGII. "
+                    "Odoo is issuing this invoice again with a new e-NCF.",
+                    fiscal_number=closed_fiscal_number,
+                )
+            )
+            self._timbro_enqueue_issue(closed_invoice_id)
 
     def _timbro_import_issued_document(
         self, fiscal_number, *, security_code=None, signed_at=None, accepted_at=None, verification_url=None
