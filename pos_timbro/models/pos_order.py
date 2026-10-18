@@ -207,6 +207,27 @@ class PosOrder(models.Model):
                 "exempt_lines": (order.lines & invoice._timbro_signed_exempt_lines().pos_order_line_id).mapped("uuid"),
             }
 
+    def _get_mail_attachments(self, name, ticket, basic_ticket):
+        """Mail an E-series sale's receipt image, plus the accepted e-CF PDF unless Timbro has taken its email."""
+        attachments = super()._get_mail_attachments(name, ticket, basic_ticket)
+        if self.l10n_do_pos_fiscal_family != "e" or not self.account_move:
+            return attachments
+        # Core renders its own invoice PDF right after the receipt images, which is not the printed representation.
+        odoo_invoice = int(bool(ticket)) + int(bool(basic_ticket))
+        self.env["ir.attachment"].browse(attachments.pop(odoo_invoice)[1]).unlink()
+        invoice = self.account_move
+        send = self.env["account.move.send"]
+        accepted = invoice.timbro_invoice_status in {"accepted", "accepted_with_findings"}
+        timbro_has_it = send._is_applicable_to_move("timbro", invoice) and invoice.timbro_delivery_state in {
+            "pending",
+            "submitted",
+            "delivered",
+        }
+        if accepted and not timbro_has_it:
+            if pdf := send._timbro_delivery_artifact(invoice, "pdf"):
+                attachments.append((4, pdf.id))
+        return attachments
+
     def _timbro_requires_consumer_identity(self):
         self.ensure_one()
         dop = self.env.ref("base.DOP")

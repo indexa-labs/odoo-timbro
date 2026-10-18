@@ -84,6 +84,13 @@ e-CF: the issuer's municipality and province, each line's ITBIS, and the
 totals by their DGII names (Subtotal Gravado, Subtotal Exento, and Total
 ITBIS). Its totals are those of Odoo's own ticket.
 
+The register's "Enviar recibo" email for an E-series sale attaches the receipt
+image only until the DGII accepts the e-CF, never Odoo's own invoice PDF.
+After acceptance it also attaches the PDF that Timbro archived, unless Timbro
+delivers the e-CF itself, which it does only when the company lets Timbro send
+and the buyer on the invoice has an email address. A walk-in buyer who types an
+address at the register has none on the invoice, so that email carries the PDF.
+
 The register keeps selling while Timbro is not ready and while it is offline.
 A paid sale is never refused because of Timbro: its invoice waits in the outbox
 and is sent once the company is connected, and its ticket says it is not valid

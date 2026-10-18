@@ -10,6 +10,7 @@ from lxml import html
 from odoo import Command, fields
 from odoo.addons.l10n_do_fiscal.tests.common import fake_taxpayer_directory
 from odoo.addons.l10n_do_timbro.tests.common import PDF, connect_timbro, fake_timbro
+from odoo.addons.point_of_sale.models.pos_order import PosOrder as CorePosOrder
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
@@ -288,6 +289,116 @@ class PosFiscalOriginTests(CommonPosTest):
         self.env["pos.order"]._process_deferred_invoice_orders()
 
         self.assertEqual(len(timbro.deliveries), 1)
+
+    def _receipt_email_attachments(self, order, *, after_core=False):
+        self.env.invalidate_all()
+        if after_core:
+            # Stands in for an add-on such as pos_loyalty, whose gift card PDF is appended after core's list.
+            core_method = CorePosOrder._get_mail_attachments
+
+            def with_gift_card(record, name, ticket, basic_ticket):
+                attachments = core_method(record, name, ticket, basic_ticket)
+                gift_card = record.env["ir.attachment"].create(
+                    {"name": name + ".pdf", "raw": b"gift-card", "res_model": "pos.order", "res_id": record.id}
+                )
+                return [*attachments, (4, gift_card.id)]
+
+            with patch.object(CorePosOrder, "_get_mail_attachments", with_gift_card):
+                attachments = order._get_mail_attachments(order.name, b"receipt", None)
+        else:
+            attachments = order._get_mail_attachments(order.name, b"receipt", None)
+        return self.env["ir.attachment"].browse(attachment_id for _command, attachment_id in attachments)
+
+    def test_the_receipt_email_of_an_e_series_sale_leaves_the_pdf_to_timbro_when_timbro_sends_the_e_cf(self):
+        timbro = self.enterContext(fake_timbro())
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-receipt-mail-0001")
+        self.assertEqual(self.env.company.timbro_ecf_sender, "timbro")
+
+        self.assertEqual(self._receipt_email_attachments(order).mapped("mimetype"), ["image/jpeg"])
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        self.assertEqual(len(timbro.deliveries), 1)
+        self.assertEqual(self._receipt_email_attachments(order).mapped("mimetype"), ["image/jpeg"])
+        self.assertEqual(self.env["ir.attachment"].search_count([("name", "=", order.name + ".pdf")]), 0)
+
+        self.env.cr.execute("UPDATE pos_order SET l10n_do_pos_fiscal_family = 'b' WHERE id = %s", [order.id])
+        names = self._receipt_email_attachments(order).mapped("name")
+        self.assertEqual(names, ["Receipt-" + order.name + ".jpg", order.name + ".pdf"])
+
+    def test_the_receipt_email_of_an_e_series_sale_carries_the_archived_pdf_only_after_acceptance_when_odoo_sends(self):
+        timbro = self.enterContext(fake_timbro())
+        self.company.timbro_ecf_sender = "odoo"
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-receipt-mail-0002")
+
+        self.assertEqual(self._receipt_email_attachments(order).mapped("mimetype"), ["image/jpeg"])
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        after = self._receipt_email_attachments(order)
+        self.assertEqual(after.mapped("mimetype"), ["image/jpeg", "application/pdf"])
+        self.assertEqual(after[-1].raw.content, PDF)
+        self.assertEqual(self.env["ir.attachment"].search_count([("name", "=", order.name + ".pdf")]), 0)
+
+    def test_the_receipt_email_of_an_e_series_sale_carries_the_pdf_when_timbro_has_no_buyer_email_to_send_to(self):
+        timbro = self.enterContext(fake_timbro())
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-receipt-mail-0004", email=False)
+        self.assertEqual(self.env.company.timbro_ecf_sender, "timbro")
+        self.assertFalse(invoice.partner_id.email)
+
+        self.assertEqual(self._receipt_email_attachments(order).mapped("mimetype"), ["image/jpeg"])
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        self.assertFalse(timbro.deliveries)
+        after = self._receipt_email_attachments(order)
+        self.assertEqual(after.mapped("mimetype"), ["image/jpeg", "application/pdf"])
+        self.assertEqual(after[-1].raw.content, PDF)
+
+    def test_the_receipt_email_of_an_e_series_sale_carries_the_pdf_when_timbro_could_not_take_the_email(self):
+        timbro = self.enterContext(fake_timbro())
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-receipt-mail-0005")
+        refused = UserError("Timbro is unavailable.")
+        with patch.object(self.env.registry["account.move"], "_timbro_deliver", autospec=True, side_effect=refused):
+            self.env["l10n_do_timbro.outbox"]._cron_drain()
+            self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        self.assertFalse(timbro.deliveries)
+        self.assertFalse(invoice.timbro_delivery_state)
+        after = self._receipt_email_attachments(order)
+        self.assertEqual(after.mapped("mimetype"), ["image/jpeg", "application/pdf"])
+        self.assertEqual(after[-1].raw.content, PDF)
+
+    def test_the_receipt_email_of_an_e_series_sale_carries_the_pdf_when_timbro_reports_the_email_failed(self):
+        timbro = self.enterContext(fake_timbro())
+        timbro.delivery_state = "failed"
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-receipt-mail-0006")
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        self.assertEqual(len(timbro.deliveries), 1)
+        self.assertEqual(invoice.timbro_delivery_state, "failed")
+        after = self._receipt_email_attachments(order)
+        self.assertEqual(after.mapped("mimetype"), ["image/jpeg", "application/pdf"])
+        self.assertEqual(after[-1].raw.content, PDF)
+
+    def test_the_receipt_email_of_an_e_series_sale_keeps_an_attachment_added_after_the_invoice_pdf(self):
+        timbro = self.enterContext(fake_timbro())
+        self.company.timbro_ecf_sender = "odoo"
+        order, invoice = self._paid_e32_with_a_failed_deferred_attempt(timbro, "pos-receipt-mail-0003")
+
+        before = self._receipt_email_attachments(order, after_core=True)
+        self.assertEqual([attachment.raw.content for attachment in before], [b"receipt", b"gift-card"])
+
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+
+        after = self._receipt_email_attachments(order, after_core=True)
+        self.assertEqual([attachment.raw.content for attachment in after], [b"receipt", b"gift-card", PDF])
 
     def test_a_checkout_line_is_recorded_only_once_checkout_confirms_it(self):
         checkout = self.enterContext(fake_checkout())
