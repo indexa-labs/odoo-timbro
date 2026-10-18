@@ -65,7 +65,7 @@ invoice.
 When an E-series POS order is paid, Odoo creates its invoice in the same sync,
 and the connector queues the e-CF once in its outbox. No browser callback
 calls Timbro, and the register does not download the invoice PDF. After
-payment, the register waits up to 12 seconds for the DGII to accept the e-CF.
+payment, the register waits up to 20 seconds for the DGII to accept the e-CF.
 Once the connector accepts the invoice and retains its signed XML artifact, the
 ticket shows the document name and the e-NCF in its header, the modified e-NCF
 on an E34 return, and the DGII QR, the security code, and the signature date,
@@ -75,20 +75,14 @@ alone is not a signed fiscal document. An unpaid bill carries no fiscal line.
 Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
 "Factura con problema".
 
-A paid sale is never refused at sync because Timbro is not ready: its invoice
-waits in the outbox while the company is not connected, and is sent once it is.
-While Timbro has not activated electronic invoices for the company, opening a
-Timbro register warns that sales are recorded and their invoices stay pending.
+The register keeps selling while Timbro is not ready and while it is offline.
+A paid sale is never refused because of Timbro: its invoice waits in the outbox
+and is sent once the company is connected, and its ticket says it is not valid
+as an invoice until the DGII accepts the e-CF. When the company is not connected
+or Timbro has not activated its electronic invoices, opening a Timbro register
+warns that sales are recorded and their invoices stay pending. If Timbro refuses
+an invoice before activation, the invoice shows that it needs action.
 
-Before starting a new collection, the register checks that the company is
-connected and that Timbro has activated its electronic invoices, and checks its
-invoice and session-closing sales journals. Cash and manual-card sales check before opening the payment
-screen, adding a new tender and validating. An unavailable type shows a short
-recovery message. This check needs a connection to Odoo.
-
-An existing native electronic payment can still open the payment screen for
-recovery after readiness changes. A confirmed capture can complete validation.
-Adding another tender requires a fresh check, including after a partial capture.
 Existing terminal requests and their recovery remain with Odoo's payment interface.
 
 The browser receives the selected fiscal family and the final consumer.

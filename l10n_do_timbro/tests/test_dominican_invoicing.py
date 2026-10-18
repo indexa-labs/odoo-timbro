@@ -1,10 +1,11 @@
 import json
 from unittest.mock import patch
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
+from psycopg2.errors import SerializationFailure
 
 from .common import PDF, XML, connect_signed_in, dominican_company, fake_timbro, problem
 
@@ -97,6 +98,40 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(proposed(), ["E31", "E32"])
         self.company._timbro_mark_revoked()
         self.assertEqual(proposed(), ["B01", "B02"])
+
+    def test_an_e_cf_timbro_is_still_processing_is_confirmed_in_the_same_drain(self):
+        self.timbro.invoice_overrides = {"status": "processing"}
+        move = self._posted_sale()
+
+        def timbro_settles(_seconds):
+            for invoice in self.timbro.invoices.values():
+                invoice["status"] = "accepted"
+            self._row(move).with_context(timbro_internal_outbox=True).next_attempt_at = fields.Datetime.now()
+
+        with patch("odoo.addons.l10n_do_timbro.models.outbox.time.sleep", timbro_settles):
+            self._drain()
+        self.assertEqual(self._row(move).state, "succeeded")
+        self.assertEqual(move.timbro_invoice_status, "accepted")
+
+    def test_a_concurrent_change_to_the_invoice_is_retried_at_once(self):
+        move = self._posted_sale()
+        Outbox = type(self.env["l10n_do_timbro.outbox"])
+        process = Outbox._process_claimed
+        attempts = []
+
+        def conflict_once(row):
+            attempts.append(row.id)
+            if len(attempts) == 1:
+                raise SerializationFailure("could not serialize access due to concurrent update")
+            return process(row)
+
+        with (
+            patch.object(Outbox, "_process_claimed", conflict_once),
+            patch.object(self.env.cr, "rollback", lambda: None),
+        ):
+            self._drain()
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(self._row(move).state, "succeeded")
 
     def test_taxpayer_invoice_is_issued_as_e31_to_the_buyer(self):
         buyer = self.env["res.partner"].create(

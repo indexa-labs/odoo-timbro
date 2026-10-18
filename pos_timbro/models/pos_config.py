@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import ValidationError
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
 
@@ -52,45 +52,11 @@ class PosConfig(models.Model):
             if not config.closing_journal_id or config.closing_journal_id.type != "sale":
                 raise ValidationError(self.env._("Select a sales journal for session closing in the POS settings."))
 
-    def check_timbro_sale_readiness(self, document_code, session_id=None):
-        """Check a new collection; never call this to reconcile an existing payment."""
-        self.ensure_one()
-        self.check_access("read")
-        if session_id:
-            session = self.env["pos.session"].browse(session_id).exists()
-            if len(session) != 1 or session.config_id != self:
-                raise AccessError(self.env._("The selected session does not belong to this register."))
-            session.check_access("read")
-            is_e_series = session.l10n_do_pos_fiscal_family == "e"
-        else:
-            is_e_series = self._timbro_pos_is_e_series()
-        if not is_e_series:
-            return True
-        if document_code not in ORDINARY_DOCUMENT_CODES:
-            raise UserError(self.env._("This invoice type is unavailable at this register."))
-        self._timbro_validate_sale_journals()
-        # The caller's config access scopes this read to its company. No secrets are returned.
-        company = self.company_id.sudo()
-        blocker = company._timbro_invoicing_blocker()
-        if blocker:
-            raise UserError(blocker)
-        if company._timbro_can_issue() and not company._timbro_can_issue(document_code):
-            raise UserError(
-                self.env._(
-                    "Timbro cannot issue this document type yet (%(document)s). "
-                    "Ask an accounting manager to finish its setup in Timbro.",
-                    document=self.env["l10n_latam.document.type"]._timbro_for_code(document_code).name,
-                )
-            )
-        if not company._timbro_can_issue():
-            raise UserError(
-                self.env._("Electronic invoicing is unavailable. Ask an accounting manager to review Timbro setup")
-            )
-        return True
-
     def _timbro_readiness_warning(self):
         self.ensure_one()
-        if not self._timbro_pos_is_e_series() or self.company_id.sudo()._timbro_can_issue():
+        company = self.company_id.sudo()
+        ready = company._timbro_can_issue() and not company._timbro_invoicing_blocker()
+        if not self._timbro_pos_is_e_series() or ready:
             return False
         return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
 

@@ -71,6 +71,12 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
         self._issued_sale()
 
+    def test_cashier_sells_while_timbro_reviews_the_setup(self):
+        # The sale is recorded and its invoice waits in the outbox until Timbro can issue it.
+        self.timbro_config.company_id._timbro_integration().invoices_status = "pending"
+        self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
+        self._issued_sale()
+
     def test_cashier_collects_with_checkout_and_the_sale_is_issued_as_e32(self):
         checkout = self.enterContext(fake_checkout())
         self.start_pos_tour("pos_timbro_checkout_payment", pos_config=self.timbro_config)

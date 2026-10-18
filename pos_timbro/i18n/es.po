@@ -85,7 +85,7 @@ msgid ""
 "When an E-series POS order is paid, Odoo creates its invoice in the same sync,\n"
 "and the connector queues the e-CF once in its outbox. No browser callback\n"
 "calls Timbro, and the register does not download the invoice PDF. After\n"
-"payment, the register waits up to 12 seconds for the DGII to accept the e-CF.\n"
+"payment, the register waits up to 20 seconds for the DGII to accept the e-CF.\n"
 "Once the connector accepts the invoice and retains its signed XML artifact, the\n"
 "ticket shows the document name and the e-NCF in its header, the modified e-NCF\n"
 "on an E34 return, and the DGII QR, the security code, and the signature date,\n"
@@ -95,20 +95,14 @@ msgid ""
 "Staff see \"Factura en proceso\", \"Factura emitida\", \"Factura sin confirmar\" or\n"
 "\"Factura con problema\".\n"
 "\n"
-"A paid sale is never refused at sync because Timbro is not ready: its invoice\n"
-"waits in the outbox while the company is not connected, and is sent once it is.\n"
-"While Timbro has not activated electronic invoices for the company, opening a\n"
-"Timbro register warns that sales are recorded and their invoices stay pending.\n"
+"The register keeps selling while Timbro is not ready and while it is offline.\n"
+"A paid sale is never refused because of Timbro: its invoice waits in the outbox\n"
+"and is sent once the company is connected, and its ticket says it is not valid\n"
+"as an invoice until the DGII accepts the e-CF. When the company is not connected\n"
+"or Timbro has not activated its electronic invoices, opening a Timbro register\n"
+"warns that sales are recorded and their invoices stay pending. If Timbro refuses\n"
+"an invoice before activation, the invoice shows that it needs action.\n"
 "\n"
-"Before starting a new collection, the register checks that the company is\n"
-"connected and that Timbro has activated its electronic invoices, and checks its\n"
-"invoice and session-closing sales journals. Cash and manual-card sales check before opening the payment\n"
-"screen, adding a new tender and validating. An unavailable type shows a short\n"
-"recovery message. This check needs a connection to Odoo.\n"
-"\n"
-"An existing native electronic payment can still open the payment screen for\n"
-"recovery after readiness changes. A confirmed capture can complete validation.\n"
-"Adding another tender requires a fresh check, including after a partial capture.\n"
 "Existing terminal requests and their recovery remain with Odoo's payment interface.\n"
 "\n"
 "The browser receives the selected fiscal family and the final consumer.\n"
@@ -253,7 +247,7 @@ msgstr ""
 "Cuando se paga un pedido del punto de venta de serie E, Odoo crea su factura en\n"
 "la misma sincronización, y el conector pone el e-CF en cola una sola vez en su\n"
 "bandeja de salida. Ninguna llamada de retorno del navegador llama a Timbro, y la\n"
-"caja no descarga el PDF de la factura. Después del pago, la caja espera hasta 12\n"
+"caja no descarga el PDF de la factura. Después del pago, la caja espera hasta 20\n"
 "segundos a que la DGII acepte el e-CF. Cuando el conector acepta la factura y\n"
 "conserva su artefacto XML firmado, el ticket muestra el nombre del documento y\n"
 "el e-NCF en su encabezado, el e-NCF modificado en una devolución E34, y el QR de\n"
@@ -264,24 +258,17 @@ msgstr ""
 "El personal ve «Factura en proceso», «Factura emitida», «Factura sin confirmar»\n"
 "o «Factura con problema».\n"
 "\n"
-"Una venta pagada nunca se rechaza en la sincronización porque Timbro no esté\n"
-"listo: su factura espera en la bandeja de salida mientras la empresa no esté\n"
-"conectada, y se envía cuando lo esté. Mientras Timbro no haya activado las\n"
-"facturas electrónicas de la empresa, al abrir una caja de Timbro aparece una\n"
-"advertencia de que las ventas se registran y sus facturas quedan pendientes.\n"
+"La caja sigue vendiendo aunque Timbro no esté listo y aunque esté sin conexión.\n"
+"Una venta pagada nunca se rechaza por Timbro: su factura espera en la bandeja de\n"
+"salida y se envía cuando la empresa esté conectada, y su ticket dice que no es\n"
+"válido como factura hasta que la DGII acepte el e-CF. Si la empresa no está\n"
+"conectada o Timbro no ha activado sus facturas electrónicas, al abrir una caja\n"
+"de Timbro aparece una advertencia de que las ventas se registran y sus facturas\n"
+"quedan pendientes. Si Timbro rechaza una factura antes de la activación, la\n"
+"factura indica que requiere acción.\n"
 "\n"
-"Antes de empezar a cobrar una venta nueva, la caja verifica que la empresa esté conectada\n"
-"y que Timbro haya activado sus facturas electrónicas, y revisa sus diarios de\n"
-"ventas de facturas y de cierre de sesión. Las ventas en efectivo y con tarjeta\n"
-"manual hacen la verificación antes de abrir la pantalla de pago, de agregar un\n"
-"pago nuevo y de validar. Un tipo no disponible muestra un mensaje breve para\n"
-"recuperarse. Esta verificación requiere estar en línea con Odoo.\n"
-"\n"
-"Un pago electrónico nativo existente todavía puede abrir la pantalla de pago\n"
-"para recuperarse después de que cambie la disponibilidad. Una captura confirmada\n"
-"puede completar la validación. Agregar otro pago requiere una verificación\n"
-"nueva, también después de una captura parcial. Las solicitudes existentes al\n"
-"terminal y su recuperación siguen a cargo de la interfaz de pagos de Odoo.\n"
+"Las solicitudes existentes al terminal y su recuperación siguen a cargo de la\n"
+"interfaz de pagos de Odoo.\n"
 "\n"
 "El navegador recibe la serie fiscal seleccionada y el consumidor final. La\n"
 "credencial de Timbro se queda en el servidor.\n"
@@ -631,12 +618,6 @@ msgid "Comprobante para Regímenes Especiales (E44)"
 msgstr ""
 
 #. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
-msgid "Connect to Odoo to check invoicing before collecting payment."
-msgstr "Conéctate a Odoo para comprobar la facturación antes de cobrar."
-
-#. module: pos_timbro
 #: model:ir.model,name:pos_timbro.model_res_partner
 msgid "Contact"
 msgstr "Contacto"
@@ -750,16 +731,6 @@ msgstr "Estado de la factura electrónica"
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Electronic invoices"
 msgstr "Facturas electrónicas"
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_config.py:0
-msgid ""
-"Electronic invoicing is unavailable. Ask an accounting manager to review "
-"Timbro setup"
-msgstr ""
-"La facturación electrónica no está disponible. Pide a un gerente de "
-"contabilidad que revise la configuración de Timbro."
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -1369,12 +1340,6 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/pos_config.py:0
-msgid "The selected session does not belong to this register."
-msgstr "La sesión seleccionada no pertenece a esta caja."
-
-#. module: pos_timbro
-#. odoo-python
 #: code:addons/pos_timbro/models/pos_order_sync.py:0
 msgid "The submitted POS configuration does not match the POS session."
 msgstr ""
@@ -1417,12 +1382,6 @@ msgstr ""
 msgid "This invoice type is not available for sales at the point of sale."
 msgstr ""
 "Este tipo de comprobante no está disponible para ventas del punto de venta."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_config.py:0
-msgid "This invoice type is unavailable at this register."
-msgstr "Este tipo de comprobante no está disponible en esta caja."
 
 #. module: pos_timbro
 #. odoo-python
@@ -1488,16 +1447,6 @@ msgid ""
 msgstr ""
 "Timbro solo puede activarse en el punto de venta de una empresa de la "
 "República Dominicana."
-
-#. module: pos_timbro
-#. odoo-python
-#: code:addons/pos_timbro/models/pos_config.py:0
-msgid ""
-"Timbro cannot issue this document type yet (%(document)s). Ask an accounting"
-" manager to finish its setup in Timbro."
-msgstr ""
-"Timbro todavía no puede emitir este tipo de comprobante (%(document)s). Pide"
-" a un responsable de contabilidad que termine su configuración en Timbro."
 
 #. module: pos_timbro
 #. odoo-python

@@ -29,8 +29,8 @@ function isESeries(record) {
     return record?.l10n_do_pos_fiscal_family === E_SERIES;
 }
 
-// Timbro accepted TesteCF sales about 7 s after payment, so a ticket waits that long to print as the factura.
-const ACCEPTANCE_WAIT_MS = 12000;
+// TesteCF accepted sales 7 to 13 s after payment, so a ticket waits up to this long to print as the factura.
+const ACCEPTANCE_WAIT_MS = 20000;
 // Timbro is still working on these: "verifying" (fiscal_unknown) settles without anyone acting.
 const IN_PROGRESS_FISCAL_STATES = new Set(["fiscal_pending", "fiscal_unknown"]);
 
@@ -93,35 +93,6 @@ const ELIGIBILITY_PROMPTS = {
 const SERVER_OWNED_FISCAL_FIELDS = new Set(["l10n_do_pos_fiscal_family", "timbro_fiscal_state"]);
 
 patch(PosStore.prototype, {
-    async checkTimbroSaleReadiness(order) {
-        if (!isESeries(order) || order.isRefund || order.finalized) {
-            return true;
-        }
-        try {
-            return await this.data.call("pos.config", "check_timbro_sale_readiness", [
-                [this.config.id],
-                order.l10n_do_document_code || "32",
-                this.session.id,
-            ]);
-        } catch (error) {
-            this.dialog.add(AlertDialog, {
-                title: _t("Review the invoice"),
-                body: error?.data?.message || _t("Connect to Odoo to check invoicing before collecting payment."),
-            });
-            return false;
-        }
-    },
-    async pay() {
-        const order = this.getOrder();
-        const hasElectronicPayment = order?.payment_ids.some((payment) => payment.isElectronic());
-        if (
-            order && order.canPay() && !hasElectronicPayment &&
-            !(await this.checkTimbroSaleReadiness(order))
-        ) {
-            return;
-        }
-        return super.pay(...arguments);
-    },
     async afterProcessServerData() {
         await super.afterProcessServerData(...arguments);
         const warning = this.config._timbro_readiness_warning;
@@ -348,9 +319,6 @@ patch(PosOrder.prototype, {
             "Odoo rounds once per document and Timbro rounds once per tax, so a sale with several taxes and line amounts with fractions of a cent can differ by one cent. Adjust the quantity or price so each tax amount is in exact cents, or split the sale, and try again."
         );
     },
-    get hasTimbroCapturedPayment() {
-        return this.payment_ids.some((payment) => payment.isElectronic() && payment.isDone());
-    },
 });
 
 patch(GeneratePrinterData.prototype, {
@@ -385,9 +353,6 @@ patch(OrderPaymentValidation.prototype, {
                 title: _t("Review the invoice"),
                 body: issue,
             });
-            return false;
-        }
-        if (!this.order.hasTimbroCapturedPayment && !(await this.pos.checkTimbroSaleReadiness(this.order))) {
             return false;
         }
         return super.isOrderValid(...arguments);
@@ -464,12 +429,6 @@ patch(PaymentScreen.prototype, {
             order[eligibility.kindField] = kind;
             order[eligibility.referenceField] = authorityReference;
         }
-    },
-    async addNewPaymentLine(paymentMethod, args = {}) {
-        if (!(await this.pos.checkTimbroSaleReadiness(this.currentOrder))) {
-            return false;
-        }
-        return super.addNewPaymentLine(...arguments);
     },
 });
 

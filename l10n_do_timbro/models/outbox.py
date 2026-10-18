@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import TimbroRefusal, error_text, recoverable
 from odoo.addons.timbro.models.timbro_integration import MODES
 from odoo.exceptions import AccessError, UserError
+from psycopg2 import Error as DatabaseError
 from psycopg2 import IntegrityError
+from psycopg2.errors import SerializationFailure
 from timbro_invoices import AuthenticationError, TimbroError
 
 from ..mapping import request_source_coordinate
@@ -19,6 +22,20 @@ from .client import find_invoice
 from .projection import normalize_projection
 
 _logger = logging.getLogger(__name__)
+
+# Timbro usually settles a document it is still working on within seconds. Odoo's cron only honours a
+# future trigger on its next cycle, up to a minute later, so the drain waits this long for such a document.
+HEALTHY_WAIT = timedelta(seconds=5)
+DRAIN_WAIT_LIMIT = timedelta(seconds=30)
+
+
+def concurrent_update(error):
+    """Whether a database error comes from another transaction changing the same rows."""
+    while error is not None:
+        if isinstance(error, SerializationFailure):
+            return True
+        error = error.__context__
+    return False
 
 
 def retry_delay(failure_count):
@@ -537,7 +554,7 @@ class TimbroOutbox(models.Model):
                 settlement = {
                     "state": "blocked" if blocked else ("succeeded" if terminal else "retry"),
                     "next_attempt_at": fields.Datetime.now()
-                    + (timedelta(seconds=5) if healthy_wait else retry_delay(failure_count)),
+                    + (HEALTHY_WAIT if healthy_wait else retry_delay(failure_count)),
                     "failure_count": failure_count,
                     "completed_at": fields.Datetime.now() if terminal else False,
                     "last_error_code": (
@@ -570,17 +587,21 @@ class TimbroOutbox(models.Model):
                     self.company_id._timbro_mark_revoked()
                     error = self.company_id._timbro_connection_hold(self.company_id._timbro_invoicing_blocker())
                 self._write_error(error, blocked=not recoverable(error))
+            except DatabaseError:
+                raise
             except Exception:
                 _logger.exception("Unexpected Timbro outbox failure for row %s", self.id)
-                internal = TimbroRefusal(
-                    "worker_failure",
-                    self.env._("Something went wrong while sending the document to Timbro"),
-                    retryable=True,
-                    action=(
-                        self.env._("We will try again automatically. If it keeps happening, check the Odoo server log.")
-                    ),
-                )
-                self._write_error(internal)
+                self._write_worker_failure()
+
+    def _write_worker_failure(self):
+        self._write_error(
+            TimbroRefusal(
+                "worker_failure",
+                self.env._("Something went wrong while sending the document to Timbro"),
+                retryable=True,
+                action=self.env._("We will try again automatically. If it keeps happening, check the Odoo server log."),
+            )
+        )
 
     @api.model
     def _claim_next(self, company_ids):
@@ -605,6 +626,24 @@ class TimbroOutbox(models.Model):
         return self.browse(claimed[0]) if claimed else self.browse()
 
     @api.model
+    def _wait_for_next_due(self, company_ids, wait_until):
+        """Sleep until the next document Timbro is still working on is due, if that is within a healthy wait."""
+        now = fields.Datetime.now()
+        soonest = self.search(
+            [
+                ("company_id", "in", company_ids),
+                ("state", "in", ("pending", "retry")),
+                ("next_attempt_at", "<=", now + HEALTHY_WAIT),
+            ],
+            order="next_attempt_at",
+            limit=1,
+        ).next_attempt_at
+        if not soonest or soonest > wait_until or not self.env["ir.cron"]._commit_progress():
+            return False
+        time.sleep(max((soonest - now).total_seconds(), 0))
+        return True
+
+    @api.model
     def _cron_drain(self, limit=20):
         """Claim and commit before every HTTP call; posting never calls this."""
         self = self.sudo()  # noqa: PLW0642 - draining is system work, whoever triggers it
@@ -616,12 +655,27 @@ class TimbroOutbox(models.Model):
         ]
         if not sendable:
             return True
+        wait_until = fields.Datetime.now() + DRAIN_WAIT_LIMIT
         for _index in range(limit):
             row = self._claim_next(sendable)
-            if not row:
+            if not row and not self._wait_for_next_due(sendable, wait_until):
                 break
+            if not row:
+                continue
             self.env["ir.cron"]._commit_progress()
-            row._process_claimed()
+            try:
+                row._process_claimed()
+            except DatabaseError as error:
+                # The attempt left the transaction unusable; record its outcome on fresh data.
+                self.env.cr.rollback()
+                if concurrent_update(error):
+                    # Another transaction changed the same sale or invoice, such as a register closing: retry now.
+                    row.with_context(timbro_internal_outbox=True).write(
+                        {"state": "retry", "next_attempt_at": fields.Datetime.now(), "lease_until": False}
+                    )
+                else:
+                    _logger.exception("Unexpected Timbro outbox failure for row %s", row.id)
+                    row._write_worker_failure()
             if not self.env["ir.cron"]._commit_progress(1):
                 break
         return True
