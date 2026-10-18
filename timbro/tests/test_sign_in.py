@@ -56,6 +56,14 @@ class TimbroSignInTests(TransactionCase):
             SignIn._from_state(query["state"])._complete_authorization(code=None, issuer=None, error="access_denied")
         self.assertFalse(self.company._timbro_integration())
 
+    def test_without_an_https_address_odoo_asks_for_one_before_signing_in(self):
+        for base_url in ("http://odoo.lan:8069", "http://localhost:8069"):
+            with self.subTest(base_url):
+                self.env["ir.config_parameter"].sudo().set_str("web.base.url", base_url)
+                with self.assertRaisesRegex(UserError, "Sign in to Odoo at its HTTPS address"):
+                    self.env["timbro.sign.in"]._start(self.company)
+        self.assertFalse(self.env["timbro.sign.in"].search([]))
+
     def test_approving_another_business_connects_nothing(self):
         self.timbro.business = business(rnc="101010101")
         with self.assertRaisesRegex(UserError, "RNC 101010101.*Settings › Connections"):
