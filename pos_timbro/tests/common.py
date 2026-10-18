@@ -6,11 +6,18 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import httpx
+from lxml import html
 from odoo.addons.l10n_do_timbro.tests.common import connect_timbro
 from odoo.addons.payment_timbro.models.res_company import payments_client
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 from odoo.addons.timbro.tests.common import FakeAuthorizationServer
 from timbro_payments import testing
+
+
+def fiscal_header(receipt):
+    """Each line of a ticket's fiscal header, as printed."""
+    lines = html.fromstring(receipt).xpath("//div[@name='timbro_fiscal_header']/div")
+    return [" ".join(line.text_content().split()) for line in lines]
 
 
 class TimbroPosTourCommon(TestPointOfSaleHttpCommon):

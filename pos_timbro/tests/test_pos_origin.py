@@ -1,16 +1,20 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+import hashlib
 from copy import deepcopy
 from unittest.mock import patch
 
+import httpx
+from lxml import html
 from odoo import Command, fields
-from odoo.addons.l10n_do_timbro.tests.common import PDF, XML, connect_timbro, fake_timbro
+from odoo.addons.l10n_do_fiscal.tests.common import fake_taxpayer_directory
+from odoo.addons.l10n_do_timbro.tests.common import PDF, connect_timbro, fake_timbro
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.exceptions import UserError
 from odoo.tests.common import tagged
 
-from .common import DECLINED_ATTEMPT, fake_checkout
+from .common import DECLINED_ATTEMPT, fake_checkout, fiscal_header
 
 
 @tagged("post_install", "-at_install")
@@ -245,7 +249,7 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertEqual(len(mail), 1)
         self.assertEqual(
             sorted(attachment.raw.content for attachment in mail.attachment_ids),
-            sorted([PDF, XML]),
+            sorted([PDF, timbro.signed_files[invoice.timbro_invoice_id]]),
         )
 
     def test_a_deferred_attempt_before_acceptance_leaves_a_note_when_the_customer_has_no_email(self):
@@ -316,3 +320,130 @@ class PosFiscalOriginTests(CommonPosTest):
         self.pos_session = self._open_session()
         with self.assertRaisesRegex(UserError, "Use Refund from the orders list"):
             self._sync("pos-negative-sale", qty=-1)
+
+    def test_the_tickets_of_a_credit_invoice_and_its_return_carry_what_the_dgii_requires(self):
+        self.enterContext(fake_timbro())
+        self.enterContext(fake_taxpayer_directory({}))
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        buyer = self.env["res.partner"].create(
+            {"name": "Cliente Crédito Fiscal", "vat": "101850043", "country_id": self.company.country_id.id}
+        )
+        exempt = self.tax.copy({"name": "POS source exempt", "amount": 0, "l10n_do_tax_classification": "exempt"})
+        self.pos_session = self._open_session()
+        sale_data = self._ui_order_data("pos-origin-e31-0001", to_invoice=True)
+        [(_create, _id, taxed)] = sale_data["lines"]
+        exempt_line = {**taxed, "id": 2, "price_subtotal": 50, "price_subtotal_incl": 50, "price_unit": 50}
+        sale_data["lines"].append((0, 0, {**exempt_line, "tax_ids": [(6, 0, exempt.ids)]}))
+        sale_data["payment_ids"][0][2]["amount"] = 168
+        sale_data.update(
+            {"partner_id": buyer.id, "l10n_do_document_code": "31", "amount_paid": 168, "amount_total": 168}
+        )
+        self.env["pos.order"].sync_from_ui([sale_data])
+        sale = self.env["pos.order"].search([("uuid", "=", "pos-origin-e31-0001")])
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        # Informe Técnico e-CF, 18.2.1: the sequence expiry, then the issue date and the buyer as the e-CF names them.
+        receipt = sale.with_context(lang="en_US").order_receipt_generate_html()
+        self.assertEqual(
+            fiscal_header(receipt)[4:],
+            [
+                "Factura de Crédito Fiscal Electrónica",
+                "e-NCF: E310000000001",
+                "Fecha Vencimiento: 31-12-2027",
+                "Fecha de Emisión: 01-10-2026",
+                "Razón Social Cliente: Cliente Crédito Fiscal",
+                "RNC Cliente: 101850043",
+            ],
+        )
+        # The buyer prints once, in the fiscal header.
+        self.assertEqual(receipt.count("Cliente Crédito Fiscal"), 1)
+        # Informe Técnico e-CF, 18.2.2: only the exempt line starts with "E".
+        names = html.fromstring(receipt).xpath("//div[@name='product-name']/text()")
+        self.assertEqual(sorted(names), ["E POS source product", "POS source product"])
+
+        return_data = self._ui_order_data("pos-origin-e34-0001", to_invoice=True, qty=-1, refunded_line=sale.lines[0])
+        return_data["partner_id"] = buyer.id
+        self.env["pos.order"].sync_from_ui([return_data])
+        refund = self.env["pos.order"].search([("uuid", "=", "pos-origin-e34-0001")])
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        # A Nota de Crédito has no sequence expiry and names the modified e-NCF and the modification in words.
+        self.assertEqual(
+            fiscal_header(refund.order_receipt_generate_html())[4:],
+            [
+                "Nota de Crédito Electrónica",
+                "e-NCF: E340000000002",
+                "e-NCF Modificado: E310000000001",
+                "Corrige montos del NCF modificado",
+                "Fecha de Emisión: 01-10-2026",
+                "Razón Social Cliente: Cliente Crédito Fiscal",
+                "RNC Cliente: 101850043",
+            ],
+        )
+
+    def test_a_reprinted_ticket_marks_the_lines_the_signed_e_cf_declares_exempt(self):
+        self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        exempt = self.tax.copy({"name": "POS source exempt", "amount": 0, "l10n_do_tax_classification": "exempt"})
+        bread = self.product.copy({"name": "POS source bread", "taxes_id": [(6, 0, exempt.ids)]})
+        self.pos_session = self._open_session()
+        sale_data = self._ui_order_data("pos-origin-exempt-reprint-0001", to_invoice=True)
+        [(_create, _id, taxed)] = sale_data["lines"]
+        exempt_line = {**taxed, "id": 2, "price_subtotal": 50, "price_subtotal_incl": 50, "price_unit": 50}
+        sale_data["lines"].append((0, 0, {**exempt_line, "product_id": bread.id, "tax_ids": [(6, 0, exempt.ids)]}))
+        sale_data["payment_ids"][0][2]["amount"] = 168
+        sale_data.update({"amount_paid": 168, "amount_total": 168})
+        self.env["pos.order"].sync_from_ui([sale_data])
+        sale = self.env["pos.order"].search([("uuid", "=", "pos-origin-exempt-reprint-0001")])
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        exempt_sale_line = sale.lines.filtered(lambda line: line.tax_ids == exempt)
+
+        # Reclassifying the taxes after the DGII accepted the e-CF leaves the ticket as the e-CF was signed.
+        exempt.l10n_do_tax_classification = "itbis_18"
+        self.tax.l10n_do_tax_classification = "exempt"
+        self.env.invalidate_all()
+
+        self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
+        self.assertEqual(sale.timbro_receipt_identity["exempt_lines"], [exempt_sale_line.uuid])
+        # Informe Técnico e-CF, 18.2.2: only the line the e-CF declares exempt starts with "E".
+        receipt = sale.with_context(lang="en_US").order_receipt_generate_html()
+        names = html.fromstring(receipt).xpath("//div[@name='product-name']/text()")
+        self.assertEqual(sorted(names), ["E POS source bread", "POS source product"])
+
+    def test_a_sale_is_issued_only_once_its_signed_xml_is_archived(self):
+        timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        serve, served = timbro._file, []
+
+        def serve_another_xml_first(invoice, kind):
+            response = serve(invoice, kind)
+            if kind != "xml" or served:
+                return response
+            served.append(invoice["id"])
+            # The first signed XML Odoo downloads is not the one Timbro projects.
+            other = b"<ECF/>"
+            headers = {name: value for name, value in response.headers.items() if name != "content-length"}
+            headers["timbro-file-sha256"] = hashlib.sha256(other).hexdigest()
+            return httpx.Response(200, content=other, headers=headers)
+
+        self.enterContext(patch.object(timbro, "_file", serve_another_xml_first))
+        self.pos_session = self._open_session()
+        sale = self._sync("pos-late-xml-0001", to_invoice=True)
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        # The DGII accepted the e-CF, but the register keeps waiting for the signed XML the ticket prints from.
+        self.assertEqual(served, [sale.account_move.timbro_invoice_id])
+        self.assertEqual(sale.account_move.timbro_invoice_status, "accepted")
+        self.assertEqual(sale.timbro_fiscal_state, "fiscal_pending")
+        self.assertFalse(sale.timbro_receipt_identity)
+
+        row = self.env["l10n_do_timbro.outbox"].sudo().search([("move_id", "=", sale.account_move.id)])
+        row.with_context(timbro_internal_outbox=True).next_attempt_at = fields.Datetime.now()
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        self.env.invalidate_all()
+
+        self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
+        self.assertEqual(sale.timbro_receipt_identity["number"], "E320000000001")

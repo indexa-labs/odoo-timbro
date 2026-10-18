@@ -6,7 +6,7 @@ from odoo.addons.l10n_do_fiscal.tests.common import fake_taxpayer_directory
 from odoo.addons.l10n_do_timbro.tests.common import fake_timbro
 from odoo.tests import tagged
 
-from .common import TimbroPosTourCommon, fake_checkout
+from .common import TimbroPosTourCommon, fake_checkout, fiscal_header
 
 
 @tagged("post_install", "-at_install")
@@ -51,18 +51,41 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self.assertEqual(
             order.timbro_receipt_identity,
             {
-                "document": order.account_move.l10n_latam_document_type_id.name,
+                "document": "Factura de Consumo Electrónica",
                 "number": "E320000000001",
-                "modified_number": False,
+                "expires_on": None,
+                "issuer_tax_id": "131793916",
+                "issuer_name": "Colmado Timbro",
+                "issuer_trade_name": "Colmado El Conde",
+                "issuer_address": "Calle El Conde 101, Zona Colonial",
+                "issued_on": "01-10-2026",
+                "buyer_tax_id": None,
+                "buyer_name": None,
+                "modified_number": None,
+                "modification_code": None,
+                "modification": False,
                 "url": "https://ecf.dgii.gov.do/testecf/ConsultaTimbre?ENCF=E320000000001",
                 "security_code": "Ab3+9z",
                 "signed_at": "01-10-2026 08:00:00",
+                "exempt_lines": [],
             },
         )
-        receipt = order.order_receipt_generate_html()
-        self.assertRegex(receipt, r"e-NCF: </strong><span[^>]*>E320000000001<")
-        self.assertIn("Ab3+9z", receipt)
-        self.assertIn("01-10-2026 08:00:00", receipt)
+        # The DGII's field names print in Spanish for a cashier working in English (Informe Técnico e-CF, 18.2).
+        receipt = order.with_context(lang="en_US").order_receipt_generate_html()
+        self.assertEqual(
+            fiscal_header(receipt),
+            [
+                "Colmado El Conde",
+                "Colmado Timbro",
+                "RNC: 131793916",
+                "Dirección: Calle El Conde 101, Zona Colonial",
+                "Factura de Consumo Electrónica",
+                "e-NCF: E320000000001",
+                "Fecha de Emisión: 01-10-2026",
+            ],
+        )
+        self.assertRegex(receipt, r"Código de Seguridad: <span[^>]*>Ab3\+9z<")
+        self.assertRegex(receipt, r"Fecha de Firma Digital: <span[^>]*>01-10-2026 08:00:00<")
         self.assertRegex(receipt, r'class="timbro-signature[^"]*">\s*<img [^>]*src="data:image')
         self.assertNotIn("not valid as an invoice", receipt)
         return order
@@ -70,6 +93,41 @@ class PosTimbroTourTests(TimbroPosTourCommon):
     def test_cashier_cash_sale_is_invoiced_as_e32_to_the_final_consumer(self):
         self.start_pos_tour("pos_timbro_cash_sale", pos_config=self.timbro_config)
         self._issued_sale()
+
+    def test_cashier_prints_a_credit_invoice_that_names_its_buyer_and_marks_its_exempt_line(self):
+        exempt = self.timbro_tax.copy(
+            {"name": "POS Timbro exempt", "amount": 0, "l10n_do_tax_classification": "exempt"}
+        )
+        self.env["product.product"].create(
+            {
+                "name": "Timbro POS exempt",
+                "available_in_pos": True,
+                "list_price": 50,
+                "company_id": self.timbro_config.company_id.id,
+                "taxes_id": [(6, 0, exempt.ids)],
+            }
+        )
+        PosOrder = type(self.env["pos.order"])
+        read = PosOrder.read
+
+        def read_after_timbro_accepts(records, fields=None, *args, **kwargs):
+            # Timbro accepts the sale while the register waits to print it.
+            if fields and "timbro_receipt_identity" in fields:
+                records.env["l10n_do_timbro.outbox"]._cron_drain()
+            return read(records, fields, *args, **kwargs)
+
+        # The drain writes, so the register's read runs on a read/write cursor.
+        read_after_timbro_accepts._readonly = False
+        self.enterContext(patch.object(PosOrder, "read", read_after_timbro_accepts))
+        self.start_pos_tour("pos_timbro_credit_invoice_ticket", pos_config=self.timbro_config)
+
+        order = self.env["pos.order"].search([("config_id", "=", self.timbro_config.id)])
+        self.assertEqual(order.partner_id, self.rnc_customer)
+        self.assertEqual(
+            [(request["type"], request["expectedTotals"]["total"]) for request in self.timbro.created],
+            [("E31", "168.00")],
+        )
+        self.assertEqual(order.timbro_fiscal_state, "fiscal_issued")
 
     def test_cashier_sells_while_timbro_reviews_the_setup(self):
         # The sale is recorded and its invoice waits in the outbox until Timbro can issue it.

@@ -2,8 +2,10 @@ import hashlib
 import json
 import re
 from contextlib import contextmanager
+from xml.sax.saxutils import escape
 
 import httpx
+from odoo.addons.l10n_do_timbro.mapping.values import BILLING_INDICATORS
 from odoo.addons.timbro.tests.common import (
     ISSUER_TAX_ID,
     WEBHOOK_SECRET,
@@ -18,7 +20,45 @@ from timbro_invoices import testing
 
 __all__ = ["ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_signed_in", "connect_timbro", "sign_in"]
 
-XML = b"<ECF/>"
+
+def signed_xml(request, modified_number=None):
+    """The signed e-CF of a request: the fields a printed e-CF repeats, as Timbro signs them."""
+    # The DGII grants E32 and E34 sequences without an expiry.
+    id_doc = (
+        "" if request["type"] in {"E32", "E34"} else "<FechaVencimientoSecuencia>31-12-2027</FechaVencimientoSecuencia>"
+    )
+    buyer = request.get("buyer") or {}
+    buyer_section = (
+        f"<Comprador><RNCComprador>{buyer['taxId']}</RNCComprador>"
+        f"<RazonSocialComprador>{escape(buyer['legalName'])}</RazonSocialComprador></Comprador>"
+        if buyer.get("taxId")
+        else ""
+    )
+    reference = (
+        f"<InformacionReferencia><NCFModificado>{modified_number}</NCFModificado>"
+        f"<CodigoModificacion>{request['modificationCode']}</CodigoModificacion></InformacionReferencia>"
+        if modified_number
+        else ""
+    )
+    # Timbro numbers the items in request order, each with the IndicadorFacturacion of its tax kind.
+    items = "".join(
+        f"<Item><NumeroLinea>{number}</NumeroLinea>"
+        + (
+            f"<IndicadorFacturacion>{BILLING_INDICATORS[item['tax']['kind']]}</IndicadorFacturacion>"
+            if "tax" in item
+            else ""
+        )
+        + "</Item>"
+        for number, item in enumerate(request.get("items", []), start=1)
+    )
+    return (
+        f"<ECF><Encabezado><IdDoc>{id_doc}</IdDoc><Emisor><RNCEmisor>{ISSUER_TAX_ID}</RNCEmisor>"
+        "<RazonSocialEmisor>Colmado Timbro</RazonSocialEmisor><NombreComercial>Colmado El Conde</NombreComercial>"
+        "<DireccionEmisor>Calle El Conde 101, Zona Colonial</DireccionEmisor><FechaEmision>01-10-2026</FechaEmision>"
+        f"</Emisor>{buyer_section}</Encabezado><DetallesItems>{items}</DetallesItems>{reference}</ECF>"
+    ).encode()
+
+
 PDF = b"%PDF-1.7\n"
 FILE_HEADERS = {"timbro-file-created-at": "2026-10-01T12:00:00.000Z", "timbro-certificate-sha256": "c" * 64}
 
@@ -53,6 +93,7 @@ class FakeTimbro(FakeTimbroBusiness):
         self.invoice_overrides = {}
         self.recorded_sequences = []
         self.replaced = []
+        self.signed_files = {}
 
     def __call__(self, request):
         path, method = request.url.path, request.method
@@ -93,6 +134,10 @@ class FakeTimbro(FakeTimbroBusiness):
         self.created.append(request)
         sequence = len(self.created)
         invoice_type = request["type"]
+        original = self.invoices.get(request.get("originalInvoiceId"))
+        # A note names the buyer of its original, as Timbro reads it from the original it retains.
+        signed = {"buyer": original["buyer"], **request} if original else request
+        xml = signed_xml(signed, original and original["fiscalIdentity"]["eNcf"])
         # The SDK's own Invoice fixture keeps this fake on the published contract.
         invoice = testing.invoice(
             id=f"00000000-0000-4000-8000-{sequence:012d}",
@@ -116,8 +161,8 @@ class FakeTimbro(FakeTimbroBusiness):
             files={
                 "xml": {
                     "status": "ready",
-                    "sha256": _sha256(XML),
-                    "byteLength": len(XML),
+                    "sha256": _sha256(xml),
+                    "byteLength": len(xml),
                     "mediaType": "application/xml",
                     "createdAt": "2026-10-01T12:00:00Z",
                 },
@@ -129,13 +174,14 @@ class FakeTimbro(FakeTimbroBusiness):
                     "layout": "a4",
                     "mediaType": "application/pdf",
                     "createdAt": "2026-10-01T12:00:00Z",
-                    "signedSourceSha256": _sha256(XML),
+                    "signedSourceSha256": _sha256(xml),
                 },
             },
             **resource,
         )
         invoice.update(self.invoice_overrides)
         self.invoices[invoice["id"]] = invoice
+        self.signed_files[invoice["id"]] = xml
         return httpx.Response(201, json=invoice)
 
     def _delivery(self, delivery_id):
@@ -154,7 +200,8 @@ class FakeTimbro(FakeTimbroBusiness):
         }
 
     def _file(self, invoice, kind):
-        content = XML if kind == "xml" else PDF
+        xml = self.signed_files[invoice["id"]]
+        content = xml if kind == "xml" else PDF
         headers = {**FILE_HEADERS, "timbro-file-sha256": _sha256(content), "timbro-invoice-id": invoice["id"]}
         if kind == "xml":
             headers["timbro-security-code"] = "A1B2C3"
@@ -166,7 +213,7 @@ class FakeTimbro(FakeTimbroBusiness):
                     "timbro-invoice-type": invoice["type"],
                     "timbro-pdf-layout": "a4",
                     "timbro-page-count": "1",
-                    "timbro-signed-source-sha256": _sha256(XML),
+                    "timbro-signed-source-sha256": _sha256(xml),
                 }
             )
         media_type = "application/xml" if kind == "xml" else "application/pdf"

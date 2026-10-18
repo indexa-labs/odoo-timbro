@@ -3,6 +3,7 @@
 
 import re
 
+from lxml import etree
 from odoo import api, fields, models
 from odoo.exceptions import RedirectWarning, UserError, ValidationError
 
@@ -15,6 +16,19 @@ from ..mapping import (
 from .client import mapping_error_text
 
 _FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
+# The e-CF fields the DGII requires on its printed representation (Informe Técnico e-CF, section 18.2.1).
+SIGNED_FACT_PATHS = {
+    "expires_on": "Encabezado/IdDoc/FechaVencimientoSecuencia",
+    "issuer_tax_id": "Encabezado/Emisor/RNCEmisor",
+    "issuer_name": "Encabezado/Emisor/RazonSocialEmisor",
+    "issuer_trade_name": "Encabezado/Emisor/NombreComercial",
+    "issuer_address": "Encabezado/Emisor/DireccionEmisor",
+    "issued_on": "Encabezado/Emisor/FechaEmision",
+    "buyer_tax_id": "Encabezado/Comprador/RNCComprador",
+    "buyer_name": "Encabezado/Comprador/RazonSocialComprador",
+    "modified_number": "InformacionReferencia/NCFModificado",
+    "modification_code": "InformacionReferencia/CodigoModificacion",
+}
 
 
 class AccountMove(models.Model):
@@ -233,6 +247,52 @@ class AccountMove(models.Model):
         if self and self._timbro_is_supported_document():
             return self.timbro_fiscal_number or ""
         return super()._l10n_do_get_ncf()
+
+    def _timbro_signed_xml(self):
+        """The signed XML archived here for the e-CF Timbro projects; empty until it is archived."""
+        self.ensure_one()
+        if not self.timbro_xml_sha256:
+            return self.env["ir.attachment"]
+        return (
+            self.env["ir.attachment"]
+            .sudo()
+            .search(
+                [
+                    ("res_model", "=", self._name),
+                    ("res_id", "=", self.id),
+                    ("timbro_file_kind", "=", "xml"),
+                    ("timbro_file_sha256", "=", self.timbro_xml_sha256),
+                ],
+                limit=1,
+            )
+        )
+
+    def _timbro_signed_document(self):
+        """The signed XML archived here, parsed; None until it is archived."""
+        attachment = self._timbro_signed_xml()
+        if not attachment:
+            return None
+        parser = etree.XMLParser(resolve_entities=False, no_network=True)
+        return etree.fromstring(attachment.raw.content, parser=parser)
+
+    def _timbro_signed_facts(self):
+        """What a printed e-CF repeats from the signed XML archived here, as signed; empty until it is archived."""
+        document = self._timbro_signed_document()
+        if document is None:
+            return {}
+        return {name: document.findtext(path) for name, path in SIGNED_FACT_PATHS.items()}
+
+    def _timbro_signed_exempt_lines(self):
+        """The invoice lines the signed XML archived here declares exempt; none until it is archived."""
+        lines = self._timbro_invoice_lines()
+        document = self._timbro_signed_document()
+        if document is None:
+            return lines.browse()
+        # Timbro numbers the items in request order, one per snapshot line; a count mismatch fails closed.
+        items = document.findall("DetallesItems/Item")
+        return lines.browse(
+            [line.id for item, line in zip(items, lines, strict=True) if item.findtext("IndicadorFacturacion") == "4"]
+        )
 
     def _timbro_is_supported_document(self):
         self.ensure_one()

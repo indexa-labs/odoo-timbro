@@ -8,6 +8,23 @@ from odoo.addons.l10n_do_fiscal.models.res_partner import CONSUMER_IDENTITY_THRE
 from odoo.addons.timbro.models.timbro_integration import DOMINICAN_TIME
 from odoo.exceptions import UserError, ValidationError
 
+# The printed e-CF names its type and modification code in words, as the DGII writes them (Informe Técnico e-CF,
+# sections 6.1 and 18.2.1A); the point of sale issues these types.
+ECF_DOCUMENT_NAMES = {
+    "31": "Factura de Crédito Fiscal Electrónica",
+    "32": "Factura de Consumo Electrónica",
+    "34": "Nota de Crédito Electrónica",
+    "44": "Comprobante Electrónico para Regímenes Especiales",
+    "45": "Comprobante Electrónico Gubernamental",
+    "46": "Comprobante Electrónico para Exportaciones",
+}
+MODIFICATION_DESCRIPTIONS = {
+    "1": "Anula el NCF modificado",
+    "2": "Corrige Texto del Comprobante Fiscal modificado",
+    "3": "Corrige montos del NCF modificado",
+    "4": "Reemplazo NCF emitido en contingencia",
+}
+
 
 class PosOrder(models.Model):
     _inherit = "pos.order"
@@ -108,6 +125,8 @@ class PosOrder(models.Model):
         "account_move.timbro_fiscal_number",
         "account_move.timbro_accepted_at",
         "account_move.timbro_xml_sha256",
+        # The outbox writes the files status each time it archives, so a late signed XML settles the state.
+        "account_move.timbro_files_status",
     )
     def _compute_timbro_fiscal_state(self):
         for order in self:
@@ -117,9 +136,9 @@ class PosOrder(models.Model):
             elif order.l10n_do_pos_fiscal_family != "e":
                 order.timbro_fiscal_state = "commercial_paid"
             elif status in {"accepted", "accepted_with_findings"}:
-                order.timbro_fiscal_state = (
-                    "fiscal_issued" if order._timbro_has_accepted_fiscal_identity() else "fiscal_pending"
-                )
+                # The ticket prints the factura from the signed XML, so the sale is issued once it is archived.
+                issued = order._timbro_has_accepted_fiscal_identity() and order.account_move._timbro_signed_xml()
+                order.timbro_fiscal_state = "fiscal_issued" if issued else "fiscal_pending"
             elif status == "outcome_unknown":
                 order.timbro_fiscal_state = "fiscal_unknown"
             elif status in {"rejected", "authority_rejected", "intervention_required", "blocked"}:
@@ -158,25 +177,34 @@ class PosOrder(models.Model):
         "account_move.timbro_verification_url",
         "account_move.timbro_security_code",
         "account_move.timbro_signed_at",
-        "l10n_do_pos_modified_ncf",
+        "account_move.timbro_xml_sha256",
     )
     def _compute_timbro_receipt_identity(self):
         for order in self:
             invoice = order.account_move
             # The buyer's copy is a factura only once the DGII accepts it, so nothing fiscal prints before.
-            if order.timbro_fiscal_state != "fiscal_issued" or not invoice.timbro_verification_url:
+            facts = (
+                order.timbro_fiscal_state == "fiscal_issued"
+                and invoice.timbro_verification_url
+                and invoice._timbro_signed_facts()
+            )
+            if not facts:
                 order.timbro_receipt_identity = False
                 continue
             signed_at = invoice.timbro_signed_at
-            # The DGII prints the signing time in Dominican time, whatever the user's or server's time zone.
+            number = invoice.timbro_fiscal_number
             order.timbro_receipt_identity = {
-                "document": invoice.l10n_latam_document_type_id.name,
-                "number": invoice.timbro_fiscal_number,
-                "modified_number": order.l10n_do_pos_modified_ncf,
+                **facts,
+                "document": ECF_DOCUMENT_NAMES[number[1:3]],
+                "number": number,
+                "modification": MODIFICATION_DESCRIPTIONS.get(facts["modification_code"], False),
                 "url": invoice.timbro_verification_url,
                 "security_code": invoice.timbro_security_code,
+                # The DGII prints the signing time in Dominican time, whatever the user's or server's time zone.
                 "signed_at": signed_at
                 and signed_at.replace(tzinfo=UTC).astimezone(DOMINICAN_TIME).strftime("%d-%m-%Y %H:%M:%S"),
+                # Informe Técnico e-CF 18.2.2: an exempt good or service prints "E" left of its description.
+                "exempt_lines": (order.lines & invoice._timbro_signed_exempt_lines().pos_order_line_id).mapped("uuid"),
             }
 
     def _timbro_requires_consumer_identity(self):
@@ -224,6 +252,15 @@ class PosOrder(models.Model):
                 generate_pdf=(False if defer_fiscal_pdf else self.env.context.get("generate_pdf", True)),
             ),
         )._generate_pos_order_invoice()
+
+    def _prepare_account_move_line_data_from_base_line(self, base_lines):
+        entries = super()._prepare_account_move_line_data_from_base_line(base_lines)
+        # The ticket finds each invoice line's sale line through this link to mark what the signed e-CF exempts.
+        for entry in entries:
+            line = entry["metadata"].get("line")
+            if line and entry["account.move.line"].get("display_type") == "product":
+                entry["account.move.line"]["pos_order_line_id"] = line.id
+        return entries
 
     def _prepare_invoice_vals(self):
         vals = super()._prepare_invoice_vals()

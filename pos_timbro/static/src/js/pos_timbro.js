@@ -330,6 +330,18 @@ patch(GeneratePrinterData.prototype, {
             data.extra_data.timbro_identity = identity;
             data.image.timbro_verification_qr = this.generateQrCode(identity.url);
             data.conditions.use_self_invoicing = false;
+            if (identity.buyer_name) {
+                // The fiscal header names the buyer as the e-CF does.
+                data.partner = false;
+            }
+            for (const line of data.lines) {
+                if (identity.exempt_lines.includes(line.uuid)) {
+                    line.product_data = {
+                        ...line.product_data,
+                        display_name: `E ${line.product_data.display_name}`,
+                    };
+                }
+            }
         }
         return data;
     },

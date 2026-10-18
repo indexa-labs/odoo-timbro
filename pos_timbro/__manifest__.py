@@ -1,7 +1,7 @@
 {
     "name": "Timbro POS e-CF",
     "summary": "Coordinates Dominican electronic invoicing from the Odoo POS",
-    "version": "20.0.4.2.5",
+    "version": "20.0.4.2.6",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",

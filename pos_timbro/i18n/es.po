@@ -357,11 +357,6 @@ msgid "%(message)s %(action)s"
 msgstr ""
 
 #. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt_header
-msgid "<strong>Modified e-NCF: </strong>"
-msgstr "<strong>e-NCF modificado: </strong>"
-
-#. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid ""
@@ -660,11 +655,6 @@ msgstr "Código QR de la DGII"
 #: model:ir.model.fields.selection,name:pos_timbro.selection__pos_order__l10n_do_government_entity_kind__decentralized_or_autonomous
 msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "Digital signature date:"
-msgstr "Fecha de firma digital:"
 
 #. module: pos_timbro
 #: model:ir.model.fields,field_description:pos_timbro.field_account_move__display_name
@@ -1085,11 +1075,6 @@ msgstr "Devolución de %(reference)s"
 #: code:addons/pos_timbro/static/src/js/pos_timbro.js:0
 msgid "Review the invoice"
 msgstr "Revisa la factura"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "Security code:"
-msgstr "Código de seguridad:"
 
 #. module: pos_timbro
 #. odoo-python

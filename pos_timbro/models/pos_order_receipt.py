@@ -15,4 +15,13 @@ class PosOrderReceipt(models.AbstractModel):
             data["image"]["timbro_verification_qr"] = self._order_receipt_generate_qr_code(identity["url"])
             # The accepted e-CF is the invoice, so the receipt does not offer to request one.
             data["conditions"]["use_self_invoicing"] = False
+            if identity["buyer_name"]:
+                # The fiscal header names the buyer as the e-CF does.
+                data["partner"] = False
+            for line in data["lines"]:
+                if line["uuid"] in identity["exempt_lines"]:
+                    line["product_data"] = {
+                        **line["product_data"],
+                        "display_name": f"E {line['product_data']['display_name']}",
+                    }
         return data

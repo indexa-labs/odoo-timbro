@@ -7,7 +7,7 @@ from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 from psycopg2.errors import SerializationFailure
 
-from .common import PDF, XML, connect_signed_in, dominican_company, fake_timbro, problem
+from .common import PDF, connect_signed_in, dominican_company, fake_timbro, problem
 
 
 @tagged("post_install", "-at_install")
@@ -77,7 +77,9 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(second.name, "E320000000002")
         self.assertEqual(first._l10n_do_get_ncf(), first.name)
         self.assertEqual(first.timbro_invoice_status, "accepted")
-        self.assertEqual(self._fiscal_files(first), {"xml": XML, "pdf": PDF})
+        self.assertEqual(
+            self._fiscal_files(first), {"xml": self.timbro.signed_files[first.timbro_invoice_id], "pdf": PDF}
+        )
         names = first.env["ir.attachment"].sudo().search([("res_id", "=", first.id), ("timbro_file_kind", "!=", False)])
         self.assertEqual(sorted(names.mapped("name")), ["E320000000001.pdf", "E320000000001.xml"])
         html = self.env["ir.actions.report"]._render_qweb_html("account.account_invoices", first.ids)[0]
@@ -204,7 +206,9 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertEqual(self.timbro.created[1]["invoiceReference"], f"{source_id}:v2")
         self.assertEqual(self.timbro.created[1]["source"], {"id": source_id, "version": "v2"})
         self.assertEqual((move.name, move.timbro_invoice_status), ("E320000000002", "accepted"))
-        self.assertEqual(self._fiscal_files(move), {"xml": XML, "pdf": PDF})
+        self.assertEqual(
+            self._fiscal_files(move), {"xml": self.timbro.signed_files[move.timbro_invoice_id], "pdf": PDF}
+        )
         self.assertTrue(any("E320000000001" in body for body in move.message_ids.mapped("body")))
 
         # A late event about the closed invoice leaves the reissued one as it is.

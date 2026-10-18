@@ -67,13 +67,22 @@ and the connector queues the e-CF once in its outbox. No browser callback
 calls Timbro, and the register does not download the invoice PDF. After
 payment, the register waits up to 20 seconds for the DGII to accept the e-CF.
 Once the connector accepts the invoice and retains its signed XML artifact, the
-ticket shows the document name and the e-NCF in its header, the modified e-NCF
-on an E34 return, and the DGII QR, the security code, and the signature date,
-all read from the invoice. Until then it reads "Este recibo todavía no es
-válido como factura.", and a reprint or a return reloads the sale first. A PDF
-alone is not a signed fiscal document. An unpaid bill carries no fiscal line.
+ticket prints its fiscal fields in Spanish whatever the cashier's language.
+Its header carries the issuer's legal name, trade name, RNC, and address, the
+document name, the e-NCF and its sequence expiry, the modified e-NCF and the
+modification in words on an E34 return, the issue date, and the buyer's legal
+name and RNC, all as the signed XML states them. An exempt line starts with
+"E", and the footer carries the DGII QR, the security code, and the signature
+date. Until then it reads "Este recibo todavía no es válido como factura.", and
+a reprint or a return reloads the sale first. A PDF alone is not a signed
+fiscal document. An unpaid bill carries no fiscal line.
 Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
 "Factura con problema".
+
+The ticket does not yet print three things the DGII requires on a printed
+e-CF: the issuer's municipality and province, each line's ITBIS, and the
+totals by their DGII names (Subtotal Gravado, Subtotal Exento, and Total
+ITBIS). Its totals are those of Odoo's own ticket.
 
 The register keeps selling while Timbro is not ready and while it is offline.
 A paid sale is never refused because of Timbro: its invoice waits in the outbox

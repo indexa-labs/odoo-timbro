@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- The DGII names these fields in Spanish, so they print in Spanish whatever the cashier's language. -->
     <template id="pos_order_receipt_header" inherit_id="point_of_sale.pos_order_receipt_header">
-        <xpath expr="//div[@name='header']" position="after">
-            <div t-if="extra_data.get('timbro_identity')" class="w-100 text-center" name="timbro_fiscal_header">
-                <div><strong t-out="extra_data['timbro_identity']['document']"/></div>
-                <div><strong>e-NCF: </strong><span t-out="extra_data['timbro_identity']['number']" translate="no"/></div>
-                <div t-if="extra_data['timbro_identity']['modified_number']">
-                    <strong>Modified e-NCF: </strong><span t-out="extra_data['timbro_identity']['modified_number']" translate="no"/>
-                </div>
+        <xpath expr="//div[@name='logo']" position="after">
+            <div t-if="extra_data.get('timbro_identity')" class="w-100 mb-3" name="timbro_fiscal_header" t-translation="off">
+                <t t-set="ecf" t-value="extra_data['timbro_identity']"/>
+                <div t-if="ecf['issuer_trade_name'] and ecf['issuer_trade_name'] != ecf['issuer_name']" t-out="ecf['issuer_trade_name']"/>
+                <div t-out="ecf['issuer_name']"/>
+                <div>RNC: <span t-out="ecf['issuer_tax_id']" translate="no"/></div>
+                <div t-if="ecf['issuer_address']">Dirección: <span t-out="ecf['issuer_address']"/></div>
+                <div class="mt-2"><strong t-out="ecf['document']"/></div>
+                <div>e-NCF: <span t-out="ecf['number']" translate="no"/></div>
+                <div t-if="ecf['expires_on']">Fecha Vencimiento: <span t-out="ecf['expires_on']" translate="no"/></div>
+                <div t-if="ecf['modified_number']">e-NCF Modificado: <span t-out="ecf['modified_number']" translate="no"/></div>
+                <div t-if="ecf['modification']" t-out="ecf['modification']"/>
+                <div class="mt-2">Fecha de Emisión: <span t-out="ecf['issued_on']" translate="no"/></div>
+                <div t-if="ecf['buyer_name']">Razón Social Cliente: <span t-out="ecf['buyer_name']"/></div>
+                <div t-if="ecf['buyer_tax_id']">RNC Cliente: <span t-out="ecf['buyer_tax_id']" translate="no"/></div>
             </div>
-            <div t-elif="extra_data.get('timbro_fiscal_status')" class="w-100 text-center" name="timbro_fiscal_header">
+            <div t-elif="extra_data.get('timbro_fiscal_status')" class="w-100 text-center mb-3" name="timbro_fiscal_header">
                 This receipt is not valid as an invoice yet.
             </div>
         </xpath>
@@ -18,8 +27,8 @@
         <xpath expr="//div[@name='before-footer']" position="inside">
             <div t-if="extra_data.get('timbro_identity')" class="timbro-signature w-100 text-center mt-2">
                 <img t-att-src="image['timbro_verification_qr']" alt="DGII QR code" style="width: 50%"/>
-                <div>Security code: <span t-out="extra_data['timbro_identity']['security_code']" translate="no"/></div>
-                <div>Digital signature date: <span t-out="extra_data['timbro_identity']['signed_at']" translate="no"/></div>
+                <div t-translation="off">Código de Seguridad: <span t-out="extra_data['timbro_identity']['security_code']" translate="no"/></div>
+                <div t-translation="off">Fecha de Firma Digital: <span t-out="extra_data['timbro_identity']['signed_at']" translate="no"/></div>
                 <div>Check this document's validity with the QR code.</div>
             </div>
         </xpath>
