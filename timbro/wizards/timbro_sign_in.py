@@ -87,15 +87,15 @@ class TimbroSignIn(models.TransientModel):
     def _start(self, company):
         """Begin connecting `company`; return the action that takes the administrator to Timbro."""
         company._timbro_check_connectable()
-        metadata = self._discover()
         redirect_uri = callback_uri(company.get_base_url())
         if not redirect_uri:
             raise UserError(
                 self.env._(
                     "Timbro needs Odoo's HTTPS address to bring you back after you sign in. "
-                    "Open Odoo at its HTTPS address and connect again."
+                    "Sign in to Odoo at its HTTPS address and connect again."
                 )
             )
+        metadata = self._discover()
         sign_in = self.create(
             {
                 "company_id": company.id,
