@@ -697,11 +697,12 @@ msgstr "Integración con Timbro"
 #. odoo-python
 #: code:addons/timbro/wizards/timbro_sign_in.py:0
 msgid ""
-"Timbro needs Odoo's HTTPS address to bring you back after you sign in. Open "
-"Odoo at its HTTPS address and connect again."
+"Timbro needs Odoo's HTTPS address to bring you back after you sign in. Sign "
+"in to Odoo at its HTTPS address and connect again."
 msgstr ""
 "Timbro necesita la dirección HTTPS de Odoo para traerte de vuelta después de"
-" iniciar sesión. Abre Odoo en su dirección HTTPS y conéctate de nuevo."
+" iniciar sesión. Inicia sesión en Odoo desde su dirección HTTPS y conéctate "
+"de nuevo."
 
 #. module: timbro
 #. odoo-python
