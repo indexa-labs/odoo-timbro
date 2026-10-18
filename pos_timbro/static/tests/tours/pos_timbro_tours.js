@@ -29,7 +29,9 @@ registry.category("web_tour.tours").add("pos_timbro_cash_sale", {
             PaymentScreen.clickValidate(),
             FeedbackScreen.isShown(),
             FeedbackScreen.checkTicketData({
-                cssRules: [{ css: ".timbro-fiscal-status", text: "Electronic invoice pending" }],
+                cssRules: [
+                    { css: "[name=timbro_fiscal_header]", text: "This receipt is not valid as an invoice yet." },
+                ],
             }),
         ].flat(),
 });

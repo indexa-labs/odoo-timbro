@@ -1,4 +1,5 @@
 import { patch } from "@web/core/utils/patch";
+import { delay } from "@web/core/utils/concurrency";
 import { _t } from "@web/core/l10n/translation";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import {
@@ -14,6 +15,8 @@ import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment
 import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_validation";
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
+import { FeedbackScreen } from "@point_of_sale/app/screens/feedback_screen/feedback_screen";
+import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
 import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
@@ -24,6 +27,27 @@ const E_SERIES = "e";
 
 function isESeries(record) {
     return record?.l10n_do_pos_fiscal_family === E_SERIES;
+}
+
+// Timbro accepted TesteCF sales about 7 s after payment, so a ticket waits that long to print as the factura.
+const ACCEPTANCE_WAIT_MS = 12000;
+// Timbro is still working on these: "verifying" (fiscal_unknown) settles without anyone acting.
+const IN_PROGRESS_FISCAL_STATES = new Set(["fiscal_pending", "fiscal_unknown"]);
+
+/** Re-read, in place, the e-CF of a sale still in progress, for up to `waitMs`; offline keeps what it has. */
+async function refreshTimbroOrder(data, order, waitMs = 0) {
+    const deadline = Date.now() + waitMs;
+    while (IN_PROGRESS_FISCAL_STATES.has(order?.timbro_fiscal_state)) {
+        try {
+            await data.read("pos.order", [order.id], ["timbro_fiscal_state", "timbro_receipt_identity", "write_date"]);
+        } catch {
+            return;
+        }
+        if (Date.now() >= deadline) {
+            return;
+        }
+        await delay(1000);
+    }
 }
 
 const EXPORTER_KINDS = [
@@ -333,10 +357,12 @@ patch(GeneratePrinterData.prototype, {
     generateReceiptData() {
         const data = super.generateReceiptData(...arguments);
         data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
-        data.extra_data.timbro_fiscal_number =
-            data.extra_data.timbro_fiscal_status === "fiscal_issued"
-                ? this.order.timbro_receipt_fiscal_number || false
-                : false;
+        const identity = this.order.timbro_receipt_identity;
+        if (identity) {
+            data.extra_data.timbro_identity = identity;
+            data.image.timbro_verification_qr = this.generateQrCode(identity.url);
+            data.conditions.use_self_invoicing = false;
+        }
         return data;
     },
     timbroFiscalStatus() {
@@ -365,6 +391,21 @@ patch(OrderPaymentValidation.prototype, {
             return false;
         }
         return super.isOrderValid(...arguments);
+    },
+});
+
+patch(PosTicketPrinterPlugin.prototype, {
+    async printOrderReceipt({ order } = {}) {
+        // Core does not wait on printing, so the register keeps selling while the ticket waits for the DGII.
+        await refreshTimbroOrder(this.data, order, ACCEPTANCE_WAIT_MS);
+        return super.printOrderReceipt(...arguments);
+    },
+});
+
+patch(FeedbackScreen.prototype, {
+    get l10nDoFiscalDocument() {
+        const identity = this.currentOrder?.timbro_receipt_identity;
+        return identity ? { label: identity.document, number: identity.number } : super.l10nDoFiscalDocument;
     },
 });
 
@@ -435,6 +476,8 @@ patch(PaymentScreen.prototype, {
 patch(TicketScreen.prototype, {
     async onDoRefund() {
         const sale = this.getSelectedOrder();
+        // The DGII may have accepted the sale since the register cached it.
+        await refreshTimbroOrder(this.pos.data, sale);
         if (
             isESeries(sale) &&
             sale &&

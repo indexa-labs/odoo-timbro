@@ -64,16 +64,16 @@ invoice.
 
 When an E-series POS order is paid, Odoo creates its invoice in the same sync,
 and the connector queues the e-CF once in its outbox. No browser callback
-calls Timbro, and the register does not download the invoice PDF. On an
-E-series register, a paid ticket reads "Factura electrónica pendiente" until
-the connector accepts the invoice and retains its signed XML artifact, then
-"Factura electrónica emitida" with the e-NCF, the DGII QR, the security code,
-and the signature date, all read from the invoice. A PDF alone is not a signed
-fiscal document. A return ticket shows its E34 the same way. An unpaid bill
-carries no fiscal line.
+calls Timbro, and the register does not download the invoice PDF. After
+payment, the register waits up to 12 seconds for the DGII to accept the e-CF.
+Once the connector accepts the invoice and retains its signed XML artifact, the
+ticket shows the document name and the e-NCF in its header, the modified e-NCF
+on an E34 return, and the DGII QR, the security code, and the signature date,
+all read from the invoice. Until then it reads "Este recibo todavía no es
+válido como factura.", and a reprint or a return reloads the sale first. A PDF
+alone is not a signed fiscal document. An unpaid bill carries no fiscal line.
 Staff see "Factura en proceso", "Factura emitida", "Factura sin confirmar" or
-"Factura con problema"; the customer ticket reads pending for every state but
-issued.
+"Factura con problema".
 
 A paid sale is never refused at sync because Timbro is not ready: its invoice
 waits in the outbox while the company is not connected, and is sent once it is.

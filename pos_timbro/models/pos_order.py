@@ -1,8 +1,11 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+from datetime import UTC
+
 from odoo import api, fields, models
 from odoo.addons.l10n_do_fiscal.models.res_partner import CONSUMER_IDENTITY_THRESHOLD_DOP
+from odoo.addons.timbro.models.timbro_integration import DOMINICAN_TIME
 from odoo.exceptions import UserError, ValidationError
 
 
@@ -90,6 +93,12 @@ class PosOrder(models.Model):
         readonly=True,
         copy=False,
     )
+    timbro_receipt_identity = fields.Json(
+        compute="_compute_timbro_receipt_identity",
+        compute_sudo=True,
+        help="What the accepted e-CF prints on the receipt: document, e-NCF, DGII QR link, security code, "
+        "and signing time.",
+    )
 
     @api.depends(
         "state",
@@ -143,6 +152,32 @@ class PosOrder(models.Model):
             order.timbro_receipt_fiscal_number = (
                 order.timbro_fiscal_state == "fiscal_issued" and order.account_move.timbro_fiscal_number
             )
+
+    @api.depends(
+        "timbro_fiscal_state",
+        "account_move.timbro_verification_url",
+        "account_move.timbro_security_code",
+        "account_move.timbro_signed_at",
+        "l10n_do_pos_modified_ncf",
+    )
+    def _compute_timbro_receipt_identity(self):
+        for order in self:
+            invoice = order.account_move
+            # The buyer's copy is a factura only once the DGII accepts it, so nothing fiscal prints before.
+            if order.timbro_fiscal_state != "fiscal_issued" or not invoice.timbro_verification_url:
+                order.timbro_receipt_identity = False
+                continue
+            signed_at = invoice.timbro_signed_at
+            # The DGII prints the signing time in Dominican time, whatever the user's or server's time zone.
+            order.timbro_receipt_identity = {
+                "document": invoice.l10n_latam_document_type_id.name,
+                "number": invoice.timbro_fiscal_number,
+                "modified_number": order.l10n_do_pos_modified_ncf,
+                "url": invoice.timbro_verification_url,
+                "security_code": invoice.timbro_security_code,
+                "signed_at": signed_at
+                and signed_at.replace(tzinfo=UTC).astimezone(DOMINICAN_TIME).strftime("%d-%m-%Y %H:%M:%S"),
+            }
 
     def _timbro_requires_consumer_identity(self):
         self.ensure_one()

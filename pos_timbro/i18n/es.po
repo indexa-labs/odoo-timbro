@@ -84,16 +84,16 @@ msgid ""
 "\n"
 "When an E-series POS order is paid, Odoo creates its invoice in the same sync,\n"
 "and the connector queues the e-CF once in its outbox. No browser callback\n"
-"calls Timbro, and the register does not download the invoice PDF. On an\n"
-"E-series register, a paid ticket reads \"Factura electrónica pendiente\" until\n"
-"the connector accepts the invoice and retains its signed XML artifact, then\n"
-"\"Factura electrónica emitida\" with the e-NCF, the DGII QR, the security code,\n"
-"and the signature date, all read from the invoice. A PDF alone is not a signed\n"
-"fiscal document. A return ticket shows its E34 the same way. An unpaid bill\n"
-"carries no fiscal line.\n"
+"calls Timbro, and the register does not download the invoice PDF. After\n"
+"payment, the register waits up to 12 seconds for the DGII to accept the e-CF.\n"
+"Once the connector accepts the invoice and retains its signed XML artifact, the\n"
+"ticket shows the document name and the e-NCF in its header, the modified e-NCF\n"
+"on an E34 return, and the DGII QR, the security code, and the signature date,\n"
+"all read from the invoice. Until then it reads \"Este recibo todavía no es\n"
+"válido como factura.\", and a reprint or a return reloads the sale first. A PDF\n"
+"alone is not a signed fiscal document. An unpaid bill carries no fiscal line.\n"
 "Staff see \"Factura en proceso\", \"Factura emitida\", \"Factura sin confirmar\" or\n"
-"\"Factura con problema\"; the customer ticket reads pending for every state but\n"
-"issued.\n"
+"\"Factura con problema\".\n"
 "\n"
 "A paid sale is never refused at sync because Timbro is not ready: its invoice\n"
 "waits in the outbox while the company is not connected, and is sent once it is.\n"
@@ -253,16 +253,16 @@ msgstr ""
 "Cuando se paga un pedido del punto de venta de serie E, Odoo crea su factura en\n"
 "la misma sincronización, y el conector pone el e-CF en cola una sola vez en su\n"
 "bandeja de salida. Ninguna llamada de retorno del navegador llama a Timbro, y la\n"
-"caja no descarga el PDF de la factura. En una caja de serie E, un ticket pagado\n"
-"dice «Factura electrónica pendiente» hasta que el conector acepta la factura y\n"
-"conserva su artefacto XML firmado, y luego «Factura electrónica emitida» con el\n"
-"e-NCF, el QR de la DGII, el código de seguridad y la fecha de la firma, todo\n"
-"leído de la factura. Un PDF por sí solo no es un documento fiscal firmado. El\n"
-"ticket de una devolución muestra su E34 de la misma manera. Una cuenta sin pagar\n"
-"no lleva línea fiscal.\n"
+"caja no descarga el PDF de la factura. Después del pago, la caja espera hasta 12\n"
+"segundos a que la DGII acepte el e-CF. Cuando el conector acepta la factura y\n"
+"conserva su artefacto XML firmado, el ticket muestra el nombre del documento y\n"
+"el e-NCF en su encabezado, el e-NCF modificado en una devolución E34, y el QR de\n"
+"la DGII, el código de seguridad y la fecha de la firma, todo leído de la\n"
+"factura. Hasta entonces dice «Este recibo todavía no es válido como factura.», y\n"
+"al reimprimir o devolver la caja vuelve a leer la venta. Un PDF por sí solo no\n"
+"es un documento fiscal firmado. Una cuenta sin pagar no lleva línea fiscal.\n"
 "El personal ve «Factura en proceso», «Factura emitida», «Factura sin confirmar»\n"
-"o «Factura con problema»; el ticket del cliente dice pendiente en todos los\n"
-"estados excepto emitida.\n"
+"o «Factura con problema».\n"
 "\n"
 "Una venta pagada nunca se rechaza en la sincronización porque Timbro no esté\n"
 "listo: su factura espera en la bandeja de salida mientras la empresa no esté\n"
@@ -370,9 +370,9 @@ msgid "%(message)s %(action)s"
 msgstr ""
 
 #. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "<span>e-NCF:</span>"
-msgstr ""
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt_header
+msgid "<strong>Modified e-NCF: </strong>"
+msgstr "<strong>e-NCF modificado: </strong>"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -744,26 +744,6 @@ msgstr ""
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_order__timbro_fiscal_state
 msgid "Electronic Invoice Status"
 msgstr "Estado de la factura electrónica"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "Electronic invoice accepted"
-msgstr "Factura electrónica aceptada"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "Electronic invoice needs review"
-msgstr "Factura electrónica por revisar"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "Electronic invoice not confirmed"
-msgstr "Factura electrónica sin confirmar"
-
-#. module: pos_timbro
-#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt
-msgid "Electronic invoice pending"
-msgstr "Factura electrónica pendiente"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -1449,6 +1429,11 @@ msgstr "Este tipo de comprobante no está disponible en esta caja."
 #: code:addons/pos_timbro/models/pos_payment_method.py:0
 msgid "This payment method does not charge with Timbro Checkout."
 msgstr "Este método de pago no cobra con Timbro Checkout."
+
+#. module: pos_timbro
+#: model_terms:ir.ui.view,arch_db:pos_timbro.pos_order_receipt_header
+msgid "This receipt is not valid as an invoice yet."
+msgstr "Este recibo todavía no es válido como factura."
 
 #. module: pos_timbro
 #. odoo-javascript

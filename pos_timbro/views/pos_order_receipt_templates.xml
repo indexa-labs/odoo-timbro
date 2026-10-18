@@ -1,27 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <template id="pos_order_receipt_header" inherit_id="point_of_sale.pos_order_receipt_header">
+        <xpath expr="//div[@name='header']" position="after">
+            <div t-if="extra_data.get('timbro_identity')" class="w-100 text-center" name="timbro_fiscal_header">
+                <div><strong t-out="extra_data['timbro_identity']['document']"/></div>
+                <div><strong>e-NCF: </strong><span t-out="extra_data['timbro_identity']['number']" translate="no"/></div>
+                <div t-if="extra_data['timbro_identity']['modified_number']">
+                    <strong>Modified e-NCF: </strong><span t-out="extra_data['timbro_identity']['modified_number']" translate="no"/>
+                </div>
+            </div>
+            <div t-elif="extra_data.get('timbro_fiscal_status')" class="w-100 text-center" name="timbro_fiscal_header">
+                This receipt is not valid as an invoice yet.
+            </div>
+        </xpath>
+    </template>
     <template id="pos_order_receipt" inherit_id="point_of_sale.pos_order_receipt">
         <xpath expr="//div[@name='before-footer']" position="inside">
-            <div t-if="extra_data['timbro_fiscal_status'] == 'fiscal_issued'" class="timbro-fiscal-status w-100 text-center mt-2">
-                <t t-if="extra_data['timbro_fiscal_number']">
-                    <span>e-NCF:</span> <span t-out="extra_data['timbro_fiscal_number']" translate="no"/>
-                </t>
-                <div t-if="image['timbro_verification_qr']" class="timbro-signature mt-2">
-                    <img t-att-src="image['timbro_verification_qr']" alt="DGII QR code" style="width: 50%"/>
-                    <div>Security code: <span t-out="extra_data['timbro_security_code']" translate="no"/></div>
-                    <div>Digital signature date: <span t-out="extra_data['timbro_signed_at']" translate="no"/></div>
-                    <div>Check this document's validity with the QR code.</div>
-                </div>
-                <t t-else="">Electronic invoice accepted</t>
-            </div>
-            <div t-elif="extra_data['timbro_fiscal_status'] == 'fiscal_pending'" class="timbro-fiscal-status w-100 text-center mt-2">
-                Electronic invoice pending
-            </div>
-            <div t-elif="extra_data['timbro_fiscal_status'] == 'fiscal_unknown'" class="timbro-fiscal-status w-100 text-center mt-2">
-                Electronic invoice not confirmed
-            </div>
-            <div t-elif="extra_data['timbro_fiscal_status'] == 'action_required'" class="timbro-fiscal-status w-100 text-center mt-2">
-                Electronic invoice needs review
+            <div t-if="extra_data.get('timbro_identity')" class="timbro-signature w-100 text-center mt-2">
+                <img t-att-src="image['timbro_verification_qr']" alt="DGII QR code" style="width: 50%"/>
+                <div>Security code: <span t-out="extra_data['timbro_identity']['security_code']" translate="no"/></div>
+                <div>Digital signature date: <span t-out="extra_data['timbro_identity']['signed_at']" translate="no"/></div>
+                <div>Check this document's validity with the QR code.</div>
             </div>
         </xpath>
     </template>

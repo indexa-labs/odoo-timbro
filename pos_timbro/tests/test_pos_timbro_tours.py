@@ -47,6 +47,24 @@ class PosTimbroTourTests(TimbroPosTourCommon):
             [("E32", "118.00")],
         )
         self.assertEqual(order.timbro_receipt_fiscal_number, "E320000000001")
+        # The register reprints from this once the DGII accepts: the ticket then carries the e-CF itself.
+        self.assertEqual(
+            order.timbro_receipt_identity,
+            {
+                "document": order.account_move.l10n_latam_document_type_id.name,
+                "number": "E320000000001",
+                "modified_number": False,
+                "url": "https://ecf.dgii.gov.do/testecf/ConsultaTimbre?ENCF=E320000000001",
+                "security_code": "Ab3+9z",
+                "signed_at": "01-10-2026 08:00:00",
+            },
+        )
+        receipt = order.order_receipt_generate_html()
+        self.assertRegex(receipt, r"e-NCF: </strong><span[^>]*>E320000000001<")
+        self.assertIn("Ab3+9z", receipt)
+        self.assertIn("01-10-2026 08:00:00", receipt)
+        self.assertRegex(receipt, r'class="timbro-signature[^"]*">\s*<img [^>]*src="data:image')
+        self.assertNotIn("not valid as an invoice", receipt)
         return order
 
     def test_cashier_cash_sale_is_invoiced_as_e32_to_the_final_consumer(self):
