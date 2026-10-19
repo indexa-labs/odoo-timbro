@@ -28,7 +28,11 @@ class PaymentTransaction(models.Model):
         try:
             with self.company_id._timbro_payments_client() as client:
                 payment = self._timbro_create_payment(client, request)
-        except (TimbroError, UserError):
+        except (TimbroError, UserError) as error:
+            # Opening the client can fail before the payment is created, for example without a connection.
+            if self.state != "error":
+                message = error_text(error, self.env) if isinstance(error, TimbroError) else str(error)
+                self.with_context(payment_safe_write=True)._set_error(message)
             return {}
         url = payment["checkout"]["url"]
         return {"api_url": url, "http_method": "get", "url_params": payment_utils.extract_url_params(url)}
