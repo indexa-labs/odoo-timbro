@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 import logging
+import re
 from urllib.parse import urlencode
 
 from odoo import models
@@ -14,6 +15,7 @@ from timbro_payments import TimbroError
 from ..controllers.main import RETURN_ROUTE
 
 _logger = logging.getLogger(__name__)
+_WHATSAPP_NUMBER_PATTERN = re.compile(r"^[1-9][0-9]{7,14}$")
 
 
 class PaymentTransaction(models.Model):
@@ -23,9 +25,15 @@ class PaymentTransaction(models.Model):
         """Create the Checkout payment and send the payer to its hosted page."""
         if self.provider_code != "timbro":
             return super()._get_specific_rendering_values(processing_values)
-        return_url = urljoin(
-            self.provider_id.get_base_url(), f"{RETURN_ROUTE}?{urlencode({'reference': self.reference})}"
-        )
+        whatsapp_number = self.env.context.get("timbro_whatsapp_return_number")
+        if whatsapp_number is not None:
+            if not isinstance(whatsapp_number, str) or not _WHATSAPP_NUMBER_PATTERN.fullmatch(whatsapp_number):
+                raise ValidationError(self.env._("The WhatsApp return number must use E.164 digits only."))
+            return_url = f"https://wa.me/{whatsapp_number}"
+        else:
+            return_url = urljoin(
+                self.provider_id.get_base_url(), f"{RETURN_ROUTE}?{urlencode({'reference': self.reference})}"
+            )
         request = {
             "paymentReference": self.reference,
             "returnUrl": return_url,

@@ -92,5 +92,6 @@ class TimbroSignInCallbackTests(HttpCase):
         self.authenticate("admin", "admin")
         response = self.url_open("/timbro/oauth/callback?code=stolen&state=forged&iss=https://api.timbro.do")
         self.assertEqual(response.status_code, 200)
+        self.assertIn("We could not connect to Timbro", response.text)
         self.assertIn("This sign-in expired", response.text)
         self.assertIn('href="/odoo/action-account.action_account_config"', response.text)
