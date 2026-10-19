@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import models
+from odoo.exceptions import AccessDenied
 from odoo.fields import Domain
 
 _MOVE_HISTORY_FIELDS = (
@@ -25,7 +26,10 @@ class TimbroModuleLifecycle(models.Model):
     _inherit = "ir.module.module"
 
     def _timbro_assert_no_base_retained_history(self):
-        if self._timbro_has_retained_history():
+        if not self.env.is_system():
+            raise AccessDenied()
+        # The scans must see every company's history, whatever the administrator's companies and access rights.
+        if self.sudo()._timbro_has_retained_history():
             self._l10n_do_fiscal_raise_retention_error()
 
     def _timbro_has_retained_history(self):
