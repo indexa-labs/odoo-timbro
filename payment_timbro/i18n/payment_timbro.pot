@@ -1,0 +1,146 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* payment_timbro
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: payment_timbro
+#: model:ir.module.module,description:base.module_payment_timbro
+msgid ""
+"# Timbro Checkout Payments\n"
+"\n"
+"Adds the **Timbro Checkout** payment provider (code `timbro`) for invoice payment\n"
+"links and other online payments in Odoo 20 Community.\n"
+"\n"
+"The provider holds no credentials. It uses the company's Timbro connection from\n"
+"the `timbro` add-on, and its live or test mode follows that integration. A\n"
+"payment sends the payer to Checkout's hosted page. Odoo learns the outcome when\n"
+"the payer returns, from the company's webhook, or both, and refetches the\n"
+"payment from Checkout before recording it. Tips and split payments are off, so\n"
+"the amount paid always matches the transaction.\n"
+"\n"
+"The provider works without electronic invoicing. A transaction is an\n"
+"amount-only payment: it declares the paid invoices' share of ITBIS, or\n"
+"Checkout applies the business's tax policy when there are no invoices. With\n"
+"`l10n_do_timbro` installed, `payment_timbro_invoicing` collects an invoice's\n"
+"accepted e-CF instead.\n"
+"\n"
+"Refunds use Odoo's native refund action and `POST /v1/refunds`. A refund that\n"
+"Checkout cannot run automatically stays pending until Timbro reviews it.\n"
+msgstr ""
+
+#. module: payment_timbro
+#: model:payment.method,name:payment_timbro.payment_method_card
+msgid "Card"
+msgstr ""
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid "Checkout declined the refund."
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__code
+msgid "Code"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.module.module,summary:base.module_payment_timbro
+msgid ""
+"Collect invoice and order payments with Timbro Checkout and refund from Odoo"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model,name:payment_timbro.model_res_company
+msgid "Company"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__display_name
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_transaction__display_name
+#: model:ir.model.fields,field_description:payment_timbro.field_res_company__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__id
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_transaction__id
+#: model:ir.model.fields,field_description:payment_timbro.field_res_company__id
+msgid "ID"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model,name:payment_timbro.model_payment_provider
+msgid "Payment Provider"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model,name:payment_timbro.model_payment_transaction
+msgid "Payment Transaction"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model.fields,help:payment_timbro.field_payment_provider__code
+msgid "The technical code of this payment provider."
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model.fields.selection,name:payment_timbro.selection__payment_provider__code__timbro
+#: model:payment.provider,name:payment_timbro.payment_provider_timbro
+msgid "Timbro Checkout"
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.module.module,shortdesc:base.module_payment_timbro
+msgid "Timbro Checkout Payments"
+msgstr ""
+
+#. module: payment_timbro
+#: model_terms:ir.ui.view,arch_db:payment_timbro.payment_provider_form
+msgid ""
+"Timbro Checkout uses the company's Timbro connection, in Invoicing › "
+"Configuration › Settings › Timbro, and its test or live mode."
+msgstr ""
+
+#. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_setup_heading
+msgid "Timbro Setup Heading"
+msgstr ""
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Timbro will review this refund. The money returns to the customer once it is"
+" approved."
+msgstr ""
+
+#. module: payment_timbro
+#: model_terms:payment.provider,auth_msg:payment_timbro.payment_provider_timbro
+msgid "Your payment has been authorized."
+msgstr ""
+
+#. module: payment_timbro
+#: model_terms:payment.provider,cancel_msg:payment_timbro.payment_provider_timbro
+msgid "Your payment has been cancelled."
+msgstr ""
+
+#. module: payment_timbro
+#: model_terms:payment.provider,pending_msg:payment_timbro.payment_provider_timbro
+msgid "Your payment has been processed but is waiting for approval."
+msgstr ""
+
+#. module: payment_timbro
+#: model_terms:payment.provider,done_msg:payment_timbro.payment_provider_timbro
+msgid "Your payment has been processed."
+msgstr ""

@@ -1,0 +1,289 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pos_timbro
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pos_timbro
+#: model:ir.module.module,description:base.module_pos_timbro
+msgid ""
+"# POS Timbro Checkout\n"
+"\n"
+"`pos_timbro` adds Timbro Checkout to the Odoo 20.0 Community point of sale as a\n"
+"Quick Pay (QR Code) payment method, the way `pos_stripe` adds Stripe. It\n"
+"depends on `point_of_sale` and `payment_timbro` and installs by itself when\n"
+"both are installed.\n"
+"\n"
+"It does not issue e-CF. With `l10n_do_timbro_pos` installed, a sale paid with\n"
+"Checkout is invoiced and issued like a cash sale, and the method's \"DGII\n"
+"Payment Form\" declares it on the e-CF.\n"
+"\n"
+"### Connection\n"
+"\n"
+"Checkout payments use the company's Timbro connection from the `timbro`\n"
+"add-on (**Invoicing › Configuration › Settings › Timbro**) through the\n"
+"`timbro-payments` Python SDK (`>=0.19.1,<0.20`). An integration holds the\n"
+"payments and refunds scopes of its mode: test payments in test mode and live\n"
+"ones once the business approves live mode. The `timbro_base_url` server\n"
+"option changes the API origin. POS managers cannot read or replace the\n"
+"credential, and the browser never receives it.\n"
+"\n"
+"### Timbro Checkout payment method\n"
+"\n"
+"Create a **Quick Pay (QR Code)** payment method with the **Timbro Checkout**\n"
+"provider and add it to the register. When the cashier presses **Send**, Odoo\n"
+"creates one Checkout payment for that send, valid for 10 minutes, and shows its\n"
+"QR on the register and the customer display. The register checks every pending\n"
+"Checkout line every two seconds until Checkout reports `succeeded`, `canceled`,\n"
+"or `expired`, also after a page reload, and at once when the company's webhook\n"
+"reports the payment. It validates the order on success. A declined card leaves the payment\n"
+"open: the register shows the decline message once per attempt and keeps the QR\n"
+"live, so the payer may try another card until the payment expires. A cancel\n"
+"waits for Checkout to confirm it; if the payer already paid, the line completes.\n"
+"\n"
+"Before recording the sale, the server asks Checkout whether that line's payment\n"
+"succeeded for its exact amount, and refuses the sale otherwise. Refunds, split\n"
+"payments, and tips through Checkout are not supported yet.\n"
+"\n"
+"## Evidence boundary\n"
+"\n"
+"The module tests are deterministic local Community Odoo tests with Checkout\n"
+"simulated at the HTTP layer, so they run the real SDK, on a register with no\n"
+"fiscal series. Headless-browser tours prove that a Checkout collection shows\n"
+"its QR and the sale is recorded once Checkout reports the payment, and that a\n"
+"cancelled Checkout collection records no sale. A server test proves that a\n"
+"Checkout line is recorded only after Checkout confirms its exact amount, and\n"
+"that a declined attempt leaves the Checkout payment open with its decline.\n"
+"They do not prove Timbro provider qualification, deployment configuration, or\n"
+"production readiness.\n"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid "%(message)s %(action)s"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid ""
+"Ask your Odoo administrator to connect Timbro again in Invoicing › "
+"Configuration › Settings."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Ask your Odoo administrator to turn on live mode for it in Timbro."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Check the Odoo server's connection. The payment will be checked again."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Checkout did not accept the cancellation."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Checkout has not confirmed this payment yet."
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.module.module,summary:base.module_pos_timbro
+msgid "Collect point of sale payments with a Timbro Checkout QR"
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.model,name:pos_timbro.model_res_company
+msgid "Company"
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment__display_name
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__display_name
+#: model:ir.model.fields,field_description:pos_timbro.field_res_company__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid ""
+"Do not collect the payment again. It will be checked again with the same "
+"request."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Do not collect the payment again. It will be checked again."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid ""
+"Fix the account and collect the payment again. This request will not be "
+"repeated."
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment__id
+#: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__id
+#: model:ir.model.fields,field_description:pos_timbro.field_res_company__id
+msgid "ID"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Order %s was paid with Checkout."
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.module.module,shortdesc:base.module_pos_timbro
+msgid "POS Timbro Checkout"
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.model,name:pos_timbro.model_pos_payment
+msgid "Point of Sale Payment"
+msgstr ""
+
+#. module: pos_timbro
+#: model:ir.model,name:pos_timbro.model_pos_payment_method
+msgid "Point of Sale Payment Method"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid "The Checkout payment attempt is not valid."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "The Checkout payment expired."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "The Checkout payment was canceled."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "The customer already paid, so the payment was not canceled."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "The integration is not allowed to collect payments in this mode."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "The payment will be checked again."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid "This payment method does not charge with Timbro Checkout."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Timbro Checkout"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment.py:0
+msgid ""
+"Timbro Checkout has not confirmed this payment. Review it before recording "
+"the sale."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Timbro Checkout only charges positive amounts."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro could not complete the request (%(code)s)."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro no longer accepts this company's integration."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro received too many requests."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro rejected the request (%(code)s)."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro responded with a different payment than the one requested."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro took too long to respond."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Wait a moment. The payment will be checked again."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "We could not reach Timbro."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "We do not know whether Timbro completed the request."
+msgstr ""

@@ -1,0 +1,50 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* l10n_do_timbro_pos_restaurant
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: l10n_do_timbro_pos_restaurant
+#: model:ir.module.module,description:base.module_l10n_do_timbro_pos_restaurant
+msgid ""
+"# Timbro POS Restaurant\n"
+"\n"
+"`l10n_do_timbro_pos_restaurant` makes bill splitting at a restaurant table work\n"
+"with Timbro e-CF. It installs by itself when `l10n_do_timbro_pos` and\n"
+"`pos_restaurant` are both installed, and it has no settings.\n"
+"\n"
+"When the cashier splits a check from a table, Odoo's native split flow creates\n"
+"a second order. This add-on copies the first check's customer and fiscal\n"
+"document to the new check: Factura de Consumo E32, Factura de Crédito Fiscal E31, Comprobante Gubernamental E45, Comprobante para Regímenes Especiales E44, or Comprobante para Exportaciones E46, with the entity, legal basis, exporter,\n"
+"and authority reference that document asked for.\n"
+"\n"
+"Each check is its own sale and its own invoice. Before taking payment, the\n"
+"cashier can change the customer or the fiscal document of any check on the\n"
+"payment screen, so one table can end with, for example, a fiscal credit\n"
+"invoice for the company that pays one check and a consumer invoice for the\n"
+"rest. Timbro issues one e-CF per paid check.\n"
+"\n"
+"Only registers set to E-series e-CF are affected. A B-series register keeps\n"
+"Odoo's own behavior.\n"
+"\n"
+"Odoo Community 20.0 only.\n"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_restaurant
+#: model:ir.module.module,summary:base.module_l10n_do_timbro_pos_restaurant
+msgid "Issue one e-CF per check when a restaurant table splits its bill"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_restaurant
+#: model:ir.module.module,shortdesc:base.module_l10n_do_timbro_pos_restaurant
+msgid "Timbro POS Restaurant"
+msgstr ""

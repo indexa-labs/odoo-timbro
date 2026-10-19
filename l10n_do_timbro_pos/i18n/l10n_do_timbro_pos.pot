@@ -1,0 +1,1062 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* l10n_do_timbro_pos
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: l10n_do_timbro_pos
+#: model:ir.module.module,description:base.module_l10n_do_timbro_pos
+msgid ""
+"# Timbro POS e-CF\n"
+"\n"
+"`l10n_do_timbro_pos` is the Community Odoo 20.0 POS adapter for the existing\n"
+"`l10n_do_timbro` connector. Every E-series sale is an ordinary Odoo invoice,\n"
+"as in the Argentinian and Peruvian registers: the connector issues its e-CF\n"
+"from the invoice, like any other invoice.\n"
+"\n"
+"It installs by itself, with `l10n_do_pos`, when `point_of_sale` and\n"
+"`l10n_do_timbro` are installed. It does not need Timbro Checkout: every payment\n"
+"method of the register works, and `pos_timbro` adds a Checkout QR when the\n"
+"business collects with Checkout.\n"
+"\n"
+"Install it on the Odoo Community 20.0 database you already use. The install is\n"
+"refused while a Dominican register has an open session; close the sessions and\n"
+"install again. Registers move to the fiscal sales journal that\n"
+"`l10n_do_fiscal` creates when their journal has posted entries, and sales\n"
+"already paid are not changed. There is no upgrade path from earlier builds of\n"
+"these add-ons.\n"
+"\n"
+"The `l10n_do_pos` fiscal-family field is the route owner. This\n"
+"adapter handles orders and sessions saved with the E-series family; an\n"
+"independent B adapter can be installed without Timbro. Sessions and orders keep the family selected when they were\n"
+"opened or created, so later configuration changes do not move a saved E sale\n"
+"to another issuer. New registers of a Dominican company start with the E-series\n"
+"family once the company is connected to Timbro, and with B before that.\n"
+"\n"
+"### Choosing the fiscal document\n"
+"\n"
+"Every sale starts with the company's final consumer as a \"Factura de Consumo · E32\". The\n"
+"Invoice button is on and locked, because every sale is invoiced; an anonymous\n"
+"sale is invoiced to the final consumer.\n"
+"\n"
+"Beside it, the payment screen shows the fiscal document, for example\n"
+"\"Factura de Consumo · E32\". Tapping it offers the documents the customer can\n"
+"receive. With the final consumer it offers all of them: Factura de Consumo E32, Factura de Crédito Fiscal E31, Comprobante Gubernamental E45, Comprobante para Regímenes Especiales E44, and Comprobante para Exportaciones E46. Choosing one\n"
+"other than the Factura de Consumo opens the customer list; search by RNC, cédula, or name,\n"
+"and the document applies once a customer is chosen. A 9- or 11-digit search\n"
+"fills a new customer's tax ID.\n"
+"The list also offers taxpayers from the public taxpayer directory that are not\n"
+"customers yet; tapping one adds and selects the customer. The lookup is\n"
+"advisory: Timbro verifies the buyer again when it issues the e-CF.\n"
+"\n"
+"Choosing a customer applies their \"Default Fiscal Document\". When it is empty,\n"
+"a customer with a Dominican RNC or cédula gets \"Factura de Crédito Fiscal · E31\", and\n"
+"anyone else, including a customer abroad such as a tourist, gets \"Factura de Consumo · E32\". \"Comprobante para Exportaciones · E46\" is offered to a customer abroad, and proposed only when\n"
+"their default fiscal document is the Comprobante para Exportaciones. The\n"
+"back-office invoice proposes the same document from the same rule: a tax ID is\n"
+"Dominican unless the customer's company is abroad or its \"Buyer Identity\" says\n"
+"so, and a cédula recorded as an identifier counts as the RNC of a natural\n"
+"person. The invoice names that company as the buyer.\n"
+"\n"
+"\"Comprobante Gubernamental · E45\" uses the customer's \"Government Entity\" and sends \"DGII\n"
+"RNC\" and the customer's RNC as the authority reference. When the entity is\n"
+"missing, the register asks for it once and saves it on the customer. \"Comprobante para Regímenes Especiales · E44\" is offered only to a customer whose buyer identity is a special\n"
+"regime; it asks for the legal basis and the authority reference. A \"Dominican\n"
+"Taxpayer\" needs a valid RNC or cédula, and a \"Foreign Diplomat\" needs their\n"
+"identification. \"Comprobante para Exportaciones · E46\" asks for the exporter type and the authority\n"
+"reference, and the customer needs its foreign identification.\n"
+"\n"
+"Before taking money, the register checks the customer: a fiscal credit or\n"
+"government invoice needs a valid RNC or cédula, and a government invoice needs\n"
+"the entity. When something is missing, it explains what and opens the\n"
+"customer's details. It also checks the lines: every E44 line needs an exempt\n"
+"tax, and every E46 line needs zero-rated ITBIS with no additional tax. The\n"
+"server checks the same rules again when the order syncs, before it creates the\n"
+"invoice.\n"
+"\n"
+"### Invoice and ticket\n"
+"\n"
+"When an E-series POS order is paid, Odoo creates its invoice in the same sync,\n"
+"and the connector queues the e-CF once in its outbox. No browser callback\n"
+"calls Timbro, and the register does not download the invoice PDF. After\n"
+"payment, the register waits up to 20 seconds for the DGII to accept the e-CF.\n"
+"Once the connector accepts the invoice and retains its signed XML artifact, the\n"
+"ticket prints its fiscal fields in Spanish whatever the cashier's language.\n"
+"Its header carries the issuer's legal name, trade name, RNC, and address, the\n"
+"document name, the e-NCF and its sequence expiry, the modified e-NCF and the\n"
+"modification in words on an E34 return, the issue date, and the buyer's legal\n"
+"name and RNC, all as the signed XML states them. An exempt line starts with\n"
+"\"E\", and the footer carries the DGII QR, the security code, and the signature\n"
+"date. Until then it reads \"Este recibo todavía no es válido como factura.\", and\n"
+"a reprint or a return reloads the sale first. A PDF alone is not a signed\n"
+"fiscal document. An unpaid bill carries no fiscal line.\n"
+"Staff see \"Factura en proceso\", \"Factura emitida\", \"Factura sin confirmar\" or\n"
+"\"Factura con problema\".\n"
+"\n"
+"The ticket does not yet print three things the DGII requires on a printed\n"
+"e-CF: the issuer's municipality and province, each line's ITBIS, and the\n"
+"totals by their DGII names (Subtotal Gravado, Subtotal Exento, and Total\n"
+"ITBIS). Its totals are those of Odoo's own ticket.\n"
+"\n"
+"The register's \"Enviar recibo\" email for an E-series sale attaches the receipt\n"
+"image only until the DGII accepts the e-CF, never Odoo's own invoice PDF.\n"
+"After acceptance it also attaches the PDF that Timbro archived, unless Timbro\n"
+"delivers the e-CF itself, which it does only when the company lets Timbro send\n"
+"and the buyer on the invoice has an email address. A walk-in buyer who types an\n"
+"address at the register has none on the invoice, so that email carries the PDF.\n"
+"\n"
+"The register keeps selling while Timbro is not ready and while it is offline.\n"
+"A paid sale is never refused because of Timbro: its invoice waits in the outbox\n"
+"and is sent once the company is connected, and its ticket says it is not valid\n"
+"as an invoice until the DGII accepts the e-CF. When the company is not connected\n"
+"or Timbro has not activated its electronic invoices, opening a Timbro register\n"
+"warns that sales are recorded and their invoices stay pending. When Timbro is\n"
+"active but cannot issue some of the invoice types a register uses yet (E31, E32,\n"
+"E44, E45, E46, or the E34 used for returns), the opening warning names those\n"
+"types by their DGII names, and the register keeps selling. If Timbro refuses\n"
+"an invoice before activation, the invoice shows that it needs action.\n"
+"\n"
+"Existing terminal requests and their recovery remain with Odoo's payment interface.\n"
+"\n"
+"The browser receives the selected fiscal family and the final consumer.\n"
+"The Timbro credential stays on the server.\n"
+"\n"
+"### Payment forms\n"
+"\n"
+"This slice supports E31, E32, E44, E45, and E46 ordinary sales. Every POS payment method\n"
+"carries a \"DGII Payment Form\", filled from its type when empty: cash is\n"
+"1 (Efectivo), bank is 3 (Tarjeta de crédito o débito), and customer account is 4\n"
+"(Venta a crédito). Any method with a form is accepted, so a manual card method\n"
+"for a standalone card device, or a Timbro Checkout QR, works like cash. Change\n"
+"returned in cash is netted into the cash allocation, and mixed tenders give one\n"
+"allocation per form.\n"
+"\n"
+"### Returns and buyers\n"
+"\n"
+"A refund starts only from a sale whose invoice is issued. Otherwise the register\n"
+"stops before payment with \"Esta venta todavía no tiene su factura aceptada.\n"
+"Espera a que esté emitida y vuelve a intentar el reembolso.\" The return is\n"
+"invoiced too: its native credit note becomes the E34 of the accepted original\n"
+"invoice.\n"
+"\n"
+"The company's final-consumer contact must have no RNC or other `vat` value. POS\n"
+"orders and invoices retain their selected partner as historical data if the\n"
+"company later changes its final-consumer contact. A buyer selected with the\n"
+"ordinary Odoo partner selector may carry its own fiscal identity. The adapter\n"
+"never invents a taxpayer identifier.\n"
+"\n"
+"Anonymous E32 sales whose total is below RD$250,000.00 need no buyer identity,\n"
+"as the DGII e-CF format sets. At or above that total, converted to DOP from the\n"
+"order currency, the buyer needs a valid RNC or cédula, or a customer abroad\n"
+"needs their identification; otherwise the register blocks the sale\n"
+"before payment with \"Para ventas de RD$250,000 o más, agrega el RNC o la cédula\n"
+"del cliente.\" The server applies the same rule at sync.\n"
+"\n"
+"## Evidence boundary\n"
+"\n"
+"The module tests are deterministic local Community Odoo tests with Timbro\n"
+"simulated at the HTTP layer, so they run the real SDK. Headless-browser tours\n"
+"prove that a cashier's cash sale is invoiced to the final consumer and issued as\n"
+"an E32, also while Timbro reviews the setup, and that the ticket of a Factura de\n"
+"Crédito Fiscal names its buyer and marks its exempt line. Server tests prove\n"
+"that a new register starts with the E series once the company is connected,\n"
+"that the opening warning names the invoice types Timbro cannot issue yet, that\n"
+"an e-CF whose first delivery attempt ran before acceptance is delivered once\n"
+"accepted or leaves a note when the customer has no email, which files the\n"
+"receipt email carries before and after acceptance, that a sale is issued only\n"
+"once its signed XML is archived, that the tickets of a credit invoice and its\n"
+"return carry what the DGII requires, that a reprinted ticket marks the lines the\n"
+"signed e-CF declares exempt, that a sale in hours is invoiced in DGII unit 19,\n"
+"and that a negative sale that is not a return is refused. CI also installs this\n"
+"add-on without `payment_timbro` and `pos_timbro` and runs these tests, which\n"
+"proves that a register issues e-CF without Timbro Checkout. They do not prove\n"
+"DGII, TesteCF, Timbro provider qualification, deployment configuration, or\n"
+"production readiness.\n"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"A Comprobante Gubernamental (E45) needs the entity's valid RNC. Correct it "
+"in the customer's details."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante Gubernamental (E45) needs the type of government entity and "
+"the authority reference before collecting payment."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante Gubernamental (E45) needs the type of government entity and "
+"the authority reference."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"A Comprobante Gubernamental (E45) needs the type of government entity. "
+"Choose it in the customer's details."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante para Exportaciones (E46) needs a customer abroad with their "
+"identification."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante para Exportaciones (E46) needs zero-rated ITBIS on every line,"
+" with no additional taxes."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante para Regímenes Especiales (E44) for a diplomat needs a "
+"customer with a foreign identity and their identification."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante para Regímenes Especiales (E44) needs a customer marked as a "
+"special regime buyer."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante para Regímenes Especiales (E44) needs an exempt tax on every "
+"line."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"A Comprobante para Regímenes Especiales (E44) needs the RNC or cédula of the"
+" Dominican taxpayer."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order.py:0
+msgid ""
+"A Nota de Crédito (E34) can only be prepared from a return from the point of"
+" sale linked to an accepted invoice."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_line.py:0
+msgid "A POS return must be linked to a paid fiscal sale line."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order.py:0
+msgid "A paid sale's fiscal data cannot be changed."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_export_authority_reference
+msgid "Authority Reference (Comprobante para Exportaciones, E46)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_special_regime_authority_reference
+msgid "Authority Reference (Comprobante para Regímenes Especiales, E44)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,help:l10n_do_timbro_pos.field_res_partner__l10n_do_commercial_buyer_identity
+#: model:ir.model.fields,help:l10n_do_timbro_pos.field_res_users__l10n_do_commercial_buyer_identity
+msgid ""
+"Automatic treats the tax ID as foreign when the contact's country is not the"
+" Dominican Republic. Choose Foreign for a customer abroad without a country."
+" The special-regime identities also offer the Comprobante para Regímenes "
+"Especiales (E44): a Dominican taxpayer with an RNC or cédula, or a foreign "
+"diplomat with their identification."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_config_view_form_fiscal_family
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.res_config_settings_view_form
+msgid "B uses the NCF the DGII authorized. E issues e-CF with Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__6
+msgid "Barter"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__1
+msgid "Cash"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__central_government
+msgid "Central government"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_receipt
+msgid "Check this document's validity with the QR code."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__2
+msgid "Check, transfer, or deposit"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Choose the invoice type before collecting payment."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_res_company
+msgid "Company"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__l10n_do_commercial_buyer_identity
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_users__l10n_do_commercial_buyer_identity
+msgid "Company Buyer Identity"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__45
+msgid "Comprobante Gubernamental (E45)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__46
+msgid "Comprobante para Exportaciones (E46)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__44
+msgid "Comprobante para Regímenes Especiales (E44)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_res_partner
+msgid "Contact"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_payment_method__country_code
+msgid "Country Code"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__3
+msgid "Credit or debit card"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__4
+msgid "Credit sale"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_payment_method__l10n_do_payment_form
+msgid "DGII Payment Form"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_receipt
+msgid "DGII QR code"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__decentralized_or_autonomous
+msgid "Decentralized or autonomous"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_account_move__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_account_tax__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_ir_module_module__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_config__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order_line__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order_receipt__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_payment_method__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_session__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_company__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_document_code
+msgid "Document Type"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__timbro_receipt_fiscal_number
+msgid "Document e-NCF"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_config__l10n_do_pos_fiscal_family__e
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_pos_fiscal_family__e
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_session__l10n_do_pos_fiscal_family__e
+msgid "E-series (e-CF)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_line.py:0
+msgid "Each return line must keep its original product and sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__timbro_fiscal_state
+msgid "Electronic Invoice Status"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Electronic invoices"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Export authority reference"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_exporter_kind
+msgid "Exporter Type (Comprobante para Exportaciones, E46)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Exporter classification"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__32
+msgid "Factura de Consumo (E32)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__31
+msgid "Factura de Crédito Fiscal (E31)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_config__l10n_do_pos_fiscal_family
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_pos_fiscal_family
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_session__l10n_do_pos_fiscal_family
+msgid "Fiscal series"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"For a Comprobante para Exportaciones (E46), choose the exporter "
+"classification and enter the authority reference."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"For a Comprobante para Regímenes Especiales (E44), choose the legal basis "
+"and enter the authority reference."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For exports, choose the exporter classification and enter the authority "
+"reference."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For exports, every line must have zero-rated ITBIS, with no additional "
+"taxes."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For exports, the customer must be from abroad and have their identification."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "For sales of RD$ 250,000.00 or more, add the customer's RNC or cédula."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For special regimes with a diplomat, add the diplomat's identification."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For special regimes, choose a special-regime buyer identity in the "
+"customer's details."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For special regimes, choose the legal basis and enter the authority "
+"reference."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "For special regimes, every line must have an exempt tax."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"For special regimes, the customer needs a valid Dominican RNC or cédula."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__l10n_do_foreign_buyer
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_users__l10n_do_foreign_buyer
+msgid "Foreign Buyer"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_exporter_kind__free_zone_business
+msgid "Free zone company"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_government_authority_reference
+msgid "Government Authority Reference"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_government_entity_kind
+msgid "Government Entity"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Government entity"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_account_move__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_account_tax__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_ir_module_module__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_config__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order_line__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order_receipt__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_payment_method__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_session__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_company__id
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__id
+msgid "ID"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__fiscal_pending
+msgid "Invoice in progress"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__fiscal_issued
+msgid "Invoice issued"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__fiscal_unknown
+msgid "Invoice unconfirmed"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__action_required
+msgid "Invoice with a problem"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.module.module,summary:base.module_l10n_do_timbro_pos
+msgid ""
+"Issue Dominican e-CF for every sale and return at the Odoo point of sale"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_account_move
+msgid "Journal Entry"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_special_regime_basis_kind
+msgid "Legal Basis (Comprobante para Regímenes Especiales, E44)"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_ir_module_module
+msgid "Module"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_exporter_kind__national_exporter
+msgid "National exporter"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__commercial_paid
+msgid "No electronic invoice"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"Odoo rounds once per document and Timbro rounds once per tax, so a sale with"
+" several taxes and line amounts with fractions of a cent can differ by one "
+"cent. Adjust the quantity or price so each tax amount is in exact cents, or "
+"split the sale, and try again."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__other_noncommercial_government
+msgid "Other non-commercial government entity"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__8
+msgid "Other payment forms"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,help:l10n_do_timbro_pos.field_pos_payment_method__l10n_do_payment_form
+msgid "Payment form the electronic invoice declares for this method."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_pos_config
+msgid "Point of Sale Configuration"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_pos_order
+msgid "Point of Sale Order"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_pos_order_line
+msgid "Point of Sale Order Line"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_pos_order_receipt
+msgid "Point of Sale Order Receipt Generator"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_pos_payment_method
+msgid "Point of Sale Payment Method"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_pos_session
+msgid "Point of Sale Session"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_special_regime_basis_kind__ratified_agreement
+msgid "Ratified agreement"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_special_regime_basis_kind__ratified_contract
+msgid "Ratified contract"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Reference required for E44"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Reference required for E46"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Refund"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order.py:0
+msgid "Return of %(reference)s"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Review the invoice"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_config.py:0
+msgid "Select a sales journal for invoices in the POS settings."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_config.py:0
+msgid "Select a sales journal for session closing in the POS settings."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_config.py:0
+msgid "Set up the anonymous final consumer before enabling Timbro."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__social_security
+msgid "Social security"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_special_regime_basis_kind__special_law
+msgid "Special law"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Special regime authority reference"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid "Special regime legal basis"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model,name:l10n_do_timbro_pos.model_account_tax
+msgid "Tax"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,help:l10n_do_timbro_pos.field_pos_payment_method__country_code
+msgid ""
+"The ISO country code in two chars. \n"
+"You can use this field for quick search."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The POS order has no valid buyer for its company."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The POS order is not fully paid after its totals were recalculated."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The anonymous final consumer must exist and have no tax ID."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/res_company.py:0
+msgid ""
+"The company needs a final consumer while it uses Timbro at the point of "
+"sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/account_move.py:0
+msgid ""
+"The e-CF is ready, but it could not be sent automatically: %(error)s Use "
+"Send to try again."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/account_move.py:0
+msgid ""
+"The e-CF is ready, but the customer has no email address. Use Send to "
+"deliver it."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The order's POS session does not exist."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The order's buyer does not belong to the company of the point of sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The order's payment method does not exist."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/account_move.py:0
+msgid ""
+"The order's payments cannot be shown in the invoice's table of payment "
+"forms: %(error)s"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"The payment method does not belong to the session or configuration of this "
+"point of sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The point of sale order has no valid sales invoice type."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"The price of “%s” with its discount needs more than four decimals per unit. "
+"The DGII allows four decimals per unit. Adjust the line's price or discount "
+"and try again."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"The return from the point of sale must have lines linked to the original "
+"sale and a negative total."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"The return from the point of sale requires an original sale with an accepted"
+" invoice."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_line.py:0
+msgid ""
+"The returned quantity exceeds the quantity available on the fiscal sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"The saved payment method does not belong to the session or configuration of "
+"this point of sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The submitted POS configuration does not match the POS session."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "The submitted company does not match the POS session."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"This company rounds tax on each line, while Timbro rounds it once per tax, "
+"like the “Round per Tax” method. Ask an administrator to change it in "
+"Invoicing › Configuration › Settings, under “Tax Calculation Rounding "
+"Method”, by choosing “Round per Tax”."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"This document type needs a customer with a valid RNC or cédula "
+"(%(document)s)."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "This invoice type is not available for sales at the point of sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_receipt_header
+msgid "This receipt is not valid as an invoice yet."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-javascript
+#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
+msgid ""
+"This sale does not have an accepted invoice yet. Try again once it is "
+"issued."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid "This sale's invoice was already issued. Record the tip on a new sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.module.module,shortdesc:base.module_l10n_do_timbro_pos
+msgid "Timbro POS e-CF"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__timbro_receipt_identity
+msgid "Timbro Receipt Identity"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_config.py:0
+msgid ""
+"Timbro can only be enabled in the point of sale of a company in the "
+"Dominican Republic."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__5
+msgid "Vouchers or gift certificates"
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model:ir.model.fields,help:l10n_do_timbro_pos.field_pos_order__timbro_receipt_identity
+msgid ""
+"What the accepted e-CF prints on the receipt: document, e-NCF, DGII QR link,"
+" security code, and signing time."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
+msgid ""
+"You cannot choose a sales invoice type for a return from the point of sale."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_config.py:0
+msgid ""
+"You cannot issue invoices yet. Sales are recorded and their invoices stay "
+"pending."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#. odoo-python
+#: code:addons/l10n_do_timbro_pos/models/pos_config.py:0
+msgid ""
+"You cannot issue these invoice types yet: %(documents)s. Sales that use them"
+" are recorded and their invoices stay pending."
+msgstr ""
+
+#. module: l10n_do_timbro_pos
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_view_form_timbro
+msgid "e-NCF"
+msgstr ""
