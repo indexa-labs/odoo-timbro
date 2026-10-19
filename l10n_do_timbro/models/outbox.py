@@ -18,7 +18,7 @@ from psycopg2.errors import SerializationFailure
 from timbro_invoices import AuthenticationError, TimbroError
 
 from ..mapping import request_source_coordinate
-from .client import find_invoice
+from .client import APPLICATION, find_invoice
 from .projection import ACCEPTED_INVOICE_STATUSES, normalize_projection
 
 _logger = logging.getLogger(__name__)
@@ -498,7 +498,9 @@ class TimbroOutbox(models.Model):
             except TimbroError as error:
                 if isinstance(error, AuthenticationError):
                     self.company_id._timbro_mark_revoked()
-                    error = self.company_id._timbro_connection_hold(self.company_id._timbro_invoicing_blocker())
+                    error = self.company_id._timbro_connection_hold(
+                        self.company_id._timbro_connection_blocker(APPLICATION)
+                    )
                 if error.code == CONNECTION_HOLD_CODE:
                     self._write_hold(error)
                     return True
@@ -567,7 +569,7 @@ class TimbroOutbox(models.Model):
         sendable = [
             integration.company_id.id
             for integration in integrations
-            if not integration.company_id._timbro_invoicing_blocker()
+            if not integration.company_id._timbro_connection_blocker(APPLICATION)
         ]
         if not sendable:
             return True

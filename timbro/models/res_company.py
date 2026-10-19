@@ -127,8 +127,8 @@ class ResCompany(models.Model):
     def _timbro_current_database_uuid(self):
         return self.env["timbro.integration"]._current_database_uuid()
 
-    def _timbro_connection_blocker(self):
-        """Return why this company cannot call Timbro now, or False."""
+    def _timbro_connection_blocker(self, application=None):
+        """Return why this company cannot call Timbro now, or False; `application` names the add-on that calls it."""
         self.ensure_one()
         integration = self._timbro_integration()
         if not integration:
@@ -141,7 +141,7 @@ class ResCompany(models.Model):
     def _timbro_client(self, application=None):
         """The Timbro SDK on the company's integration; `application` names the add-on that calls it."""
         self.ensure_one()
-        blocker = self._timbro_connection_blocker()
+        blocker = self._timbro_connection_blocker(application)
         if blocker:
             raise self._timbro_connection_hold(blocker)
         return TimbroClient(self._timbro_integration()._credential(), application=application)

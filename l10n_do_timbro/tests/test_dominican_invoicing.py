@@ -166,6 +166,26 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._drain()
         self.assertEqual([self._row(move).state for move in (first, second)], ["succeeded", "succeeded"])
 
+    def test_another_e_invoicing_module_holds_e_cf_until_it_is_uninstalled(self):
+        queued = self._posted_sale()
+        self.assertEqual(self.company._timbro_invoicing_state_value(), "ready")
+
+        with patch.object(self.env.registry["ir.module.module"], "_installed", lambda _self: {"l10n_do_edi": 1}):
+            self.assertEqual(self.company._timbro_invoicing_state_value(), "conflict")
+            self.assertIn("l10n_do_edi", self.company._timbro_invoicing_copy("conflict")[1])
+            self.assertFalse(self.company._timbro_connection_blocker())
+            with self.assertRaises(RedirectWarning) as raised:
+                self._sale([("Café", 100)]).action_post()
+            self.assertIn("Another electronic invoicing module is installed", raised.exception.args[0])
+
+            self._drain()
+            self.assertEqual(self.timbro.created, [])
+            self.assertEqual(self._row(queued).state, "pending")
+
+        self._drain()
+        self.assertEqual([request["type"] for request in self.timbro.created], ["E32"])
+        self.assertEqual(self._row(queued).state, "succeeded")
+
     def test_taxpayer_invoice_is_issued_as_e31_to_the_buyer(self):
         buyer = self.env["res.partner"].create(
             {

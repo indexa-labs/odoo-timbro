@@ -23,7 +23,7 @@ from ..mapping import (
     MappingError,
     request_source_coordinate,
 )
-from .client import mapping_error_text
+from .client import APPLICATION, mapping_error_text
 from .projection import ACCEPTED_INVOICE_STATUSES
 
 _logger = logging.getLogger(__name__)
@@ -535,7 +535,7 @@ class AccountMove(models.Model):
             lambda record: record._timbro_is_supported_document() and record._timbro_requires_posting_readiness()
         ):
             company = move.company_id
-            blocker = company._timbro_invoicing_blocker()
+            blocker = company._timbro_connection_blocker(APPLICATION)
             if blocker:
                 raise move._timbro_settings_redirect(blocker)
             code = move.l10n_latam_document_type_id_code

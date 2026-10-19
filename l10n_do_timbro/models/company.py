@@ -35,32 +35,22 @@ class ResCompany(models.Model):
         required=True,
         help="Who emails the e-CF to the customer. Only one of them sends it.",
     )
-    timbro_conflict_message = fields.Char(compute="_compute_timbro_conflict_message")
     timbro_invoicing_state = fields.Selection(
         INVOICING_STATES, string="Electronic invoicing status", compute="_compute_timbro_invoicing"
     )
     timbro_invoicing_heading = fields.Char(compute="_compute_timbro_invoicing")
     timbro_invoicing_help = fields.Text(compute="_compute_timbro_invoicing")
 
-    def _compute_timbro_conflict_message(self):
-        module = (
-            self.env["ir.module.module"]
-            .sudo()
-            .search(
-                [
-                    ("name", "in", CONFLICTING_EINVOICE_MODULES),
-                    ("state", "in", ("installed", "to upgrade")),
-                ],
-                limit=1,
-            )
-        )
-        message = module and self.env._(
+    def _timbro_conflict_message(self):
+        """Why another electronic invoicing module holds back e-CF, or False."""
+        Module = self.env["ir.module.module"]
+        installed = Module._installed()
+        name = next((name for name in CONFLICTING_EINVOICE_MODULES if name in installed), None)
+        return name and self.env._(
             "Another electronic invoicing module is installed (%(module)s). Uninstall it so that no invoice is "
             "sent twice.",
-            module=module.shortdesc or module.name,
+            module=Module._get(name).shortdesc or name,
         )
-        for company in self:
-            company.timbro_conflict_message = message or False
 
     @api.depends(
         "timbro_integration_ids.state",
@@ -83,7 +73,7 @@ class ResCompany(models.Model):
     def _timbro_invoicing_state_value(self):
         """The state of electronic invoicing, or False while the company is not connected to Timbro."""
         self.ensure_one()
-        if self.timbro_conflict_message:
+        if self._timbro_conflict_message():
             return "conflict"
         if self._timbro_setup_state_value() != "connected":
             return False
@@ -91,7 +81,7 @@ class ResCompany(models.Model):
 
     def _timbro_invoicing_copy(self, state):
         if state == "conflict":
-            return self.env._("Another electronic invoicing module is installed"), self.timbro_conflict_message
+            return self.env._("Another electronic invoicing module is installed"), self._timbro_conflict_message()
         if state == "ready":
             if self._timbro_integration().mode == "live":
                 return self.env._("Ready to invoice in live mode"), False
@@ -110,17 +100,15 @@ class ResCompany(models.Model):
         unready = (integration.invoices_unready_document_codes or "").split(",")
         return integration.invoices_status == "active" and document_code not in unready
 
-    def _timbro_invoicing_blocker(self):
-        """Return why this company cannot send invoices to Timbro now, or False."""
-        self.ensure_one()
-        return self.timbro_conflict_message or self._timbro_connection_blocker()
+    def _timbro_connection_blocker(self, application=None):
+        if application == APPLICATION:
+            conflict = self._timbro_conflict_message()
+            if conflict:
+                return conflict
+        return super()._timbro_connection_blocker(application)
 
     def _timbro_invoices_client(self):
         """The Timbro SDK for electronic invoicing."""
-        self.ensure_one()
-        blocker = self._timbro_invoicing_blocker()
-        if blocker:
-            raise self._timbro_connection_hold(blocker)
         return self._timbro_client(application=APPLICATION)
 
     def _timbro_save_connection(self, values, business):

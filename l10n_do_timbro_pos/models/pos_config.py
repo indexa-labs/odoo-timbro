@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, fields, models
+from odoo.addons.l10n_do_timbro.models.client import APPLICATION
 from odoo.exceptions import ValidationError
 
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
@@ -58,7 +59,7 @@ class PosConfig(models.Model):
         if not self._timbro_pos_is_e_series():
             return False
         company = self.company_id.sudo()
-        if not company._timbro_can_issue() or company._timbro_invoicing_blocker():
+        if not company._timbro_can_issue() or company._timbro_connection_blocker(APPLICATION):
             return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
         DocumentType = self.env["l10n_latam.document.type"].sudo()
         unready = DocumentType.union(

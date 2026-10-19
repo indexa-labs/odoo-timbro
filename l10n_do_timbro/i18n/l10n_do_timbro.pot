@@ -2562,11 +2562,6 @@ msgid "Timbro"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_conflict_message
-msgid "Timbro Conflict Message"
-msgstr ""
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_delivery_id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_delivery_id
 msgid "Timbro Delivery"
