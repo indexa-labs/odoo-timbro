@@ -179,6 +179,118 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertTrue(description.endswith("…"))
         self.assertEqual(move.invoice_line_ids.name, label)
 
+    def _posted_sale_of(self, product):
+        move = self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "journal_id": self.journal.id,
+                "partner_id": self.company.l10n_do_final_consumer_partner_id.id,
+                "invoice_line_ids": [
+                    Command.create(
+                        {"product_id": product.id, "quantity": 1, "price_unit": 100, "tax_ids": self.tax.ids}
+                    )
+                ],
+            }
+        )
+        move.action_post()
+        return move
+
+    def _pizza(self, name, **values):
+        """A pizza sold in 6 and 8 slices, with a choice of crust that does not create variants."""
+        attributes = self.env["product.attribute"].create(
+            [
+                {
+                    "name": "Tamaño",
+                    "value_ids": [Command.create({"name": "6 pedazos"}), Command.create({"name": "8 pedazos"})],
+                },
+                {
+                    "name": "Borde",
+                    "create_variant": "no_variant",
+                    "value_ids": [
+                        Command.create({"name": "Tradicional"}),
+                        Command.create({"name": "Relleno de queso"}),
+                    ],
+                },
+            ]
+        )
+        return self.env["product.template"].create(
+            {
+                "name": name,
+                "list_price": 600,
+                "taxes_id": [Command.set(self.tax.ids)],
+                "attribute_line_ids": [
+                    Command.create({"attribute_id": attribute.id, "value_ids": [Command.set(attribute.value_ids.ids)]})
+                    for attribute in attributes
+                ],
+                **values,
+            }
+        )
+
+    def _slices(self, pizza, size):
+        return pizza.product_variant_ids.filtered(
+            lambda variant: variant.product_template_attribute_value_ids.name == size
+        )
+
+    def test_an_item_is_named_by_its_product_never_by_its_sales_description(self):
+        pizza = self._pizza(
+            "4 Estaciones", description_sale="Salsa pomodoro, mozzarella, champiñones, ají y cebolla.\nHorno de leña."
+        )
+        six_slices = self._slices(pizza, "6 pedazos")
+        six_slices.default_code = "PZ-4E-6"
+
+        move = self._posted_sale_of(six_slices)
+
+        [item] = json.loads(self._row(move).payload_json)["items"]
+        self.assertEqual(item["description"], "4 Estaciones (6 pedazos)")
+        self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "PZ-4E-6"}])
+        # The invoice still prints the sales description under the product.
+        self.assertEqual(move.invoice_line_ids.name, pizza.description_sale)
+
+    def test_an_ordered_item_is_named_by_its_product_never_by_its_description_or_options(self):
+        if "sale.order" not in self.env:
+            self.skipTest("Sales is not installed")
+        four_seasons = self._pizza(
+            "4 Estaciones", description_sale="Salsa pomodoro, mozzarella, champiñones, ají y cebolla."
+        )
+        pepperoni = self._pizza("Pepperoni")
+        stuffed_crust = pepperoni.attribute_line_ids.product_template_value_ids.filtered(
+            lambda value: value.name == "Relleno de queso"
+        )
+        order = self.env["sale.order"].create(
+            {
+                "partner_id": self.company.l10n_do_final_consumer_partner_id.id,
+                "order_line": [
+                    Command.create({"product_id": self._slices(four_seasons, "6 pedazos").id}),
+                    Command.create(
+                        {
+                            "product_id": self._slices(pepperoni, "8 pedazos").id,
+                            "product_no_variant_attribute_value_ids": [Command.set(stuffed_crust.ids)],
+                        }
+                    ),
+                ],
+            }
+        )
+        order.action_confirm()
+        invoice = order._create_invoices()
+        invoice.action_post()
+
+        items = json.loads(self._row(invoice).payload_json)["items"]
+        self.assertEqual([item["description"] for item in items], ["4 Estaciones (6 pedazos)", "Pepperoni (8 pedazos)"])
+        # Odoo copies the order line's description, then its options, onto the invoice line.
+        self.assertEqual(
+            invoice.invoice_line_ids.mapped("name"),
+            ["Salsa pomodoro, mozzarella, champiñones, ají y cebolla.", "Borde: Relleno de queso"],
+        )
+
+    def test_an_item_without_a_sales_description_is_named_without_its_internal_reference(self):
+        coffee = self.env["product.product"].create({"name": "Café", "default_code": "CAF"})
+
+        move = self._posted_sale_of(coffee)
+
+        [item] = json.loads(self._row(move).payload_json)["items"]
+        self.assertEqual(item["description"], "Café")
+        self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "CAF"}])
+
     def test_a_refused_invoice_is_blocked_and_never_resent(self):
         self.timbro.refusal = problem(422, "validation_failed")
         move = self._posted_sale()

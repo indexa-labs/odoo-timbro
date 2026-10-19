@@ -64,6 +64,10 @@ class AccountMove(models.Model):
                 snapshot["payment_allocations"] = fiscal_allocations
         return snapshot
 
+    def _timbro_item_name(self, line):
+        # Odoo invoices a register sale under the product's sales description; the ticket names it with its options.
+        return line.pos_order_line_id.full_product_name or super()._timbro_item_name(line)
+
     def _action_invoice_ready_to_be_sent(self):
         """Deliver a POS e-CF whose native deferred attempt ran before its files were archived."""
         result = super()._action_invoice_ready_to_be_sent()

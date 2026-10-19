@@ -129,7 +129,9 @@ class PosFiscalOriginTests(CommonPosTest):
         self.assertEqual(session.state, "opened")
         return session
 
-    def _ui_order_data(self, uuid, *, to_invoice=False, payment=None, qty=1, refunded_line=None):
+    def _ui_order_data(
+        self, uuid, *, to_invoice=False, payment=None, qty=1, refunded_line=None, full_product_name=None
+    ):
         price_unit = self.pricelist._get_product_price(self.product, 1)
         tax_values = self.tax.compute_all(
             price_unit,
@@ -150,6 +152,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "qty": qty,
                 "tax_ids": [(6, 0, self.tax.ids)],
                 **({"refunded_orderline_id": refunded_line.id} if refunded_line else {}),
+                **({"full_product_name": full_product_name} if full_product_name else {}),
             },
         )
         payment = (
@@ -400,6 +403,18 @@ class PosFiscalOriginTests(CommonPosTest):
         [request] = timbro.created
         [item] = request["items"]
         self.assertEqual((item["unit"], item["quantity"]), ("hour", "2.00"))
+
+    def test_the_e_cf_names_each_item_as_its_ticket_does(self):
+        timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        self.product.description_sale = "Salsa pomodoro, mozzarella y pepperoni."
+        self.pos_session = self._open_session()
+        order = self._sync("pos-origin-ticket-name-0001", full_product_name="Pepperoni (8 pedazos, Relleno de queso)")
+        self.assertEqual(order.account_move.invoice_line_ids.name, "Salsa pomodoro, mozzarella y pepperoni.")
+        self.env["l10n_do_timbro.outbox"]._cron_drain()
+        [request] = timbro.created
+        [item] = request["items"]
+        self.assertEqual(item["description"], "Pepperoni (8 pedazos, Relleno de queso)")
 
     def test_a_negative_sale_that_is_not_a_return_is_refused(self):
         self.pos_session = self._open_session()

@@ -76,7 +76,7 @@ class AccountMove(models.Model):
                     "tax_treatment_missing",
                     _lt("The line “%(name)s” needs one ITBIS, zero-rated, or exempt tax, besides its withholdings"),
                     _lt("Open it in Invoicing › Configuration › Taxes, choose its DGII classification, and try again."),
-                    name=line.name,
+                    name=self._timbro_item_name(line),
                 )
             treatment = base_taxes.l10n_do_tax_classification or "exempt"
             computed = self._timbro_tax_totals(line)
@@ -91,7 +91,7 @@ class AccountMove(models.Model):
                     "purchase_itbis_withholding_mismatch",
                     _lt("The line “%(name)s” carries no ITBIS and cannot have an ITBIS withholding"),
                     _lt("Remove the ITBIS withholding from that line and try again."),
-                    name=line.name,
+                    name=self._timbro_item_name(line),
                 )
             if document_type != "41" and not line.currency_id.is_zero(itbis_withheld):
                 raise MappingError(
@@ -111,7 +111,7 @@ class AccountMove(models.Model):
             lines.append(
                 {
                     "source_line_id": str(line.id),
-                    "description": line.name or line.product_id.display_name,
+                    "description": self._timbro_item_name(line),
                     "item_codes": (
                         [{"type_code": "Interna", "code": line.product_id.default_code}]
                         if line.product_id and line.product_id.default_code
@@ -329,7 +329,7 @@ class AccountMove(models.Model):
             lines.append(
                 {
                     "source_line_id": line.id,
-                    "description": line.name or line.product_id.display_name,
+                    "description": self._timbro_item_name(line),
                     "item_codes": (
                         [{"type_code": "Interna", "code": line.product_id.default_code}]
                         if line.product_id and line.product_id.default_code
@@ -501,11 +501,21 @@ class AccountMove(models.Model):
         """Return whether Odoo reads the line price as already containing its taxes."""
         return bool(taxes) and all(tax._is_price_included(self.document_tax_mode) for tax in taxes)
 
+    def _timbro_item_name(self, line):
+        """Return the e-CF item name: the product as the invoice labels it, without its internal reference.
+
+        Odoo keeps the sales or purchase description and the chosen options in the line's own text, so that text
+        names only a line without a product. The internal reference goes in the item codes.
+        """
+        if not line.product_id:
+            return line.name
+        return line.product_id.with_context(lang=self._get_lang(), display_default_code=False).display_name
+
     def _timbro_purchase_unit_price(self, line, taxes, computed):
         """Return the purchase unit price; a price that includes its tax is sent net because purchases cannot say so."""
         if self._timbro_price_includes_tax(taxes):
             return net_unit_price_from_total(computed["total_excluded"], line.quantity, line.currency_id.rounding)
-        return exact_unit_price(line.price_unit, line.discount, line.name or line.product_id.display_name)
+        return exact_unit_price(line.price_unit, line.discount, self._timbro_item_name(line))
 
     def _timbro_cash_rounding(self):
         """Return the cash-rounding amounts Odoo adds to the untaxed amount and to the tax."""

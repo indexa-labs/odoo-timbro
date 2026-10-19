@@ -77,15 +77,14 @@ class TimbroDocumentFactsTests(TransactionCase):
         self.assertEqual(request["type"], "E31")
         self.assertNotIn("purchaseOrderNumber", request["buyer"])
 
-    def test_a_purchase_receipt_states_the_withholdings_its_payment_will_make(self):
+    def _purchase_receipt(self, service):
         chart = self.env["account.chart.template"].with_company(self.company)
         journal = self.env["account.journal"].search(
             [("company_id", "=", self.company.id), ("type", "=", "purchase")], limit=1
         )
         journal.l10n_latam_use_documents = True
-        service = self.env["product.product"].create({"name": "Honorarios", "type": "service"})
         taxes = chart.ref("tax_18_purch_serv") | chart.ref("ret_100_tax_person") | chart.ref("ret_15_income_person")
-        bill = self.env["account.move"].create(
+        return self.env["account.move"].create(
             {
                 "move_type": "in_invoice",
                 "journal_id": journal.id,
@@ -105,8 +104,26 @@ class TimbroDocumentFactsTests(TransactionCase):
                 ],
             }
         )
+
+    def test_a_purchase_receipt_states_the_withholdings_its_payment_will_make(self):
+        bill = self._purchase_receipt(self.env["product.product"].create({"name": "Honorarios", "type": "service"}))
         # The bill books no withholding; its payment will withhold it, and the E41 states it now.
         self.assertEqual((bill.amount_total, bill.withholding_total_amount_currency), (1180, 330))
         [item] = self._request(bill)["items"]
         self.assertEqual(item["unit"], "hour")
         self.assertEqual(item["withholding"], {"itbisAmount": "180.00", "incomeTaxAmount": "150.00"})
+
+    def test_a_purchase_item_is_named_by_its_product_never_by_its_purchase_description(self):
+        service = self.env["product.product"].create(
+            {
+                "name": "Plomería",
+                "type": "service",
+                "default_code": "SRV-PLOM",
+                "description_purchase": "Reparación de tuberías y cambio de llaves del local.",
+            }
+        )
+        bill = self._purchase_receipt(service)
+        self.assertEqual(bill.invoice_line_ids.name, service.description_purchase)
+        [item] = self._request(bill)["items"]
+        self.assertEqual(item["description"], "Plomería")
+        self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "SRV-PLOM"}])
