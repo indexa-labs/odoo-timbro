@@ -139,7 +139,7 @@ class AccountMove(models.Model):
                 _lt("The Comprobante de Compras (E41) must withhold 100% of the invoiced ITBIS"),
                 _lt(
                     "Add the 100% withholding to each line with ITBIS, for example “-100% ITBIS "
-                    "(R293-11)”, or the “10% Serv.” group."
+                    "(R293-11)”, or the “100% Compras” group."
                 ),
             )
         for kind, key in (("itbis", "itbis_withheld"), ("income_tax", "income_tax_withheld")):
@@ -532,11 +532,17 @@ class AccountMove(models.Model):
         )
         AccountTax._add_tax_details_in_base_line(base_line, self.company_id)
         AccountTax._round_base_lines_tax_details([base_line], self.company_id)
-        withheld = {"itbis_withholding": 0.0, "isr_withholding": 0.0}
+        kinds = {
+            "itbis_withholding": "itbis",
+            "itbis_withholding_professional": "itbis",
+            "isr_withholding": "income_tax",
+            "isr_withholding_professional": "income_tax",
+        }
+        withheld = {"itbis": 0.0, "income_tax": 0.0}
         for tax_data in base_line["tax_details"]["taxes_data"]:
-            if tax_data["tax"].l10n_do_tax_classification in withheld:
-                withheld[tax_data["tax"].l10n_do_tax_classification] -= tax_data["tax_amount_currency"]
-        return withheld["itbis_withholding"], withheld["isr_withholding"]
+            if kind := kinds.get(tax_data["tax"].l10n_do_tax_classification):
+                withheld[kind] -= tax_data["tax_amount_currency"]
+        return withheld["itbis"], withheld["income_tax"]
 
     def _timbro_invoiced_itbis(self):
         """Return the ITBIS booked on the move's tax lines."""

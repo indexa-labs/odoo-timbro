@@ -125,7 +125,7 @@ msgstr ""
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid ""
 "Add the 100% withholding to each line with ITBIS, for example “-100% ITBIS "
-"(R293-11)”, or the “10% Serv.” group."
+"(R293-11)”, or the “100% Compras” group."
 msgstr ""
 
 #. module: l10n_do_timbro
