@@ -166,6 +166,8 @@ def _item(line: dict, rate: Decimal = ONE, *, tax: str = "none") -> dict:
         "kind": line["kind"],
         "unitPrice": format(unit_price, ".4f"),
     }
+    if line["additional_description"]:
+        item["additionalDescription"] = line["additional_description"]
     if line["item_codes"]:
         item["itemCodes"] = line["item_codes"]
     if tax != "none":

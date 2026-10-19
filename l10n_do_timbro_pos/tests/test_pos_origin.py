@@ -415,6 +415,7 @@ class PosFiscalOriginTests(CommonPosTest):
         [request] = timbro.created
         [item] = request["items"]
         self.assertEqual(item["description"], "Pepperoni (8 pedazos, Relleno de queso)")
+        self.assertEqual(item["additionalDescription"], "Salsa pomodoro, mozzarella y pepperoni.")
 
     def test_a_negative_sale_that_is_not_a_return_is_refused(self):
         self.pos_session = self._open_session()

@@ -112,6 +112,7 @@ class AccountMove(models.Model):
                 {
                     "source_line_id": str(line.id),
                     "description": self._timbro_item_name(line),
+                    "additional_description": line.name,
                     "item_codes": (
                         [{"type_code": "Interna", "code": line.product_id.default_code}]
                         if line.product_id and line.product_id.default_code
@@ -330,6 +331,7 @@ class AccountMove(models.Model):
                 {
                     "source_line_id": line.id,
                     "description": self._timbro_item_name(line),
+                    "additional_description": line.name,
                     "item_codes": (
                         [{"type_code": "Interna", "code": line.product_id.default_code}]
                         if line.product_id and line.product_id.default_code

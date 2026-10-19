@@ -194,10 +194,25 @@ def text(value, field: str, maximum: int) -> str:
 
 def item_name(value) -> str:
     """The first line of a label, cut at a word to fit the DGII's 80-character item name."""
-    name = next(iter(str(value or "").strip().splitlines()), "").strip()
-    if len(name) <= 80:
-        return name
-    return f"{name[:79].rsplit(' ', 1)[0].rstrip(' ,;:-')}…"
+    return _cut_at_word(next(iter(str(value or "").strip().splitlines()), "").strip(), 80)
+
+
+def additional_description(value, name: str) -> str | None:
+    """A line's own text for the e-CF's DescripcionItem, or None when it says nothing beyond the item name.
+
+    Characters XML 1.0 forbids are dropped, and text past the DGII's 1,000 characters is cut at a word.
+    """
+    description = "".join(character for character in str(value or "") if _xml_10_character(character)).strip()
+    if not description or description == name:
+        return None
+    return _cut_at_word(description, 1000)
+
+
+def _cut_at_word(value: str, maximum: int) -> str:
+    if len(value) <= maximum:
+        return value
+    cut = value[: maximum - 1].rsplit(" ", 1)[0].rstrip(" ,;:-\t\r\n")
+    return f"{cut}…"
 
 
 def contact_details(party: dict) -> dict:
@@ -317,14 +332,15 @@ def require_dop(snapshot: dict, documents: str = _lt("invoices")) -> None:
         )
 
 
-def _xml_10_text(value: str) -> bool:
-    return all(
-        ord(character) in (0x09, 0x0A, 0x0D)
-        or 0x20 <= ord(character) <= 0xD7FF
-        or 0xE000 <= ord(character) <= 0xFFFD
-        or 0x10000 <= ord(character) <= 0x10FFFF
-        for character in value
+def _xml_10_character(character: str) -> bool:
+    code = ord(character)
+    return (
+        code in (0x09, 0x0A, 0x0D) or 0x20 <= code <= 0xD7FF or 0xE000 <= code <= 0xFFFD or 0x10000 <= code <= 0x10FFFF
     )
+
+
+def _xml_10_text(value: str) -> bool:
+    return all(_xml_10_character(character) for character in value)
 
 
 def _item_codes(value) -> list[dict[str, str]]:
@@ -386,9 +402,11 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
             _lt("The Comprobante de Compras (E41) does not allow non-billable lines"),
             _lt("Use a billable or exempt line and try again."),
         )
+    name = text(item_name(entry.get("description")), _lt("line description"), 80)
     result = {
         "source_line_id": identifier,
-        "name": text(item_name(entry.get("description")), _lt("line description"), 80),
+        "name": name,
+        "additional_description": additional_description(entry.get("additional_description"), name),
         "quantity": positive_decimal_text(
             entry.get("quantity"), 2, _lt("quantity of line %(identifier)s", identifier=identifier)
         ),

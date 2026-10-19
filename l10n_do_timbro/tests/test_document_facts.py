@@ -113,7 +113,7 @@ class TimbroDocumentFactsTests(TransactionCase):
         self.assertEqual(item["unit"], "hour")
         self.assertEqual(item["withholding"], {"itbisAmount": "180.00", "incomeTaxAmount": "150.00"})
 
-    def test_a_purchase_item_is_named_by_its_product_never_by_its_purchase_description(self):
+    def test_a_purchase_item_is_named_by_its_product_and_described_by_its_purchase_description(self):
         service = self.env["product.product"].create(
             {
                 "name": "Plomería",
@@ -126,4 +126,5 @@ class TimbroDocumentFactsTests(TransactionCase):
         self.assertEqual(bill.invoice_line_ids.name, service.description_purchase)
         [item] = self._request(bill)["items"]
         self.assertEqual(item["description"], "Plomería")
+        self.assertEqual(item["additionalDescription"], service.description_purchase)
         self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "SRV-PLOM"}])

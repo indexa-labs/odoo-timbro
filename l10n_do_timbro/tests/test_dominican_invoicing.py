@@ -231,7 +231,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             lambda variant: variant.product_template_attribute_value_ids.name == size
         )
 
-    def test_an_item_is_named_by_its_product_never_by_its_sales_description(self):
+    def test_an_item_is_named_by_its_product_and_described_by_its_sales_description(self):
         pizza = self._pizza(
             "4 Estaciones", description_sale="Salsa pomodoro, mozzarella, champiñones, ají y cebolla.\nHorno de leña."
         )
@@ -242,11 +242,12 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
         [item] = json.loads(self._row(move).payload_json)["items"]
         self.assertEqual(item["description"], "4 Estaciones (6 pedazos)")
+        self.assertEqual(item["additionalDescription"], pizza.description_sale)
         self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "PZ-4E-6"}])
         # The invoice still prints the sales description under the product.
         self.assertEqual(move.invoice_line_ids.name, pizza.description_sale)
 
-    def test_an_ordered_item_is_named_by_its_product_never_by_its_description_or_options(self):
+    def test_an_ordered_item_is_named_by_its_product_and_described_by_its_description_or_options(self):
         if "sale.order" not in self.env:
             self.skipTest("Sales is not installed")
         four_seasons = self._pizza(
@@ -276,6 +277,10 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
         items = json.loads(self._row(invoice).payload_json)["items"]
         self.assertEqual([item["description"] for item in items], ["4 Estaciones (6 pedazos)", "Pepperoni (8 pedazos)"])
+        self.assertEqual(
+            [item["additionalDescription"] for item in items],
+            ["Salsa pomodoro, mozzarella, champiñones, ají y cebolla.", "Borde: Relleno de queso"],
+        )
         # Odoo copies the order line's description, then its options, onto the invoice line.
         self.assertEqual(
             invoice.invoice_line_ids.mapped("name"),
@@ -289,6 +294,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
         [item] = json.loads(self._row(move).payload_json)["items"]
         self.assertEqual(item["description"], "Café")
+        self.assertNotIn("additionalDescription", item)
         self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "CAF"}])
 
     def test_a_refused_invoice_is_blocked_and_never_resent(self):
