@@ -536,8 +536,12 @@ msgstr ""
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__timbro_integration_id
-#: model:ir.model.fields,field_description:timbro.field_res_company__timbro_integration_ids
 msgid "Timbro Integration"
+msgstr ""
+
+#. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_res_company__timbro_integration_ids
+msgid "Timbro Integrations"
 msgstr ""
 
 #. module: timbro

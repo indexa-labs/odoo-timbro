@@ -27,7 +27,7 @@ def _digits(value):
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    timbro_integration_ids = fields.One2many("timbro.integration", "company_id")
+    timbro_integration_ids = fields.One2many("timbro.integration", "company_id", string="Timbro Integrations")
     timbro_integration_id = fields.Many2one("timbro.integration", compute="_compute_timbro_integration_id")
     timbro_connection_state = fields.Selection(
         [("not_connected", "Not connected"), ("connected", "Connected"), ("revoked", "Approval revoked")],
