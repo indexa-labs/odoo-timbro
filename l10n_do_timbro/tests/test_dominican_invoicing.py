@@ -170,7 +170,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         queued = self._posted_sale()
         self.assertEqual(self.company._timbro_invoicing_state_value(), "ready")
 
-        with patch.object(self.env.registry["ir.module.module"], "_installed", lambda _self: {"l10n_do_edi": 1}):
+        with patch.object(self.env.registry, "_init_modules", self.env.registry._init_modules | {"l10n_do_edi"}):
             self.assertEqual(self.company._timbro_invoicing_state_value(), "conflict")
             self.assertIn("l10n_do_edi", self.company._timbro_invoicing_copy("conflict")[1])
             self.assertFalse(self.company._timbro_connection_blocker())

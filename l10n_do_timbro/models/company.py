@@ -43,13 +43,13 @@ class ResCompany(models.Model):
 
     def _timbro_conflict_message(self):
         """Why another electronic invoicing module holds back e-CF, or False."""
-        Module = self.env["ir.module.module"]
-        installed = Module._installed()
-        name = next((name for name in CONFLICTING_EINVOICE_MODULES if name in installed), None)
+        # The registry's loaded modules include one waiting for an upgrade or removal, whose code still runs.
+        loaded = self.env.registry._init_modules
+        name = next((name for name in CONFLICTING_EINVOICE_MODULES if name in loaded), None)
         return name and self.env._(
             "Another electronic invoicing module is installed (%(module)s). Uninstall it so that no invoice is "
             "sent twice.",
-            module=Module._get(name).shortdesc or name,
+            module=self.env["ir.module.module"]._get(name).shortdesc or name,
         )
 
     @api.depends(
