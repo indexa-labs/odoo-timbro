@@ -8,14 +8,13 @@
 
 from __future__ import annotations
 
-import ast
 import logging
 import os
 import sys
 import threading
-from pathlib import Path
 
 import httpx
+from odoo.modules import Manifest
 from odoo.tools import config
 from odoo.tools.translate import get_translated_module, get_translation
 from timbro_invoices import (
@@ -30,8 +29,7 @@ from timbro_invoices import (
 
 _logger = logging.getLogger(__name__)
 
-_MANIFEST = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())
-VERSION = _MANIFEST["version"]
+VERSION = Manifest.for_addon("timbro").version
 APPLICATION = f"odoo-timbro/{VERSION}"
 # The SDK's own default origin, which Odoo signs in against when `timbro_base_url` is not set.
 DEFAULT_API_ORIGIN = "https://api.timbro.do"
@@ -62,14 +60,9 @@ def shared_http_client() -> httpx.Client:
         return _http_client
 
 
-def base_url() -> str | None:
-    """The Timbro API origin, or None for the SDK's production default; staging sets `timbro_base_url`."""
-    return config.get("timbro_base_url") or None
-
-
 def api_origin() -> str:
-    """The Timbro API origin Odoo calls and signs in against."""
-    return base_url() or DEFAULT_API_ORIGIN
+    """The Timbro API origin Odoo calls and signs in against; staging sets `timbro_base_url`."""
+    return config.get("timbro_base_url") or DEFAULT_API_ORIGIN
 
 
 class Source(str):
@@ -222,15 +215,13 @@ class TimbroClient(TimbroInvoices):
         credential: IntegrationCredential,
         *,
         application: str | None = None,
-        http_client: httpx.Client | None = None,
     ):
-        options = {"base_url": base_url()} if base_url() else {}
         try:
             super().__init__(
                 credential=credential,
-                http_client=http_client or shared_http_client(),
+                http_client=shared_http_client(),
                 application=application or APPLICATION,
-                **options,
+                base_url=api_origin(),
             )
         except ValueError as error:
             raise TimbroRefusal(

@@ -2,7 +2,8 @@ import json
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.addons.l10n_do_timbro.mapping import SUPPORTED_DOCUMENT_TYPES
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 from psycopg2.errors import SerializationFailure
@@ -143,6 +144,27 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             self._drain()
         self.assertEqual(len(attempts), 2)
         self.assertEqual(self._row(move).state, "succeeded")
+
+    def test_a_revoked_connection_holds_the_queue_without_counting_an_attempt(self):
+        first, second = self._posted_sale(), self._posted_sale()
+        clients = dict(self.timbro.clients)
+        self.timbro.clients.clear()
+
+        self._drain()
+
+        # The company stops being drained as soon as Timbro refuses it, so the second sale is not even claimed.
+        self.assertEqual(self.company._timbro_integration().state, "revoked")
+        self.assertEqual(
+            [(self._row(move).state, self._row(move).failure_count) for move in (first, second)],
+            [("retry", 0), ("pending", 0)],
+        )
+        self.assertEqual(self._row(first).last_error_code, "connection_not_ready")
+
+        self.timbro.clients.update(clients)
+        connect_signed_in(self.company)
+        self._drain()
+        self._drain()
+        self.assertEqual([self._row(move).state for move in (first, second)], ["succeeded", "succeeded"])
 
     def test_taxpayer_invoice_is_issued_as_e31_to_the_buyer(self):
         buyer = self.env["res.partner"].create(
@@ -422,3 +444,47 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         move.invoice_currency_rate = 1 / 61.1477
         with self.assertRaisesRegex(UserError, r"Dominican pesos\. Change the invoice currency to DOP\."):
             move.action_post()
+
+    def test_a_correction_reason_over_the_dgii_limit_is_refused_by_the_credit_note_wizard(self):
+        move = self._posted_sale()
+        self._drain()
+        wizard = self.env["account.move.reversal"].with_context(active_model="account.move", active_ids=move.ids)
+        with self.assertRaisesRegex(ValidationError, "up to 90 characters"), self.env.cr.savepoint():
+            wizard.create({"journal_id": move.journal_id.id, "reason": "x" * 91})
+        note = self.env["account.move"].browse(
+            wizard.create({"journal_id": move.journal_id.id, "reason": "x" * 90}).refund_moves()["res_id"]
+        )
+        self.assertEqual((note.l10n_do_adjustment_correction, note.l10n_do_adjustment_reason), ("cancel", "x" * 90))
+
+    def test_the_debit_note_wizard_corrects_the_text_or_the_amounts_never_cancels(self):
+        move = self._posted_sale()
+        self._drain()
+        wizard = self.env["account.debit.note"].with_context(active_model="account.move", active_ids=move.ids)
+        corrections = wizard._fields["l10n_do_adjustment_correction"].get_description(self.env)["selection"]
+        self.assertEqual([key for key, _label in corrections], ["correct_text", "correct_amounts"])
+        with self.assertRaisesRegex(ValidationError, "up to 90 characters"), self.env.cr.savepoint():
+            wizard.create({"reason": "x" * 91})
+        note = self.env["account.move"].browse(wizard.create({"reason": "Ajuste"}).create_debit()["res_id"])
+        self.assertEqual(
+            (note.l10n_do_adjustment_correction, note.l10n_do_adjustment_reason), ("correct_amounts", "Ajuste")
+        )
+
+    def test_a_sequence_is_recorded_for_the_e_cf_type_chosen_by_name(self):
+        self.company._timbro_integration().mode = "live"
+        Wizard = self.env["l10n_do_timbro.sequence.record"]
+        types = self.env["l10n_latam.document.type"].search(Wizard._fields["document_type_id"].domain)
+        self.assertEqual(
+            sorted(types.mapped("doc_code_prefix")), [f"E{code}" for code in sorted(SUPPORTED_DOCUMENT_TYPES)]
+        )
+        Wizard.create(
+            {
+                "company_id": self.company.id,
+                "document_type_id": types.filtered(lambda document_type: document_type.doc_code_prefix == "E45").id,
+                "first_number": 1,
+                "last_number": 100,
+            }
+        ).action_record()
+        self.assertEqual(
+            self.timbro.recorded_sequences,
+            [{"documentType": "E45", "firstNumber": 1, "lastNumber": 100, "expiresOn": None}],
+        )

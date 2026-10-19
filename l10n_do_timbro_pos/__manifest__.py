@@ -1,7 +1,7 @@
 {
     "name": "Timbro POS e-CF",
     "summary": "Issue Dominican e-CF for every sale and return at the Odoo point of sale",
-    "version": "20.0.1.0.1",
+    "version": "20.0.1.1.0",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",

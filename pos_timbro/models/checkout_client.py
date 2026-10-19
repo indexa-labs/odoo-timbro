@@ -91,8 +91,3 @@ def is_checkout_payment_reference(reference, payment_uuid: str) -> bool:
     return isinstance(reference, str) and bool(
         re.fullmatch(rf"odoo-pos-{re.escape(payment_uuid)}-[1-9][0-9]*", reference)
     )
-
-
-def checkout_amount(currency, amount) -> str:
-    """Format an Odoo amount as the exact decimal Checkout expects in `currency`."""
-    return f"{currency.round(amount):.{currency.decimal_places}f}"

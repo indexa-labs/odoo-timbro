@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, models
+from odoo.addons.payment_timbro.utils import timbro_money
 from odoo.exceptions import UserError
 
-from .checkout_client import checkout_amount, is_checkout_payment_reference
+from .checkout_client import is_checkout_payment_reference
 
 
 class PosPayment(models.Model):
@@ -29,8 +30,7 @@ class PosPayment(models.Model):
             if (
                 not is_checkout_payment_reference(remote.get("paymentReference"), payment.uuid)
                 or remote.get("status") != "succeeded"
-                or remote.get("totalAmount")
-                != {"currency": currency.name, "value": checkout_amount(currency, payment.amount)}
+                or remote.get("totalAmount") != timbro_money(currency, payment.amount)
             ):
                 raise UserError(
                     self.env._("Timbro Checkout has not confirmed this payment. Review it before recording the sale.")

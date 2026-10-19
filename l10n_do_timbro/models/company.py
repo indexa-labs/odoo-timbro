@@ -4,7 +4,7 @@
 from contextlib import suppress
 
 from odoo import api, fields, models
-from odoo.addons.timbro.models.timbro_integration import CONNECTION_HOLD_CODE
+from odoo.addons.l10n_do_fiscal.models.res_company import INCOME_TYPES
 from odoo.exceptions import UserError
 
 from .client import APPLICATION
@@ -125,46 +125,38 @@ class ResCompany(models.Model):
 
     def _timbro_save_connection(self, values, business):
         result = super()._timbro_save_connection(values, business)
+        self._timbro_fill_company_details(business)
+        return result
+
+    def _timbro_fill_company_details(self, business):
+        """Fill the company from what its owner declared in Timbro, keeping the details entered here."""
+        self.ensure_one()
+        company = self.sudo()
         details = business.get("fiscalDetails") or {}
         location = details.get("location") or {}
         # Timbro's place can be a neighborhood; its ancestors name the municipality.
         places = {place["kind"]: place["name"] for place in [*location.get("ancestors", []), location] if place}
-        self.sudo()._l10n_do_fiscal_fill_missing_details(
-            legal_name=business.get("legalName"),
-            address=details.get("address"),
-            city=places.get("municipality"),
-            municipality_code=location.get("municipalityCode"),
-            phone=details.get("phone"),
-            email=details.get("email"),
-            income_type=details.get("defaultIncomeType"),
-        )
-        return result
-
-    def _timbro_connected(self):
-        result = super()._timbro_connected()
-        self._timbro_release_held_work()
-        return result
-
-    def _timbro_release_held_work(self):
-        self.ensure_one()
-        held = (
-            self.env["l10n_do_timbro.outbox"]
-            .sudo()
-            .search(
-                [
-                    ("company_id", "=", self.id),
-                    ("state", "=", "retry"),
-                    ("last_error_code", "=", CONNECTION_HOLD_CODE),
-                ]
-            )
-        )
-        if held:
-            held.with_context(timbro_internal_outbox=True).write(
-                {
-                    "state": "pending",
-                    "next_attempt_at": fields.Datetime.now(),
-                }
-            )
+        values = {}
+        if business.get("legalName") and company.name in (False, "", "My Company"):
+            values["name"] = business["legalName"]
+        # A DGII municipality code starts with its province's code, which Odoo's Dominican provinces share.
+        municipality_code = location.get("municipalityCode")
+        province = municipality_code and company.env.ref(f"base.state_DO_{municipality_code[:2]}", False)
+        declared = {
+            "street": details.get("address"),
+            "city": places.get("municipality"),
+            "state_id": province and province.id,
+            "phone": details.get("phone"),
+            "email": details.get("email"),
+        }
+        for field, value in declared.items():
+            if value and not company[field]:
+                values[field] = value
+        # The declared income type replaces the generic default, as the owner chose it for this business.
+        if details.get("defaultIncomeType") in dict(INCOME_TYPES):
+            values["l10n_do_fiscal_default_income_type"] = details["defaultIncomeType"]
+        if values:
+            company.write(values)
 
     def _timbro_webhook_events(self):
         return [*super()._timbro_webhook_events(), *INVOICE_EVENTS]
@@ -189,11 +181,7 @@ class ResCompany(models.Model):
             self._timbro_integration()._refresh_after_event(event)
         return result
 
-    def action_timbro_refresh_readiness(self):
-        action = super().action_timbro_refresh_readiness()
-        if self.timbro_invoicing_state and action["params"]["type"] != "danger":
-            action["params"].update(
-                message=self.timbro_invoicing_heading,
-                type="warning" if self.timbro_invoicing_state != "ready" else "success",
-            )
-        return action
+    def _timbro_status_summary(self):
+        if self.timbro_invoicing_state:
+            return self.timbro_invoicing_heading, "success" if self.timbro_invoicing_state == "ready" else "warning"
+        return super()._timbro_status_summary()

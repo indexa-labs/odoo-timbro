@@ -14,7 +14,6 @@ class IrAttachment(models.Model):
 
     timbro_invoice_id = fields.Char(
         string="Timbro invoice ID",
-        index=True,
         copy=False,
         readonly=True,
     )
@@ -24,19 +23,17 @@ class IrAttachment(models.Model):
             ("pdf", "PDF"),
         ],
         string="Fiscal file type",
-        index=True,
         copy=False,
         readonly=True,
     )
     timbro_file_sha256 = fields.Char(
         string="Fiscal file SHA-256 hash",
-        index=True,
         copy=False,
         readonly=True,
     )
 
-    _timbro_invoice_file_identity_unique = models.Constraint(
-        "unique(company_id, timbro_invoice_id, timbro_file_kind)",
+    _timbro_invoice_file_identity_unique = models.UniqueIndex(
+        "(company_id, timbro_invoice_id, timbro_file_kind) WHERE timbro_invoice_id IS NOT NULL",
         "This invoice file is already saved in this company.",
     )
 
@@ -83,3 +80,18 @@ class IrAttachment(models.Model):
         if not base:
             base = "Timbro_" + (re.sub(r"[^A-Za-z0-9._-]+", "_", invoice_id).strip("._") or "invoice")
         return f"{base}.{kind}"
+
+    @api.model
+    def _timbro_archived_file(self, move, kind, invoice_id, sha256):
+        """The file of one kind archived on the move for this issuance and digest, or an empty recordset."""
+        return self.search(
+            [
+                ("company_id", "=", move.company_id.id),
+                ("res_model", "=", move._name),
+                ("res_id", "=", move.id),
+                ("timbro_invoice_id", "=", invoice_id),
+                ("timbro_file_kind", "=", kind),
+                ("timbro_file_sha256", "=", sha256),
+            ],
+            limit=1,
+        )

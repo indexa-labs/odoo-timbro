@@ -3,20 +3,12 @@
 
 from odoo import api, models
 from odoo.addons.l10n_do_fiscal.models.account_tax import DO_BASE_TAX_CLASSIFICATIONS
+from odoo.addons.l10n_do_timbro.mapping import EXPORTER_KINDS, GOVERNMENT_ENTITY_KINDS, SPECIAL_REGIME_BASIS_KINDS
+from odoo.addons.l10n_do_timbro.models.projection import ACCEPTED_INVOICE_STATUSES
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .pos_config import ORDINARY_DOCUMENT_CODES
 
-GOVERNMENT_ENTITY_KINDS = frozenset(
-    {
-        "central_government",
-        "decentralized_or_autonomous",
-        "social_security",
-        "other_noncommercial_government",
-    }
-)
-SPECIAL_REGIME_BASIS_KINDS = frozenset({"special_law", "ratified_contract", "ratified_agreement"})
-EXPORTER_KINDS = frozenset({"national_exporter", "free_zone_business"})
 ELIGIBILITY_FIELDS = {
     "44": ("l10n_do_special_regime_basis_kind", "l10n_do_special_regime_authority_reference"),
     "45": ("l10n_do_government_entity_kind", "l10n_do_government_authority_reference"),
@@ -55,7 +47,7 @@ def _special_regime_issue(partner, basis_kind, authority_reference):
             "A Comprobante para Regímenes Especiales (E44) for a diplomat needs a customer with a foreign identity and "
             "their identification."
         )
-    if basis_kind not in SPECIAL_REGIME_BASIS_KINDS or not _is_explicit_reference(authority_reference):
+    if basis_kind not in dict(SPECIAL_REGIME_BASIS_KINDS) or not _is_explicit_reference(authority_reference):
         return partner.env._(
             "For a Comprobante para Regímenes Especiales (E44), choose the legal basis and enter the authority "
             "reference."
@@ -68,7 +60,7 @@ def _export_issue(partner, exporter_kind, authority_reference):
         return partner.env._(
             "A Comprobante para Exportaciones (E46) needs a customer abroad with their identification."
         )
-    if exporter_kind not in EXPORTER_KINDS or not _is_explicit_reference(authority_reference):
+    if exporter_kind not in dict(EXPORTER_KINDS) or not _is_explicit_reference(authority_reference):
         return partner.env._(
             "For a Comprobante para Exportaciones (E46), choose the exporter classification and enter the authority "
             "reference."
@@ -162,7 +154,7 @@ class PosOrder(models.Model):
             if not _is_explicit_reference(order.get("l10n_do_government_authority_reference")):
                 order["l10n_do_government_authority_reference"] = buyer_reference
         if code == "45" and (
-            order.get("l10n_do_government_entity_kind") not in GOVERNMENT_ENTITY_KINDS
+            order.get("l10n_do_government_entity_kind") not in dict(GOVERNMENT_ENTITY_KINDS)
             or not isinstance(order.get("l10n_do_government_authority_reference"), str)
             or not order["l10n_do_government_authority_reference"].strip()
         ):
@@ -243,7 +235,7 @@ class PosOrder(models.Model):
                     original
                     and original.account_move
                     and original.account_move.state == "posted"
-                    and original.account_move.timbro_invoice_status in {"accepted", "accepted_with_findings"}
+                    and original.account_move.timbro_invoice_status in ACCEPTED_INVOICE_STATUSES
                     and original._timbro_has_accepted_fiscal_identity()
                 )
                 if not invoice_accepted:
@@ -284,7 +276,7 @@ class PosOrder(models.Model):
                     self.env._("For sales of RD$ 250,000.00 or more, add the customer's RNC or cédula.")
                 )
             if order.l10n_do_document_code == "45" and (
-                order.l10n_do_government_entity_kind not in GOVERNMENT_ENTITY_KINDS
+                order.l10n_do_government_entity_kind not in dict(GOVERNMENT_ENTITY_KINDS)
                 or not isinstance(order.l10n_do_government_authority_reference, str)
                 or not order.l10n_do_government_authority_reference.strip()
             ):

@@ -8,7 +8,7 @@
                 <p class="text-muted">Enter the sequence as the DGII shows it in its Oficina Virtual.</p>
                 <group>
                     <field name="company_id" invisible="1"/>
-                    <field name="document_type"/>
+                    <field name="document_type_id" options="{'no_create': True, 'no_open': True}"/>
                     <field name="first_number" options="{'format': false}"/>
                     <field name="last_number" options="{'format': false}"/>
                     <field name="expires_on"/>

@@ -4,6 +4,8 @@
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
+from ..mapping import ADDITIONAL_TAX_CODES
+
 
 class AccountTax(models.Model):
     _inherit = "account.tax"
@@ -13,7 +15,7 @@ class AccountTax(models.Model):
         ondelete={"special_regime_additional": "set null"},
     )
     l10n_do_special_regime_additional_code = fields.Selection(
-        [(code, code) for code in ("001", "002", "003", "004", "005")],
+        [(code, code) for code in sorted(ADDITIONAL_TAX_CODES)],
         string="Additional Tax Code (Comprobante para Regímenes Especiales, E44)",
         compute="_compute_l10n_do_special_regime_additional_code",
         store=True,

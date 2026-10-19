@@ -1,19 +1,32 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+import logging
 import re
+import uuid
 
 from lxml import etree
 from odoo import api, fields, models
-from odoo.exceptions import RedirectWarning, UserError, ValidationError
+from odoo.addons.timbro.models.client import error_text
+from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
+from timbro_invoices import TimbroError
 
 from ..mapping import (
+    ADJUSTMENT_CORRECTIONS,
+    ADJUSTMENT_DOCUMENT_TYPES,
+    EXPORTER_KINDS,
+    GOVERNMENT_ENTITY_KINDS,
     HELD_FOR_REVIEW_ERROR_CODES,
+    PURCHASE_DOCUMENT_TYPES,
+    SPECIAL_REGIME_BASIS_KINDS,
     SUPPORTED_DOCUMENT_TYPES,
     MappingError,
     request_source_coordinate,
 )
 from .client import mapping_error_text
+from .projection import ACCEPTED_INVOICE_STATUSES
+
+_logger = logging.getLogger(__name__)
 
 _FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
 # The e-CF fields the DGII requires on its printed representation (Informe Técnico e-CF, section 18.2.1).
@@ -32,11 +45,10 @@ SIGNED_FACT_PATHS = {
 
 
 class AccountMove(models.Model):
-    _name = "account.move"
-    _inherit = ["account.move", "l10n_do_timbro.document_mixin"]
+    _inherit = "account.move"
 
     _timbro_supported_document_codes = frozenset(SUPPORTED_DOCUMENT_TYPES)
-    _timbro_adjustment_document_codes = frozenset({"33", "34"})
+    _timbro_adjustment_document_codes = ADJUSTMENT_DOCUMENT_TYPES
     _timbro_snapshot_fields = frozenset(
         {
             "l10n_do_special_regime_basis_kind",
@@ -45,15 +57,123 @@ class AccountMove(models.Model):
             "l10n_do_export_authority_reference",
         }
     )
+    _timbro_projected_fields = frozenset(
+        {
+            "timbro_invoice_id",
+            "timbro_invoice_status",
+            "timbro_fiscal_number",
+            "timbro_accepted_at",
+            "timbro_security_code",
+            "timbro_signed_at",
+            "timbro_verification_url",
+            "timbro_delivery_id",
+            "timbro_delivery_state",
+            "timbro_delivery_email",
+            "timbro_xml_status",
+            "timbro_xml_sha256",
+            "timbro_pdf_status",
+            "timbro_pdf_sha256",
+            "timbro_files_status",
+            "timbro_last_error_code",
+            "timbro_last_error_message",
+            "timbro_last_attempt_at",
+            "timbro_source_id",
+            "timbro_source_version",
+        }
+    )
 
-    _timbro_additional_projected_fields = frozenset({"timbro_source_id", "timbro_source_version"})
-
-    timbro_source_id = fields.Char(string="Reference Sent to Timbro", readonly=True, copy=False, index=True)
+    timbro_invoice_id = fields.Char(readonly=True, copy=False)
+    timbro_invoice_status = fields.Selection(
+        [
+            ("not_queued", "Not sent"),
+            ("queued", "Waiting to send"),
+            ("processing", "Processing"),
+            ("accepted", "Accepted"),
+            ("accepted_with_findings", "Conditionally accepted"),
+            ("rejected", "Rejected by Timbro"),
+            ("authority_rejected", "Rejected by DGII"),
+            ("outcome_unknown", "Awaiting DGII confirmation"),
+            ("intervention_required", "Action required"),
+            ("closed", "Closed in Timbro"),
+            ("blocked", "Blocked"),
+            ("imported", "Issued before Timbro"),
+        ],
+        string="e-CF Status",
+        default="not_queued",
+        readonly=True,
+        copy=False,
+        tracking=True,
+    )
+    timbro_fiscal_number = fields.Char(string="e-NCF", readonly=True, copy=False)
+    timbro_accepted_at = fields.Datetime(string="Accepted On", readonly=True, copy=False)
+    # The DGII requires these on every printed e-CF; Timbro returns them once the document is signed.
+    timbro_security_code = fields.Char(string="Security Code", readonly=True, copy=False)
+    timbro_signed_at = fields.Datetime(string="Digital Signature Date", readonly=True, copy=False)
+    timbro_verification_url = fields.Char(string="DGII Verification Link", readonly=True, copy=False)
+    timbro_delivery_id = fields.Char(readonly=True, copy=False)
+    timbro_delivery_state = fields.Selection(
+        [
+            ("pending", "Pending"),
+            ("submitted", "Sent"),
+            ("delivered", "Delivered"),
+            ("bounced", "Bounced"),
+            ("failed", "Failed"),
+            ("suppressed", "Not emailed"),
+        ],
+        string="e-CF Email",
+        readonly=True,
+        copy=False,
+    )
+    timbro_delivery_email = fields.Char(string="e-CF Emailed To", readonly=True, copy=False)
+    timbro_xml_status = fields.Selection(
+        [
+            ("not_ready", "Not ready"),
+            ("not_applicable", "Not applicable"),
+            ("pending", "Pending"),
+            ("ready", "Ready"),
+            ("unavailable", "Unavailable"),
+        ],
+        string="Signed XML Status",
+        default="not_ready",
+        readonly=True,
+        copy=False,
+    )
+    timbro_xml_sha256 = fields.Char(string="Signed XML SHA-256", readonly=True, copy=False)
+    timbro_pdf_status = fields.Selection(
+        [
+            ("not_ready", "Not ready"),
+            ("not_applicable", "Not applicable"),
+            ("pending", "Pending"),
+            ("ready", "Ready"),
+            ("unavailable", "Unavailable"),
+        ],
+        string="PDF Status",
+        default="not_ready",
+        readonly=True,
+        copy=False,
+    )
+    timbro_pdf_sha256 = fields.Char(string="PDF SHA-256", readonly=True, copy=False)
+    timbro_files_status = fields.Selection(
+        [
+            ("not_ready", "Not ready"),
+            ("pending", "Pending storage"),
+            ("partial", "Partially stored"),
+            ("ready", "Stored"),
+            ("action_required", "Action required"),
+        ],
+        string="Fiscal Files Status",
+        default="not_ready",
+        readonly=True,
+        copy=False,
+        tracking=True,
+    )
+    timbro_last_error_code = fields.Char(string="Last Error Code", readonly=True, copy=False)
+    timbro_last_error_message = fields.Text(string="Last Error", readonly=True, copy=False)
+    timbro_last_attempt_at = fields.Datetime(string="Last Attempt", readonly=True, copy=False)
+    timbro_source_id = fields.Char(string="Reference Sent to Timbro", readonly=True, copy=False)
     timbro_source_version = fields.Char(string="Version Sent to Timbro", readonly=True, copy=False, default="v1")
-    timbro_invoice_status = fields.Selection(tracking=True)
-    timbro_files_status = fields.Selection(tracking=True)
     l10n_do_adjustment_correction = fields.Selection(
-        [("cancel", "Cancel"), ("correct_text", "Correct Text"), ("correct_amounts", "Correct Amounts")],
+        ADJUSTMENT_CORRECTIONS,
         string="Correction Type",
         copy=False,
         help="Filled from the credit or debit note wizard. Cancel reverses the whole invoice.",
@@ -61,18 +181,15 @@ class AccountMove(models.Model):
     l10n_do_adjustment_reason = fields.Char(
         string="Correction Reason", copy=False, help="Filled from the reason given in the credit or debit note wizard."
     )
+    # Filled when an E45 draft's customer or type changes, not across the entries that exist at install.
     l10n_do_government_entity_kind = fields.Selection(
-        [
-            ("central_government", "Central government"),
-            ("decentralized_or_autonomous", "Decentralized or autonomous"),
-            ("social_security", "Social security"),
-            ("other_noncommercial_government", "Other noncommercial government entity"),
-        ],
+        GOVERNMENT_ENTITY_KINDS,
         string="Government Entity",
         compute="_compute_l10n_do_government_eligibility",
         store=True,
         readonly=False,
         copy=False,
+        init_storage=lambda model: None,
     )
     l10n_do_government_authority_reference = fields.Char(
         string="Government Authority Reference",
@@ -80,13 +197,10 @@ class AccountMove(models.Model):
         store=True,
         readonly=False,
         copy=False,
+        init_storage=lambda model: None,
     )
     l10n_do_special_regime_basis_kind = fields.Selection(
-        [
-            ("special_law", "Special law"),
-            ("ratified_contract", "Ratified contract"),
-            ("ratified_agreement", "Ratified agreement"),
-        ],
+        SPECIAL_REGIME_BASIS_KINDS,
         string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
         copy=False,
     )
@@ -94,7 +208,7 @@ class AccountMove(models.Model):
         string="Authority Reference (Comprobante para Regímenes Especiales, E44)", copy=False
     )
     l10n_do_exporter_kind = fields.Selection(
-        [("national_exporter", "National exporter"), ("free_zone_business", "Free zone company")],
+        EXPORTER_KINDS,
         string="Exporter Type (Comprobante para Exportaciones, E46)",
         copy=False,
     )
@@ -107,16 +221,32 @@ class AccountMove(models.Model):
         help="Explicit legal reference for the withholding on the Comprobante para Pagos al Exterior (E47).",
     )
 
-    _timbro_fiscal_number_company_unique = models.Constraint(
-        "UNIQUE(company_id, timbro_fiscal_number)",
+    _timbro_fiscal_number_company_unique = models.UniqueIndex(
+        "(company_id, timbro_fiscal_number) WHERE timbro_fiscal_number IS NOT NULL",
         "That e-NCF is already on another invoice of this company.",
     )
-    _timbro_invoice_company_unique = models.Constraint(
-        "UNIQUE(company_id, timbro_invoice_id)",
+    _timbro_invoice_company_unique = models.UniqueIndex(
+        "(company_id, timbro_invoice_id) WHERE timbro_invoice_id IS NOT NULL",
         "That Timbro issuance already belongs to another invoice of this company.",
     )
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        protected = self._timbro_projected_fields
+        defaults = self.default_get(list(protected))
+        if any(self.env.context.get(f"default_{name}") for name in protected) or any(
+            (vals[name] or False) != (defaults.get(name) or False)
+            for vals in vals_list
+            for name in protected.intersection(vals)
+        ):
+            if not (self.env.su and self.env.context.get("l10n_do_timbro_internal_projection")):
+                raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
+        return super().create(vals_list)
+
     def write(self, vals):
+        if self._timbro_projected_fields.intersection(vals):
+            if not self.env.su or not self.env.context.get("l10n_do_timbro_internal_projection"):
+                raise AccessError(self.env._("Only the Timbro connection can update these fiscal details."))
         if "name" in vals:
             for move in self.filtered(lambda record: record.state == "posted" and record.timbro_source_id):
                 if move.name == vals["name"]:
@@ -133,16 +263,19 @@ class AccountMove(models.Model):
                     raise UserError(self.env._("The fiscal invoice number cannot be changed."))
         if vals.get("timbro_fiscal_number"):
             for move in self.filtered(lambda record: record._timbro_numbers_fiscal_document()):
-                if not re.fullmatch(rf"E{move._l10n_do_document_code()}[0-9]{{10}}", vals["timbro_fiscal_number"]):
+                if not re.fullmatch(
+                    rf"E{move.l10n_latam_document_type_id_code}[0-9]{{10}}", vals["timbro_fiscal_number"]
+                ):
                     raise ValidationError(self.env._("The returned e-NCF does not match the invoice document type."))
-        accepted = self.filtered(lambda move: move.timbro_invoice_status in {"accepted", "accepted_with_findings"})
+        accepted = self.filtered(lambda move: move.timbro_invoice_status in ACCEPTED_INVOICE_STATUSES)
         if accepted and (
             self._timbro_snapshot_fields.intersection(vals)
             # The customer reference is the purchase order number of an E45.
             or (
                 "ref" in vals
                 and any(
-                    move._l10n_do_document_code() == "45" and (move.ref or "").strip() != (vals["ref"] or "").strip()
+                    move.l10n_latam_document_type_id_code == "45"
+                    and (move.ref or "").strip() != (vals["ref"] or "").strip()
                     for move in accepted
                 )
             )
@@ -154,7 +287,7 @@ class AccountMove(models.Model):
     def _compute_l10n_do_government_eligibility(self):
         # A draft E45 takes them from its customer when the type or the customer changes; the user can override them.
         for move in self:
-            if move.state == "draft" and move.partner_id and move._l10n_do_document_code() == "45":
+            if move.state == "draft" and move.partner_id and move.l10n_latam_document_type_id_code == "45":
                 kind, reference = move.partner_id._l10n_do_government_eligibility()
                 move.l10n_do_government_entity_kind = kind
                 move.l10n_do_government_authority_reference = reference
@@ -201,10 +334,6 @@ class AccountMove(models.Model):
         prefixes = self.partner_id._l10n_do_document_prefixes("e")
         codes = sorted(prefix[1:] for prefix in prefixes if prefix not in {"E31", "E32"})
         return DocumentType.union(DocumentType._timbro_for_code(code) for code in codes)
-
-    def _l10n_do_document_code(self):
-        self.ensure_one()
-        return self.l10n_latam_document_type_id.code if self.l10n_latam_document_type_id else None
 
     def _timbro_numbers_fiscal_document(self):
         self.ensure_one()
@@ -256,15 +385,7 @@ class AccountMove(models.Model):
         return (
             self.env["ir.attachment"]
             .sudo()
-            .search(
-                [
-                    ("res_model", "=", self._name),
-                    ("res_id", "=", self.id),
-                    ("timbro_file_kind", "=", "xml"),
-                    ("timbro_file_sha256", "=", self.timbro_xml_sha256),
-                ],
-                limit=1,
-            )
+            ._timbro_archived_file(self, "xml", self.timbro_invoice_id, self.timbro_xml_sha256)
         )
 
     def _timbro_signed_document(self):
@@ -275,30 +396,29 @@ class AccountMove(models.Model):
         parser = etree.XMLParser(resolve_entities=False, no_network=True)
         return etree.fromstring(attachment.raw.content, parser=parser)
 
-    def _timbro_signed_facts(self):
-        """What a printed e-CF repeats from the signed XML archived here, as signed; empty until it is archived."""
-        document = self._timbro_signed_document()
-        if document is None:
-            return {}
-        return {name: document.findtext(path) for name, path in SIGNED_FACT_PATHS.items()}
+    def _timbro_signed_projection(self):
+        """What a printed e-CF repeats from the signed XML archived here, as signed, and the lines it declares exempt.
 
-    def _timbro_signed_exempt_lines(self):
-        """The invoice lines the signed XML archived here declares exempt; none until it is archived."""
+        Both are empty until the XML is archived.
+        """
         lines = self._timbro_invoice_lines()
         document = self._timbro_signed_document()
         if document is None:
-            return lines.browse()
+            return {}, lines.browse()
+        facts = {name: document.findtext(path) for name, path in SIGNED_FACT_PATHS.items()}
         # Timbro numbers the items in request order, one per snapshot line; a count mismatch fails closed.
         items = document.findall("DetallesItems/Item")
-        return lines.browse(
+        exempt = lines.browse(
             [line.id for item, line in zip(items, lines, strict=True) if item.findtext("IndicadorFacturacion") == "4"]
         )
+        return facts, exempt
 
     def _timbro_is_supported_document(self):
         self.ensure_one()
-        if self.move_type in ("out_invoice", "out_refund"):
-            return self._l10n_do_document_code() in self._timbro_supported_document_codes - {"41", "43", "47"}
-        return self.move_type in ("in_invoice", "in_refund") and self._l10n_do_document_code() in {"41", "43", "47"}
+        code = self.l10n_latam_document_type_id_code
+        if self.is_sale_document():
+            return code in self._timbro_supported_document_codes - PURCHASE_DOCUMENT_TYPES
+        return self.is_purchase_document() and code in PURCHASE_DOCUMENT_TYPES
 
     def _timbro_source_identity(self):
         """Return the invoice reference Timbro deduplicates on: unique per database, company, and move."""
@@ -311,6 +431,7 @@ class AccountMove(models.Model):
     def _timbro_enqueue_issue(self, replaces_invoice_id=None):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
+        enqueued = False
         for move in self.filtered(
             lambda record: (
                 record._timbro_is_supported_document()
@@ -322,13 +443,6 @@ class AccountMove(models.Model):
             try:
                 request = move._timbro_issue_request()
             except MappingError as error:
-                if error.code == "item_codes_invalid":
-                    message = self.env._("The product reference cannot be used in an e-CF item code.")
-                    action = self.env._(
-                        "Use a nonblank reference of up to 35 characters containing only XML 1.0 characters "
-                        "before issuing the invoice."
-                    )
-                    raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
                 if error.code not in HELD_FOR_REVIEW_ERROR_CODES or not self.env.context.get(
                     "l10n_do_timbro_hold_unreconciled_totals"
                 ):
@@ -337,6 +451,7 @@ class AccountMove(models.Model):
                 held = error
                 request = move._timbro_issue_request(reconcile_totals=False)
             outbox = Outbox.sudo()._create_from_move(move, request, replaces_invoice_id)
+            enqueued = True
             source_id, _source_version = request_source_coordinate(request)
             move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
                 {
@@ -349,6 +464,8 @@ class AccountMove(models.Model):
                 raise UserError(self.env._("The queued invoice does not belong to this company."))
             if held:
                 outbox._hold_for_review(held)
+        if enqueued:
+            self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
 
     def _timbro_reissue_closed(self, closed_invoice_id):
         """Issue the sale again under its next version, replacing the Invoice closed before the DGII received it."""
@@ -421,7 +538,7 @@ class AccountMove(models.Model):
             blocker = company._timbro_invoicing_blocker()
             if blocker:
                 raise move._timbro_settings_redirect(blocker)
-            code = move._l10n_do_document_code()
+            code = move.l10n_latam_document_type_id_code
             if not company._timbro_can_issue(code) and company not in refreshed:
                 refreshed |= company
                 company._timbro_refresh_readiness()
@@ -457,18 +574,14 @@ class AccountMove(models.Model):
         self.check_access("write")
         Outbox = self.env["l10n_do_timbro.outbox"].sudo()
         for move in self:
-            origin = self.env["account.move.send"]._timbro_fiscal_origin(move)
-            if move.state != "posted" or not origin or not origin.timbro_source_id:
-                raise UserError(self.env._("This invoice has no retained Timbro submission to check."))
-            source = Outbox.search(
-                [
-                    ("company_id", "=", move.company_id.id),
-                    ("source_id", "=", origin.timbro_source_id),
-                    ("source_version", "=", origin.timbro_source_version),
-                ],
-                limit=1,
+            source = (
+                move.state == "posted"
+                and move.timbro_source_id
+                and Outbox.search(
+                    [("move_id", "=", move.id), ("source_version", "=", move.timbro_source_version)], limit=1
+                )
             )
-            if not source or source.move_id != origin:
+            if not source:
                 raise UserError(self.env._("This invoice has no retained Timbro submission to check."))
             source._request_reconciliation()
         return {
@@ -484,7 +597,7 @@ class AccountMove(models.Model):
     def action_timbro_retry(self):
         """Retry a rejected or blocked mapping without touching accepted fiscal documents."""
         for move in self:
-            if move.timbro_fiscal_number or move.timbro_invoice_status in {"accepted", "accepted_with_findings"}:
+            if move.timbro_fiscal_number or move.timbro_invoice_status in ACCEPTED_INVOICE_STATUSES:
                 raise UserError(self.env._("An accepted invoice cannot be issued again."))
             if move.timbro_invoice_status == "outcome_unknown":
                 raise UserError(
@@ -492,3 +605,79 @@ class AccountMove(models.Model):
                 )
         self._timbro_enqueue_issue()
         return True
+
+    def action_timbro_open_verification(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_url", "url": self.timbro_verification_url, "target": "new"}
+
+    def _timbro_accepted(self):
+        """Run once when Timbro accepts this document's e-CF."""
+
+    def _timbro_write_delivery(self, delivery):
+        self.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {
+                "timbro_delivery_id": delivery["id"],
+                "timbro_delivery_state": delivery["state"],
+                "timbro_delivery_email": delivery["recipientEmail"],
+            }
+        )
+
+    def _timbro_deliver(self, email):
+        """Ask Timbro to email this accepted e-CF, with its PDF and signed XML, to `email`."""
+        self.ensure_one()
+        try:
+            delivery = self.company_id._timbro_invoices_client().invoices.deliver(
+                self.timbro_invoice_id,
+                {"recipientEmail": email, "attachments": {"pdf": True, "xml": True}},
+                # One key per request to send; the SDK reuses it on its own retries.
+                idempotency_key=f"odoo:{self._name}:{self.id}:delivery:{uuid.uuid4()}",
+            )
+        except TimbroError as error:
+            raise UserError(error_text(error, self.env)) from error
+        self._timbro_write_delivery(delivery)
+
+    def _timbro_refresh_delivery(self, delivery_id):
+        """Record the latest outcome of this e-CF's email, as Timbro reports it."""
+        self.ensure_one()
+        if delivery_id != self.timbro_delivery_id:
+            return
+        try:
+            delivery = self.company_id._timbro_invoices_client().invoices.retrieve_delivery(
+                self.timbro_invoice_id, delivery_id
+            )
+        except TimbroError as error:
+            _logger.warning("Timbro delivery %s not read: %s", delivery_id, error)
+            return
+        self._timbro_write_delivery(delivery)
+
+    def _timbro_sends(self):
+        """Whether Timbro, not Odoo, emails this move's e-CF to the customer."""
+        self.ensure_one()
+        return bool(self.timbro_source_id) and self.company_id.timbro_ecf_sender == "timbro"
+
+    def _timbro_delivery_artifact(self, kind):
+        """The archived fiscal file of `kind` ("pdf" or "xml") that Timbro accepted for this move; empty until then."""
+        self.ensure_one()
+        if kind == "pdf":
+            digest, status = self.timbro_pdf_sha256, self.timbro_pdf_status
+        else:
+            digest, status = self.timbro_xml_sha256, self.timbro_xml_status
+        if not self.timbro_source_id or status != "ready" or not digest or not self.timbro_invoice_id:
+            return self.env["ir.attachment"]
+        return self.env["ir.attachment"]._timbro_archived_file(self, kind, self.timbro_invoice_id, digest)
+
+    def _timbro_fiscal_delivery_blocker(self):
+        """Why this move's e-CF cannot be sent yet, or False."""
+        self.ensure_one()
+        if not self.timbro_source_id:
+            return False
+        if self.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
+            return self.env._("Timbro has not confirmed this e-CF. Check its status before sending the invoice.")
+        if self._timbro_sends():
+            # Timbro holds the signed files and attaches them itself.
+            return False
+        if not self._timbro_delivery_artifact("pdf"):
+            return self.env._("Timbro accepted this e-CF, but its fiscal PDF is not archived yet.")
+        if not self._timbro_delivery_artifact("xml"):
+            return self.env._("Timbro accepted this e-CF, but its signed XML is not archived yet.")
+        return False

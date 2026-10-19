@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import models
-from odoo.exceptions import AccessDenied, UserError
 from odoo.fields import Domain
 
 _MOVE_HISTORY_FIELDS = (
@@ -26,34 +25,17 @@ class TimbroModuleLifecycle(models.Model):
     _inherit = "ir.module.module"
 
     def _timbro_assert_no_base_retained_history(self):
-        if not self.env.is_system():
-            raise AccessDenied()
-        current_env = self.sudo().env
-        if self._timbro_has_base_retained_history(current_env):
-            self._timbro_raise_history_retention_error(self.env)
+        if self._timbro_has_retained_history():
+            self._l10n_do_fiscal_raise_retention_error()
 
-    @classmethod
-    def _timbro_has_base_retained_history(cls, env):
-        has_history = any(cls._timbro_model_has_rows(env, model_name) for model_name in ("l10n_do_timbro.outbox",))
-        has_history = has_history or cls._timbro_model_has_fields(
-            env,
-            "account.move",
-            _MOVE_HISTORY_FIELDS,
-            _MOVE_HISTORY_STATES,
+    def _timbro_has_retained_history(self):
+        return (
+            bool(self.env["l10n_do_timbro.outbox"].search_count([], limit=1))
+            or self._timbro_model_has_fields("account.move", _MOVE_HISTORY_FIELDS, _MOVE_HISTORY_STATES)
+            or self._timbro_model_has_fields("ir.attachment", _ATTACHMENT_HISTORY_FIELDS)
         )
-        return has_history or cls._timbro_model_has_fields(env, "ir.attachment", _ATTACHMENT_HISTORY_FIELDS)
 
-    @staticmethod
-    def _timbro_raise_history_retention_error(env):
-        raise UserError(env._("Modules with retained fiscal or payment history cannot be uninstalled."))
-
-    @staticmethod
-    def _timbro_model_has_rows(env, model_name):
-        return bool(env[model_name].sudo().search_count([], limit=1))
-
-    @staticmethod
-    def _timbro_model_has_fields(env, model_name, field_names, nondefault_fields=()):
+    def _timbro_model_has_fields(self, model_name, field_names, nondefault_fields=()):
         terms = [Domain(field_name, "!=", False) for field_name in field_names]
         terms.extend(Domain(field_name, "!=", default) for field_name, default in nondefault_fields)
-        domain = Domain.OR(terms)
-        return bool(env[model_name].sudo().search_count(domain, limit=1))
+        return bool(self.env[model_name].search_count(Domain.OR(terms), limit=1))

@@ -683,7 +683,7 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__other_noncommercial_government
-msgid "Other non-commercial government entity"
+msgid "Other noncommercial government entity"
 msgstr ""
 
 #. module: l10n_do_timbro_pos

@@ -1,49 +1,29 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo import fields, models
+
+from ..mapping import ADJUSTMENT_CORRECTIONS, CORRECTABLE_SALE_DOCUMENT_TYPES
 
 # Sales e-CF that an E33 debit note can correct.
-DEBITABLE_DOCUMENT_CODES = frozenset({"31", "32", "34", "44", "45", "46"})
+DEBITABLE_DOCUMENT_CODES = CORRECTABLE_SALE_DOCUMENT_TYPES | {"34"}
 
 
 class AccountDebitNote(models.TransientModel):
-    _inherit = "account.debit.note"
+    _name = "account.debit.note"
+    _inherit = ["account.debit.note", "l10n_do_timbro.adjustment.wizard"]
 
-    l10n_do_adjustment_applies = fields.Boolean(
-        string="e-CF Correction Applies", compute="_compute_l10n_do_adjustment_applies"
-    )
+    _l10n_do_adjustable_move_types = ("out_invoice", "out_refund")
+    _l10n_do_adjustable_codes = DEBITABLE_DOCUMENT_CODES
+
     # The DGII allows a debit note to correct the text or the amounts, never to cancel.
     l10n_do_adjustment_correction = fields.Selection(
-        [("correct_text", "Correct Text"), ("correct_amounts", "Correct Amounts")],
+        [correction for correction in ADJUSTMENT_CORRECTIONS if correction[0] != "cancel"],
         string="Correction Type",
         default="correct_amounts",
     )
 
-    @api.depends("move_ids")
-    def _compute_l10n_do_adjustment_applies(self):
-        for wizard in self:
-            wizard.l10n_do_adjustment_applies = bool(wizard.move_ids) and all(
-                move.country_code == "DO"
-                and move.move_type in ("out_invoice", "out_refund")
-                and move._l10n_do_document_code() in DEBITABLE_DOCUMENT_CODES
-                for move in wizard.move_ids
-            )
-
-    @api.constrains("reason", "move_ids")
-    def _check_l10n_do_adjustment_reason(self):
-        # DGII RazonModificacion allows 90 characters.
-        if any(wizard.l10n_do_adjustment_applies and len((wizard.reason or "").strip()) > 90 for wizard in self):
-            raise ValidationError(self.env._("The DGII allows up to 90 characters in the reason. Shorten it."))
-
     def _prepare_default_values(self, move):
         values = super()._prepare_default_values(move)
-        if self.l10n_do_adjustment_applies:
-            values.update(
-                {
-                    "l10n_do_adjustment_correction": self.l10n_do_adjustment_correction,
-                    "l10n_do_adjustment_reason": (self.reason or "").strip(),
-                }
-            )
+        values.update(self._l10n_do_adjustment_values())
         return values
