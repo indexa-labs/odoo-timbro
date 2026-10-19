@@ -2,7 +2,7 @@ import json
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.exceptions import RedirectWarning, UserError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 from psycopg2.errors import SerializationFailure
@@ -410,7 +410,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         )
         move = self._sale([("Consultoría", 100)], buyer)
         move.currency_id = self.env.ref("base.USD")
-        with self.assertRaisesRegex(UserError, "no exchange rate for USD"), self.env.cr.savepoint():
+        with self.assertRaisesRegex(RedirectWarning, "no USD exchange rate"), self.env.cr.savepoint():
             move.action_post()
         move.invoice_currency_rate = 1 / 61.1477
         move.action_post()
