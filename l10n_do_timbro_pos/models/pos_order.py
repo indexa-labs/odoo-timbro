@@ -5,6 +5,8 @@ from datetime import UTC
 
 from odoo import api, fields, models
 from odoo.addons.l10n_do_fiscal.models.res_partner import CONSUMER_IDENTITY_THRESHOLD_DOP
+from odoo.addons.l10n_do_timbro.mapping import EXPORTER_KINDS, GOVERNMENT_ENTITY_KINDS, SPECIAL_REGIME_BASIS_KINDS
+from odoo.addons.l10n_do_timbro.models.projection import ACCEPTED_INVOICE_STATUSES
 from odoo.addons.timbro.models.timbro_integration import DOMINICAN_TIME
 from odoo.exceptions import UserError, ValidationError
 
@@ -47,12 +49,7 @@ class PosOrder(models.Model):
         readonly=True,
     )
     l10n_do_government_entity_kind = fields.Selection(
-        selection=[
-            ("central_government", "Central government"),
-            ("decentralized_or_autonomous", "Decentralized or autonomous"),
-            ("social_security", "Social security"),
-            ("other_noncommercial_government", "Other non-commercial government entity"),
-        ],
+        selection=GOVERNMENT_ENTITY_KINDS,
         string="Government Entity",
         copy=False,
         readonly=True,
@@ -63,11 +60,7 @@ class PosOrder(models.Model):
         readonly=True,
     )
     l10n_do_special_regime_basis_kind = fields.Selection(
-        selection=[
-            ("special_law", "Special law"),
-            ("ratified_contract", "Ratified contract"),
-            ("ratified_agreement", "Ratified agreement"),
-        ],
+        selection=SPECIAL_REGIME_BASIS_KINDS,
         string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
         copy=False,
         readonly=True,
@@ -78,10 +71,7 @@ class PosOrder(models.Model):
         readonly=True,
     )
     l10n_do_exporter_kind = fields.Selection(
-        selection=[
-            ("national_exporter", "National exporter"),
-            ("free_zone_business", "Free zone company"),
-        ],
+        selection=EXPORTER_KINDS,
         string="Exporter Type (Comprobante para Exportaciones, E46)",
         copy=False,
         readonly=True,
@@ -135,7 +125,7 @@ class PosOrder(models.Model):
                 order.timbro_fiscal_state = False
             elif order.l10n_do_pos_fiscal_family != "e":
                 order.timbro_fiscal_state = "commercial_paid"
-            elif status in {"accepted", "accepted_with_findings"}:
+            elif status in ACCEPTED_INVOICE_STATUSES:
                 # The ticket prints the factura from the signed XML, so the sale is issued once it is archived.
                 issued = order._timbro_has_accepted_fiscal_identity() and order.account_move._timbro_signed_xml()
                 order.timbro_fiscal_state = "fiscal_issued" if issued else "fiscal_pending"
@@ -162,7 +152,7 @@ class PosOrder(models.Model):
         self.ensure_one()
         if self.l10n_do_pos_fiscal_family != "e" or self.state not in {"draft", "paid", "done", "invoiced"}:
             return super()._l10n_do_pos_fiscal_series_is_unresolved()
-        accepted = self.account_move.timbro_invoice_status in {"accepted", "accepted_with_findings"}
+        accepted = self.account_move.timbro_invoice_status in ACCEPTED_INVOICE_STATUSES
         return not (accepted and self._timbro_has_accepted_fiscal_identity())
 
     @api.depends("timbro_fiscal_state", "account_move.timbro_fiscal_number")
@@ -182,12 +172,10 @@ class PosOrder(models.Model):
     def _compute_timbro_receipt_identity(self):
         for order in self:
             invoice = order.account_move
+            facts = {}
             # The buyer's copy is a factura only once the DGII accepts it, so nothing fiscal prints before.
-            facts = (
-                order.timbro_fiscal_state == "fiscal_issued"
-                and invoice.timbro_verification_url
-                and invoice._timbro_signed_facts()
-            )
+            if order.timbro_fiscal_state == "fiscal_issued" and invoice.timbro_verification_url:
+                facts, exempt = invoice._timbro_signed_projection()
             if not facts:
                 order.timbro_receipt_identity = False
                 continue
@@ -204,7 +192,7 @@ class PosOrder(models.Model):
                 "signed_at": signed_at
                 and signed_at.replace(tzinfo=UTC).astimezone(DOMINICAN_TIME).strftime("%d-%m-%Y %H:%M:%S"),
                 # Informe Técnico e-CF 18.2.2: an exempt good or service prints "E" left of its description.
-                "exempt_lines": (order.lines & invoice._timbro_signed_exempt_lines().pos_order_line_id).mapped("uuid"),
+                "exempt_lines": (order.lines & exempt.pos_order_line_id).mapped("uuid"),
             }
 
     def _get_mail_attachments(self, name, ticket, basic_ticket):
@@ -216,15 +204,15 @@ class PosOrder(models.Model):
         odoo_invoice = int(bool(ticket)) + int(bool(basic_ticket))
         self.env["ir.attachment"].browse(attachments.pop(odoo_invoice)[1]).unlink()
         invoice = self.account_move
+        accepted = invoice.timbro_invoice_status in ACCEPTED_INVOICE_STATUSES
         send = self.env["account.move.send"]
-        accepted = invoice.timbro_invoice_status in {"accepted", "accepted_with_findings"}
         timbro_has_it = send._is_applicable_to_move("timbro", invoice) and invoice.timbro_delivery_state in {
             "pending",
             "submitted",
             "delivered",
         }
         if accepted and not timbro_has_it:
-            if pdf := send._timbro_delivery_artifact(invoice, "pdf"):
+            if pdf := invoice._timbro_delivery_artifact("pdf"):
                 attachments.append((4, pdf.id))
         return attachments
 
@@ -291,7 +279,7 @@ class PosOrder(models.Model):
                 if (
                     not original
                     or not original.account_move
-                    or original.account_move.timbro_invoice_status not in {"accepted", "accepted_with_findings"}
+                    or original.account_move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES
                 ):
                     raise ValidationError(
                         self.env._(

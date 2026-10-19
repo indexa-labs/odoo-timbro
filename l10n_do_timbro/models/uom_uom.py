@@ -13,7 +13,6 @@ class UomUom(models.Model):
         [(code, f"{label} ({code})") for code, _name, label in DGII_UNITS],
         string="DGII Unit",
         copy=False,
-        index=True,
         help="DGII unit code for this unit of measure. e-CF lines in a unit without a code are reported as Unit (43).",
     )
     _l10n_do_unit_code_unique = models.Constraint(

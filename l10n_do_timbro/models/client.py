@@ -6,16 +6,13 @@
 
 """What Odoo adds to the Timbro client for electronic invoicing."""
 
-import ast
-from pathlib import Path
-
 from odoo.addons.timbro.models.client import TimbroRefusal, localized_text
+from odoo.modules import Manifest
 from odoo.tools.translate import get_translated_module
 
 from ..mapping.errors import _lt
 
-_MANIFEST = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())
-APPLICATION = f"odoo-l10n_do_timbro/{_MANIFEST['version']}"
+APPLICATION = f"odoo-l10n_do_timbro/{Manifest.for_addon('l10n_do_timbro').version}"
 MODULE = get_translated_module(__name__)
 
 

@@ -6,18 +6,7 @@ from odoo.addons.timbro.models.client import error_text
 from odoo.exceptions import UserError
 from timbro_invoices import TimbroError
 
-DOCUMENT_TYPES = [
-    ("E31", "Factura de Crédito Fiscal (E31)"),
-    ("E32", "Factura de Consumo (E32)"),
-    ("E33", "Nota de Débito (E33)"),
-    ("E34", "Nota de Crédito (E34)"),
-    ("E41", "Comprobante de Compras (E41)"),
-    ("E43", "Comprobante para Gastos Menores (E43)"),
-    ("E44", "Comprobante para Regímenes Especiales (E44)"),
-    ("E45", "Comprobante Gubernamental (E45)"),
-    ("E46", "Comprobante para Exportaciones (E46)"),
-    ("E47", "Comprobante para Pagos al Exterior (E47)"),
-]
+from ..mapping import SUPPORTED_DOCUMENT_TYPES
 
 
 class SequenceRecord(models.TransientModel):
@@ -27,7 +16,15 @@ class SequenceRecord(models.TransientModel):
     _description = "Record an e-NCF sequence"
 
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
-    document_type = fields.Selection(DOCUMENT_TYPES, string="e-CF type", required=True)
+    document_type_id = fields.Many2one(
+        "l10n_latam.document.type",
+        string="e-CF type",
+        required=True,
+        domain=[
+            ("country_id.code", "=", "DO"),
+            ("doc_code_prefix", "in", [f"E{code}" for code in sorted(SUPPORTED_DOCUMENT_TYPES)]),
+        ],
+    )
     first_number = fields.Integer(required=True)
     last_number = fields.Integer(required=True)
     expires_on = fields.Date(string="Expires on")
@@ -36,12 +33,13 @@ class SequenceRecord(models.TransientModel):
         self.ensure_one()
         integration = self.company_id._timbro_integration()
         integration._assert_administrator()
-        if not integration.can_record_sequences:
+        # Live mode for an integration is approved with `sequences:live`, the scope that records sequences.
+        if integration.mode != "live":
             raise UserError(self.env._("Turn on live mode for this integration in Timbro first."))
         if not 0 < self.first_number <= self.last_number:
             raise UserError(self.env._("The first number must be positive and not greater than the last one."))
         request = {
-            "documentType": self.document_type,
+            "documentType": self.document_type_id.doc_code_prefix,
             "firstNumber": self.first_number,
             "lastNumber": self.last_number,
             "expiresOn": fields.Date.to_string(self.expires_on) if self.expires_on else None,

@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import models
+from odoo.addons.payment_timbro.utils import timbro_amount, timbro_money
 from odoo.exceptions import AccessError, UserError
 from timbro_payments import TimbroError
 
 from .checkout_client import (
     CHECKOUT_EXPIRES_AFTER_SECONDS,
-    checkout_amount,
     checkout_payment_reference,
     describe_error,
 )
@@ -30,8 +30,8 @@ class PosPaymentMethod(models.Model):
         currency = self.company_id.currency_id
         request = {
             "paymentReference": checkout_payment_reference(payment_uuid, send_key),
-            "amount": {"currency": currency.name, "value": checkout_amount(currency, amount)},
-            "tax": {"includedAmount": checkout_amount(currency, tax_included)},
+            "amount": timbro_money(currency, amount),
+            "tax": {"includedAmount": timbro_amount(currency, tax_included)},
             "description": self.name,
             "expiresAfterSeconds": CHECKOUT_EXPIRES_AFTER_SECONDS,
             "checkoutPreferences": {"splits": False, "tips": False},

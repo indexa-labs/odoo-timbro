@@ -28,7 +28,7 @@
                                 invisible="timbro_mode != 'test'"/>
                         <button name="action_timbro_record_sequence" type="object" string="Record e-NCF sequence"
                                 class="btn-secondary" noSaveDialog="true"
-                                invisible="not timbro_can_record_sequences"/>
+                                invisible="timbro_mode != 'live'"/>
                     </div>
                 </setting>
                 <setting id="timbro_ecf_sender" string="e-CF email to the customer"

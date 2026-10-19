@@ -13,17 +13,19 @@ from fractions import Fraction
 from typing import NamedTuple
 
 from .errors import MappingError, _lt
-from .values import document_type, fiscal_line, money, payment_allocations, snapshot_money
+from .values import (
+    ADDITIONAL_TAX_RATES,
+    PURCHASE_DOCUMENT_TYPES,
+    SUPPORTED_DOCUMENT_TYPES,
+    document_type,
+    fiscal_line,
+    money,
+    payment_allocations,
+    snapshot_money,
+)
 
 ITBIS_RATES = {"1": Decimal("0.18"), "2": Decimal("0.16")}
-ADDITIONAL_TAX_RATES = {
-    "001": Decimal("0.10"),
-    "002": Decimal("0.02"),
-    "003": Decimal("0.16"),
-    "004": Decimal("0.10"),
-    "005": Decimal("0.17"),
-}
-TOTALS_CHECKED_DOCUMENT_TYPES = frozenset({"31", "32", "33", "34", "44", "45", "46"})
+TOTALS_CHECKED_DOCUMENT_TYPES = SUPPORTED_DOCUMENT_TYPES - PURCHASE_DOCUMENT_TYPES
 # A sale the customer has already paid is held for review with these problems instead of refused.
 HELD_FOR_REVIEW_ERROR_CODES = frozenset(
     {"fiscal_totals_mismatch", "payment_allocation_total_mismatch", "unit_price_precision_unsupported"}

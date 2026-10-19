@@ -1,8 +1,6 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-# Register the abstract model before its native accounting/POS consumers.
-from . import document_mixin
 from . import (
     account_journal,
     account_move,

@@ -65,7 +65,7 @@ const GOVERNMENT_ENTITY_KINDS = [
     { id: "central_government", label: _t("Central government") },
     { id: "decentralized_or_autonomous", label: _t("Decentralized or autonomous") },
     { id: "social_security", label: _t("Social security") },
-    { id: "other_noncommercial_government", label: _t("Other non-commercial government entity") },
+    { id: "other_noncommercial_government", label: _t("Other noncommercial government entity") },
 ];
 
 // The E44 and E46 sale details the cashier enters. An E45 takes its entity from the customer.

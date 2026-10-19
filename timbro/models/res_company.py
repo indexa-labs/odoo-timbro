@@ -27,7 +27,7 @@ def _digits(value):
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    timbro_integration_ids = fields.One2many("timbro.integration", "company_id")
+    timbro_integration_ids = fields.One2many("timbro.integration", "company_id", string="Timbro Integrations")
     timbro_integration_id = fields.Many2one("timbro.integration", compute="_compute_timbro_integration_id")
     timbro_connection_state = fields.Selection(
         [("not_connected", "Not connected"), ("connected", "Connected"), ("revoked", "Approval revoked")],
@@ -272,14 +272,20 @@ class ResCompany(models.Model):
                     "next": {"type": "ir.actions.client", "tag": "soft_reload"},
                 },
             }
+        message, level = self._timbro_status_summary()
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
                 "title": self.env._("Status checked"),
-                "message": self.timbro_setup_heading,
-                "type": "success" if self.timbro_connection_state == "connected" else "warning",
+                "message": message,
+                "type": level,
                 "sticky": False,
                 "next": {"type": "ir.actions.client", "tag": "soft_reload"},
             },
         }
+
+    def _timbro_status_summary(self):
+        """The message and notification level that report this company's status after a check."""
+        self.ensure_one()
+        return self.timbro_setup_heading, "success" if self.timbro_connection_state == "connected" else "warning"

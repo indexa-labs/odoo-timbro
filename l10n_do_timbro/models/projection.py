@@ -20,6 +20,7 @@ INVOICE_STATUSES = {
     "operatorRequired": "intervention_required",
     "closed": "closed",
 }
+ACCEPTED_INVOICE_STATUSES = frozenset({"accepted", "accepted_with_findings"})
 
 
 def _invalid(message: str, *, code: str = "invalid_invoice_projection", **params) -> TimbroRefusal:
@@ -111,9 +112,7 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
     accepted_at = _timestamp(projection.get("acceptedAt"), _lt("the acceptance date"))
     signed_at = _timestamp(signature["signedAt"], _lt("the signature date")) if signature else None
     mapped_status = INVOICE_STATUSES[status_name]
-    if mapped_status in {"accepted", "accepted_with_findings"} and not (
-        projection.get("id") and fiscal_number and accepted_at
-    ):
+    if mapped_status in ACCEPTED_INVOICE_STATUSES and not (projection.get("id") and fiscal_number and accepted_at):
         raise _invalid(
             _lt("Timbro accepted the invoice without an identifier, e-NCF, or acceptance date"),
             code="fiscal_identity_missing",

@@ -3,7 +3,7 @@
 
 import logging
 
-from odoo import api, fields, models
+from odoo import fields, models
 from timbro_invoices import TimbroError
 
 from .setup_progress import setup_progress
@@ -21,13 +21,6 @@ class TimbroIntegration(models.Model):
         help="e-CF types Timbro cannot issue yet in this mode, such as 34,45; empty when every type is ready.",
     )
     invoices_status_message = fields.Text(string="Pending in Timbro", readonly=True, copy=False)
-    can_record_sequences = fields.Boolean(compute="_compute_can_record_sequences")
-
-    @api.depends("mode")
-    def _compute_can_record_sequences(self):
-        # Live mode for an integration is approved with `sequences:live`, the scope that records sequences.
-        for integration in self:
-            integration.can_record_sequences = integration.mode == "live"
 
     def _apply_business(self, business):
         """Store what Checkout reports about electronic invoicing in this mode: what remains to activate it."""

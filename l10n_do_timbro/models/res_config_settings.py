@@ -14,7 +14,6 @@ class ResConfigSettings(models.TransientModel):
     timbro_setup_checklist = fields.Html(
         related="company_id.timbro_integration_id.invoices_setup_checklist", sanitize=False
     )
-    timbro_can_record_sequences = fields.Boolean(related="company_id.timbro_integration_id.can_record_sequences")
 
     def action_timbro_send_test_invoice(self):
         self.ensure_one()
