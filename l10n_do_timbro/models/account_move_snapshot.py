@@ -20,9 +20,6 @@ from ..mapping import (
     allocate_cumulatively,
     build_issue_request,
     check_fiscal_totals,
-    check_unit_price_precision,
-    discounted_unit_price,
-    exact_unit_price,
     net_unit_price_from_total,
 )
 from ..mapping.errors import _lt
@@ -119,7 +116,7 @@ class AccountMove(models.Model):
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                     "quantity": line.quantity,
-                    "unit_price": self._timbro_purchase_unit_price(line, base_taxes),
+                    **self._timbro_purchase_price(line, base_taxes),
                     "tax_treatment": treatment,
                 }
             )
@@ -326,7 +323,6 @@ class AccountMove(models.Model):
                     _lt("Keep one or two codes on the line and try again."),
                 )
             self._timbro_assert_quantity(line)
-            unit_price, exact_price = discounted_unit_price(line.price_unit, line.discount)
             lines.append(
                 {
                     "source_line_id": line.id,
@@ -334,8 +330,8 @@ class AccountMove(models.Model):
                     "internal_code": line.product_id.default_code or None,
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "quantity": line.quantity,
-                    "unit_price": unit_price,
-                    "exact_unit_price": exact_price,
+                    "unit_price": line.price_unit,
+                    "discount": line.discount,
                     "tax_included": treatment in {"itbis_18", "itbis_16"}
                     and self._timbro_price_includes_tax(base_taxes),
                     "tax_treatment": treatment,
@@ -485,12 +481,15 @@ class AccountMove(models.Model):
             return line.name
         return line.product_id.with_context(lang=self._get_lang(), display_default_code=False).display_name
 
-    def _timbro_purchase_unit_price(self, line, taxes):
-        """Return the purchase unit price; a price that includes its tax is sent net because purchases cannot say so."""
+    def _timbro_purchase_price(self, line, taxes):
+        """Return the purchase unit price and discount; a price that includes its tax is sent net and discounted.
+
+        Purchase documents cannot say that a price includes its tax.
+        """
         if self._timbro_price_includes_tax(taxes):
             total_excluded = self._timbro_tax_totals(line)["total_excluded"]
-            return net_unit_price_from_total(total_excluded, line.quantity, line.currency_id.rounding)
-        return exact_unit_price(line.price_unit, line.discount, self._timbro_item_name(line))
+            return {"unit_price": net_unit_price_from_total(total_excluded, line.quantity, line.currency_id.rounding)}
+        return {"unit_price": line.price_unit, "discount": line.discount}
 
     def _timbro_cash_rounding(self):
         """Return the cash-rounding amounts Odoo adds to the untaxed amount and to the tax."""
@@ -574,9 +573,6 @@ class AccountMove(models.Model):
     def _timbro_issue_request(self, *, reconcile_totals=True):
         self.ensure_one()
         snapshot = self._timbro_snapshot()
-        if reconcile_totals:
-            if snapshot["document_type"] in TOTALS_CHECKED_DOCUMENT_TYPES:
-                check_fiscal_totals(snapshot)
-            else:
-                check_unit_price_precision(snapshot)
+        if reconcile_totals and snapshot["document_type"] in TOTALS_CHECKED_DOCUMENT_TYPES:
+            check_fiscal_totals(snapshot)
         return build_issue_request(snapshot)

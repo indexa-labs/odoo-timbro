@@ -17,7 +17,7 @@ import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_valid
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
 import { FeedbackScreen } from "@point_of_sale/app/screens/feedback_screen/feedback_screen";
 import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
-import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
+import { ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
 const SPECIAL_REGIME_BUYER_KINDS = { special_regime: "domestic", foreign_diplomat: "foreign_diplomat" };
@@ -300,13 +300,6 @@ patch(PosOrder.prototype, {
         return this.getTimbroTotalsIssue();
     },
     getTimbroTotalsIssue() {
-        const inexactLine = this.lines.find((line) => !hasExactUnitPrice(line.price_unit, line.discount));
-        if (inexactLine) {
-            return _t(
-                "The price of “%s” with its discount needs more than four decimals per unit. The DGII allows four decimals per unit. Adjust the line's price or discount and try again.",
-                inexactLine.getFullProductName()
-            );
-        }
         if (this.hasTimbroReconcilableTotals()) {
             return false;
         }

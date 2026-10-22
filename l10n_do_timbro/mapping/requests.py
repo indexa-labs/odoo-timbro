@@ -168,6 +168,10 @@ def _item(line: dict, rate: Decimal = ONE, *, tax: str = "none") -> dict:
     }
     if line["internal_code"]:
         item["itemCodes"] = [{"typeCode": "Interna", "code": line["internal_code"]}]
+    if "discount" in line:
+        discount = Decimal(line["discount"])
+        adjustment = {"kind": "percentage", "percentage": format(abs(discount), "f")}
+        item["adjustments"] = {"discounts" if discount > 0 else "surcharges": [adjustment]}
     if tax != "none":
         kind = TAX_KINDS[line["billing_indicator"]]
         item["tax"] = {"kind": kind}
