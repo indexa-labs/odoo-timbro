@@ -32,6 +32,12 @@ open: the register shows the decline message once per attempt and keeps the QR
 live, so the payer may try another card until the payment expires. A cancel
 waits for Checkout to confirm it; if the payer already paid, the line completes.
 
+When a new Checkout method has no journal, it uses the same company's Timbro
+payment provider journal and its provider-specific outstanding account. An
+explicit journal or `default_journal_id` remains in effect; existing Checkout
+methods are not rewritten. For Dominican companies, configure the Timbro
+provider with the card-receipts journal.
+
 Before recording the sale, the server asks Checkout whether that line's payment
 succeeded for its exact amount, and refuses the sale otherwise. Refunds, split
 payments, and tips through Checkout are not supported yet.

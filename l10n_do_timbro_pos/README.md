@@ -10,6 +10,11 @@ It installs by itself, with `l10n_do_pos`, when `point_of_sale` and
 method of the register works, and `pos_timbro` adds a Checkout QR when the
 business collects with Checkout.
 
+For new Dominican bank payment methods, the DGII payment form defaults from the
+linked journal: bank transfer is form 2 and card is form 3. Selecting a different
+journal updates this default. Editing the journal's own default later leaves
+the payment method's saved fiscal form unchanged.
+
 Install it on the Odoo Community 20.0 database you already use. The install is
 refused while a Dominican register has an open session; close the sessions and
 install again. Registers move to the fiscal sales journal that

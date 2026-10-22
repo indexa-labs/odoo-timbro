@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import models
+from odoo import api, models
 from odoo.addons.payment_timbro.utils import timbro_amount, timbro_money
 from odoo.exceptions import AccessError, UserError
 from timbro_payments import TimbroError
@@ -18,6 +18,71 @@ class PosPaymentMethod(models.Model):
 
     def _get_external_qr_provider_selection(self):
         return [*super()._get_external_qr_provider_selection(), ("timbro", "Timbro Checkout")]
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        values_list = [dict(values) for values in vals_list]
+        for values in values_list:
+            company = self.env["res.company"].browse(
+                values.get("company_id") or self.env.context.get("default_company_id") or self.env.company.id
+            )
+            provider = values.get("payment_provider", self.env.context.get("default_payment_provider"))
+            explicit_journal_id = values.get("journal_id") or self.env.context.get("default_journal_id")
+            if provider == "timbro":
+                payment_provider = self._timbro_checkout_provider(company)
+                if payment_provider and payment_provider.journal_id and not explicit_journal_id:
+                    values["journal_id"] = payment_provider.journal_id.id
+                if (
+                    payment_provider
+                    and payment_provider.journal_id
+                    and (values.get("journal_id") or self.env.context.get("default_journal_id"))
+                    == payment_provider.journal_id.id
+                    and not values.get("outstanding_account_id")
+                    and "default_outstanding_account_id" not in self.env.context
+                ):
+                    account = self._timbro_provider_outstanding_account(payment_provider)
+                    if account:
+                        values["outstanding_account_id"] = account.id
+        return super().create(values_list)
+
+    @api.onchange("payment_provider", "company_id")
+    def _onchange_timbro_default_card_journal(self):
+        for method in self:
+            if (
+                method.payment_provider == "timbro"
+                and not method.journal_id
+                and not self.env.context.get("default_journal_id")
+            ):
+                provider = method._timbro_checkout_provider(method.company_id)
+                if provider and provider.journal_id:
+                    method.journal_id = provider.journal_id
+
+    @api.onchange("journal_id")
+    def _onchange_journal_id(self):
+        result = super()._onchange_journal_id()
+        for method in self.filtered(lambda method: method.payment_provider == "timbro" and method.journal_id):
+            provider = method._timbro_checkout_provider(method.company_id)
+            if provider and method.journal_id == provider.journal_id:
+                if "default_outstanding_account_id" in self.env.context:
+                    method.outstanding_account_id = self.env.context["default_outstanding_account_id"]
+                elif account := method._timbro_provider_outstanding_account(provider):
+                    method.outstanding_account_id = account
+        return result
+
+    def _timbro_checkout_provider(self, company):
+        if not company:
+            return self.env["payment.provider"]
+        return (
+            self.env["payment.provider"]
+            .with_company(company)
+            .search([("code", "=", "timbro"), ("company_id", "=", company.id)], limit=1)
+        )
+
+    def _timbro_provider_outstanding_account(self, provider):
+        line = provider.journal_id.inbound_payment_method_line_ids.filtered(
+            lambda method_line: method_line.payment_provider_id == provider
+        )[:1]
+        return line.payment_account_id
 
     def create_timbro_payment(self, payment_uuid, send_key, amount, tax_included):
         """Create the Checkout payment for one send of a POS payment line; repeating it returns the same payment.

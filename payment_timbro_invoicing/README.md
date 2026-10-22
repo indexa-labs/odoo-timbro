@@ -3,6 +3,13 @@
 Installs itself with `l10n_do_timbro` and `payment_timbro`. It ties Timbro
 Checkout to the e-CF that Timbro issues for the same invoice.
 
+For a Dominican chart, a newly configured Timbro Checkout provider uses the
+card-receipts bank journal. Odoo creates its accounting payment-method line;
+an unused line without an account receives Odoo's outstanding-receipts
+account. An explicitly selected journal or account stays in place. Review
+existing provider mappings before collecting payments: installing this bridge
+does not reclassify a journal that the business already uses.
+
 A transaction that pays one invoice in full, once Timbro has accepted its
 e-CF, asks Checkout to collect that e-CF by its id. Checkout takes the sale and
 its totals from the e-CF, and collects it through one payment at a time, so
