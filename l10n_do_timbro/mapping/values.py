@@ -17,6 +17,8 @@ from .errors import MappingError, _lt
 SUPPORTED_DOCUMENT_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
 PURCHASE_DOCUMENT_TYPES = frozenset({"41", "43", "47"})
 ADJUSTMENT_DOCUMENT_TYPES = frozenset({"33", "34"})
+# Formato e-CF item fields 26-34: every type but E43 and E47 states a line's discounts and surcharges.
+LINE_ADJUSTMENT_DOCUMENT_TYPES = SUPPORTED_DOCUMENT_TYPES - {"43", "47"}
 # Sales e-CF that a credit or debit note can correct.
 CORRECTABLE_SALE_DOCUMENT_TYPES = frozenset({"31", "32", "44", "45", "46"})
 FOREIGN_CURRENCIES = frozenset(
@@ -398,6 +400,11 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
             _lt("The Comprobante de Compras (E41) does not allow non-billable lines"),
             _lt("Use a billable or exempt line and try again."),
         )
+    unit_price = entry.get("unit_price")
+    discount = Decimal(str(entry.get("discount") or 0))
+    if discount and document_type not in LINE_ADJUSTMENT_DOCUMENT_TYPES:
+        unit_price = _discounted_unit_price(entry, discount)
+        discount = Decimal("0")
     result = {
         "source_line_id": identifier,
         "name": text(item_name(entry.get("description")), _lt("line description"), 80),
@@ -407,7 +414,7 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
         "unit": unit,
         "kind": kind,
         "unit_price": decimal_text(
-            entry.get("unit_price"),
+            unit_price,
             4,
             _lt("price of line %(identifier)s", identifier=identifier),
             absolute=document_type in {"33", "34"},
@@ -416,6 +423,9 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
         "tax_included": bool(entry.get("tax_included")) and treatment in {"itbis_18", "itbis_16"},
         "internal_code": _internal_code(entry.get("internal_code")),
     }
+    if discount:
+        decimal_text(abs(discount), 2, _lt("discount of line %(identifier)s", identifier=identifier))
+        result["discount"] = format(discount.normalize(), "f")
     additional = list(entry.get("additional_tax_codes") or [])
     if additional:
         if document_type in {"43", "46", "47"}:
@@ -433,6 +443,24 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
             )
         result["additional_tax_codes"] = [str(code) for code in additional]
     return result
+
+
+def _discounted_unit_price(entry: dict, discount: Decimal) -> Decimal:
+    """The unit price with its percent discount, for a type that has no line discount.
+
+    Timbro multiplies quantity by the unit price without rounding, and the DGII allows four decimals per unit.
+    """
+    exact = Decimal(str(entry.get("unit_price") or 0)) * (1 - discount / 100)
+    quantized = exact.quantize(Decimal("0.0001"))
+    if exact != quantized:
+        raise MappingError(
+            "unit_price_precision_unsupported",
+            _lt("The price of “%(description)s” with its discount (%(price)s) needs more than four decimals per unit"),
+            _lt("The DGII allows four decimals per unit. Adjust the line's price or discount and try again."),
+            description=entry.get("description"),
+            price=format(exact.normalize(), "f"),
+        )
+    return quantized
 
 
 def fiscal_lines(snapshot: dict, document_type: str) -> list[dict]:

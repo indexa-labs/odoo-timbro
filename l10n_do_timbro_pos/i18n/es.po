@@ -1308,18 +1308,6 @@ msgstr ""
 "El pedido del punto de venta no tiene un tipo de comprobante de venta válido."
 
 #. module: l10n_do_timbro_pos
-#. odoo-javascript
-#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-msgid ""
-"The price of “%s” with its discount needs more than four decimals per unit. "
-"The DGII allows four decimals per unit. Adjust the line's price or discount "
-"and try again."
-msgstr ""
-"El precio de «%s» con su descuento necesita más de cuatro decimales por "
-"unidad. La DGII admite cuatro decimales por unidad. Ajusta el precio o el "
-"descuento de la línea e inténtalo de nuevo."
-
-#. module: l10n_do_timbro_pos
 #. odoo-python
 #: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
 msgid ""

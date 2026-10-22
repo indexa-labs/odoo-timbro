@@ -4,7 +4,7 @@
 # `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
 # pylint: disable=prefer-env-translation
 
-"""The amounts Timbro computes for a document, and the unit prices it can carry."""
+"""The amounts Timbro computes for a document."""
 
 from __future__ import annotations
 
@@ -27,38 +27,7 @@ from .values import (
 ITBIS_RATES = {"1": Decimal("0.18"), "2": Decimal("0.16")}
 TOTALS_CHECKED_DOCUMENT_TYPES = SUPPORTED_DOCUMENT_TYPES - PURCHASE_DOCUMENT_TYPES
 # A sale the customer has already paid is held for review with these problems instead of refused.
-HELD_FOR_REVIEW_ERROR_CODES = frozenset(
-    {"fiscal_totals_mismatch", "payment_allocation_total_mismatch", "unit_price_precision_unsupported"}
-)
-
-
-def discounted_unit_price(price_unit, discount) -> tuple[Decimal, Decimal]:
-    """Return a line's unit price after its discount: rounded to the four decimals the DGII allows, and exact.
-
-    Timbro multiplies quantity by the unit price without rounding, so a price that
-    needs more than four decimals cannot be sent as is. A snapshot carries both values
-    so that a paid sale can still build its held request from the rounded price.
-    """
-    exact = Decimal(str(price_unit)) * (Decimal("1") - Decimal(str(discount or 0)) / Decimal("100"))
-    return exact.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP), exact
-
-
-def _unit_price_precision_error(description, exact_price: Decimal) -> MappingError:
-    return MappingError(
-        "unit_price_precision_unsupported",
-        _lt("The price of “%(description)s” with its discount (%(price)s) needs more than four decimals per unit"),
-        _lt("The DGII allows four decimals per unit. Adjust the line's price or discount and try again."),
-        description=description,
-        price=format(exact_price.normalize(), "f"),
-    )
-
-
-def exact_unit_price(price_unit, discount, description) -> Decimal:
-    """Return the discounted unit price, refusing one that needs more than four decimals."""
-    quantized, exact = discounted_unit_price(price_unit, discount)
-    if quantized != exact:
-        raise _unit_price_precision_error(description, exact)
-    return quantized
+HELD_FOR_REVIEW_ERROR_CODES = frozenset({"fiscal_totals_mismatch", "payment_allocation_total_mismatch"})
 
 
 def net_unit_price_from_total(total_excluded, quantity, currency_rounding) -> Decimal:
@@ -150,6 +119,8 @@ def fiscal_totals(lines: list[dict]) -> FiscalTotals:
         if indicator == "0":
             continue
         amount = Fraction(Decimal(line["quantity"]) * Decimal(line["unit_price"]))
+        if discount := line.get("discount"):
+            amount *= 1 - Fraction(Decimal(discount)) / 100
         rate = ITBIS_RATES.get(indicator)
         included = rate is not None and bool(line.get("tax_included"))
         groups[indicator, included] = groups.get((indicator, included), Fraction(0)) + amount
@@ -194,14 +165,6 @@ def snapshot_fiscal_totals(snapshot: dict) -> FiscalTotals:
     return fiscal_totals([fiscal_line(entry, document_type=code) for entry in snapshot.get("lines", [])])
 
 
-def check_unit_price_precision(snapshot: dict) -> None:
-    """Raise when a line's discounted unit price needs more than the four decimals Timbro accepts."""
-    for line in snapshot.get("lines", []):
-        exact = line.get("exact_unit_price")
-        if exact is not None and Decimal(str(exact)) != Decimal(str(line["unit_price"])):
-            raise _unit_price_precision_error(line.get("description"), Decimal(str(exact)))
-
-
 def check_fiscal_totals(snapshot: dict) -> None:
     """Raise unless Timbro computes the snapshot's tax and total from its lines.
 
@@ -212,7 +175,6 @@ def check_fiscal_totals(snapshot: dict) -> None:
     fractions of a cent can differ from Odoo by one cent in the total, and it is
     blocked. A company that rounds per line differs more often.
     """
-    check_unit_price_precision(snapshot)
     if snapshot.get("currency", "DOP") != "DOP":
         return
     totals = snapshot_fiscal_totals(snapshot)
