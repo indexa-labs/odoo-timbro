@@ -9,6 +9,14 @@ class DominicanFiscalSetup(models.TransientModel):
     _inherit = "l10n_do_fiscal.setup"
 
     timbro_issues_ecf = fields.Boolean(compute="_compute_timbro_issues_ecf")
+    timbro_setup_heading = fields.Char(related="company_id.timbro_setup_heading")
+    timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")
+    timbro_invoicing_state = fields.Selection(related="company_id.timbro_invoicing_state")
+    timbro_invoicing_heading = fields.Char(related="company_id.timbro_invoicing_heading")
+    timbro_invoicing_help = fields.Text(related="company_id.timbro_invoicing_help")
+    timbro_setup_checklist = fields.Html(
+        related="company_id.timbro_integration_id.invoices_setup_checklist", sanitize=False
+    )
 
     @api.depends("company_id", "company_id.timbro_connection_state")
     def _compute_timbro_issues_ecf(self):

@@ -6,15 +6,23 @@
         <field name="inherit_id" ref="l10n_do_fiscal.view_l10n_do_fiscal_setup_form"/>
         <field name="arch" type="xml">
             <xpath expr="//group[field[@name='authorization_ids']]" position="before">
-                <field name="timbro_issues_ecf" invisible="1"/>
                 <group string="Electronic Invoicing">
-                    <div class="text-muted" colspan="2" invisible="timbro_issues_ecf">
-                        Connect Timbro in the settings to configure electronic invoicing.
+                    <div class="fw-bold" colspan="2">
+                        <field name="timbro_setup_heading" readonly="1" nolabel="1"/>
                     </div>
-                    <div class="text-muted" colspan="2" invisible="not timbro_issues_ecf">
-                        E-series numbers are proposed by default for this company. Check the connection and issuance
-                        status in settings; test-mode invoices have no fiscal value.
+                    <div class="text-muted" colspan="2" invisible="not timbro_setup_help">
+                        <field name="timbro_setup_help" readonly="1" nolabel="1"/>
                     </div>
+                    <div class="fw-bold mt-2" colspan="2" invisible="not timbro_invoicing_state">
+                        <field name="timbro_invoicing_heading" readonly="1" nolabel="1"/>
+                    </div>
+                    <div class="text-muted" colspan="2" invisible="not timbro_invoicing_help">
+                        <field name="timbro_invoicing_help" readonly="1" nolabel="1"/>
+                    </div>
+                    <details colspan="2" invisible="not timbro_setup_checklist">
+                        <summary>Setup checklist</summary>
+                        <field name="timbro_setup_checklist" readonly="1" nolabel="1"/>
+                    </details>
                     <button name="action_open_timbro_settings" type="object" string="Open E-Invoicing Settings"
                             class="btn-primary" colspan="2"/>
                 </group>
