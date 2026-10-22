@@ -472,8 +472,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"Sign in to Timbro and choose your business. Odoo fills in what your company "
-"is missing and starts in test mode."
+"Sign in to Timbro and connect the business with this company's RNC. "
+"Odoo fills in what your company is missing and starts in test mode."
 msgstr ""
 
 #. module: timbro

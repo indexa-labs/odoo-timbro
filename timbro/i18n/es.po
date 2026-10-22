@@ -571,11 +571,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
-"Sign in to Timbro and choose your business. Odoo fills in what your company "
-"is missing and starts in test mode."
+"Sign in to Timbro and connect the business with this company's RNC. "
+"Odoo fills in what your company is missing and starts in test mode."
 msgstr ""
-"Inicia sesión en Timbro y elige tu negocio. Odoo completa lo que le falta a "
-"tu empresa y empieza en modo de prueba."
+"Inicia sesión en Timbro y conecta el negocio con el RNC de esta empresa. "
+"Odoo completa lo que le falta a tu empresa y empieza en modo de prueba."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__state

@@ -94,7 +94,8 @@ class ResCompany(models.Model):
             return (
                 self.env._("Connect Odoo to Timbro"),
                 self.env._(
-                    "Sign in to Timbro and choose your business. Odoo fills in what your company is missing "
+                    "Sign in to Timbro and connect the business with this company's RNC. "
+                    "Odoo fills in what your company is missing "
                     "and starts in test mode."
                 ),
             )
