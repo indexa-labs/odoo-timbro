@@ -1,2 +1,2 @@
-timbro-invoices[integration]>=0.19.1,<0.20
-timbro-payments[integration]>=0.19.1,<0.20
+timbro-invoices[integration]>=0.21.0,<0.22
+timbro-payments[integration]>=0.21.0,<0.22
