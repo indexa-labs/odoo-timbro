@@ -32,9 +32,9 @@ class TimbroSeveralCompaniesTests(HttpCase):
         self.timbro.businesses[HARDWARE_RNC] = business(rnc=HARDWARE_RNC)
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
         self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
-        # The administrator connects each company in turn, approving the business with its RNC. The bakery waits.
+        # The administrator connects each company in turn, and each sign-in names its company's RNC. The bakery waits.
         sign_in(self.colmado, self.timbro)
-        sign_in(self.hardware, self.timbro, rnc=HARDWARE_RNC)
+        sign_in(self.hardware, self.timbro)
 
     def _sale(self, company, partner=None, document_type=None):
         env = company.env

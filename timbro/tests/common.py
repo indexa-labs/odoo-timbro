@@ -109,8 +109,9 @@ def _b64int(value):
 class FakeAuthorizationServer:
     """Timbro's authorization server behind `httpx.MockTransport`, so tests run the real sign-in and SDK.
 
-    `approve` stands for the administrator approving one business in Timbro, by its RNC. The connect token, the
-    registration token, and the client registered with them belong to that business. Machine tokens are issued
+    `approve` stands for the administrator approving one business in Timbro, by its RNC. A sign-in that names an RNC
+    can approve only that business, as on Timbro's consent page. The connect token, the registration token, and the
+    client registered with them belong to the approved business. Machine tokens are issued
     only for an assertion signed with a registered key; `CLIENT_ID` is registered and approved for both modes from
     the start. Fakes of other Timbro APIs subclass it and send each request to `authorize` first.
     """
@@ -163,14 +164,18 @@ class FakeAuthorizationServer:
             },
         )
 
-    def approve(self, authorize_url, rnc=ISSUER_TAX_ID):
-        """The administrator signs in to Timbro and approves the business with `rnc`: the callback URL Timbro sends
-        them back to."""
+    def approve(self, authorize_url, rnc=None):
+        """The administrator signs in to Timbro and approves a business: the callback URL Timbro sends them back to.
+
+        The business is the one the sign-in names, or else `rnc`, or else the default business.
+        """
         query = {name: values[0] for name, values in parse_qs(urlsplit(authorize_url).query).items()}
         assert query["client_id"] == "odoo" and query["code_challenge_method"] == "S256", query
         assert query["scope"] == "integrations:connect" and query["resource"] == f"{ISSUER}/v1", query
+        named = query.get("rnc")
+        assert named is None or rnc in (None, named), f"Timbro offers only the business with RNC {named}"
         code = f"code_{len(self.codes) + 1}"
-        self.codes[code] = {**query, "rnc": rnc}
+        self.codes[code] = {**query, "rnc": named or rnc or ISSUER_TAX_ID}
         return f"{query['redirect_uri']}?{urlencode({'code': code, 'state': query['state'], 'iss': ISSUER})}"
 
     def authorize(self, request):
@@ -377,9 +382,10 @@ class FakeTimbro(FakeAuthorizationServer):
         raise AssertionError(f"unexpected Timbro call {method} {path}")
 
 
-def sign_in(company, timbro, rnc=ISSUER_TAX_ID):
-    """Connect `company` the way an administrator does: start in Settings, approve the business with `rnc` in
-    Timbro, come back.
+def sign_in(company, timbro, rnc=None):
+    """Connect `company` the way an administrator does: start in Settings, approve its business in Timbro, come back.
+
+    A company without an RNC names no business, so the administrator approves the one with `rnc`.
 
     Odoo is served at a public HTTPS address unless it already has one Timbro accepts as a callback.
     """

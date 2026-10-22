@@ -10,8 +10,9 @@ status of each capability that Timbro reports for the business. An
 administrator connects, checks, and disconnects it in **Invoicing ›
 Configuration › Settings › Timbro**.
 
-- **Connect.** The administrator signs in to Timbro, chooses the business, and
-  approves (authorization code with PKCE for the public client `odoo`). Odoo
+- **Connect.** The administrator signs in to Timbro and approves the business
+  with the company's RNC, which the sign-in names, so Timbro offers no other
+  (authorization code with PKCE for the public client `odoo`). Odoo
   then asks Timbro for a single-use registration token, generates an RSA key
   for the company, and registers its own machine client with
   `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.
@@ -19,12 +20,16 @@ Configuration › Settings › Timbro**.
   HTTPS address or on a `127.0.0.1` loopback address, so Odoo connects only
   from one of them.
 - **Live mode.** An integration starts in test mode. Once an owner or
-  administrator of the business approves live mode in Timbro, **Switch to live
-  mode** moves it, and its live token also records e-NCF sequences.
-- **One connection per company.** The business the administrator chooses must
-  have the same RNC as the company, and the RNC cannot change while the
-  company is connected. A company without an RNC takes the business's, so
-  Odoo asks for none before connecting. With electronic invoicing installed,
+  administrator of the business approves live mode in Portal Timbro, **Switch
+  to live mode** moves it, and its live token also records e-NCF sequences.
+  Every Portal Timbro link Odoo shows names the company's RNC, so Portal opens
+  that business.
+- **One connection per company.** Each company connects to the business with
+  its RNC, and the settings list the administrator's other companies, each with
+  its own **Connect**. The business must have the same RNC as the company, and the RNC
+  cannot change while the company is connected. A company without an RNC names
+  none, so the administrator chooses the business and the company takes its
+  RNC. With electronic invoicing installed,
   the company's missing details are filled from what the business declared in
   Timbro, as `l10n_do_fiscal` describes.
 - **Revoked approval.** When Timbro stops accepting the integration's key,

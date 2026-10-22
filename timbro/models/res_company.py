@@ -3,13 +3,14 @@
 
 import dataclasses
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from timbro_invoices import AuthenticationError, IntegrationCredential, TimbroError
 
 from .client import TimbroClient
-from .timbro_integration import TIMBRO_INTEGRATIONS_URL
+from .timbro_integration import TIMBRO_INTEGRATIONS_PATH, TIMBRO_WORKSPACE_URL
 
 SETUP_STATES = [
     ("unsupported", "Unavailable"),
@@ -124,6 +125,18 @@ class ResCompany(models.Model):
         self.ensure_one()
         return _digits(self.vat)
 
+    def _timbro_portal_url(self, path=""):
+        """The Portal Timbro address of `path` for this company's business.
+
+        The link names the company's RNC, so Portal opens that business even when the person last used another.
+        """
+        self.ensure_one()
+        parts = urlsplit(path)
+        query = parse_qsl(parts.query)
+        if rnc := self._timbro_company_tax_id():
+            query.append(("rnc", rnc))
+        return f"{TIMBRO_WORKSPACE_URL}{parts.path or '/'}{'?' + urlencode(query) if query else ''}"
+
     def _timbro_current_database_uuid(self):
         return self.env["timbro.integration"]._current_database_uuid()
 
@@ -175,6 +188,11 @@ class ResCompany(models.Model):
         if state == "unsupported":
             raise UserError(self._timbro_setup_copy(state)[0])
 
+    def action_timbro_connect(self):
+        """Send the administrator to Timbro to sign in and approve this company's business."""
+        self.ensure_one()
+        return self.env["timbro.sign.in"]._start(self)
+
     def _timbro_connect(self, client_id, private_key, key_id):
         """Connect this company with the machine client it registered after an administrator approved it."""
         self.ensure_one()
@@ -205,7 +223,7 @@ class ResCompany(models.Model):
                 self.env._(
                     "Timbro has not approved live mode for this integration yet. An owner or administrator of your "
                     "business must turn it on in Timbro (%(url)s), under Settings › Connections.",
-                    url=TIMBRO_INTEGRATIONS_URL,
+                    url=self._timbro_portal_url(TIMBRO_INTEGRATIONS_PATH),
                 )
             ) from error
         except TimbroError as error:

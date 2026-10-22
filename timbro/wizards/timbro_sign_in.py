@@ -126,6 +126,10 @@ class TimbroSignIn(models.TransientModel):
             "code_challenge_method": "S256",
             "resource": f"{self.issuer}/v1",
         }
+        rnc = self.company_id._timbro_company_tax_id()
+        if rnc:
+            # Timbro then lets the administrator approve only the business with the company's RNC.
+            query["rnc"] = rnc
         return f"{endpoint}?{urlencode(query)}"
 
     @api.model

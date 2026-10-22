@@ -1,9 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import fields, models
-
-from .timbro_integration import TIMBRO_WORKSPACE_URL
+from odoo import api, fields, models
 
 
 class ResConfigSettings(models.TransientModel):
@@ -15,11 +13,22 @@ class ResConfigSettings(models.TransientModel):
     timbro_setup_help = fields.Text(related="company_id.timbro_setup_help")
     timbro_mode = fields.Selection(related="company_id.timbro_integration_id.mode")
     timbro_last_checked_at = fields.Datetime(related="company_id.timbro_integration_id.last_checked_at")
+    timbro_other_company_ids = fields.Many2many(
+        "res.company", string="Other companies", compute="_compute_timbro_other_company_ids"
+    )
+
+    @api.depends("company_id")
+    def _compute_timbro_other_company_ids(self):
+        """The administrator's other companies Timbro can serve; each connects to its own business."""
+        for settings in self:
+            others = self.env.user.company_ids - settings.company_id
+            settings.timbro_other_company_ids = others.filtered(
+                lambda company: company.timbro_setup_state != "unsupported"
+            )
 
     def action_timbro_connect(self):
-        """Send the administrator to Timbro to sign in and approve the connection."""
         self.ensure_one()
-        return self.env["timbro.sign.in"]._start(self.company_id)
+        return self.company_id.action_timbro_connect()
 
     def action_timbro_switch_to_live(self):
         self.ensure_one()
@@ -44,4 +53,5 @@ class ResConfigSettings(models.TransientModel):
         return self.company_id.action_timbro_refresh_readiness()
 
     def action_timbro_open_workspace(self):
-        return {"type": "ir.actions.act_url", "url": TIMBRO_WORKSPACE_URL, "target": "new"}
+        self.ensure_one()
+        return {"type": "ir.actions.act_url", "url": self.company_id._timbro_portal_url(), "target": "new"}

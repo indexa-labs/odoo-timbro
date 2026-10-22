@@ -28,8 +28,9 @@ msgid ""
 "administrator connects, checks, and disconnects it in **Invoicing ›\n"
 "Configuration › Settings › Timbro**.\n"
 "\n"
-"- **Connect.** The administrator signs in to Timbro, chooses the business, and\n"
-"  approves (authorization code with PKCE for the public client `odoo`). Odoo\n"
+"- **Connect.** The administrator signs in to Timbro and approves the business\n"
+"  with the company's RNC, which the sign-in names, so Timbro offers no other\n"
+"  (authorization code with PKCE for the public client `odoo`). Odoo\n"
 "  then asks Timbro for a single-use registration token, generates an RSA key\n"
 "  for the company, and registers its own machine client with\n"
 "  `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.\n"
@@ -37,12 +38,16 @@ msgid ""
 "  HTTPS address or on a `127.0.0.1` loopback address, so Odoo connects only\n"
 "  from one of them.\n"
 "- **Live mode.** An integration starts in test mode. Once an owner or\n"
-"  administrator of the business approves live mode in Timbro, **Switch to live\n"
-"  mode** moves it, and its live token also records e-NCF sequences.\n"
-"- **One connection per company.** The business the administrator chooses must\n"
-"  have the same RNC as the company, and the RNC cannot change while the\n"
-"  company is connected. A company without an RNC takes the business's, so\n"
-"  Odoo asks for none before connecting. With electronic invoicing installed,\n"
+"  administrator of the business approves live mode in Portal Timbro, **Switch\n"
+"  to live mode** moves it, and its live token also records e-NCF sequences.\n"
+"  Every Portal Timbro link Odoo shows names the company's RNC, so Portal opens\n"
+"  that business.\n"
+"- **One connection per company.** Each company connects to the business with\n"
+"  its RNC, and the settings list the administrator's other companies, each with\n"
+"  its own **Connect**. The business must have the same RNC as the company, and the RNC\n"
+"  cannot change while the company is connected. A company without an RNC names\n"
+"  none, so the administrator chooses the business and the company takes its\n"
+"  RNC. With electronic invoicing installed,\n"
 "  the company's missing details are filled from what the business declared in\n"
 "  Timbro, as `l10n_do_fiscal` describes.\n"
 "- **Revoked approval.** When Timbro stops accepting the integration's key,\n"
@@ -182,6 +187,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
 msgid "Connect again in Invoicing › Configuration › Settings."
+msgstr ""
+
+#. module: timbro
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
+msgid "Connect each company to the Timbro business that has the same RNC."
 msgstr ""
 
 #. module: timbro
@@ -424,6 +434,12 @@ msgid "Only an Odoo administrator can change the Timbro connection."
 msgstr ""
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_other_company_ids
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
+msgid "Other companies"
+msgstr ""
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__payments_status
 msgid "Payments"
 msgstr ""
@@ -435,6 +451,7 @@ msgstr ""
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_config_settings__timbro_company_rnc
+#: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
 msgid "RNC"
 msgstr ""
 

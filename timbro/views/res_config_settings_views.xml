@@ -38,6 +38,19 @@
                                     confirm="Odoo stops sending invoices and collecting payments until you connect it to Timbro again. Disconnect?"/>
                         </div>
                     </setting>
+                    <setting id="timbro_other_companies" string="Other companies"
+                             help="Connect each company to the Timbro business that has the same RNC."
+                             invisible="not timbro_other_company_ids">
+                        <field name="timbro_other_company_ids" nolabel="1" readonly="1">
+                            <list>
+                                <field name="name"/>
+                                <field name="vat" string="RNC"/>
+                                <field name="timbro_setup_state"/>
+                                <button name="action_timbro_connect" type="object" string="Connect" class="btn-link"
+                                        invisible="timbro_setup_state not in ('not_connected', 'revoked', 'database_copy')"/>
+                            </list>
+                        </field>
+                    </setting>
                 </block>
             </xpath>
         </field>
