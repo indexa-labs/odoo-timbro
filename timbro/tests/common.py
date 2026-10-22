@@ -109,26 +109,44 @@ def _b64int(value):
 class FakeAuthorizationServer:
     """Timbro's authorization server behind `httpx.MockTransport`, so tests run the real sign-in and SDK.
 
-    `approve` stands for the administrator approving in Timbro. Machine tokens are issued only for an assertion
-    signed with a registered key; `CLIENT_ID` is registered and approved for both modes from the start. Fakes of
-    other Timbro APIs subclass it and send each request to `authorize` first.
+    `approve` stands for the administrator approving one business in Timbro, by its RNC. The connect token, the
+    registration token, and the client registered with them belong to that business. Machine tokens are issued
+    only for an assertion signed with a registered key; `CLIENT_ID` is registered and approved for both modes from
+    the start. Fakes of other Timbro APIs subclass it and send each request to `authorize` first.
     """
 
     def __init__(self):
         self.codes = {}
-        self.registration_tokens = set()
+        # The RNC of the business each connect and registration token was issued for.
+        self.connect_tokens = {CONNECT_TOKEN: ISSUER_TAX_ID}
+        self.registration_tokens = {}
         self.clients = {
-            CLIENT_ID: {"jwks": {"keys": [PUBLIC_JWK]}, "scopes": [*TEST_SCOPES, *LIVE_SCOPES], "metadata": {}}
+            CLIENT_ID: {
+                "jwks": {"keys": [PUBLIC_JWK]},
+                "scopes": [*TEST_SCOPES, *LIVE_SCOPES],
+                "metadata": {},
+                "rnc": ISSUER_TAX_ID,
+            }
         }
         self.access_tokens = {}
         self.verify_signatures = True
 
-    def scopes_of(self, request):
-        """The scopes of the request's machine token; none once its client is gone, as Timbro re-reads it."""
+    def _client_of(self, request):
+        """The registered client whose machine token the request carries, with that token's scopes."""
         client_id, scopes = self.access_tokens.get(
             request.headers.get("authorization", "").removeprefix("Bearer "), (None, [])
         )
-        return scopes if client_id in self.clients else []
+        client = self.clients.get(client_id)
+        return (client, scopes) if client else (None, [])
+
+    def scopes_of(self, request):
+        """The scopes of the request's machine token; none once its client is gone, as Timbro re-reads it."""
+        return self._client_of(request)[1]
+
+    def rnc_of(self, request):
+        """The RNC of the business the request's machine token acts for, or None without a registered client."""
+        client = self._client_of(request)[0]
+        return client and client["rnc"]
 
     def authorized(self, request):
         """None when the request carries a machine token of a registered client, or the refusal Timbro sends."""
@@ -145,13 +163,14 @@ class FakeAuthorizationServer:
             },
         )
 
-    def approve(self, authorize_url):
-        """The administrator signs in to Timbro and approves: the callback URL Timbro sends them back to."""
+    def approve(self, authorize_url, rnc=ISSUER_TAX_ID):
+        """The administrator signs in to Timbro and approves the business with `rnc`: the callback URL Timbro sends
+        them back to."""
         query = {name: values[0] for name, values in parse_qs(urlsplit(authorize_url).query).items()}
         assert query["client_id"] == "odoo" and query["code_challenge_method"] == "S256", query
         assert query["scope"] == "integrations:connect" and query["resource"] == f"{ISSUER}/v1", query
         code = f"code_{len(self.codes) + 1}"
-        self.codes[code] = query
+        self.codes[code] = {**query, "rnc": rnc}
         return f"{query['redirect_uri']}?{urlencode({'code': code, 'state': query['state'], 'iss': ISSUER})}"
 
     def authorize(self, request):
@@ -162,10 +181,11 @@ class FakeAuthorizationServer:
         if method == "POST" and path == "/v1/merchant_auth/oauth2/token":
             return self._token(dict(parse_qs(request.content.decode()).items()))
         if method == "POST" and path == "/v1/integrations/registration-tokens":
-            if request.headers.get("authorization") != f"Bearer {CONNECT_TOKEN}":
+            rnc = self.connect_tokens.get(request.headers.get("authorization", "").removeprefix("Bearer "))
+            if not rnc:
                 return httpx.Response(401, json={"code": "integration_token_invalid"})
             token = f"timbro_irt_{len(self.registration_tokens) + len(self.clients) + 1:043d}"
-            self.registration_tokens.add(token)
+            self.registration_tokens[token] = rnc
             return httpx.Response(
                 201,
                 json={
@@ -213,15 +233,17 @@ class FakeAuthorizationServer:
                 return httpx.Response(
                     400, json={"error_description": "code verification failed", "error": "invalid_grant"}
                 )
-            return self._connect_token()
+            return self._connect_token(query["rnc"])
         assert grant == "client_credentials", form
         return self._machine_token(form)
 
-    def _connect_token(self):
+    def _connect_token(self, rnc):
+        token = CONNECT_TOKEN if rnc == ISSUER_TAX_ID else f"connect_token_for_{rnc}"
+        self.connect_tokens[token] = rnc
         return httpx.Response(
             200,
             json={
-                "access_token": CONNECT_TOKEN,
+                "access_token": token,
                 "expires_in": 3600,
                 "expires_at": 1792175577,
                 "token_type": "Bearer",
@@ -268,10 +290,15 @@ class FakeAuthorizationServer:
             return httpx.Response(
                 401, json={"error": "invalid_token", "error_description": "Invalid initial access token"}
             )
-        self.registration_tokens.remove(token)
+        rnc = self.registration_tokens.pop(token)
         metadata = json.loads(request.content)
         client_id = f"MMgKoObJOsPXpTuaWygBdDHuydNtl{len(self.clients) + 1:03d}"
-        self.clients[client_id] = {"jwks": metadata["jwks"], "scopes": list(TEST_SCOPES), "metadata": metadata}
+        self.clients[client_id] = {
+            "jwks": metadata["jwks"],
+            "scopes": list(TEST_SCOPES),
+            "metadata": metadata,
+            "rnc": rnc,
+        }
         return httpx.Response(
             201,
             json={
@@ -298,13 +325,14 @@ class FakeAuthorizationServer:
 class FakeTimbro(FakeAuthorizationServer):
     """The business, webhook, and sign-in endpoints of the Timbro API behind `httpx.MockTransport`.
 
-    `business` is what `GET /v1/business` answers. Add-ons that call more of the API subclass it and answer
-    their own routes before delegating here.
+    `GET /v1/business` answers the entry of `businesses` for the RNC the client acts for, and `business` for any
+    other client. Add-ons that call more of the API subclass it and answer their own routes before delegating here.
     """
 
     def __init__(self):
         super().__init__()
         self.business = business()
+        self.businesses = {}
         self.webhook_endpoints = {}
         self.business_reads = []
 
@@ -317,7 +345,7 @@ class FakeTimbro(FakeAuthorizationServer):
             return refused
         if method == "GET" and path == "/v1/business":
             self.business_reads.append(request.headers["authorization"])
-            return httpx.Response(200, json=self.business)
+            return httpx.Response(200, json=self.businesses.get(self.rnc_of(request), self.business))
         if method == "POST" and path == "/v1/webhook-endpoints":
             scopes = self.scopes_of(request)
             families = {scope.split(":")[0] for scope in scopes}
@@ -349,15 +377,16 @@ class FakeTimbro(FakeAuthorizationServer):
         raise AssertionError(f"unexpected Timbro call {method} {path}")
 
 
-def sign_in(company, timbro):
-    """Connect `company` the way an administrator does: start in Settings, approve in Timbro, come back.
+def sign_in(company, timbro, rnc=ISSUER_TAX_ID):
+    """Connect `company` the way an administrator does: start in Settings, approve the business with `rnc` in
+    Timbro, come back.
 
     Odoo is served at a public HTTPS address unless it already has one Timbro accepts as a callback.
     """
     if not callback_uri(company.get_base_url()):
         company.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
     action = company.env["timbro.sign.in"]._start(company)
-    callback = urlsplit(timbro.approve(action["url"]))
+    callback = urlsplit(timbro.approve(action["url"], rnc))
     query = {name: values[0] for name, values in parse_qs(callback.query).items()}
     company.env["timbro.sign.in"]._from_state(query["state"])._complete_authorization(
         code=query["code"], issuer=query["iss"], error=None
