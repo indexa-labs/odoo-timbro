@@ -102,14 +102,34 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.company._timbro_mark_revoked()
         self.assertEqual(proposed(), ["B01", "B02"])
 
-    def test_the_e_invoicing_step_opens_the_settings(self):
-        self.assertEqual(
-            self.journal._get_onboarding_action_data(),
-            {
-                "title": "E-Invoicing Settings",
-                "action": self.env.ref("account.action_account_config")._get_action_dict(),
-            },
+    def test_the_e_invoicing_step_opens_the_shared_setup(self):
+        data = self.journal._get_onboarding_action_data()
+        self.assertEqual(data["title"], "Dominican Accounting Setup")
+        self.assertEqual(data["action"]["res_model"], "l10n_do_fiscal.setup")
+        self.assertEqual(data["action"]["context"]["default_company_id"], self.company.id)
+
+    def test_setup_opens_account_settings_for_the_selected_company(self):
+        setup = self.env["l10n_do_fiscal.setup"].create({"company_id": self.company.id})
+        self.assertTrue(setup.timbro_issues_ecf)
+
+        action = setup.action_open_timbro_settings()
+
+        self.assertEqual(action["res_model"], "res.config.settings")
+        self.assertEqual(action["context"]["module"], "account")
+        self.assertEqual(action["context"]["default_company_id"], self.company.id)
+        settings_defaults = (
+            self.env["res.config.settings"]
+            .with_company(self.env.ref("base.main_company"))
+            .with_context(**action["context"])
+            .default_get(["company_id"])
         )
+        self.assertEqual(settings_defaults["company_id"], self.company.id)
+
+    def test_unconnected_setup_prompts_connection_without_claiming_readiness(self):
+        self.company._timbro_disconnect()
+        setup = self.env["l10n_do_fiscal.setup"].create({"company_id": self.company.id})
+
+        self.assertFalse(setup.timbro_issues_ecf)
 
     def test_an_e_cf_timbro_is_still_processing_is_confirmed_in_the_same_drain(self):
         self.timbro.invoice_overrides = {"status": "processing"}

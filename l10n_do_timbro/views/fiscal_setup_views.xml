@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_l10n_do_timbro_fiscal_setup_form" model="ir.ui.view">
+        <field name="name">l10n_do_timbro.fiscal.setup.form</field>
+        <field name="model">l10n_do_fiscal.setup</field>
+        <field name="inherit_id" ref="l10n_do_fiscal.view_l10n_do_fiscal_setup_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[field[@name='authorization_ids']]" position="before">
+                <field name="timbro_issues_ecf" invisible="1"/>
+                <group string="Electronic Invoicing">
+                    <div class="text-muted" colspan="2" invisible="timbro_issues_ecf">
+                        Connect Timbro in the settings to configure electronic invoicing.
+                    </div>
+                    <div class="text-muted" colspan="2" invisible="not timbro_issues_ecf">
+                        E-series numbers are proposed by default for this company. Check the connection and issuance
+                        status in settings; test-mode invoices have no fiscal value.
+                    </div>
+                    <button name="action_open_timbro_settings" type="object" string="Open E-Invoicing Settings"
+                            class="btn-primary" colspan="2"/>
+                </group>
+            </xpath>
+            <xpath expr="//group[field[@name='authorization_ids']]" position="attributes">
+                <attribute name="string">B-Series Authorizations</attribute>
+            </xpath>
+            <xpath expr="//group[field[@name='authorization_ids']]/div" position="before">
+                    <details colspan="2">
+                        <summary>When can B-series NCFs be used?</summary>
+                        Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and
+                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;
+                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.
+                        <a href="https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx"
+                           target="_blank" rel="noopener">Read the DGII e-CF guide</a>.
+                    </details>
+            </xpath>
+            <xpath expr="//button[@name='action_register_authorization']" position="attributes">
+                <attribute name="class">btn-secondary</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

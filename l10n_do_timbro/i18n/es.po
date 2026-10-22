@@ -3688,3 +3688,67 @@ msgstr "«%(field)s» no es un RNC ni una cédula"
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "“%(field)s” must be greater than zero"
 msgstr "«%(field)s» debe ser mayor que cero"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "B-Series Authorizations"
+msgstr "Autorizaciones de la serie B"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Connect Timbro in the settings to configure electronic invoicing."
+msgstr ""
+"Conecta Timbro desde los ajustes para configurar la facturación electrónica"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_journal.py:0
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_fiscal_setup
+msgid "Dominican Accounting Setup"
+msgstr "Configurar la contabilidad dominicana"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid ""
+"E-series numbers are proposed by default for this company. Check the connection and issuance\n"
+"                        status in settings; test-mode invoices have no fiscal value."
+msgstr ""
+"Odoo propone la serie E para esta empresa. Revisa la conexión y el estado de"
+" emisión en los ajustes; las facturas de prueba no tienen valor fiscal."
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Electronic Invoicing"
+msgstr "Facturación electrónica"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Open E-Invoicing Settings"
+msgstr "Abrir ajustes de facturación electrónica"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Read the DGII e-CF guide"
+msgstr "Ver la guía de e-CF de la DGII"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_issues_ecf
+msgid "Timbro Issues Ecf"
+msgstr "Emite e-CF con Timbro"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid ""
+"Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and\n"
+"                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;\n"
+"                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns."
+msgstr ""
+"Si un problema técnico te impide emitir e-CF, declara la contingencia ante "
+"la DGII y usa NCF autorizados de la serie B. Si la DGII no puede recibir "
+"e-CF, conserva los documentos E y envíalos cuando se restablezca el "
+"servicio."
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "When can B-series NCFs be used?"
+msgstr "¿Cuándo puedes usar NCF de la serie B?"

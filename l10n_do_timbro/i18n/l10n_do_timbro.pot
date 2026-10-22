@@ -3510,3 +3510,60 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "“%(field)s” must be greater than zero"
 msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "B-Series Authorizations"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Connect Timbro in the settings to configure electronic invoicing."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_journal.py:0
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_fiscal_setup
+msgid "Dominican Accounting Setup"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid ""
+"E-series numbers are proposed by default for this company. Check the connection and issuance\n"
+"                        status in settings; test-mode invoices have no fiscal value."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Electronic Invoicing"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Open E-Invoicing Settings"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Read the DGII e-CF guide"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_issues_ecf
+msgid "Timbro Issues Ecf"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid ""
+"Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and\n"
+"                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;\n"
+"                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "When can B-series NCFs be used?"
+msgstr ""
