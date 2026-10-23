@@ -58,6 +58,9 @@ msgid ""
 "methods are not rewritten. For Dominican companies, configure the Timbro\n"
 "provider with the card-receipts journal.\n"
 "\n"
+"At Odoo's self-order kiosk, `pos_self_order_timbro` collects with the same\n"
+"method, from the order's total as the server priced it.\n"
+"\n"
 "Before recording the sale, the server asks Checkout whether that line's payment\n"
 "succeeded for its exact amount, and refuses the sale otherwise. While Timbro\n"
 "does not let the company collect payments, the register refuses to start a\n"
@@ -116,7 +119,7 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid ""
 "%s To refund your customer another way or to try again, remove this payment."
 msgstr ""
@@ -149,7 +152,7 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid ""
 "Checkout already has this refund, so it cannot be canceled. Wait for "
 "Checkout's answer."
@@ -169,19 +172,19 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Checkout did not approve the refund."
 msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Checkout has not confirmed this payment yet."
 msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Checkout has not confirmed this refund yet."
 msgstr ""
 
@@ -243,7 +246,7 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Order %s was paid with Checkout."
 msgstr ""
 
@@ -270,13 +273,13 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "The Checkout payment expired."
 msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "The Checkout payment was canceled."
 msgstr ""
 
@@ -307,6 +310,7 @@ msgstr ""
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Timbro Checkout"
 msgstr ""
 
@@ -387,7 +391,7 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid ""
 "Timbro will review this refund. Your customer gets the money once Timbro "
 "approves it, so do not refund them another way."

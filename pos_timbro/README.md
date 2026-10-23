@@ -40,6 +40,9 @@ explicit journal or `default_journal_id` remains in effect; existing Checkout
 methods are not rewritten. For Dominican companies, configure the Timbro
 provider with the card-receipts journal.
 
+At Odoo's self-order kiosk, `pos_self_order_timbro` collects with the same
+method, from the order's total as the server priced it.
+
 Before recording the sale, the server asks Checkout whether that line's payment
 succeeded for its exact amount, and refuses the sale otherwise. While Timbro
 does not let the company collect payments, the register refuses to start a

@@ -1,0 +1,163 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pos_self_order_timbro
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pos_self_order_timbro
+#: model:ir.module.module,description:base.module_pos_self_order_timbro
+msgid ""
+"# Timbro Checkout Kiosk\n"
+"\n"
+"`pos_self_order_timbro` lets a customer pay at Odoo's self-order kiosk with "
+"a\n"
+"Timbro Checkout QR. It installs by itself when `pos_self_order` and\n"
+"`pos_timbro` are both installed, and it has no settings: add the register's\n"
+"**Timbro Checkout** payment method to the kiosk.\n"
+"\n"
+"When the customer taps **Pay**, the server creates one Checkout payment for "
+"the\n"
+"order's total as the server priced it, never for an amount the kiosk sends, "
+"and\n"
+"the kiosk shows its QR. The payment uses the register's reference, so "
+"Checkout's\n"
+"webhook alerts only that kiosk's session, and it expires after 10 minutes.\n"
+"\n"
+"The server records the sale only once Checkout reports that the payment\n"
+"succeeded. It hears it from Checkout's webhook, which records the sale even "
+"if\n"
+"the kiosk has moved on, or from the kiosk, which asks every two seconds. "
+"The\n"
+"kiosk then shows its confirmation page and prints its ticket. A declined "
+"card\n"
+"leaves the QR open, and the kiosk shows the decline message so the customer "
+"can\n"
+"try another card. An expired or canceled QR records nothing, and the kiosk\n"
+"offers to try again.\n"
+"\n"
+"**Back** cancels the QR. If the customer already paid it, the sale is "
+"recorded\n"
+"instead. Showing a new QR for the same order first cancels the previous one, "
+"so\n"
+"the customer never has two QRs to pay. The kiosk cannot report a Checkout\n"
+"payment itself: the server ignores a Checkout line in the kiosk's order.\n"
+"\n"
+"If Odoo cannot record a sale that Checkout's webhook confirmed, it posts "
+"the\n"
+"reason on the order, so the business sees that the customer paid.\n"
+"\n"
+"Odoo Community 20.0 only.\n"
+msgstr ""
+"# Timbro Checkout Quiosco\n"
+"\n"
+"`pos_self_order_timbro` permite que un cliente pague en el quiosco de\n"
+"autopedido de Odoo con un QR de Timbro Checkout. Se instala solo cuando\n"
+"`pos_self_order` y `pos_timbro` están instalados, y no tiene ajustes: agrega "
+"al\n"
+"quiosco el método de pago **Timbro Checkout** de la caja.\n"
+"\n"
+"Cuando el cliente toca **Pagar**, el servidor crea un pago de Checkout por "
+"el\n"
+"total del pedido que calculó el servidor, nunca por un monto que envíe el\n"
+"quiosco, y el quiosco muestra su QR. El pago usa la referencia de la caja, "
+"así\n"
+"que el webhook de Checkout avisa solo a la sesión de ese quiosco, y vence a "
+"los\n"
+"10 minutos.\n"
+"\n"
+"El servidor registra la venta solo cuando Checkout informa que el pago se\n"
+"completó. Se entera por el webhook de Checkout, que registra la venta aunque "
+"el\n"
+"quiosco ya haya pasado a otro cliente, o por el quiosco, que pregunta cada "
+"dos\n"
+"segundos. El quiosco muestra entonces su página de confirmación e imprime "
+"su\n"
+"ticket. Una tarjeta rechazada deja el QR abierto, y el quiosco muestra el\n"
+"mensaje de rechazo para que el cliente pruebe con otra tarjeta. Un QR "
+"vencido o\n"
+"cancelado no registra nada, y el quiosco ofrece intentarlo de nuevo.\n"
+"\n"
+"**Regresar** cancela el QR. Si el cliente ya lo pagó, la venta se registra.\n"
+"Antes de mostrar un QR nuevo para el mismo pedido, el servidor cancela el\n"
+"anterior, así que el cliente nunca tiene dos QR por pagar. El quiosco no "
+"puede\n"
+"informar un pago de Checkout por su cuenta: el servidor ignora una línea de\n"
+"Checkout en el pedido del quiosco.\n"
+"\n"
+"Si Odoo no puede registrar una venta que el webhook de Checkout confirmó, "
+"deja\n"
+"el motivo en el pedido, para que el negocio vea que el cliente pagó.\n"
+"\n"
+"Solo para Odoo Community 20.0.\n"
+
+#. module: pos_self_order_timbro
+#: model:ir.module.module,summary:base.module_pos_self_order_timbro
+msgid "Collect self-order kiosk payments with a Timbro Checkout QR"
+msgstr "Cobra los pagos del quiosco de autopedido con un QR de Timbro Checkout"
+
+#. module: pos_self_order_timbro
+#: model:ir.model,name:pos_self_order_timbro.model_res_company
+msgid "Company"
+msgstr "Empresa"
+
+#. module: pos_self_order_timbro
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__display_name
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: pos_self_order_timbro
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__id
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__id
+msgid "ID"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.model,name:pos_self_order_timbro.model_pos_order
+msgid "Point of Sale Order"
+msgstr "Pedido del punto de venta"
+
+#. module: pos_self_order_timbro
+#. odoo-javascript
+#: code:addons/pos_self_order_timbro/static/src/app/payment_page.js:0
+msgid "The QR code expired. Try again or choose another way to pay."
+msgstr "El código QR venció. Inténtalo de nuevo o elige otra forma de pago."
+
+#. module: pos_self_order_timbro
+#. odoo-javascript
+#: code:addons/pos_self_order_timbro/static/src/app/payment_page.js:0
+msgid "The payment was canceled. Try again or choose another way to pay."
+msgstr "El pago se canceló. Inténtalo de nuevo o elige otra forma de pago."
+
+#. module: pos_self_order_timbro
+#: model:ir.module.module,shortdesc:base.module_pos_self_order_timbro
+msgid "Timbro Checkout Kiosk"
+msgstr "Timbro Checkout Quiosco"
+
+#. module: pos_self_order_timbro
+#. odoo-python
+#: code:addons/pos_self_order_timbro/models/res_company.py:0
+msgid ""
+"Timbro Checkout collected this kiosk order's payment, but Odoo could not "
+"record the sale: %(error)s"
+msgstr ""
+"Timbro Checkout cobró el pago de este pedido del quiosco, pero Odoo no pudo "
+"registrar la venta: %(error)s"
+
+#. module: pos_self_order_timbro
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pos_self_order_timbro/models/pos_order.py:0
+#: code:addons/pos_self_order_timbro/static/src/app/payment_page.js:0
+msgid "We are still checking your payment. Try again in a moment."
+msgstr "Todavía estamos confirmando tu pago. Inténtalo de nuevo en un momento."

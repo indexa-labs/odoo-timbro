@@ -1,0 +1,108 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* pos_self_order_timbro
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: pos_self_order_timbro
+#: model:ir.module.module,description:base.module_pos_self_order_timbro
+msgid ""
+"# Timbro Checkout Kiosk\n"
+"\n"
+"`pos_self_order_timbro` lets a customer pay at Odoo's self-order kiosk with a\n"
+"Timbro Checkout QR. It installs by itself when `pos_self_order` and\n"
+"`pos_timbro` are both installed, and it has no settings: add the register's\n"
+"**Timbro Checkout** payment method to the kiosk.\n"
+"\n"
+"When the customer taps **Pay**, the server creates one Checkout payment for the\n"
+"order's total as the server priced it, never for an amount the kiosk sends, and\n"
+"the kiosk shows its QR. The payment uses the register's reference, so Checkout's\n"
+"webhook alerts only that kiosk's session, and it expires after 10 minutes.\n"
+"\n"
+"The server records the sale only once Checkout reports that the payment\n"
+"succeeded. It hears it from Checkout's webhook, which records the sale even if\n"
+"the kiosk has moved on, or from the kiosk, which asks every two seconds. The\n"
+"kiosk then shows its confirmation page and prints its ticket. A declined card\n"
+"leaves the QR open, and the kiosk shows the decline message so the customer can\n"
+"try another card. An expired or canceled QR records nothing, and the kiosk\n"
+"offers to try again.\n"
+"\n"
+"**Back** cancels the QR. If the customer already paid it, the sale is recorded\n"
+"instead. Showing a new QR for the same order first cancels the previous one, so\n"
+"the customer never has two QRs to pay. The kiosk cannot report a Checkout\n"
+"payment itself: the server ignores a Checkout line in the kiosk's order.\n"
+"\n"
+"If Odoo cannot record a sale that Checkout's webhook confirmed, it posts the\n"
+"reason on the order, so the business sees that the customer paid.\n"
+"\n"
+"Odoo Community 20.0 only.\n"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.module.module,summary:base.module_pos_self_order_timbro
+msgid "Collect self-order kiosk payments with a Timbro Checkout QR"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.model,name:pos_self_order_timbro.model_res_company
+msgid "Company"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__display_name
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__id
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__id
+msgid "ID"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.model,name:pos_self_order_timbro.model_pos_order
+msgid "Point of Sale Order"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#. odoo-javascript
+#: code:addons/pos_self_order_timbro/static/src/app/payment_page.js:0
+msgid "The QR code expired. Try again or choose another way to pay."
+msgstr ""
+
+#. module: pos_self_order_timbro
+#. odoo-javascript
+#: code:addons/pos_self_order_timbro/static/src/app/payment_page.js:0
+msgid "The payment was canceled. Try again or choose another way to pay."
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.module.module,shortdesc:base.module_pos_self_order_timbro
+msgid "Timbro Checkout Kiosk"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#. odoo-python
+#: code:addons/pos_self_order_timbro/models/res_company.py:0
+msgid ""
+"Timbro Checkout collected this kiosk order's payment, but Odoo could not "
+"record the sale: %(error)s"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#. odoo-javascript
+#. odoo-python
+#: code:addons/pos_self_order_timbro/models/pos_order.py:0
+#: code:addons/pos_self_order_timbro/static/src/app/payment_page.js:0
+msgid "We are still checking your payment. Try again in a moment."
+msgstr ""

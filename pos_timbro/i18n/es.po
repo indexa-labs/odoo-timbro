@@ -75,6 +75,9 @@ msgid ""
 "methods are not rewritten. For Dominican companies, configure the Timbro\n"
 "provider with the card-receipts journal.\n"
 "\n"
+"At Odoo's self-order kiosk, `pos_self_order_timbro` collects with the same\n"
+"method, from the order's total as the server priced it.\n"
+"\n"
 "Before recording the sale, the server asks Checkout whether that line's "
 "payment\n"
 "succeeded for its exact amount, and refuses the sale otherwise. While "
@@ -196,6 +199,10 @@ msgstr ""
 "con\n"
 "tarjeta.\n"
 "\n"
+"En el quiosco de autopedido de Odoo, `pos_self_order_timbro` cobra con el "
+"mismo\n"
+"método, por el total del pedido que calculó el servidor.\n"
+"\n"
 "Antes de registrar la venta, el servidor le pregunta a Checkout si el pago "
 "de esa\n"
 "línea se completó por su monto exacto, y de lo contrario rechaza la venta.\n"
@@ -283,7 +290,7 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid ""
 "%s To refund your customer another way or to try again, remove this payment."
 msgstr ""
@@ -324,7 +331,7 @@ msgstr "Revisa la conexión del servidor de Odoo. El pago se revisará otra vez.
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid ""
 "Checkout already has this refund, so it cannot be canceled. Wait for "
 "Checkout's answer."
@@ -346,19 +353,19 @@ msgstr "Checkout no respondió."
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Checkout did not approve the refund."
 msgstr "Checkout no aprobó el reembolso."
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Checkout has not confirmed this payment yet."
 msgstr "Checkout todavía no confirma este pago."
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Checkout has not confirmed this refund yet."
 msgstr "Checkout todavía no ha confirmado este reembolso."
 
@@ -423,7 +430,7 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Order %s was paid with Checkout."
 msgstr "El pedido %s quedó pagado con Checkout."
 
@@ -450,13 +457,13 @@ msgstr "El intento de pago con Checkout no es válido."
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "The Checkout payment expired."
 msgstr "El pago con Checkout venció."
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "The Checkout payment was canceled."
 msgstr "El pago con Checkout se canceló."
 
@@ -487,6 +494,7 @@ msgstr "Este método de pago no cobra con Timbro Checkout."
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Timbro Checkout"
 msgstr ""
 
@@ -575,7 +583,7 @@ msgstr "Timbro tardó demasiado en responder."
 
 #. module: pos_timbro
 #. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+#: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid ""
 "Timbro will review this refund. Your customer gets the money once Timbro "
 "approves it, so do not refund them another way."
