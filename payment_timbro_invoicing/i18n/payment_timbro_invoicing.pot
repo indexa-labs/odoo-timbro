@@ -21,6 +21,13 @@ msgid ""
 "Installs itself with `l10n_do_timbro` and `payment_timbro`. It ties Timbro\n"
 "Checkout to the e-CF that Timbro issues for the same invoice.\n"
 "\n"
+"For a Dominican chart, a newly configured Timbro Checkout provider uses the\n"
+"card-receipts bank journal. Odoo creates its accounting payment-method line;\n"
+"an unused line without an account receives Odoo's outstanding-receipts\n"
+"account. An explicitly selected journal or account stays in place. Review\n"
+"existing provider mappings before collecting payments: installing this bridge\n"
+"does not reclassify a journal that the business already uses.\n"
+"\n"
 "A transaction that pays one invoice in full, once Timbro has accepted its\n"
 "e-CF, asks Checkout to collect that e-CF by its id. Checkout takes the sale and\n"
 "its totals from the e-CF, and collects it through one payment at a time, so\n"
@@ -44,12 +51,14 @@ msgstr ""
 
 #. module: payment_timbro_invoicing
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_account_move__display_name
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_provider__display_name
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__display_name
 msgid "Display Name"
 msgstr ""
 
 #. module: payment_timbro_invoicing
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_account_move__id
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_provider__id
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__id
 msgid "ID"
 msgstr ""
@@ -57,6 +66,11 @@ msgstr ""
 #. module: payment_timbro_invoicing
 #: model:ir.model,name:payment_timbro_invoicing.model_account_move
 msgid "Journal Entry"
+msgstr ""
+
+#. module: payment_timbro_invoicing
+#: model:ir.model,name:payment_timbro_invoicing.model_payment_provider
+msgid "Payment Provider"
 msgstr ""
 
 #. module: payment_timbro_invoicing
