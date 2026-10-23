@@ -5,7 +5,7 @@ from odoo import api, models
 from odoo.addons.payment_timbro.utils import timbro_money
 from odoo.exceptions import UserError
 
-from .checkout_client import is_checkout_payment_reference
+from .checkout_client import ACCEPTED_REFUND_STATUSES, checkout_refund_reference, is_checkout_payment_reference
 
 
 class PosPayment(models.Model):
@@ -14,9 +14,9 @@ class PosPayment(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         payments = super().create(vals_list)
-        payments.filtered(
-            lambda payment: payment.payment_method_id.payment_provider == "timbro" and payment.amount > 0
-        )._timbro_checkout_verify()
+        checkout = payments.filtered(lambda payment: payment.payment_method_id.payment_provider == "timbro")
+        checkout.filtered(lambda payment: payment.amount > 0)._timbro_checkout_verify()
+        checkout.filtered(lambda payment: payment.amount < 0)._timbro_checkout_verify_refund()
         return payments
 
     def _timbro_checkout_verify(self):
@@ -28,10 +28,31 @@ class PosPayment(models.Model):
             currency = payment.currency_id
             remote = payment.payment_method_id._timbro_checkout_payment(payment.transaction_id)
             if (
-                not is_checkout_payment_reference(remote.get("paymentReference"), payment.uuid)
+                not is_checkout_payment_reference(remote.get("paymentReference"), payment.session_id.id, payment.uuid)
                 or remote.get("status") != "succeeded"
                 or remote.get("totalAmount") != timbro_money(currency, payment.amount)
             ):
                 raise UserError(
                     self.env._("Timbro Checkout has not confirmed this payment. Review it before recording the sale.")
+                )
+
+    def _timbro_checkout_verify_refund(self):
+        """Accept a Checkout refund line only when Checkout keeps this line's refund of a sale the order returns."""
+        for payment in self:
+            currency = payment.currency_id
+            remote = payment.payment_method_id._timbro_checkout_refund(payment.transaction_id)
+            returned = payment.pos_order_id.refunded_order_id.payment_ids.filtered_domain(
+                [
+                    ("payment_method_id.payment_provider", "=", "timbro"),
+                    ("transaction_id", "=", remote.get("paymentId")),
+                ]
+            )
+            if (
+                not returned
+                or remote.get("refundReference") != checkout_refund_reference(payment.uuid)
+                or remote.get("status") not in ACCEPTED_REFUND_STATUSES
+                or remote.get("amount") != timbro_money(currency, -payment.amount)
+            ):
+                raise UserError(
+                    self.env._("Timbro Checkout has not accepted this refund. Review it before recording the return.")
                 )

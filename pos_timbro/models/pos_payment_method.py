@@ -9,6 +9,7 @@ from timbro_payments import TimbroError
 from .checkout_client import (
     CHECKOUT_EXPIRES_AFTER_SECONDS,
     checkout_payment_reference,
+    checkout_refund_reference,
     describe_error,
 )
 
@@ -84,32 +85,81 @@ class PosPaymentMethod(models.Model):
         )[:1]
         return line.payment_account_id
 
-    def create_timbro_payment(self, payment_uuid, send_key, amount, tax_included):
+    def create_timbro_payment(self, session_id, payment_uuid, send_key, amount, tax_included):
         """Create the Checkout payment for one send of a POS payment line; repeating it returns the same payment.
 
         `tax_included` is the ITBIS inside `amount`; Checkout requires it on an amount-only payment.
         """
         self._timbro_checkout_check_access()
-        if not isinstance(send_key, int) or send_key < 1:
+        session = self.env["pos.session"].browse(session_id if isinstance(session_id, int) else []).exists()
+        if (
+            not isinstance(send_key, int)
+            or send_key < 1
+            or session.state not in ("opening_control", "opened")
+            or self not in session.config_id.payment_method_ids
+        ):
             raise UserError(self.env._("The Checkout payment attempt is not valid."))
+        if not self.company_id._timbro_collects_payments():
+            raise UserError(
+                self.env._(
+                    "Timbro does not let this company collect payments yet. Ask your Odoo administrator to check "
+                    "Timbro Checkout in Invoicing › Configuration › Online Payments."
+                )
+            )
         currency = self.company_id.currency_id
         request = {
-            "paymentReference": checkout_payment_reference(payment_uuid, send_key),
+            "paymentReference": checkout_payment_reference(session.id, payment_uuid, send_key),
             "amount": timbro_money(currency, amount),
             "tax": {"includedAmount": timbro_amount(currency, tax_included)},
             "description": self.name,
             "expiresAfterSeconds": CHECKOUT_EXPIRES_AFTER_SECONDS,
             "checkoutPreferences": {"splits": False, "tips": False},
         }
-        return self._timbro_checkout_call(lambda client: client.payments.create(request))
+        return self._timbro_payment_projection(self._timbro_checkout(lambda client: client.payments.create(request)))
 
     def get_timbro_payment(self, payment_id):
         self._timbro_checkout_check_access()
-        return self._timbro_checkout_call(lambda client: client.payments.retrieve(payment_id))
+        return self._timbro_payment_projection(self._timbro_checkout_payment(payment_id))
 
     def cancel_timbro_payment(self, payment_id):
         self._timbro_checkout_check_access()
-        return self._timbro_checkout_call(lambda client: client.payments.cancel(payment_id))
+        return self._timbro_payment_projection(self._timbro_checkout(lambda client: client.payments.cancel(payment_id)))
+
+    def create_timbro_refund(self, refunded_payment_id, payment_uuid, amount):
+        """Refund `amount` of the Checkout payment `refunded_payment_id`, which paid a sale at the register.
+
+        The refund belongs to one refund line, so repeating it returns the same refund; another attempt needs a new
+        line.
+        """
+        self._timbro_checkout_check_access()
+        currency = self.company_id.currency_id
+        refunded = self.env["pos.payment"]
+        if isinstance(refunded_payment_id, str) and refunded_payment_id:
+            refunded = refunded.search(
+                [
+                    ("transaction_id", "=", refunded_payment_id),
+                    ("payment_method_id.payment_provider", "=", "timbro"),
+                    ("company_id", "=", self.company_id.id),
+                    ("amount", ">", 0),
+                ],
+                limit=1,
+            )
+        if not refunded:
+            raise UserError(
+                self.env._("Only a sale paid with Timbro Checkout at the register can be refunded with Checkout.")
+            )
+        if currency.compare_amounts(amount, 0) <= 0 or currency.compare_amounts(amount, refunded.amount) > 0:
+            raise UserError(self.env._("A Checkout refund cannot be more than the customer paid with Checkout."))
+        request = {
+            "paymentId": refunded_payment_id,
+            "refundReference": checkout_refund_reference(payment_uuid),
+            "amount": timbro_money(currency, amount),
+        }
+        return self._timbro_refund_projection(self._timbro_checkout(lambda client: client.refunds.create(request)))
+
+    def get_timbro_refund(self, refund_id):
+        self._timbro_checkout_check_access()
+        return self._timbro_refund_projection(self._timbro_checkout_refund(refund_id))
 
     def _timbro_checkout_check_access(self):
         self.ensure_one()
@@ -119,21 +169,24 @@ class PosPaymentMethod(models.Model):
 
     def _timbro_checkout_payment(self, payment_id):
         """Return Checkout's current Payment, read with the company key."""
+        return self._timbro_checkout(lambda client: client.payments.retrieve(payment_id))
+
+    def _timbro_checkout_refund(self, refund_id):
+        """Return Checkout's current Refund, read with the company key."""
+        return self._timbro_checkout(lambda client: client.refunds.retrieve(refund_id))
+
+    def _timbro_checkout(self, operation):
+        """Run `operation` on the company's Payments client; an SDK error becomes the register's message."""
         self.ensure_one()
         try:
             with self.company_id._timbro_payments_client() as client:
-                return client.payments.retrieve(payment_id)
+                return operation(client)
         except TimbroError as error:
             message, action = describe_error(error, self.env)
             raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
 
-    def _timbro_checkout_call(self, operation):
-        try:
-            with self.company_id._timbro_payments_client() as client:
-                payment = operation(client)
-        except TimbroError as error:
-            message, action = describe_error(error, self.env)
-            raise UserError(self.env._("%(message)s %(action)s", message=message, action=action)) from error
+    @api.model
+    def _timbro_payment_projection(self, payment):
         # A declined attempt keeps the Payment open: `lastDecline` is the newest one, until the payer submits again.
         return {
             "id": payment["id"],
@@ -141,3 +194,7 @@ class PosPaymentMethod(models.Model):
             "url": payment["checkout"]["url"],
             "lastDecline": payment.get("lastDecline"),
         }
+
+    @api.model
+    def _timbro_refund_projection(self, refund):
+        return {"id": refund["id"], "status": refund["status"], "decline": (refund.get("decline") or {}).get("message")}

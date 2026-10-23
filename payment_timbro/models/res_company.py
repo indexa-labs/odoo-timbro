@@ -79,13 +79,17 @@ class ResCompany(models.Model):
             except (TimbroError, UserError) as error:
                 _logger.warning("Timbro Checkout %s not read for its webhook: %s", event["data"]["id"], error)
                 return result
-            tx = self.env["payment.transaction"].search(
-                [
-                    ("provider_code", "=", "timbro"),
-                    ("company_id", "=", self.id),
-                    ("reference", "=", data["refundReference" if refund else "paymentReference"]),
-                ]
-            )
-            if tx:
-                tx._record(data)
+            self._timbro_checkout_updated(data, refund=refund)
         return result
+
+    def _timbro_checkout_updated(self, data, *, refund):
+        """Act on Checkout's current Payment or Refund, read for a webhook; add-ons that collect extend it."""
+        tx = self.env["payment.transaction"].search(
+            [
+                ("provider_code", "=", "timbro"),
+                ("company_id", "=", self.id),
+                ("reference", "=", data["refundReference" if refund else "paymentReference"]),
+            ]
+        )
+        if tx:
+            tx._record(data)

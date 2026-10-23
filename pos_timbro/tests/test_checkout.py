@@ -2,14 +2,19 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from copy import deepcopy
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 from odoo.addons.timbro.tests.common import connect_timbro
 from odoo.exceptions import UserError
 from odoo.tests import tagged
+from timbro_payments import testing
 
 from .common import DECLINED_ATTEMPT, fake_checkout
+
+SALE_LINE_UUID = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
+RETURN_LINE_UUID = "8a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 
 
 @tagged("post_install", "-at_install")
@@ -74,17 +79,20 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
             }
         )
 
-    def _order_data(self, session, payment):
+    def _order_data(self, session, payment, *, returned_line=None):
+        """A sale of one product paid with `payment`, or its return when `returned_line` is the sold line."""
+        sign = -1 if returned_line else 1
         taxes = self.tax.compute_all(100, self.config.currency_id, 1, product=self.product)
+        reference = "pos-checkout-0002" if returned_line else "pos-checkout-0001"
         return {
-            "amount_paid": taxes["total_included"],
+            "amount_paid": sign * taxes["total_included"],
             "amount_return": 0,
-            "amount_tax": taxes["total_included"] - taxes["total_excluded"],
-            "amount_total": taxes["total_included"],
+            "amount_tax": sign * (taxes["total_included"] - taxes["total_excluded"]),
+            "amount_total": sign * taxes["total_included"],
             "date_order": fields.Datetime.to_string(fields.Datetime.now()),
             "fiscal_position_id": False,
             "pricelist_id": self.config.pricelist_id.id,
-            "name": "Order pos-checkout-0001",
+            "name": f"Order {reference}",
             "lines": [
                 (
                     0,
@@ -92,10 +100,11 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
                     {
                         "price_unit": 100,
                         "product_id": self.product.id,
-                        "price_subtotal": taxes["total_excluded"],
-                        "price_subtotal_incl": taxes["total_included"],
-                        "qty": 1,
+                        "price_subtotal": sign * taxes["total_excluded"],
+                        "price_subtotal_incl": sign * taxes["total_included"],
+                        "qty": sign,
                         "tax_ids": [(6, 0, self.tax.ids)],
+                        "refunded_orderline_id": returned_line.id if returned_line else False,
                     },
                 )
             ],
@@ -106,20 +115,41 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
                     0,
                     0,
                     {
-                        "amount": taxes["total_included"],
+                        "amount": sign * taxes["total_included"],
                         "name": fields.Datetime.to_string(fields.Datetime.now()),
                         **payment,
                     },
                 )
             ],
-            "uuid": "pos-checkout-0001",
+            "uuid": reference,
             "user_id": self.env.uid,
             "to_invoice": False,
         }
 
+    def _open_session(self, config=None):
+        config = config or self.config
+        config.open_ui()
+        session = config.current_session_id
+        session.set_opening_control(0, None)
+        return session
+
+    def _return(self):
+        return self.env["pos.order"].search([("uuid", "=", "pos-checkout-0002")])
+
+    def _sale_paid_with_checkout(self, session):
+        """Record a sale that Checkout confirmed, and return it."""
+        created = self.checkout_method.create_timbro_payment(session.id, SALE_LINE_UUID, 1, 118.0, 18.0)
+        payment = {
+            "payment_method_id": self.checkout_method.id,
+            "transaction_id": created["id"],
+            "uuid": SALE_LINE_UUID,
+        }
+        result = self.env["pos.order"].sync_from_ui([self._order_data(session, payment)])
+        return self.env["pos.order"].browse(result["pos.order"][0]["id"])
+
     def _assert_checkout_request(self, checkout, payment):
         request = checkout.payments[payment.transaction_id]
-        self.assertRegex(request["paymentReference"], rf"^odoo-pos-{payment.uuid}-\d+$")
+        self.assertRegex(request["paymentReference"], rf"^odoo-pos-{payment.session_id.id}-{payment.uuid}-\d+$")
         self.assertEqual(request["amount"], {"currency": "DOP", "value": "118.00"})
         self.assertEqual(request["tax"], {"includedAmount": "18.00"})
 
@@ -145,14 +175,11 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
 
     def test_a_checkout_line_is_recorded_only_once_checkout_confirms_it(self):
         checkout = self.enterContext(fake_checkout())
-        self.config.open_ui()
-        session = self.config.current_session_id
-        session.set_opening_control(0, None)
-        line_uuid = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
-        created = self.checkout_method.create_timbro_payment(line_uuid, 1, 118.0, 18.0)
+        session = self._open_session()
+        created = self.checkout_method.create_timbro_payment(session.id, SALE_LINE_UUID, 1, 118.0, 18.0)
         order_data = self._order_data(
             session,
-            {"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": line_uuid},
+            {"payment_method_id": self.checkout_method.id, "transaction_id": created["id"], "uuid": SALE_LINE_UUID},
         )
 
         # Checkout first waits for the payer, then a card is declined and the payment keeps waiting: a client
@@ -167,3 +194,124 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
         self.assertEqual(order.state, "paid")
         self.assertEqual(order.payment_ids.transaction_id, created["id"])
         self._assert_checkout_request(checkout, order.payment_ids)
+
+    def test_a_return_is_recorded_only_once_checkout_keeps_its_refund(self):
+        checkout = self.enterContext(
+            fake_checkout(statuses=("succeeded",), refund_statuses=("processing", "succeeded"))
+        )
+        session = self._open_session()
+        sale = self._sale_paid_with_checkout(session)
+        paid = sale.payment_ids
+
+        with self.assertRaises(UserError):
+            self.checkout_method.create_timbro_refund(paid.transaction_id, RETURN_LINE_UUID, 118.01)
+        refund = self.checkout_method.create_timbro_refund(paid.transaction_id, RETURN_LINE_UUID, 118.0)
+        self.assertEqual(
+            self.checkout_method.create_timbro_refund(paid.transaction_id, RETURN_LINE_UUID, 118.0)["id"],
+            refund["id"],
+            "sending the line again returns its refund",
+        )
+        self.assertEqual(
+            checkout.refunds[refund["id"]],
+            {
+                "paymentId": paid.transaction_id,
+                "refundReference": f"odoo-pos-refund-{RETURN_LINE_UUID}",
+                "amount": {"currency": "DOP", "value": "118.00"},
+            },
+        )
+        return_data = self._order_data(
+            session,
+            {"payment_method_id": self.checkout_method.id, "transaction_id": refund["id"], "uuid": RETURN_LINE_UUID},
+            returned_line=sale.lines,
+        )
+
+        # Checkout is still processing the refund, so the return waits.
+        with self.assertRaises(UserError), self.cr.savepoint():
+            self.env["pos.order"].sync_from_ui([deepcopy(return_data)])
+
+        self.env["pos.order"].sync_from_ui([deepcopy(return_data)])
+        returned = self._return()
+        self.assertEqual(returned.refunded_order_id, sale)
+        self.assertRecordValues(returned.payment_ids, [{"amount": -118.0, "transaction_id": refund["id"]}])
+
+    def test_a_refund_checkout_declines_records_no_return(self):
+        self.enterContext(fake_checkout(statuses=("succeeded",), refund_statuses=("declined",)))
+        session = self._open_session()
+        sale = self._sale_paid_with_checkout(session)
+        refund = self.checkout_method.create_timbro_refund(sale.payment_ids.transaction_id, RETURN_LINE_UUID, 118.0)
+
+        with self.assertRaises(UserError):
+            self.env["pos.order"].sync_from_ui(
+                [
+                    self._order_data(
+                        session,
+                        {
+                            "payment_method_id": self.checkout_method.id,
+                            "transaction_id": refund["id"],
+                            "uuid": RETURN_LINE_UUID,
+                        },
+                        returned_line=sale.lines,
+                    )
+                ]
+            )
+
+    def test_a_refund_timbro_declines_after_its_review_is_posted_on_the_return(self):
+        self.enterContext(fake_checkout(statuses=("succeeded",), refund_statuses=("operator_required",)))
+        session = self._open_session()
+        sale = self._sale_paid_with_checkout(session)
+        refund = self.checkout_method.create_timbro_refund(sale.payment_ids.transaction_id, RETURN_LINE_UUID, 118.0)
+        self.env["pos.order"].sync_from_ui(
+            [
+                self._order_data(
+                    session,
+                    {
+                        "payment_method_id": self.checkout_method.id,
+                        "transaction_id": refund["id"],
+                        "uuid": RETURN_LINE_UUID,
+                    },
+                    returned_line=sale.lines,
+                )
+            ]
+        )
+
+        self.config.company_id._timbro_checkout_updated(testing.refund("declined", id=refund["id"]), refund=True)
+
+        self.assertIn(
+            "Timbro did not approve the Checkout refund of this return",
+            " ".join(self._return().message_ids.mapped(lambda message: str(message.body))),
+        )
+
+    def test_a_checkout_payment_event_reaches_only_the_register_that_sent_it(self):
+        checkout = self.enterContext(fake_checkout())
+        session = self._open_session()
+        other = self.env["pos.config"].create(
+            {
+                "name": "Caja Checkout 2",
+                "company_id": self.config.company_id.id,
+                "payment_method_ids": [(6, 0, self.checkout_method.ids)],
+                "use_pricelist": True,
+                "available_pricelist_ids": [(6, 0, self.config.pricelist_id.ids)],
+                "pricelist_id": self.config.pricelist_id.id,
+            }
+        )
+        self._open_session(other)
+        created = self.checkout_method.create_timbro_payment(session.id, SALE_LINE_UUID, 1, 118.0, 18.0)
+        payment = testing.payment(
+            id=created["id"], paymentReference=checkout.payments[created["id"]]["paymentReference"]
+        )
+
+        with patch.object(self.registry["pos.config"], "_notify", autospec=True) as notify:
+            self.config.company_id._timbro_checkout_updated(payment, refund=False)
+
+        notify.assert_called_once_with(self.config, "TIMBRO_CHECKOUT_PAYMENT", {"id": created["id"]})
+
+    def test_cashier_refunds_a_checkout_sale_on_its_return(self):
+        checkout = self.enterContext(fake_checkout(statuses=("succeeded",)))
+        self.start_pos_tour("pos_timbro_checkout_refund", pos_config=self.config)
+
+        returned = self.env["pos.order"].search([("config_id", "=", self.config.id), ("amount_total", "<", 0)])
+        self.assertEqual(len(returned), 1)
+        sale = returned.refunded_order_id
+        [refund_id] = checkout.refunds
+        self.assertEqual(checkout.refunds[refund_id]["paymentId"], sale.payment_ids.transaction_id)
+        self.assertRecordValues(returned.payment_ids, [{"amount": -118.0, "transaction_id": refund_id}])

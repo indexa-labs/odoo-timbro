@@ -1,7 +1,7 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-"""Translate Timbro Payments errors for the register and name the Checkout payments of POS lines."""
+"""Translate Timbro Payments errors for the register and name the Checkout payments and refunds of POS lines."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ REFUSED_STATUSES = frozenset({400, 409, 422})
 # A QR payment waits ten minutes for the payer. The lifetime is part of the Checkout request identity, so it must
 # not vary between sends of the same payment reference.
 CHECKOUT_EXPIRES_AFTER_SECONDS = 600
+# Checkout keeps a refund in these statuses and never submits it again: it succeeded, or Timbro reviews it.
+ACCEPTED_REFUND_STATUSES = frozenset({"succeeded", "operator_required"})
 
 
 def is_refused(error: Exception) -> bool:
@@ -81,13 +83,24 @@ def describe_error(error: TimbroError, env) -> tuple[str, str]:
     )
 
 
-def checkout_payment_reference(payment_uuid: str, send_key: int) -> str:
+def checkout_payment_reference(session_id: int, payment_uuid: str, send_key: int) -> str:
     """The Checkout payment reference of one send of a POS payment line; repeating it returns that payment."""
-    return f"odoo-pos-{payment_uuid}-{send_key}"
+    return f"odoo-pos-{session_id}-{payment_uuid}-{send_key}"
 
 
-def is_checkout_payment_reference(reference, payment_uuid: str) -> bool:
-    """Whether `reference` belongs to any send of the POS payment line `payment_uuid`."""
+def is_checkout_payment_reference(reference, session_id: int, payment_uuid: str) -> bool:
+    """Whether `reference` belongs to any send of the POS payment line `payment_uuid` in session `session_id`."""
     return isinstance(reference, str) and bool(
-        re.fullmatch(rf"odoo-pos-{re.escape(payment_uuid)}-[1-9][0-9]*", reference)
+        re.fullmatch(rf"odoo-pos-{session_id}-{re.escape(payment_uuid)}-[1-9][0-9]*", reference)
     )
+
+
+def checkout_payment_session_id(reference):
+    """The POS session that sent the Checkout payment `reference`, or None for a payment no register sent."""
+    match = isinstance(reference, str) and re.match(r"odoo-pos-([1-9][0-9]*)-", reference)
+    return int(match[1]) if match else None
+
+
+def checkout_refund_reference(payment_uuid: str) -> str:
+    """The Checkout refund reference of a POS refund line; a line refunds once, so repeating it returns that refund."""
+    return f"odoo-pos-refund-{payment_uuid}"

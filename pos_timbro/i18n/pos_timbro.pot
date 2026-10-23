@@ -45,24 +45,56 @@ msgid ""
 "QR on the register and the customer display. The register checks every pending\n"
 "Checkout line every two seconds until Checkout reports `succeeded`, `canceled`,\n"
 "or `expired`, also after a page reload, and at once when the company's webhook\n"
-"reports the payment. It validates the order on success. A declined card leaves the payment\n"
-"open: the register shows the decline message once per attempt and keeps the QR\n"
-"live, so the payer may try another card until the payment expires. A cancel\n"
-"waits for Checkout to confirm it; if the payer already paid, the line completes.\n"
+"reports the payment. The payment's reference names the register session, so the\n"
+"webhook alerts only the register that sent it. It validates the order on\n"
+"success. A declined card leaves the payment open: the register shows the\n"
+"decline message once per attempt and keeps the QR live, so the payer may try\n"
+"another card until the payment expires. A cancel waits for Checkout to confirm\n"
+"it; if the payer already paid, the line completes.\n"
+"\n"
+"When a new Checkout method has no journal, it uses the same company's Timbro\n"
+"payment provider journal and its provider-specific outstanding account. An\n"
+"explicit journal or `default_journal_id` remains in effect; existing Checkout\n"
+"methods are not rewritten. For Dominican companies, configure the Timbro\n"
+"provider with the card-receipts journal.\n"
 "\n"
 "Before recording the sale, the server asks Checkout whether that line's payment\n"
-"succeeded for its exact amount, and refuses the sale otherwise. Refunds, split\n"
-"payments, and tips through Checkout are not supported yet.\n"
+"succeeded for its exact amount, and refuses the sale otherwise. While Timbro\n"
+"does not let the company collect payments, the register refuses to start a\n"
+"Checkout payment. Split payments and tips through Checkout are not supported\n"
+"yet.\n"
+"\n"
+"### Refunds\n"
+"\n"
+"On a return of a sale paid with Checkout, the cashier chooses Timbro Checkout\n"
+"and presses **Refund**. Odoo refunds that sale's Checkout payment, for at most\n"
+"what it collected, and checks the original payment on the server. Each refund\n"
+"line has one Checkout refund: pressing **Refund** again returns the same\n"
+"refund, so a retry or a reload never refunds twice.\n"
+"\n"
+"The register waits while Checkout works on the refund and records the return\n"
+"once Checkout refunds it. When Timbro must review the refund, the register\n"
+"records the return and tells the cashier not to refund the customer another\n"
+"way; if Timbro later declines it, Odoo posts that on the return's order. A\n"
+"declined refund records nothing, and the cashier removes the line to refund the\n"
+"customer another way or to try again. Removing or force-cancelling a line\n"
+"never drops a refund that Checkout holds, and **Force done** asks Checkout\n"
+"first. The server records a refund line only when Checkout reports that line's\n"
+"refund of the returned sale. With `l10n_do_timbro_pos`, the return's Nota de\n"
+"Crédito (E34) is issued as for any other return.\n"
 "\n"
 "## Evidence boundary\n"
 "\n"
 "The module tests are deterministic local Community Odoo tests with Checkout\n"
 "simulated at the HTTP layer, so they run the real SDK, on a register with no\n"
 "fiscal series. Headless-browser tours prove that a Checkout collection shows\n"
-"its QR and the sale is recorded once Checkout reports the payment, and that a\n"
-"cancelled Checkout collection records no sale. A server test proves that a\n"
-"Checkout line is recorded only after Checkout confirms its exact amount, and\n"
-"that a declined attempt leaves the Checkout payment open with its decline.\n"
+"its QR and the sale is recorded once Checkout reports the payment, that a\n"
+"cancelled Checkout collection records no sale, and that a return of a Checkout\n"
+"sale is refunded and recorded. Server tests prove that a Checkout line is\n"
+"recorded only after Checkout confirms its exact amount, that a declined attempt\n"
+"leaves the Checkout payment open with its decline, that a return is recorded\n"
+"only while Checkout keeps its refund, that a later decline is posted on the\n"
+"return, and that a payment event reaches only the register that sent it.\n"
 "They do not prove Timbro provider qualification, deployment configuration, or\n"
 "production readiness.\n"
 msgstr ""
@@ -71,6 +103,27 @@ msgstr ""
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_payment_method.py:0
 msgid "%(message)s %(action)s"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid ""
+"%s Click Refund again to find out whether it went through before you refund "
+"your customer another way."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid ""
+"%s To refund your customer another way or to try again, remove this payment."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid "A Checkout refund cannot be more than the customer paid with Checkout."
 msgstr ""
 
 #. module: pos_timbro
@@ -96,13 +149,39 @@ msgstr ""
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid ""
+"Checkout already has this refund, so it cannot be canceled. Wait for "
+"Checkout's answer."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
 msgid "Checkout did not accept the cancellation."
 msgstr ""
 
 #. module: pos_timbro
 #. odoo-javascript
 #: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Checkout did not answer."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Checkout did not approve the refund."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
 msgid "Checkout has not confirmed this payment yet."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Checkout has not confirmed this refund yet."
 msgstr ""
 
 #. module: pos_timbro
@@ -149,6 +228,22 @@ msgstr ""
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__id
 #: model:ir.model.fields,field_description:pos_timbro.field_res_company__id
 msgid "ID"
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid ""
+"Only a sale paid with Timbro Checkout at the register can be refunded with "
+"Checkout."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid ""
+"Only the return of a sale paid with Timbro Checkout can be refunded with "
+"Checkout."
 msgstr ""
 
 #. module: pos_timbro
@@ -221,6 +316,20 @@ msgid "Timbro Checkout"
 msgstr ""
 
 #. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid "Timbro Checkout cannot collect an amount of zero."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment.py:0
+msgid ""
+"Timbro Checkout has not accepted this refund. Review it before recording the"
+" return."
+msgstr ""
+
+#. module: pos_timbro
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_payment.py:0
 msgid ""
@@ -229,15 +338,26 @@ msgid ""
 msgstr ""
 
 #. module: pos_timbro
-#. odoo-javascript
-#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
-msgid "Timbro Checkout only charges positive amounts."
+#. odoo-python
+#: code:addons/pos_timbro/models/checkout_client.py:0
+msgid "Timbro could not complete the request (%(code)s)."
 msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
-#: code:addons/pos_timbro/models/checkout_client.py:0
-msgid "Timbro could not complete the request (%(code)s)."
+#: code:addons/pos_timbro/models/res_company.py:0
+msgid ""
+"Timbro did not approve the Checkout refund of this return. Refund the "
+"customer another way."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid ""
+"Timbro does not let this company collect payments yet. Ask your Odoo "
+"administrator to check Timbro Checkout in Invoicing › Configuration › Online"
+" Payments."
 msgstr ""
 
 #. module: pos_timbro
@@ -268,6 +388,14 @@ msgstr ""
 #. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro took too long to respond."
+msgstr ""
+
+#. module: pos_timbro
+#. odoo-javascript
+#: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
+msgid ""
+"Timbro will review this refund. Your customer gets the money once Timbro "
+"approves it, so do not refund them another way."
 msgstr ""
 
 #. module: pos_timbro

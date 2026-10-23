@@ -27,10 +27,12 @@ creates one Checkout payment for that send, valid for 10 minutes, and shows its
 QR on the register and the customer display. The register checks every pending
 Checkout line every two seconds until Checkout reports `succeeded`, `canceled`,
 or `expired`, also after a page reload, and at once when the company's webhook
-reports the payment. It validates the order on success. A declined card leaves the payment
-open: the register shows the decline message once per attempt and keeps the QR
-live, so the payer may try another card until the payment expires. A cancel
-waits for Checkout to confirm it; if the payer already paid, the line completes.
+reports the payment. The payment's reference names the register session, so the
+webhook alerts only the register that sent it. It validates the order on
+success. A declined card leaves the payment open: the register shows the
+decline message once per attempt and keeps the QR live, so the payer may try
+another card until the payment expires. A cancel waits for Checkout to confirm
+it; if the payer already paid, the line completes.
 
 When a new Checkout method has no journal, it uses the same company's Timbro
 payment provider journal and its provider-specific outstanding account. An
@@ -39,17 +41,41 @@ methods are not rewritten. For Dominican companies, configure the Timbro
 provider with the card-receipts journal.
 
 Before recording the sale, the server asks Checkout whether that line's payment
-succeeded for its exact amount, and refuses the sale otherwise. Refunds, split
-payments, and tips through Checkout are not supported yet.
+succeeded for its exact amount, and refuses the sale otherwise. While Timbro
+does not let the company collect payments, the register refuses to start a
+Checkout payment. Split payments and tips through Checkout are not supported
+yet.
+
+### Refunds
+
+On a return of a sale paid with Checkout, the cashier chooses Timbro Checkout
+and presses **Refund**. Odoo refunds that sale's Checkout payment, for at most
+what it collected, and checks the original payment on the server. Each refund
+line has one Checkout refund: pressing **Refund** again returns the same
+refund, so a retry or a reload never refunds twice.
+
+The register waits while Checkout works on the refund and records the return
+once Checkout refunds it. When Timbro must review the refund, the register
+records the return and tells the cashier not to refund the customer another
+way; if Timbro later declines it, Odoo posts that on the return's order. A
+declined refund records nothing, and the cashier removes the line to refund the
+customer another way or to try again. Removing or force-cancelling a line
+never drops a refund that Checkout holds, and **Force done** asks Checkout
+first. The server records a refund line only when Checkout reports that line's
+refund of the returned sale. With `l10n_do_timbro_pos`, the return's Nota de
+Crédito (E34) is issued as for any other return.
 
 ## Evidence boundary
 
 The module tests are deterministic local Community Odoo tests with Checkout
 simulated at the HTTP layer, so they run the real SDK, on a register with no
 fiscal series. Headless-browser tours prove that a Checkout collection shows
-its QR and the sale is recorded once Checkout reports the payment, and that a
-cancelled Checkout collection records no sale. A server test proves that a
-Checkout line is recorded only after Checkout confirms its exact amount, and
-that a declined attempt leaves the Checkout payment open with its decline.
+its QR and the sale is recorded once Checkout reports the payment, that a
+cancelled Checkout collection records no sale, and that a return of a Checkout
+sale is refunded and recorded. Server tests prove that a Checkout line is
+recorded only after Checkout confirms its exact amount, that a declined attempt
+leaves the Checkout payment open with its decline, that a return is recorded
+only while Checkout keeps its refund, that a later decline is posted on the
+return, and that a payment event reaches only the register that sent it.
 They do not prove Timbro provider qualification, deployment configuration, or
 production readiness.
