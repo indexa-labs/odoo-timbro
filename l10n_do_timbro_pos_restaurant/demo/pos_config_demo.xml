@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Odoo's restaurant demo belongs to the main company; l10n_do's demo company gets one of its own. -->
+    <function model="pos.config" name="load_onboarding_restaurant_scenario"
+              context="{'allowed_company_ids': [ref('base.demo_company_do')]}"/>
+</odoo>

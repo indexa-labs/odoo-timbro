@@ -7,6 +7,7 @@
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["l10n_do_timbro_pos", "pos_restaurant"],
+    "demo": ["demo/pos_config_demo.xml"],
     "assets": {
         "point_of_sale._assets_pos": [
             "l10n_do_timbro_pos_restaurant/static/src/js/split_bill_screen.js",
