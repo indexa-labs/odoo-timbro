@@ -12,7 +12,6 @@ import { makeAwaitable } from "@point_of_sale/app/utils/make_awaitable_dialog";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
-import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_validation";
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
 import { FeedbackScreen } from "@point_of_sale/app/screens/feedback_screen/feedback_screen";
@@ -311,38 +310,6 @@ patch(PosOrder.prototype, {
         return _t(
             "Odoo rounds once per document and Timbro rounds once per tax, so a sale with several taxes and line amounts with fractions of a cent can differ by one cent. Adjust the quantity or price so each tax amount is in exact cents, or split the sale, and try again."
         );
-    },
-});
-
-patch(GeneratePrinterData.prototype, {
-    generateReceiptData() {
-        const data = super.generateReceiptData(...arguments);
-        data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
-        const identity = this.order.timbro_receipt_identity;
-        if (identity) {
-            data.extra_data.timbro_identity = identity;
-            data.image.timbro_verification_qr = this.generateQrCode(identity.url);
-            data.conditions.use_self_invoicing = false;
-            if (identity.buyer_name) {
-                // The fiscal header names the buyer as the e-CF does.
-                data.partner = false;
-            }
-            for (const line of data.lines) {
-                if (identity.exempt_lines.includes(line.uuid)) {
-                    line.product_data = {
-                        ...line.product_data,
-                        display_name: `E ${line.product_data.display_name}`,
-                    };
-                }
-            }
-        }
-        return data;
-    },
-    timbroFiscalStatus() {
-        if (!isESeries(this.order) || !this.order.finalized) {
-            return false;
-        }
-        return this.order.timbro_fiscal_state || "fiscal_pending";
     },
 });
 
