@@ -12,7 +12,8 @@ DGII_PAYMENT_FORMS = [
     ("6", "Barter"),
     ("8", "Other payment forms"),
 ]
-DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
+# Odoo's online payment method (pos_online_payment) collects cards through a payment provider, such as Checkout.
+DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4", "online": "3"}
 
 
 class PosPaymentMethod(models.Model):
