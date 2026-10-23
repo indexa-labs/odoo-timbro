@@ -33,8 +33,8 @@
   <div class="mt-4">
     <h4 style="color: #311964;">Start collecting</h4>
     <ol class="pl-4">
-      <li class="mb-2">Install Timbro Connection and connect your company to Timbro. You do not need electronic invoicing.</li>
-      <li class="mb-2">In Invoicing › Configuration › Online Payments, open Timbro Checkout and click Unpublished to publish it.</li>
+      <li class="mb-2">Install Timbro Connection and connect your company to Timbro. You do not need electronic invoicing. Connecting publishes Timbro Checkout, in test mode too.</li>
+      <li class="mb-2">Your customers see Timbro Checkout once Timbro turns on payments for your business. Its status shows in Invoicing › Configuration › Online Payments › Timbro Checkout.</li>
       <li class="mb-2">Open an unpaid invoice in the portal and check that Pay Now offers Timbro Checkout.</li>
     </ol>
   </div>
@@ -53,7 +53,7 @@
     <p class="text-muted">Works on Odoo Community 20.0, on Odoo.sh and on your own server. Odoo Online does not run add-ons that include Python code.</p>
     <ol class="pl-4">
       <li class="mb-2">Install the Timbro Python package on your server. <strong>Odoo.sh:</strong> add it to the <code>requirements.txt</code> at the root of your repository, one per line (<code>timbro-payments[integration]&gt;=0.21.0,&lt;0.22</code>), then push; Odoo.sh installs it when it builds. <strong>Self-hosted:</strong> run <code>pip install "timbro-payments[integration]&gt;=0.21.0,&lt;0.22"</code> in the Python environment of your Odoo server, then restart Odoo.</li>
-      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro Checkout Payments</strong> from Apps.</li>
+      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro Connection</strong> from Apps. Timbro Checkout Payments installs with it.</li>
       <li class="mb-2">Odoo refuses to install the add-on while a required Python package is missing, and says which one.</li>
     </ol>
   </div>
