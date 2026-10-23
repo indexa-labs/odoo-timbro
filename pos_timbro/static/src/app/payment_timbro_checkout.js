@@ -81,15 +81,15 @@ export class PaymentTimbroCheckout extends PaymentInterface {
 
     async sendRefundRequest(line) {
         if (!line.transaction_id) {
-            const refunded = refundedCheckoutPayment(line);
             let refund;
             try {
+                // The server refunds only a line of a return it holds, so the draft return goes first.
+                await this.pos.syncAllOrders({ orders: [line.pos_order_id], force: true, throw: true });
                 // The line refunds once: sending it again returns the same refund.
                 refund = await this.callPaymentMethod("create_timbro_refund", [
                     [this.payment_method_id.id],
-                    refunded.transaction_id,
+                    line.pos_order_id.uuid,
                     line.uuid,
-                    -line.amount,
                 ]);
             } catch (error) {
                 this._showError(

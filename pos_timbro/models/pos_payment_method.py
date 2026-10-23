@@ -125,33 +125,48 @@ class PosPaymentMethod(models.Model):
         self._timbro_checkout_check_access()
         return self._timbro_payment_projection(self._timbro_checkout(lambda client: client.payments.cancel(payment_id)))
 
-    def create_timbro_refund(self, refunded_payment_id, payment_uuid, amount):
-        """Refund `amount` of the Checkout payment `refunded_payment_id`, which paid a sale at the register.
+    def create_timbro_refund(self, order_uuid, payment_uuid):
+        """Refund the Checkout refund line `payment_uuid` of the draft return `order_uuid` the register synced.
 
-        The refund belongs to one refund line, so repeating it returns the same refund; another attempt needs a new
-        line.
+        Checkout moves money the moment it accepts a refund, so the server takes the amount and the refunded payment
+        from the return it holds, never from the browser. The refund belongs to its line, so repeating the call
+        returns the same refund; another attempt needs a new line.
         """
         self._timbro_checkout_check_access()
         currency = self.company_id.currency_id
-        refunded = self.env["pos.payment"]
-        if isinstance(refunded_payment_id, str) and refunded_payment_id:
-            refunded = refunded.search(
-                [
-                    ("transaction_id", "=", refunded_payment_id),
-                    ("payment_method_id.payment_provider", "=", "timbro"),
-                    ("company_id", "=", self.company_id.id),
-                    ("amount", ">", 0),
-                ],
-                limit=1,
-            )
-        if not refunded:
+        order = self.env["pos.order"].search(
+            [
+                ("uuid", "=", order_uuid if isinstance(order_uuid, str) else False),
+                ("state", "=", "draft"),
+                ("company_id", "=", self.company_id.id),
+                ("session_id.state", "in", ("opening_control", "opened")),
+                ("config_id.payment_method_ids", "in", self.ids),
+            ],
+            limit=1,
+        )
+        line = order.payment_ids.filtered_domain(
+            [
+                ("uuid", "=", payment_uuid if isinstance(payment_uuid, str) else False),
+                ("payment_method_id", "=", self.id),
+            ]
+        )
+        amount = -line.amount
+        refunds = order.payment_ids.filtered_domain([("payment_method_id", "=", self.id), ("amount", "<", 0)])
+        refunded = order.refunded_order_id.payment_ids.filtered_domain(
+            [
+                ("payment_method_id.payment_provider", "=", "timbro"),
+                ("transaction_id", "!=", False),
+                ("amount", ">=", amount),
+            ]
+        )[:1]
+        if not line or currency.compare_amounts(amount, 0) <= 0 or not refunded:
             raise UserError(
-                self.env._("Only a sale paid with Timbro Checkout at the register can be refunded with Checkout.")
+                self.env._("Only the return of a sale paid with Timbro Checkout can be refunded with Checkout.")
             )
-        if currency.compare_amounts(amount, 0) <= 0 or currency.compare_amounts(amount, refunded.amount) > 0:
-            raise UserError(self.env._("A Checkout refund cannot be more than the customer paid with Checkout."))
+        if currency.compare_amounts(-sum(refunds.mapped("amount")), -order.amount_total) > 0:
+            raise UserError(self.env._("A Checkout refund cannot be more than the return gives back."))
         request = {
-            "paymentId": refunded_payment_id,
+            "paymentId": refunded.transaction_id,
             "refundReference": checkout_refund_reference(payment_uuid),
             "amount": timbro_money(currency, amount),
         }

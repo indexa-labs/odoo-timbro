@@ -14,10 +14,26 @@ class PosPayment(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         payments = super().create(vals_list)
-        checkout = payments.filtered(lambda payment: payment.payment_method_id.payment_provider == "timbro")
-        checkout.filtered(lambda payment: payment.amount > 0)._timbro_checkout_verify()
-        checkout.filtered(lambda payment: payment.amount < 0)._timbro_checkout_verify_refund()
+        payments._timbro_checkout_verify_collected()
         return payments
+
+    def write(self, vals):
+        result = super().write(vals)
+        # A synced draft keeps its pending lines, and a later sync of the order only updates them.
+        if vals.keys() & {"payment_status", "amount", "transaction_id", "payment_method_id"}:
+            self._timbro_checkout_verify_collected()
+        return result
+
+    def _timbro_checkout_verify_collected(self):
+        """Verify each Checkout line that counts as paid, the way Odoo counts the order's amount paid."""
+        collected = self.filtered(
+            lambda payment: (
+                payment.payment_method_id.payment_provider == "timbro"
+                and (not payment.payment_status or payment.payment_status == "done")
+            )
+        )
+        collected.filtered(lambda payment: payment.amount > 0)._timbro_checkout_verify()
+        collected.filtered(lambda payment: payment.amount < 0)._timbro_checkout_verify_refund()
 
     def _timbro_checkout_verify(self):
         """Accept a Checkout line only when Checkout says this line's payment succeeded for its amount.

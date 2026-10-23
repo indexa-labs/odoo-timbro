@@ -49,10 +49,11 @@ yet.
 ### Refunds
 
 On a return of a sale paid with Checkout, the cashier chooses Timbro Checkout
-and presses **Refund**. Odoo refunds that sale's Checkout payment, for at most
-what it collected, and checks the original payment on the server. Each refund
-line has one Checkout refund: pressing **Refund** again returns the same
-refund, so a retry or a reload never refunds twice.
+and presses **Refund**. The register first sends the draft return to the
+server, which refunds the sale's Checkout payment only for a Checkout line of
+that return, for at most what the return gives back and what the payment
+collected. Each refund line has one Checkout refund: pressing **Refund** again
+returns the same refund, so a retry or a reload never refunds twice.
 
 The register waits while Checkout works on the refund and records the return
 once Checkout refunds it. When Timbro must review the refund, the register
