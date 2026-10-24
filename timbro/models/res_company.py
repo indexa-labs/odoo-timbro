@@ -7,6 +7,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 from timbro_invoices import AuthenticationError, IntegrationCredential, TimbroError
 
 from .client import TimbroClient
@@ -29,7 +30,9 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     timbro_integration_ids = fields.One2many("timbro.integration", "company_id", string="Timbro Integrations")
-    timbro_integration_id = fields.Many2one("timbro.integration", compute="_compute_timbro_integration_id")
+    timbro_integration_id = fields.Many2one(
+        "timbro.integration", compute="_compute_timbro_integration_id", search="_search_timbro_integration_id"
+    )
     timbro_connection_state = fields.Selection(
         [("not_connected", "Not connected"), ("connected", "Connected"), ("revoked", "Approval revoked")],
         string="Timbro connection",
@@ -43,6 +46,10 @@ class ResCompany(models.Model):
     def _compute_timbro_integration_id(self):
         for company in self:
             company.timbro_integration_id = company._timbro_integration()
+
+    def _search_timbro_integration_id(self, operator, value):
+        # Odoo searches this field to find what depends on an integration, and a company has at most one.
+        return Domain("timbro_integration_ids", operator, value)
 
     @api.depends("timbro_integration_ids.state")
     def _compute_timbro_connection_state(self):

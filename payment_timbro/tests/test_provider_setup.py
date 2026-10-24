@@ -47,6 +47,14 @@ class TimbroProviderSetupTests(TransactionCase):
         self.company._timbro_integration().database_uuid = "another-database"
         self.assertNotIn(self.provider, self._available(), "a database copy does not collect")
 
+    def test_the_provider_shows_the_payments_status_timbro_last_reported(self):
+        connect_timbro(self.company, payments_status="pending")
+        self.assertEqual(self.provider.timbro_payments_status, "pending")
+
+        self.company._timbro_integration().payments_status = "active"
+
+        self.assertEqual(self.provider.timbro_payments_status, "active")
+
     def test_payment_onboarding_names_checkout_for_a_dominican_peso_company(self):
         self.assertEqual(self.company.onboarding_payment_module, "timbro")
         _env, foreign = timbro_company(self.env, name="Foreign shop", vat=False, country_code=False)
