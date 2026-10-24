@@ -3,7 +3,9 @@
 `pos_self_order_timbro` lets a customer pay at Odoo's self-order kiosk with a
 Timbro Checkout QR. It installs by itself when `pos_self_order` and
 `pos_timbro` are both installed, and it has no settings: add the register's
-**Timbro Checkout** payment method to the kiosk.
+**Timbro Checkout** payment method to the kiosk. The kiosk does not show an
+online payment method that collects with Timbro Checkout, because the customer already pays
+with Checkout through the QR.
 
 When the customer taps **Pay**, the server creates one Checkout payment for the
 order's total as the server priced it, never for an amount the kiosk sends, and
