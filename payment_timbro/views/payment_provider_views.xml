@@ -11,6 +11,13 @@
                     <div class="text-muted">
                         Timbro Checkout uses the company's Timbro connection, in Invoicing › Configuration › Settings › Timbro, and its test or live mode.
                     </div>
+                    <div class="mt-2" invisible="timbro_setup_state not in ('not_connected', 'revoked', 'database_copy')">
+                        <button name="action_start_onboarding" type="object" string="Connect" class="btn-primary"/>
+                    </div>
+                    <div class="mt-2" invisible="timbro_setup_state != 'connected' or timbro_payments_status == 'active'">
+                        <div><span class="text-muted">Payments in Timbro</span> <field name="timbro_payments_status" class="d-inline"/></div>
+                        <div class="text-muted">Your customers will see Timbro Checkout once Timbro turns on payments for your business.</div>
+                    </div>
                 </div>
             </group>
             <field name="is_live" position="attributes">

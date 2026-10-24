@@ -18,15 +18,23 @@ class FakeCheckout(FakeAuthorizationServer):
 
     A created payment waits for the payer, then has a card declined, then succeeds: one step per read. A step is
     a Payment status, or `DECLINED_ATTEMPT` for a Payment that went back to `requires_customer_action` with a
-    `lastDecline`.
+    `lastDecline`. A created refund is processing, then takes `refund_statuses`, one per read; creating it again
+    with the same `refundReference` returns it.
     """
 
-    def __init__(self, statuses=("requires_customer_action", DECLINED_ATTEMPT, "succeeded")):
+    def __init__(
+        self,
+        statuses=("requires_customer_action", DECLINED_ATTEMPT, "succeeded"),
+        refund_statuses=("processing", "succeeded"),
+    ):
         super().__init__()
         self.statuses = statuses
+        self.refund_statuses = refund_statuses
         self.payments = {}
         self.reads = {}
         self.canceled = set()
+        self.refunds = {}
+        self.refund_reads = {}
 
     def __call__(self, request):
         answer = self.authorize(request) or self.authorized(request)
@@ -53,7 +61,31 @@ class FakeCheckout(FakeAuthorizationServer):
         if method == "POST" and match and match[1] in self.payments:
             self.canceled.add(match[1])
             return httpx.Response(200, json=self._payment(match[1], "canceled"))
+        if method == "POST" and path == "/v1/refunds":
+            body = json.loads(request.content)
+            for refund_id, created in self.refunds.items():
+                if created["refundReference"] == body["refundReference"]:
+                    return httpx.Response(200, json=self._refund(refund_id))
+            refund_id = f"refund_{len(self.refunds) + 1:026d}"
+            self.refunds[refund_id] = body
+            return httpx.Response(201, json=self._refund(refund_id))
+        match = re.fullmatch(r"/v1/refunds/([^/]+)", path)
+        if method == "GET" and match and match[1] in self.refunds:
+            self.refund_reads[match[1]] = self.refund_reads.get(match[1], 0) + 1
+            return httpx.Response(200, json=self._refund(match[1]))
         raise AssertionError(f"unexpected Checkout call {method} {path}")
+
+    def _refund(self, refund_id):
+        body = self.refunds[refund_id]
+        reads = self.refund_reads.get(refund_id, 0)
+        status = self.refund_statuses[min(reads, len(self.refund_statuses)) - 1] if reads else "processing"
+        return testing.refund(
+            status,
+            id=refund_id,
+            paymentId=body["paymentId"],
+            refundReference=body["refundReference"],
+            amount=body["amount"],
+        )
 
     def _payment(self, payment_id, status):
         body = self.payments[payment_id]
