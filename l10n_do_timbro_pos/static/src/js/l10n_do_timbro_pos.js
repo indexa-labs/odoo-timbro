@@ -1,5 +1,6 @@
 import { patch } from "@web/core/utils/patch";
 import { delay } from "@web/core/utils/concurrency";
+import { roundPrecision } from "@web/core/utils/numbers";
 import { _t } from "@web/core/l10n/translation";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import {
@@ -106,6 +107,19 @@ patch(PosStore.prototype, {
 });
 
 patch(PosOrder.prototype, {
+    getBaseLinesReducedToAmount() {
+        const reduced = super.getBaseLinesReducedToAmount(...arguments);
+        if (isESeries(this)) {
+            // The DGII takes four decimals per unit price, and a service fee carved from a total that includes its
+            // taxes rarely fits them: RD$ 100.00 with ITBIS 18 % is RD$ 84.745762… before ITBIS. The server takes the
+            // price stamped in the tax data when it matches the line to the cent, so both carry the rounded price.
+            for (const { baseLine, extraTaxData } of reduced) {
+                baseLine.price_unit = roundPrecision(baseLine.price_unit, 0.0001);
+                extraTaxData.price_unit = baseLine.price_unit;
+            }
+        }
+        return reduced;
+    },
     serializeForORM() {
         const values = super.serializeForORM(...arguments);
         for (const field of SERVER_OWNED_FISCAL_FIELDS) {

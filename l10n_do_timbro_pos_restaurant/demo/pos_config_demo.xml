@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Odoo's restaurant demo belongs to the main company; l10n_do's demo company gets one of its own. -->
+    <function model="pos.config" name="load_onboarding_restaurant_scenario"
+              context="{'allowed_company_ids': [ref('base.demo_company_do')]}"/>
+
+    <!-- Odoo prices its demo products in dollars: about RD$ 60 to the dollar, options included, rounded to RD$ 5. -->
+    <record id="demo_pricelist_dop" model="product.pricelist">
+        <field name="name">Peso prices</field>
+        <field name="company_id" ref="base.demo_company_do"/>
+        <field name="currency_id" ref="base.DOP"/>
+    </record>
+    <record id="demo_pricelist_dop_item" model="product.pricelist.item">
+        <field name="pricelist_id" ref="demo_pricelist_dop"/>
+        <field name="applied_on">3_global</field>
+        <field name="compute_price">markup</field>
+        <field name="base">list_price</field>
+        <field name="price_markup">5900</field>
+        <field name="price_round">5</field>
+    </record>
+
+    <!-- Odoo's presets are shared by every company. The chart's Restaurantes position adds the 10% legal tip to ITBIS
+         18%, so only DO Company's dine-in preset carries it, and takeout and delivery do not. -->
+    <record id="demo_dine_in_preset" model="pos.preset">
+        <field name="name">Dine In</field>
+        <field name="color" eval="4"/>
+        <field name="fiscal_position_id" model="account.chart.template"
+               eval="obj().with_company(ref('base.demo_company_do')).ref('position_restaurant').id"/>
+    </record>
+
+    <function model="pos.config" name="write">
+        <value model="pos.config"
+               eval="obj().search([('company_id', '=', ref('base.demo_company_do')), ('module_pos_restaurant', '=', True)]).ids"/>
+        <value eval="{
+            'use_pricelist': True,
+            'pricelist_id': ref('demo_pricelist_dop'),
+            'available_pricelist_ids': [Command.set([ref('demo_pricelist_dop')])],
+            'default_preset_id': ref('demo_dine_in_preset'),
+            'available_preset_ids': [Command.set([
+                ref('demo_dine_in_preset'),
+                ref('pos_restaurant.pos_takeout_preset'),
+                ref('pos_restaurant.pos_delivery_preset'),
+            ])],
+        }"/>
+    </function>
+</odoo>
