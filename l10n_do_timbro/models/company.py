@@ -4,7 +4,7 @@
 from contextlib import suppress
 
 from odoo import api, fields, models
-from odoo.addons.timbro.models.timbro_integration import CONNECTION_HOLD_CODE
+from odoo.addons.l10n_do_fiscal.models.res_company import INCOME_TYPES
 from odoo.exceptions import UserError
 
 from .client import APPLICATION
@@ -35,32 +35,22 @@ class ResCompany(models.Model):
         required=True,
         help="Who emails the e-CF to the customer. Only one of them sends it.",
     )
-    timbro_conflict_message = fields.Char(compute="_compute_timbro_conflict_message")
     timbro_invoicing_state = fields.Selection(
         INVOICING_STATES, string="Electronic invoicing status", compute="_compute_timbro_invoicing"
     )
     timbro_invoicing_heading = fields.Char(compute="_compute_timbro_invoicing")
     timbro_invoicing_help = fields.Text(compute="_compute_timbro_invoicing")
 
-    def _compute_timbro_conflict_message(self):
-        module = (
-            self.env["ir.module.module"]
-            .sudo()
-            .search(
-                [
-                    ("name", "in", CONFLICTING_EINVOICE_MODULES),
-                    ("state", "in", ("installed", "to upgrade")),
-                ],
-                limit=1,
-            )
-        )
-        message = module and self.env._(
+    def _timbro_conflict_message(self):
+        """Why another electronic invoicing module holds back e-CF, or False."""
+        # The registry's loaded modules include one waiting for an upgrade or removal, whose code still runs.
+        loaded = self.env.registry._init_modules
+        name = next((name for name in CONFLICTING_EINVOICE_MODULES if name in loaded), None)
+        return name and self.env._(
             "Another electronic invoicing module is installed (%(module)s). Uninstall it so that no invoice is "
             "sent twice.",
-            module=module.shortdesc or module.name,
+            module=self.env["ir.module.module"]._get(name).shortdesc or name,
         )
-        for company in self:
-            company.timbro_conflict_message = message or False
 
     @api.depends(
         "timbro_integration_ids.state",
@@ -83,7 +73,7 @@ class ResCompany(models.Model):
     def _timbro_invoicing_state_value(self):
         """The state of electronic invoicing, or False while the company is not connected to Timbro."""
         self.ensure_one()
-        if self.timbro_conflict_message:
+        if self._timbro_conflict_message():
             return "conflict"
         if self._timbro_setup_state_value() != "connected":
             return False
@@ -91,7 +81,7 @@ class ResCompany(models.Model):
 
     def _timbro_invoicing_copy(self, state):
         if state == "conflict":
-            return self.env._("Another electronic invoicing module is installed"), self.timbro_conflict_message
+            return self.env._("Another electronic invoicing module is installed"), self._timbro_conflict_message()
         if state == "ready":
             if self._timbro_integration().mode == "live":
                 return self.env._("Ready to invoice in live mode"), False
@@ -110,61 +100,51 @@ class ResCompany(models.Model):
         unready = (integration.invoices_unready_document_codes or "").split(",")
         return integration.invoices_status == "active" and document_code not in unready
 
-    def _timbro_invoicing_blocker(self):
-        """Return why this company cannot send invoices to Timbro now, or False."""
-        self.ensure_one()
-        return self.timbro_conflict_message or self._timbro_connection_blocker()
+    def _timbro_connection_blocker(self, application=None):
+        if application == APPLICATION:
+            conflict = self._timbro_conflict_message()
+            if conflict:
+                return conflict
+        return super()._timbro_connection_blocker(application)
 
     def _timbro_invoices_client(self):
         """The Timbro SDK for electronic invoicing."""
-        self.ensure_one()
-        blocker = self._timbro_invoicing_blocker()
-        if blocker:
-            raise self._timbro_connection_hold(blocker)
         return self._timbro_client(application=APPLICATION)
 
     def _timbro_save_connection(self, values, business):
         result = super()._timbro_save_connection(values, business)
+        self._timbro_fill_company_details(business)
+        return result
+
+    def _timbro_fill_company_details(self, business):
+        """Fill the company from what its owner declared in Timbro, keeping the details entered here."""
+        self.ensure_one()
+        company = self.sudo()
         details = business.get("fiscalDetails") or {}
         location = details.get("location") or {}
         # Timbro's place can be a neighborhood; its ancestors name the municipality.
         places = {place["kind"]: place["name"] for place in [*location.get("ancestors", []), location] if place}
-        self.sudo()._l10n_do_fiscal_fill_missing_details(
-            legal_name=business.get("legalName"),
-            address=details.get("address"),
-            city=places.get("municipality"),
-            municipality_code=location.get("municipalityCode"),
-            phone=details.get("phone"),
-            email=details.get("email"),
-            income_type=details.get("defaultIncomeType"),
-        )
-        return result
-
-    def _timbro_connected(self):
-        result = super()._timbro_connected()
-        self._timbro_release_held_work()
-        return result
-
-    def _timbro_release_held_work(self):
-        self.ensure_one()
-        held = (
-            self.env["l10n_do_timbro.outbox"]
-            .sudo()
-            .search(
-                [
-                    ("company_id", "=", self.id),
-                    ("state", "=", "retry"),
-                    ("last_error_code", "=", CONNECTION_HOLD_CODE),
-                ]
-            )
-        )
-        if held:
-            held.with_context(timbro_internal_outbox=True).write(
-                {
-                    "state": "pending",
-                    "next_attempt_at": fields.Datetime.now(),
-                }
-            )
+        values = {}
+        if business.get("legalName") and company.name in (False, "", "My Company"):
+            values["name"] = business["legalName"]
+        # A DGII municipality code starts with its province's code, which Odoo's Dominican provinces share.
+        municipality_code = location.get("municipalityCode")
+        province = municipality_code and company.env.ref(f"base.state_DO_{municipality_code[:2]}", False)
+        declared = {
+            "street": details.get("address"),
+            "city": places.get("municipality"),
+            "state_id": province and province.id,
+            "phone": details.get("phone"),
+            "email": details.get("email"),
+        }
+        for field, value in declared.items():
+            if value and not company[field]:
+                values[field] = value
+        # The declared income type replaces the generic default, as the owner chose it for this business.
+        if details.get("defaultIncomeType") in dict(INCOME_TYPES):
+            values["l10n_do_fiscal_default_income_type"] = details["defaultIncomeType"]
+        if values:
+            company.write(values)
 
     def _timbro_webhook_events(self):
         return [*super()._timbro_webhook_events(), *INVOICE_EVENTS]
@@ -189,11 +169,7 @@ class ResCompany(models.Model):
             self._timbro_integration()._refresh_after_event(event)
         return result
 
-    def action_timbro_refresh_readiness(self):
-        action = super().action_timbro_refresh_readiness()
-        if self.timbro_invoicing_state and action["params"]["type"] != "danger":
-            action["params"].update(
-                message=self.timbro_invoicing_heading,
-                type="warning" if self.timbro_invoicing_state != "ready" else "success",
-            )
-        return action
+    def _timbro_status_summary(self):
+        if self.timbro_invoicing_state:
+            return self.timbro_invoicing_heading, "success" if self.timbro_invoicing_state == "ready" else "warning"
+        return super()._timbro_status_summary()

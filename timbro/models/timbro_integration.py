@@ -21,7 +21,7 @@ from .client import TimbroRefusal
 
 TIMBRO_WORKSPACE_URL = "https://app.timbro.do"
 # Where an owner or administrator of the business approves live mode for an integration.
-TIMBRO_INTEGRATIONS_URL = f"{TIMBRO_WORKSPACE_URL}/settings/business?tab=connections"
+TIMBRO_INTEGRATIONS_PATH = "/settings/business?tab=connections"
 CONNECTION_HOLD_CODE = "connection_not_ready"
 MODES = [("test", "Test"), ("live", "Live")]
 # Checkout's state for one capability in the integration's mode.

@@ -21,7 +21,7 @@ from timbro_invoices import testing
 __all__ = ["ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_signed_in", "connect_timbro", "sign_in"]
 
 
-def signed_xml(request, modified_number=None):
+def signed_xml(request, modified_number=None, issuer_tax_id=ISSUER_TAX_ID):
     """The signed e-CF of a request: the fields a printed e-CF repeats, as Timbro signs them."""
     # The DGII grants E32 and E34 sequences without an expiry.
     id_doc = (
@@ -52,7 +52,7 @@ def signed_xml(request, modified_number=None):
         for number, item in enumerate(request.get("items", []), start=1)
     )
     return (
-        f"<ECF><Encabezado><IdDoc>{id_doc}</IdDoc><Emisor><RNCEmisor>{ISSUER_TAX_ID}</RNCEmisor>"
+        f"<ECF><Encabezado><IdDoc>{id_doc}</IdDoc><Emisor><RNCEmisor>{issuer_tax_id}</RNCEmisor>"
         "<RazonSocialEmisor>Colmado Timbro</RazonSocialEmisor><NombreComercial>Colmado El Conde</NombreComercial>"
         "<DireccionEmisor>Calle El Conde 101, Zona Colonial</DireccionEmisor><FechaEmision>01-10-2026</FechaEmision>"
         f"</Emisor>{buyer_section}</Encabezado><DetallesItems>{items}</DetallesItems>{reference}</ECF>"
@@ -78,9 +78,10 @@ def problem(status, code, path="/x"):
 class FakeTimbro(FakeTimbroBusiness):
     """The Timbro API behind `httpx.MockTransport`, so tests run the real Invoices SDK.
 
-    Every invoice it receives is accepted with a sequential e-NCF and ready XML and PDF. Set `refusal` to an
-    `httpx.Response` to answer invoice creation with it instead, or `invoice_overrides` to change the invoices
-    it creates, such as their status. `replaced` lists the invoices that a replacement named.
+    Every invoice it receives is accepted for the business the sending client acts for, with that business's next
+    e-NCF and ready XML and PDF, and only that business reads it again. Set `refusal` to an `httpx.Response` to
+    answer invoice creation with it instead, or `invoice_overrides` to change the invoices it creates, such as their
+    status. `replaced` lists the invoices that a replacement named.
     """
 
     def __init__(self):
@@ -105,17 +106,21 @@ class FakeTimbro(FakeTimbroBusiness):
             self.recorded_sequences.append(json.loads(request.content))
             return httpx.Response(200, json=self.business)
         if method == "POST" and path == "/v1/invoices":
-            return self.refusal or self._accept(json.loads(request.content))
+            return self.refusal or self._accept(json.loads(request.content), self.rnc_of(request))
         match = re.fullmatch(r"/v1/invoices/([^/]+)/replacements", path)
-        if method == "POST" and match and match[1] in self.invoices:
+        if method == "POST" and match and self._owns(request, match[1]):
             self.replaced.append(match[1])
-            return self._accept(json.loads(request.content), replacesInvoiceId=match[1])
+            return self._accept(json.loads(request.content), self.rnc_of(request), replacesInvoiceId=match[1])
         if method == "GET" and path == "/v1/invoices":
             reference = request.url.params.get("invoiceReference")
-            found = [invoice for invoice in self.invoices.values() if invoice["invoiceReference"] == reference]
+            found = [
+                invoice
+                for invoice in self.invoices.values()
+                if invoice["invoiceReference"] == reference and self._owns(request, invoice["id"])
+            ]
             return httpx.Response(200, json={"object": "list", "data": found, "hasMore": False, "nextCursor": None})
         match = re.fullmatch(r"/v1/invoices/([^/]+)/deliveries(?:/([^/]+))?", path)
-        if match and match[1] in self.invoices:
+        if match and self._owns(request, match[1]):
             if method == "POST":
                 delivery_id = f"delivery_{len(self.deliveries) + 1:025d}"
                 self.deliveries[delivery_id] = {"invoiceId": match[1], **json.loads(request.content)}
@@ -123,27 +128,34 @@ class FakeTimbro(FakeTimbroBusiness):
             if method == "GET" and match[2] in self.deliveries:
                 return httpx.Response(200, json=self._delivery(match[2]))
         match = re.fullmatch(r"/v1/invoices/([^/]+)(?:/files/(xml|pdf))?", path)
-        if method == "GET" and match and match[1] in self.invoices:
+        if method == "GET" and match and self._owns(request, match[1]):
             invoice = self.invoices[match[1]]
             if not match[2]:
                 return httpx.Response(200, json=invoice)
             return self._file(invoice, match[2])
         return super().__call__(request)
 
-    def _accept(self, request, **resource):
+    def _owns(self, request, invoice_id):
+        """Whether the invoice exists and belongs to the business the request's client acts for."""
+        invoice = self.invoices.get(invoice_id)
+        return bool(invoice) and invoice["issuerTaxId"] == self.rnc_of(request)
+
+    def _accept(self, request, issuer_tax_id, **resource):
         self.created.append(request)
         sequence = len(self.created)
+        # Each business numbers its own e-CF.
+        number = 1 + sum(invoice["issuerTaxId"] == issuer_tax_id for invoice in self.invoices.values())
         invoice_type = request["type"]
         original = self.invoices.get(request.get("originalInvoiceId"))
         # A note names the buyer of its original, as Timbro reads it from the original it retains.
         signed = {"buyer": original["buyer"], **request} if original else request
-        xml = signed_xml(signed, original and original["fiscalIdentity"]["eNcf"])
+        xml = signed_xml(signed, original and original["fiscalIdentity"]["eNcf"], issuer_tax_id)
         # The SDK's own Invoice fixture keeps this fake on the published contract.
         invoice = testing.invoice(
             id=f"00000000-0000-4000-8000-{sequence:012d}",
             invoiceReference=request["invoiceReference"],
             type=invoice_type,
-            issuerTaxId=ISSUER_TAX_ID,
+            issuerTaxId=issuer_tax_id,
             currency=request["currency"],
             buyer=request.get("buyer") or {"kind": "anonymous"},
             items=request["items"],
@@ -151,11 +163,11 @@ class FakeTimbro(FakeTimbroBusiness):
             source={**request["source"], "contentSha256": "d" * 64},
             fiscalIdentity={
                 "type": invoice_type,
-                "eNcf": f"{invoice_type}{sequence:010d}",
+                "eNcf": f"{invoice_type}{number:010d}",
                 "signature": {
                     "signedAt": "2026-10-01T08:00:00-04:00",
                     "securityCode": "Ab3+9z",
-                    "verificationUrl": f"https://ecf.dgii.gov.do/testecf/ConsultaTimbre?ENCF={invoice_type}{sequence:010d}",
+                    "verificationUrl": f"https://ecf.dgii.gov.do/testecf/ConsultaTimbre?ENCF={invoice_type}{number:010d}",
                 },
             },
             files={

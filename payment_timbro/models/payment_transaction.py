@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 import logging
-import re
 from urllib.parse import urlencode
 
 from odoo import models
@@ -13,9 +12,9 @@ from odoo.tools.urls import urljoin
 from timbro_payments import TimbroError
 
 from ..controllers.main import RETURN_ROUTE
+from ..utils import timbro_amount, timbro_money
 
 _logger = logging.getLogger(__name__)
-_WHATSAPP_NUMBER_PATTERN = re.compile(r"^[1-9][0-9]{7,14}$")
 
 
 class PaymentTransaction(models.Model):
@@ -25,52 +24,64 @@ class PaymentTransaction(models.Model):
         """Create the Checkout payment and send the payer to its hosted page."""
         if self.provider_code != "timbro":
             return super()._get_specific_rendering_values(processing_values)
-        whatsapp_number = self.env.context.get("timbro_whatsapp_return_number")
-        if whatsapp_number is not None:
-            if not isinstance(whatsapp_number, str) or not _WHATSAPP_NUMBER_PATTERN.fullmatch(whatsapp_number):
-                raise ValidationError(self.env._("The WhatsApp return number must use E.164 digits only."))
-            return_url = f"https://wa.me/{whatsapp_number}"
-        else:
-            return_url = urljoin(
-                self.provider_id.get_base_url(), f"{RETURN_ROUTE}?{urlencode({'reference': self.reference})}"
-            )
-        request = {
+        request = self._timbro_payment_request()
+        try:
+            with self.company_id._timbro_payments_client() as client:
+                payment = self._timbro_create_payment(client, request)
+        except (TimbroError, UserError) as error:
+            # Opening the client can fail before the payment is created, for example without a connection.
+            if self.state != "error":
+                message = error_text(error, self.env) if isinstance(error, TimbroError) else str(error)
+                self.with_context(payment_safe_write=True)._set_error(message)
+            return {}
+        url = payment["checkout"]["url"]
+        return {"api_url": url, "http_method": "get", "url_params": payment_utils.extract_url_params(url)}
+
+    def _timbro_payment_request(self, return_url=None):
+        """The Checkout payment request for this transaction.
+
+        The payer comes back to `return_url`, or to Odoo's payment status page when it is None.
+        """
+        return {
             "paymentReference": self.reference,
-            "returnUrl": return_url,
+            "returnUrl": return_url
+            or urljoin(self.provider_id.get_base_url(), f"{RETURN_ROUTE}?{urlencode({'reference': self.reference})}"),
             # The payer pays exactly what Odoo records: no tips and no split between payers.
             "checkoutPreferences": {"splits": False, "tips": False},
             **self._timbro_collection_terms(),
         }
+
+    def _timbro_create_payment(self, client, request):
+        """Create this transaction's Checkout payment from `request` and return it.
+
+        A failure is stored on the transaction and raised again.
+        """
+        tx = self.with_context(payment_safe_write=True)
         try:
-            with self.company_id._timbro_payments_client() as client:
-                self._timbro_prepare_collection(client)
-                payment = client.payments.create(request)
+            self._timbro_prepare_collection(client)
+            payment = client.payments.create(request)
         except TimbroError as error:
-            self._set_error(error_text(error, self.env))
-            if self.env.context.get("timbro_raise_create_error"):
-                raise
-            return {}
+            tx._set_error(error_text(error, self.env))
+            raise
         except UserError as error:
-            self._set_error(str(error))
-            return {}
-        self.provider_reference = payment["id"]
-        url = payment["checkout"]["url"]
-        return {"api_url": url, "http_method": "get", "url_params": payment_utils.extract_url_params(url)}
+            tx._set_error(str(error))
+            raise
+        tx.provider_reference = payment["id"]
+        return payment
 
     def _timbro_collection_terms(self):
         """What Checkout collects: the amount of this transaction and the ITBIS inside it."""
         terms = {"amount": self._timbro_money(self.amount), "description": self.reference}
         # Without invoices, Checkout applies the business's tax policy.
         if self.invoice_ids:
-            terms["tax"] = {"includedAmount": self._timbro_money(self._timbro_included_tax())["value"]}
+            terms["tax"] = {"includedAmount": timbro_amount(self.currency_id, self._timbro_included_tax())}
         return terms
 
     def _timbro_prepare_collection(self, client):
         """Hook to settle earlier Checkout payments before this one is created."""
 
     def _timbro_money(self, amount):
-        currency = self.currency_id
-        return {"currency": currency.name, "value": f"{currency.round(amount):.{currency.decimal_places}f}"}
+        return timbro_money(self.currency_id, amount)
 
     def _timbro_included_tax(self):
         """The ITBIS inside this payment: its share of the paid invoices' tax."""

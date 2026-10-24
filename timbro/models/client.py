@@ -8,14 +8,13 @@
 
 from __future__ import annotations
 
-import ast
 import logging
 import os
 import sys
 import threading
-from pathlib import Path
 
 import httpx
+from odoo.modules import Manifest
 from odoo.tools import config
 from odoo.tools.translate import get_translated_module, get_translation
 from timbro_invoices import (
@@ -30,10 +29,9 @@ from timbro_invoices import (
 
 _logger = logging.getLogger(__name__)
 
-_MANIFEST = ast.literal_eval((Path(__file__).parents[1] / "__manifest__.py").read_text())
-VERSION = _MANIFEST["version"]
+VERSION = Manifest.for_addon("timbro").version
 APPLICATION = f"odoo-timbro/{VERSION}"
-# The SDK's own default origin, which Odoo signs in against when `timbro_base_url` is not set.
+# The SDK's own default origin, which Odoo signs in against when no other origin is set.
 DEFAULT_API_ORIGIN = "https://api.timbro.do"
 # Each connect, write, read, and pool wait gets 10 seconds, as in pos_timbro. Files are downloaded only
 # once Timbro reports them ready, and a read timeout bounds the gap between bytes rather than the whole
@@ -62,14 +60,13 @@ def shared_http_client() -> httpx.Client:
         return _http_client
 
 
-def base_url() -> str | None:
-    """The Timbro API origin, or None for the SDK's production default; staging sets `timbro_base_url`."""
-    return config.get("timbro_base_url") or None
-
-
 def api_origin() -> str:
-    """The Timbro API origin Odoo calls and signs in against."""
-    return base_url() or DEFAULT_API_ORIGIN
+    """The Timbro API origin Odoo calls and signs in against; staging sets another one.
+
+    ODOO_TIMBRO_BASE_URL in the environment wins over `timbro_base_url` in the configuration file. Odoo 20 warns at
+    every start about an add-on's option in that file, and ignores an ODOO_ variable it has no option for.
+    """
+    return os.environ.get("ODOO_TIMBRO_BASE_URL") or config.get("timbro_base_url") or DEFAULT_API_ORIGIN
 
 
 class Source(str):
@@ -222,19 +219,17 @@ class TimbroClient(TimbroInvoices):
         credential: IntegrationCredential,
         *,
         application: str | None = None,
-        http_client: httpx.Client | None = None,
     ):
-        options = {"base_url": base_url()} if base_url() else {}
         try:
             super().__init__(
                 credential=credential,
-                http_client=http_client or shared_http_client(),
+                http_client=shared_http_client(),
                 application=application or APPLICATION,
-                **options,
+                base_url=api_origin(),
             )
         except ValueError as error:
             raise TimbroRefusal(
                 "invalid_base_url",
                 _lt("The Timbro API address must start with https://"),
-                action=_lt("Fix timbro_base_url in the Odoo configuration file."),
+                action=_lt("Fix the Timbro API address in ODOO_TIMBRO_BASE_URL or timbro_base_url."),
             ) from error

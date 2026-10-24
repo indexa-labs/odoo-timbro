@@ -6,7 +6,6 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import error_text
-from odoo.addons.timbro.models.timbro_integration import TIMBRO_WORKSPACE_URL
 from odoo.exceptions import UserError
 from timbro_invoices import AuthenticationError, TimbroError
 
@@ -213,7 +212,7 @@ class TimbroIntegrationChecklist(models.Model):
                 else False
             ),
             "waiting": waiting.get(item["owner"]),
-            "url": None if path is None else f"{TIMBRO_WORKSPACE_URL}{path}",
+            "url": None if path is None else self.company_id._timbro_portal_url(path),
         }
 
     def _reason_text(self, reason):

@@ -15,6 +15,12 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from .errors import MappingError, _lt
 
 SUPPORTED_DOCUMENT_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
+PURCHASE_DOCUMENT_TYPES = frozenset({"41", "43", "47"})
+ADJUSTMENT_DOCUMENT_TYPES = frozenset({"33", "34"})
+# Formato e-CF item fields 26-34: every type but E43 and E47 states a line's discounts and surcharges.
+LINE_ADJUSTMENT_DOCUMENT_TYPES = SUPPORTED_DOCUMENT_TYPES - {"43", "47"}
+# Sales e-CF that a credit or debit note can correct.
+CORRECTABLE_SALE_DOCUMENT_TYPES = frozenset({"31", "32", "44", "45", "46"})
 FOREIGN_CURRENCIES = frozenset(
     {
         "BRL",
@@ -106,7 +112,7 @@ DGII_UNITS = (
     ("61", "ounce", "Ounce"),
     ("62", "troy_ounce", "Troy ounce"),
 )
-UNITS = {code: name for code, name, _label in DGII_UNITS} | {name: name for _code, name, _label in DGII_UNITS}
+UNITS = {code: name for code, name, _label in DGII_UNITS}
 # DGII FormaPago codes, and their names in Odoo, to the Invoice API payment method.
 PAYMENT_METHODS = {
     "1": "cash",
@@ -118,23 +124,36 @@ PAYMENT_METHODS = {
     "7": "credit_note",
     "8": "other",
 }
-PAYMENT_METHOD_CODES = {
-    **{code: code for code in PAYMENT_METHODS},
-    "cash": "1",
-    "bank_transfer": "2",
-    "transfer": "2",
-    "cheque": "2",
-    "check": "2",
-    "deposit": "2",
-    "card": "3",
-    "credit_sale": "4",
-    "credit": "4",
-    "gift_certificate": "5",
-    "barter": "6",
-    "credit_note": "7",
-    "other": "8",
+# DGII additional tax codes and their rates.
+ADDITIONAL_TAX_RATES = {
+    "001": Decimal("0.10"),
+    "002": Decimal("0.02"),
+    "003": Decimal("0.16"),
+    "004": Decimal("0.10"),
+    "005": Decimal("0.17"),
 }
-ADDITIONAL_TAX_CODES = frozenset({"001", "002", "003", "004", "005"})
+ADDITIONAL_TAX_CODES = frozenset(ADDITIONAL_TAX_RATES)
+# Closed lists of the Odoo fields and the request, as (key, English label).
+GOVERNMENT_ENTITY_KINDS = (
+    ("central_government", "Central government"),
+    ("decentralized_or_autonomous", "Decentralized or autonomous"),
+    ("social_security", "Social security"),
+    ("other_noncommercial_government", "Other noncommercial government entity"),
+)
+SPECIAL_REGIME_BASIS_KINDS = (
+    ("special_law", "Special law"),
+    ("ratified_contract", "Ratified contract"),
+    ("ratified_agreement", "Ratified agreement"),
+)
+EXPORTER_KINDS = (
+    ("national_exporter", "National exporter"),
+    ("free_zone_business", "Free zone company"),
+)
+ADJUSTMENT_CORRECTIONS = (
+    ("cancel", "Cancel"),
+    ("correct_text", "Correct Text"),
+    ("correct_amounts", "Correct Amounts"),
+)
 
 
 def decimal_text(value, places: int, field: str, *, absolute: bool = False) -> str:
@@ -343,25 +362,20 @@ def _xml_10_text(value: str) -> bool:
     return all(_xml_10_character(character) for character in value)
 
 
-def _item_codes(value) -> list[dict[str, str]]:
-    error = MappingError(
-        "item_codes_invalid",
-        _lt("The e-CF item-code list is invalid."),
-        _lt("Use up to five codes per line, with type codes up to 14 characters and values up to 35."),
-    )
-    if not isinstance(value, list) or len(value) > 5:
-        raise error
-    for item_code in value:
-        if (
-            not isinstance(item_code, dict)
-            or set(item_code) != {"type_code", "code"}
-            or not all(
-                isinstance(part, str) and part.strip() and len(part) <= maximum and _xml_10_text(part)
-                for part, maximum in ((item_code["type_code"], 14), (item_code["code"], 35))
-            )
-        ):
-            raise error
-    return [{"typeCode": item_code["type_code"], "code": item_code["code"]} for item_code in value]
+def _internal_code(value) -> str | None:
+    """The product reference an e-CF item carries as its internal code; None when the line has none."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value) > 35 or not _xml_10_text(value):
+        raise MappingError(
+            "internal_code_invalid",
+            _lt("The product reference cannot be used in an e-CF item code"),
+            _lt(
+                "Use a nonblank reference of up to 35 characters containing only XML 1.0 characters "
+                "before issuing the invoice."
+            ),
+        )
+    return value
 
 
 def fiscal_line(entry: dict, *, document_type: str) -> dict:
@@ -403,6 +417,11 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
             _lt("Use a billable or exempt line and try again."),
         )
     name = text(item_name(entry.get("description")), _lt("line description"), 80)
+    unit_price = entry.get("unit_price")
+    discount = Decimal(str(entry.get("discount") or 0))
+    if discount and document_type not in LINE_ADJUSTMENT_DOCUMENT_TYPES:
+        unit_price = _discounted_unit_price(entry, discount)
+        discount = Decimal("0")
     result = {
         "source_line_id": identifier,
         "name": name,
@@ -413,18 +432,19 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
         "unit": unit,
         "kind": kind,
         "unit_price": decimal_text(
-            entry.get("unit_price"),
+            unit_price,
             4,
             _lt("price of line %(identifier)s", identifier=identifier),
             absolute=document_type in {"33", "34"},
         ),
         "billing_indicator": billing_indicator,
         "tax_included": bool(entry.get("tax_included")) and treatment in {"itbis_18", "itbis_16"},
-        "item_codes": _item_codes(entry.get("item_codes", [])),
+        "internal_code": _internal_code(entry.get("internal_code")),
     }
+    if discount:
+        decimal_text(abs(discount), 2, _lt("discount of line %(identifier)s", identifier=identifier))
+        result["discount"] = format(discount.normalize(), "f")
     additional = list(entry.get("additional_tax_codes") or [])
-    if entry.get("additional_tax"):
-        additional.append(entry["additional_tax"])
     if additional:
         if document_type in {"43", "46", "47"}:
             raise MappingError(
@@ -433,19 +453,32 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
                 _lt("Remove the additional tax from the line and try again."),
                 document_type=document_type,
             )
-        codes = []
-        for code in additional:
-            code = str(code.get("kind") or code.get("code")) if isinstance(code, dict) else str(code)
-            code = "001" if code == "legal_tip" else code
-            if code not in ADDITIONAL_TAX_CODES:
-                raise MappingError(
-                    "additional_tax_invalid",
-                    _lt("The DGII does not accept that additional tax"),
-                    _lt("Use the legal tip or remove the tax and try again."),
-                )
-            codes.append(code)
-        result["additional_tax_codes"] = codes
+        if not ADDITIONAL_TAX_CODES.issuperset(map(str, additional)):
+            raise MappingError(
+                "additional_tax_invalid",
+                _lt("The DGII does not accept that additional tax"),
+                _lt("Use the legal tip or remove the tax and try again."),
+            )
+        result["additional_tax_codes"] = [str(code) for code in additional]
     return result
+
+
+def _discounted_unit_price(entry: dict, discount: Decimal) -> Decimal:
+    """The unit price with its percent discount, for a type that has no line discount.
+
+    Timbro multiplies quantity by the unit price without rounding, and the DGII allows four decimals per unit.
+    """
+    exact = Decimal(str(entry.get("unit_price") or 0)) * (1 - discount / 100)
+    quantized = exact.quantize(Decimal("0.0001"))
+    if exact != quantized:
+        raise MappingError(
+            "unit_price_precision_unsupported",
+            _lt("The price of “%(description)s” with its discount (%(price)s) needs more than four decimals per unit"),
+            _lt("The DGII allows four decimals per unit. Adjust the line's price or discount and try again."),
+            description=entry.get("description"),
+            price=format(exact.normalize(), "f"),
+        )
+    return quantized
 
 
 def fiscal_lines(snapshot: dict, document_type: str) -> list[dict]:
@@ -471,8 +504,8 @@ def payment_allocations(snapshot: dict) -> list[dict]:
         )
     grouped: dict[str, Decimal] = {}
     for allocation in allocations:
-        method = PAYMENT_METHOD_CODES.get(str(allocation.get("method") or "").lower())
-        if method is None:
+        method = str(allocation.get("method") or "")
+        if method not in PAYMENT_METHODS:
             raise MappingError(
                 "payment_method_invalid",
                 _lt("A payment method has no DGII code (1 to 8)"),

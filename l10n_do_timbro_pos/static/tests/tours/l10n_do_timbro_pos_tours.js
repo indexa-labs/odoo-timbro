@@ -86,3 +86,28 @@ registry.category("web_tour.tours").add("l10n_do_timbro_pos_credit_invoice_ticke
             }),
         ].flat(),
 });
+
+function cashSale(products, total) {
+    return [
+        ...products.flatMap((product) => ProductScreen.clickDisplayedProduct(product)),
+        ProductScreen.totalAmountIs(total),
+        ProductScreen.clickPayButton(),
+        PaymentScreen.clickPaymentMethod("Caja Timbro Cash"),
+        PaymentScreen.clickValidate(),
+        FeedbackScreen.isShown(),
+        FeedbackScreen.clickNextOrder(),
+    ].flat();
+}
+
+registry.category("web_tour.tours").add("l10n_do_timbro_pos_legal_tip_by_preset", {
+    steps: () =>
+        [
+            Chrome.startPoS(),
+            Dialog.confirm("Open Register"),
+            cashSale(["Pizza de prueba"], "128.00"),
+            ProductScreen.selectPreset("Comer aquí", "Para llevar"),
+            cashSale(["Pizza de prueba", "Agua de prueba"], "168.00"),
+            ProductScreen.selectPreset("Comer aquí", "Entrega"),
+            cashSale(["Pizza de prueba"], "218.00"),
+        ].flat(),
+});

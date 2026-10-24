@@ -14,10 +14,5 @@ class PosTimbroModuleLifecycle(models.Model):
     def _timbro_assert_no_pos_retained_history(self):
         if not self.env.is_system():
             raise AccessDenied()
-        current_env = self.sudo().env
-        if self._timbro_has_pos_retained_history(current_env):
-            self._timbro_raise_history_retention_error(self.env)
-
-    @classmethod
-    def _timbro_has_pos_retained_history(cls, env):
-        return cls._timbro_model_has_fields(env, "pos.order", _POS_ORDER_HISTORY_FIELDS)
+        if self.sudo()._timbro_model_has_fields("pos.order", _POS_ORDER_HISTORY_FIELDS):
+            self._l10n_do_fiscal_raise_retention_error()

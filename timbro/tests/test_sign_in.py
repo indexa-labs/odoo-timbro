@@ -6,7 +6,9 @@ from odoo.modules.neutralize import get_installed_modules, get_neutralization_qu
 from odoo.tests import new_test_user
 from odoo.tests.common import HttpCase, TransactionCase, tagged
 
-from .common import CLIENT_ID, ISSUER, business, fake_timbro, sign_in, timbro_company
+from .common import CLIENT_ID, ISSUER, ISSUER_TAX_ID, business, fake_timbro, sign_in, timbro_company
+
+OTHER_RNC = "101010101"
 
 
 @tagged("post_install", "-at_install")
@@ -64,11 +66,42 @@ class TimbroSignInTests(TransactionCase):
                     self.env["timbro.sign.in"]._start(self.company)
         self.assertFalse(self.env["timbro.sign.in"].search([]))
 
-    def test_approving_another_business_connects_nothing(self):
-        self.timbro.business = business(rnc="101010101")
+    def test_the_sign_in_names_the_company_rnc_and_a_company_without_one_takes_its_business_rnc(self):
+        self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
+        action = self.env["timbro.sign.in"]._start(self.company)
+        self.assertEqual(parse_qs(urlsplit(action["url"]).query)["rnc"], [ISSUER_TAX_ID])
+
+        _env, unnamed = timbro_company(self.env, name="Empresa sin RNC", vat=False)
+        self.timbro.businesses[OTHER_RNC] = business(rnc=OTHER_RNC)
+        action = self.env["timbro.sign.in"]._start(unnamed)
+        self.assertNotIn("rnc", parse_qs(urlsplit(action["url"]).query))
+        sign_in(unnamed, self.timbro, rnc=OTHER_RNC)
+        self.assertEqual(unnamed.vat, OTHER_RNC)
+
+    def test_a_business_with_another_rnc_connects_nothing(self):
+        # A Timbro that predates the RNC in the sign-in could still approve another business.
+        self.timbro.business = business(rnc=OTHER_RNC)
         with self.assertRaisesRegex(UserError, "RNC 101010101.*Settings › Connections"):
             sign_in(self.company, self.timbro)
         self.assertFalse(self.company._timbro_integration())
+
+    def test_settings_connect_each_other_company_to_its_own_business_and_link_to_it(self):
+        self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
+        _env, conex = timbro_company(self.env, name="Conex", vat=OTHER_RNC)
+        self.timbro.businesses[OTHER_RNC] = business(rnc=OTHER_RNC)
+        settings = self.env["res.config.settings"].create({})
+        self.assertEqual(settings.company_id, self.company)
+        self.assertIn(conex, settings.timbro_other_company_ids)
+        self.assertNotIn(self.company, settings.timbro_other_company_ids)
+
+        action = conex.action_timbro_connect()
+        self.assertEqual(parse_qs(urlsplit(action["url"]).query)["rnc"], [OTHER_RNC])
+        sign_in(conex, self.timbro)
+        self.assertEqual(conex.timbro_setup_state, "connected")
+        self.assertFalse(self.company._timbro_integration())
+        # Live mode needs a second approval in Portal Timbro, whose link opens Conex's business.
+        with self.assertRaisesRegex(UserError, r"/settings/business\?tab=connections&rnc=101010101"):
+            conex._timbro_switch_to_live()
 
     def test_a_disconnected_or_copied_integration_forgets_its_client_and_key(self):
         sign_in(self.company, self.timbro)

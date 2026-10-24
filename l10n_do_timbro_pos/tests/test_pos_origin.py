@@ -212,6 +212,37 @@ class PosFiscalOriginTests(CommonPosTest):
         )
         self.assertEqual(self.env["pos.config"]._l10n_do_pos_default_fiscal_family(unconnected), "b")
 
+    def test_connecting_gives_the_e_series_to_registers_that_never_sold_on_b(self):
+        def b_register(name, **values):
+            return self.env["pos.config"].create(
+                {
+                    "name": name,
+                    "company_id": self.company.id,
+                    "l10n_do_pos_fiscal_family": "b",
+                    "payment_method_ids": [Command.set([])],
+                    **values,
+                }
+            )
+
+        unused = b_register("Set up before Conectar")
+        open_session = b_register("Open on B")
+        self.env["pos.session"].create({"config_id": open_session.id})
+        sold_on_b = b_register("Sold on B")
+        session = self.env["pos.session"].create({"config_id": sold_on_b.id})
+        self.env["pos.order"].create(
+            {"session_id": session.id, "amount_tax": 0, "amount_total": 0, "amount_paid": 0, "amount_return": 0}
+        )
+        session.state = "closed"
+        refused = b_register("Closes into a miscellaneous journal")
+        refused.closing_journal_id = self.company_data["default_journal_misc"]
+
+        for _connection in range(2):
+            self.company._timbro_connected()
+            self.assertEqual(unused.l10n_do_pos_fiscal_family, "e")
+            self.assertEqual(open_session.l10n_do_pos_fiscal_family, "b")
+            self.assertEqual(sold_on_b.l10n_do_pos_fiscal_family, "b")
+            self.assertEqual(refused.l10n_do_pos_fiscal_family, "b")
+
     def test_the_opening_warning_names_the_document_types_timbro_cannot_issue_yet(self):
         integration = self.company._timbro_integration()
         self.assertFalse(self.config._timbro_readiness_warning())

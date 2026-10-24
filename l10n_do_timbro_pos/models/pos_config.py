@@ -1,9 +1,13 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+import logging
 
+from odoo import api, fields, models
+from odoo.addons.l10n_do_timbro.models.client import APPLICATION
+from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
 ORDINARY_DOCUMENT_CODES = ("31", "32", "44", "45", "46")
 RETURN_DOCUMENT_CODE = "34"
 
@@ -20,6 +24,27 @@ class PosConfig(models.Model):
     def _l10n_do_pos_default_fiscal_family(self, company):
         family = super()._l10n_do_pos_default_fiscal_family(company)
         return "e" if family and company.sudo().timbro_connection_state == "connected" else family
+
+    def _timbro_move_to_e_series(self):
+        """Give B-series registers that never sold on B the E series, as a register created after connecting gets.
+
+        An open session or a saved B sale means the business numbers that register with its own B authorizations.
+        A register whose settings the E series refuses keeps B, so the connection never fails because of it.
+        """
+        groups = (
+            self.env["pos.order"]
+            .sudo()
+            ._read_group([("config_id", "in", self.ids), ("l10n_do_pos_fiscal_family", "=", "b")], ["config_id"])
+        )
+        sold_on_b = self.browse([config.id for [config] in groups])
+        for config in self - sold_on_b:
+            if config.current_session_id:
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    config.l10n_do_pos_fiscal_family = "e"
+            except (UserError, ValidationError) as error:
+                _logger.warning("Register %s keeps fiscal series B: %s", config.display_name, error)
 
     def _timbro_pos_is_e_series(self):
         self.ensure_one()
@@ -58,7 +83,7 @@ class PosConfig(models.Model):
         if not self._timbro_pos_is_e_series():
             return False
         company = self.company_id.sudo()
-        if not company._timbro_can_issue() or company._timbro_invoicing_blocker():
+        if not company._timbro_can_issue() or company._timbro_connection_blocker(APPLICATION):
             return self.env._("You cannot issue invoices yet. Sales are recorded and their invoices stay pending.")
         DocumentType = self.env["l10n_latam.document.type"].sudo()
         unready = DocumentType.union(

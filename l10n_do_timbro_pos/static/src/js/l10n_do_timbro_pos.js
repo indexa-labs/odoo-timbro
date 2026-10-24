@@ -1,5 +1,6 @@
 import { patch } from "@web/core/utils/patch";
 import { delay } from "@web/core/utils/concurrency";
+import { roundPrecision } from "@web/core/utils/numbers";
 import { _t } from "@web/core/l10n/translation";
 import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import {
@@ -12,12 +13,11 @@ import { makeAwaitable } from "@point_of_sale/app/utils/make_awaitable_dialog";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
 import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { PaymentScreen } from "@point_of_sale/app/screens/payment_screen/payment_screen";
-import { GeneratePrinterData } from "@point_of_sale/app/utils/printer/generate_printer_data";
 import OrderPaymentValidation from "@point_of_sale/app/utils/order_payment_validation";
 import { TicketScreen } from "@point_of_sale/app/screens/ticket_screen/ticket_screen";
 import { FeedbackScreen } from "@point_of_sale/app/screens/feedback_screen/feedback_screen";
 import { PosTicketPrinterPlugin } from "@point_of_sale/app/plugins/pos_ticket_printer_plugin";
-import { hasExactUnitPrice, ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
+import { ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
 const SPECIAL_REGIME_BUYER_KINDS = { special_regime: "domestic", foreign_diplomat: "foreign_diplomat" };
@@ -65,7 +65,7 @@ const GOVERNMENT_ENTITY_KINDS = [
     { id: "central_government", label: _t("Central government") },
     { id: "decentralized_or_autonomous", label: _t("Decentralized or autonomous") },
     { id: "social_security", label: _t("Social security") },
-    { id: "other_noncommercial_government", label: _t("Other non-commercial government entity") },
+    { id: "other_noncommercial_government", label: _t("Other noncommercial government entity") },
 ];
 
 // The E44 and E46 sale details the cashier enters. An E45 takes its entity from the customer.
@@ -107,6 +107,19 @@ patch(PosStore.prototype, {
 });
 
 patch(PosOrder.prototype, {
+    getBaseLinesReducedToAmount() {
+        const reduced = super.getBaseLinesReducedToAmount(...arguments);
+        if (isESeries(this)) {
+            // The DGII takes four decimals per unit price, and a service fee carved from a total that includes its
+            // taxes rarely fits them: RD$ 100.00 with ITBIS 18 % is RD$ 84.745762… before ITBIS. The server takes the
+            // price stamped in the tax data when it matches the line to the cent, so both carry the rounded price.
+            for (const { baseLine, extraTaxData } of reduced) {
+                baseLine.price_unit = roundPrecision(baseLine.price_unit, 0.0001);
+                extraTaxData.price_unit = baseLine.price_unit;
+            }
+        }
+        return reduced;
+    },
     serializeForORM() {
         const values = super.serializeForORM(...arguments);
         for (const field of SERVER_OWNED_FISCAL_FIELDS) {
@@ -300,13 +313,6 @@ patch(PosOrder.prototype, {
         return this.getTimbroTotalsIssue();
     },
     getTimbroTotalsIssue() {
-        const inexactLine = this.lines.find((line) => !hasExactUnitPrice(line.price_unit, line.discount));
-        if (inexactLine) {
-            return _t(
-                "The price of “%s” with its discount needs more than four decimals per unit. The DGII allows four decimals per unit. Adjust the line's price or discount and try again.",
-                inexactLine.getFullProductName()
-            );
-        }
         if (this.hasTimbroReconcilableTotals()) {
             return false;
         }
@@ -318,38 +324,6 @@ patch(PosOrder.prototype, {
         return _t(
             "Odoo rounds once per document and Timbro rounds once per tax, so a sale with several taxes and line amounts with fractions of a cent can differ by one cent. Adjust the quantity or price so each tax amount is in exact cents, or split the sale, and try again."
         );
-    },
-});
-
-patch(GeneratePrinterData.prototype, {
-    generateReceiptData() {
-        const data = super.generateReceiptData(...arguments);
-        data.extra_data.timbro_fiscal_status = this.timbroFiscalStatus();
-        const identity = this.order.timbro_receipt_identity;
-        if (identity) {
-            data.extra_data.timbro_identity = identity;
-            data.image.timbro_verification_qr = this.generateQrCode(identity.url);
-            data.conditions.use_self_invoicing = false;
-            if (identity.buyer_name) {
-                // The fiscal header names the buyer as the e-CF does.
-                data.partner = false;
-            }
-            for (const line of data.lines) {
-                if (identity.exempt_lines.includes(line.uuid)) {
-                    line.product_data = {
-                        ...line.product_data,
-                        display_name: `E ${line.product_data.display_name}`,
-                    };
-                }
-            }
-        }
-        return data;
-    },
-    timbroFiscalStatus() {
-        if (!isESeries(this.order) || !this.order.finalized) {
-            return false;
-        }
-        return this.order.timbro_fiscal_state || "fiscal_pending";
     },
 });
 

@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import TimbroRefusal, error_text, recoverable
-from odoo.addons.timbro.models.timbro_integration import MODES
+from odoo.addons.timbro.models.timbro_integration import CONNECTION_HOLD_CODE, MODES
 from odoo.exceptions import AccessError, UserError
 from psycopg2 import Error as DatabaseError
 from psycopg2 import IntegrityError
@@ -18,8 +18,8 @@ from psycopg2.errors import SerializationFailure
 from timbro_invoices import AuthenticationError, TimbroError
 
 from ..mapping import request_source_coordinate
-from .client import find_invoice
-from .projection import normalize_projection
+from .client import APPLICATION, find_invoice
+from .projection import ACCEPTED_INVOICE_STATUSES, normalize_projection
 
 _logger = logging.getLogger(__name__)
 
@@ -27,6 +27,9 @@ _logger = logging.getLogger(__name__)
 # future trigger on its next cycle, up to a minute later, so the drain waits this long for such a document.
 HEALTHY_WAIT = timedelta(seconds=5)
 DRAIN_WAIT_LIMIT = timedelta(seconds=30)
+
+# Each archived fiscal file: its kind and the prefix of its status and digest in a normalized projection.
+ARTIFACTS = (("xml", "signed"), ("pdf", "printed"))
 
 
 def concurrent_update(error):
@@ -59,7 +62,7 @@ class TimbroOutbox(models.Model):
         }
     )
 
-    company_id = fields.Many2one("res.company", required=True, index=True, ondelete="restrict")
+    company_id = fields.Many2one("res.company", required=True, ondelete="restrict")
     move_id = fields.Many2one(
         "account.move",
         string="Invoice",
@@ -68,12 +71,12 @@ class TimbroOutbox(models.Model):
         ondelete="restrict",
         check_company=True,
     )
-    source_id = fields.Char(string="Reference sent to Timbro", required=True, index=True, readonly=True)
-    source_version = fields.Char(string="Version sent to Timbro", required=True, index=True, readonly=True)
+    source_id = fields.Char(string="Reference sent to Timbro", required=True, readonly=True)
+    source_version = fields.Char(string="Version sent to Timbro", required=True, readonly=True)
     payload_json = fields.Text(string="Data sent", required=True, readonly=True)
     replaces_invoice_id = fields.Char(string="Replaced invoice in Timbro", readonly=True)
     mode = fields.Selection(MODES, readonly=True, copy=False)
-    timbro_invoice_id = fields.Char(string="Invoice in Timbro", readonly=True, index=True)
+    timbro_invoice_id = fields.Char(string="Invoice in Timbro", readonly=True)
     state = fields.Selection(
         [
             ("pending", "To send"),
@@ -85,17 +88,17 @@ class TimbroOutbox(models.Model):
         string="Status",
         required=True,
         default="pending",
-        index=True,
         readonly=True,
     )
     failure_count = fields.Integer(default=0, readonly=True)
-    next_attempt_at = fields.Datetime(string="Next attempt", default=fields.Datetime.now, readonly=True, index=True)
+    next_attempt_at = fields.Datetime(string="Next attempt", default=fields.Datetime.now, readonly=True)
     # A crashed worker's claim expires, so another drain retries the row; a repeated send finds the same invoice.
     lease_until = fields.Datetime(readonly=True)
     last_error_code = fields.Char(string="Last problem code", readonly=True)
     last_error_message = fields.Text(string="Last problem", readonly=True)
     completed_at = fields.Datetime(string="Completed", readonly=True)
 
+    _open_work_idx = models.Index("(next_attempt_at, id) WHERE (state IN ('pending', 'retry', 'processing'))")
     _source_version_company_unique = models.Constraint(
         "unique(company_id, source_id, source_version)",
         "This version of the document is already queued.",
@@ -144,7 +147,6 @@ class TimbroOutbox(models.Model):
                 }
             )
         )
-        self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
         return row
 
     @api.model_create_multi
@@ -214,9 +216,21 @@ class TimbroOutbox(models.Model):
                 "timbro_last_error_message": last_error_message,
                 "timbro_last_attempt_at": attempted_at,
             }
-            if move.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
+            if move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
                 move_values["timbro_invoice_status"] = "blocked"
             move.with_context(l10n_do_timbro_internal_projection=True).write(move_values)
+
+    def _write_hold(self, hold):
+        """Wait for the connection without counting an attempt; the drain skips the company until it is ready."""
+        self.with_context(timbro_internal_outbox=True).write(
+            {
+                "state": "retry",
+                "next_attempt_at": fields.Datetime.now(),
+                "lease_until": False,
+                "last_error_code": hold.code,
+                "last_error_message": error_text(hold, self.env),
+            }
+        )
 
     def _hold_for_review(self, error):
         """Block a row that must not be sent as built, recording why on the row and its invoice."""
@@ -225,10 +239,8 @@ class TimbroOutbox(models.Model):
             blocked=True,
         )
 
-    def _apply_projection(self, projection):
+    def _apply_projection(self, projection, normalized):
         move = self.move_id
-        request = json.loads(self.payload_json)
-        normalized = normalize_projection(projection, request)
         status = normalized["status"]
         fiscal_number = normalized["fiscal_number"]
         invoice_id = projection.get("id")
@@ -249,6 +261,10 @@ class TimbroOutbox(models.Model):
             "timbro_last_attempt_at": fields.Datetime.now(),
             "timbro_last_error_code": False,
             "timbro_last_error_message": False,
+            "timbro_xml_status": normalized["signed_status"],
+            "timbro_xml_sha256": normalized["signed_sha256"],
+            "timbro_pdf_status": normalized["printed_status"],
+            "timbro_pdf_sha256": normalized["printed_sha256"],
         }
         if invoice_id:
             values["timbro_invoice_id"] = invoice_id
@@ -272,7 +288,7 @@ class TimbroOutbox(models.Model):
                     "timbro_last_error_message": normalized["diagnostic_message"],
                 }
             )
-        elif status in {"authority_rejected", "intervention_required", "blocked"}:
+        elif status in {"authority_rejected", "intervention_required"}:
             values.update(
                 {
                     "timbro_last_error_code": normalized["outcome_name"],
@@ -281,56 +297,32 @@ class TimbroOutbox(models.Model):
                     ),
                 }
             )
-        if projection.get("files", {}).get("xml"):
-            values.update(
-                {
-                    "timbro_xml_status": {
-                        "ready": "ready",
-                        "unavailable": "unavailable",
-                        "not_applicable": "not_applicable",
-                    }.get(normalized["signed_status"], "pending"),
-                    "timbro_xml_sha256": normalized["signed_sha256"],
-                }
-            )
-        if projection.get("files", {}).get("pdf"):
-            values.update(
-                {
-                    "timbro_pdf_status": {
-                        "ready": "ready",
-                        "unavailable": "unavailable",
-                        "not_applicable": "not_applicable",
-                    }.get(normalized["printed_status"], "pending"),
-                    "timbro_pdf_sha256": normalized["printed_sha256"],
-                }
-            )
-        newly_accepted = status in {"accepted", "accepted_with_findings"} and move.timbro_invoice_status not in {
-            "accepted",
-            "accepted_with_findings",
-        }
+        newly_accepted = (
+            status in ACCEPTED_INVOICE_STATUSES and move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES
+        )
         move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
         if newly_accepted:
             move.sudo()._timbro_accepted()
-        return normalized
 
     def _file_label(self, kind):
         return self.env._("signed XML") if kind == "xml" else self.env._("PDF")
 
     def _prepare_artifacts(self, client, invoice_id, normalized):
+        """Resolve each ready file before the database writes: the archived attachment, the download, or its failure."""
         prepared = {}
-        if normalized["status"] not in {"accepted", "accepted_with_findings"}:
+        if normalized["status"] not in ACCEPTED_INVOICE_STATUSES:
             return prepared
-        for kind, file_kind, status_key, digest_key in (
-            ("xml", "xml", "signed_status", "signed_sha256"),
-            ("pdf", "pdf", "printed_status", "printed_sha256"),
-        ):
-            if normalized[status_key] != "ready" or self._find_artifact_attachment(
-                kind, normalized[digest_key], invoice_id
-            ):
+        for kind, prefix in ARTIFACTS:
+            if normalized[f"{prefix}_status"] != "ready":
+                continue
+            digest = normalized[f"{prefix}_sha256"]
+            existing = self.env["ir.attachment"].sudo()._timbro_archived_file(self.move_id, kind, invoice_id, digest)
+            if existing:
+                prepared[kind] = existing
                 continue
             try:
-                download = client.invoices.download_xml if file_kind == "xml" else client.invoices.download_pdf
-                artifact = download(invoice_id)
-                if artifact.headers.file_sha256 != normalized[digest_key]:
+                artifact = getattr(client.invoices, f"download_{kind}")(invoice_id)
+                if artifact.headers.file_sha256 != digest:
                     raise TimbroRefusal(
                         "artifact_projection_mismatch",
                         self.env._(
@@ -342,42 +334,22 @@ class TimbroOutbox(models.Model):
                     )
                 prepared[kind] = artifact
             except TimbroError as error:
-                prepared[kind] = error
+                prepared[kind] = (error.code, error_text(error, self.env))
         return prepared
 
-    def _archive_artifacts(self, client, invoice_id, normalized, *, prepared=None):
-        """Retrieve and archive ready artifacts without changing fiscal authority state."""
-        if normalized["status"] not in {"accepted", "accepted_with_findings"}:
+    def _archive_artifacts(self, invoice_id, normalized, prepared):
+        """Archive ready artifacts without changing fiscal authority state."""
+        if normalized["status"] not in ACCEPTED_INVOICE_STATUSES:
             return []
-        move = self.move_id
-        if prepared is None:
-            prepared = self._prepare_artifacts(client, invoice_id, normalized)
-        specs = (
-            (
-                "signed_status",
-                "signed_sha256",
-                "xml",
-                "application/xml",
-            ),
-            (
-                "printed_status",
-                "printed_sha256",
-                "pdf",
-                "application/pdf",
-            ),
-        )
         failures = []
         archived_count = 0
-        for status_key, digest_key, kind, _media_type in specs:
-            status = normalized[status_key]
-            if status == "not_applicable":
-                continue
+        for kind, prefix in ARTIFACTS:
+            status = normalized[f"{prefix}_status"]
             if status == "pending":
                 failures.append(
                     ("artifact_pending", self.env._("The %(file)s is not ready yet.", file=self._file_label(kind)))
                 )
-                continue
-            if status == "unavailable":
+            elif status == "unavailable":
                 failures.append(
                     (
                         "artifact_unavailable",
@@ -387,37 +359,21 @@ class TimbroOutbox(models.Model):
                         ),
                     )
                 )
-                continue
-            if status != "ready":
-                failures.append(
-                    (
-                        "artifact_status_invalid",
-                        self.env._("Timbro sent an unknown status for the %(file)s.", file=self._file_label(kind)),
-                    )
-                )
-                continue
-            existing = self._find_artifact_attachment(kind, normalized[digest_key], invoice_id)
-            if existing:
-                archived_count += 1
-                continue
-            try:
+            elif status == "ready":
                 artifact = prepared[kind]
-                if isinstance(artifact, TimbroError):
-                    raise artifact
-                attachment = self._create_artifact_attachment(artifact, invoice_id, kind)
-                archived_count += 1
-                if not attachment:
-                    failures.append(
-                        (
-                            "artifact_archive_failed",
-                            self.env._("We could not save the %(file)s on the document.", file=self._file_label(kind)),
-                        )
-                    )
-            except TimbroError as error:
-                # Artifact delivery remains retryable even when the operation
-                # itself is already accepted. The operation ID is retained and
-                # the next drain only polls and retrieves; it never reissues.
-                failures.append((error.code, error_text(error, self.env)))
+                if isinstance(artifact, tuple):
+                    failures.append(artifact)
+                    continue
+                try:
+                    if not isinstance(artifact, models.BaseModel):
+                        self._create_artifact_attachment(artifact, invoice_id, kind)
+                except TimbroError as error:
+                    # Artifact delivery remains retryable even when the operation
+                    # itself is already accepted. The operation ID is retained and
+                    # the next drain only polls and retrieves; it never reissues.
+                    failures.append((error.code, error_text(error, self.env)))
+                else:
+                    archived_count += 1
         source_statuses = (normalized["signed_status"], normalized["printed_status"])
         if any(status == "unavailable" for status in source_statuses) or any(
             code != "artifact_pending" for code, _message in failures
@@ -429,10 +385,8 @@ class TimbroOutbox(models.Model):
             archive_status = "pending"
         else:
             archive_status = "ready"
-        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
-            {
-                "timbro_files_status": archive_status,
-            }
+        self.move_id.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {"timbro_files_status": archive_status}
         )
         return failures
 
@@ -488,24 +442,8 @@ class TimbroOutbox(models.Model):
                 action=self.env._("Check the attachment and the e-CF in Timbro before trying again."),
             )
 
-    def _artifact_attachment_domain(self, invoice_id, sha256, kind):
-        move = self.move_id
-        domain = [
-            ("company_id", "=", self.company_id.id),
-            ("timbro_invoice_id", "=", invoice_id),
-            ("res_model", "=", move._name),
-            ("res_id", "=", move.id),
-            ("timbro_file_kind", "=", kind),
-            ("timbro_file_sha256", "=", sha256),
-        ]
-        return domain
-
-    def _find_artifact_attachment(self, kind, sha256, invoice_id):
-        Attachment = self.env["ir.attachment"].sudo()
-        domain = self._artifact_attachment_domain(invoice_id, sha256, kind)
-        return Attachment.search(domain, limit=1)
-
     def _process_claimed(self):
+        """Process one claimed row; return whether its company's connection is on hold."""
         self.ensure_one()
         with self.env.cr.savepoint():
             try:
@@ -519,36 +457,23 @@ class TimbroOutbox(models.Model):
                         projection = client.invoices.replace(self.replaces_invoice_id, request)
                     elif projection is None:
                         projection = client.invoices.create(request)
-                invoice_id = projection.get("id")
                 normalized = normalize_projection(projection, request)
-                invoice_id = invoice_id or self.timbro_invoice_id
+                status = normalized["status"]
+                invoice_id = projection.get("id") or self.timbro_invoice_id
                 prepared = self._prepare_artifacts(client, invoice_id, normalized) if invoice_id else {}
                 with self.move_id._send_only_when_ready():
-                    normalized = self._apply_projection(projection)
-                    status = normalized["status"]
-                    invoice_id = invoice_id or self.timbro_invoice_id
-                    artifact_failures = (
-                        self._archive_artifacts(client, invoice_id, normalized, prepared=prepared) if invoice_id else []
-                    )
-                fiscal_terminal = status in {
-                    "accepted",
-                    "accepted_with_findings",
+                    self._apply_projection(projection, normalized)
+                    artifact_failures = self._archive_artifacts(invoice_id, normalized, prepared) if invoice_id else []
+                fiscal_terminal = status in ACCEPTED_INVOICE_STATUSES | {
                     "rejected",
                     "authority_rejected",
                     "intervention_required",
                     "closed",
-                    "blocked",
                 }
-                artifacts_pending = status in {"accepted", "accepted_with_findings"} and (
-                    normalized["signed_status"] == "pending" or normalized["printed_status"] == "pending"
-                )
-                artifact_unavailable = status in {"accepted", "accepted_with_findings"} and (
-                    normalized["signed_status"] == "unavailable" or normalized["printed_status"] == "unavailable"
-                )
-                blocked = status in {"authority_rejected", "intervention_required", "blocked"}
+                blocked = status in {"authority_rejected", "intervention_required"}
                 if any(code == "artifact_identity_conflict" for code, _message in artifact_failures):
                     blocked = True
-                terminal = fiscal_terminal and not blocked and not artifacts_pending and not artifact_failures
+                terminal = fiscal_terminal and not blocked and not artifact_failures
                 healthy_wait = not blocked and all(code == "artifact_pending" for code, _message in artifact_failures)
                 failure_count = 0 if healthy_wait or terminal else self.failure_count + 1
                 settlement = {
@@ -557,20 +482,8 @@ class TimbroOutbox(models.Model):
                     + (HEALTHY_WAIT if healthy_wait else retry_delay(failure_count)),
                     "failure_count": failure_count,
                     "completed_at": fields.Datetime.now() if terminal else False,
-                    "last_error_code": (
-                        artifact_failures[0][0]
-                        if artifact_failures
-                        else ("artifact_unavailable" if artifact_unavailable else None)
-                    ),
-                    "last_error_message": (
-                        artifact_failures[0][1]
-                        if artifact_failures
-                        else (
-                            self.env._("The document was accepted, but its signed XML or PDF is not available.")
-                            if artifact_unavailable
-                            else None
-                        )
-                    ),
+                    "last_error_code": artifact_failures[0][0] if artifact_failures else None,
+                    "last_error_message": artifact_failures[0][1] if artifact_failures else None,
                     "lease_until": False,
                 }
                 if invoice_id and not self.timbro_invoice_id:
@@ -585,7 +498,12 @@ class TimbroOutbox(models.Model):
             except TimbroError as error:
                 if isinstance(error, AuthenticationError):
                     self.company_id._timbro_mark_revoked()
-                    error = self.company_id._timbro_connection_hold(self.company_id._timbro_invoicing_blocker())
+                    error = self.company_id._timbro_connection_hold(
+                        self.company_id._timbro_connection_blocker(APPLICATION)
+                    )
+                if error.code == CONNECTION_HOLD_CODE:
+                    self._write_hold(error)
+                    return True
                 self._write_error(error, blocked=not recoverable(error))
             except DatabaseError:
                 raise
@@ -651,7 +569,7 @@ class TimbroOutbox(models.Model):
         sendable = [
             integration.company_id.id
             for integration in integrations
-            if not integration.company_id._timbro_invoicing_blocker()
+            if not integration.company_id._timbro_connection_blocker(APPLICATION)
         ]
         if not sendable:
             return True
@@ -664,7 +582,8 @@ class TimbroOutbox(models.Model):
                 continue
             self.env["ir.cron"]._commit_progress()
             try:
-                row._process_claimed()
+                if row._process_claimed():
+                    sendable.remove(row.company_id.id)
             except DatabaseError as error:
                 # The attempt left the transaction unusable; record its outcome on fresh data.
                 self.env.cr.rollback()

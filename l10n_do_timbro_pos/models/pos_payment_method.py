@@ -12,7 +12,8 @@ DGII_PAYMENT_FORMS = [
     ("6", "Barter"),
     ("8", "Other payment forms"),
 ]
-DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4"}
+# Odoo's online payment method (pos_online_payment) collects cards through a payment provider, such as Checkout.
+DEFAULT_DGII_PAYMENT_FORM_BY_TYPE = {"cash": "1", "bank": "3", "pay_later": "4", "online": "3"}
 
 
 class PosPaymentMethod(models.Model):
@@ -29,9 +30,13 @@ class PosPaymentMethod(models.Model):
         help="Payment form the electronic invoice declares for this method.",
     )
 
-    @api.depends("type")
+    @api.depends("type", "journal_id")
     def _compute_l10n_do_payment_form(self):
         for method in self:
+            journal_form = method.journal_id.l10n_do_payment_form if method.country_code == "DO" else False
+            if method.type == "bank" and journal_form in {"bank", "card"}:
+                method.l10n_do_payment_form = {"bank": "2", "card": "3"}[journal_form]
+                continue
             method.l10n_do_payment_form = (
                 DEFAULT_DGII_PAYMENT_FORM_BY_TYPE.get(method.type) or method.l10n_do_payment_form
             )

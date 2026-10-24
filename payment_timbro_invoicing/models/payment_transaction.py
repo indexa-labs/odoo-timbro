@@ -4,6 +4,7 @@
 import logging
 
 from odoo import models
+from odoo.addons.l10n_do_timbro.models.projection import ACCEPTED_INVOICE_STATUSES
 from odoo.exceptions import UserError
 from timbro_payments import TimbroError
 
@@ -19,7 +20,7 @@ class PaymentTransaction(models.Model):
         if (
             len(invoice) == 1
             and invoice.currency_id.name == "DOP"
-            and invoice.timbro_invoice_status in {"accepted", "accepted_with_findings"}
+            and invoice.timbro_invoice_status in ACCEPTED_INVOICE_STATUSES
             and not invoice.currency_id.compare_amounts(self.amount, invoice.amount_total)
         ):
             return invoice
@@ -85,7 +86,7 @@ class PaymentTransaction(models.Model):
             if not tx.invoice_ids:
                 # Odoo then reconciles the refund's payment with the credit note.
                 tx.with_context(payment_safe_write=True).invoice_ids = note
-            if not tx.provider_reference or note.timbro_invoice_status not in {"accepted", "accepted_with_findings"}:
+            if not tx.provider_reference or note.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
                 continue
             try:
                 with tx.company_id._timbro_payments_client() as client:

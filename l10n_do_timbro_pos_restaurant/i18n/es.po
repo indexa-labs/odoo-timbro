@@ -77,10 +77,20 @@ msgstr ""
 "Solo para Odoo Community 20.0.\n"
 
 #. module: l10n_do_timbro_pos_restaurant
+#: model:pos.preset,name:l10n_do_timbro_pos_restaurant.demo_dine_in_preset
+msgid "Dine In"
+msgstr "Comer en el local"
+
+#. module: l10n_do_timbro_pos_restaurant
 #: model:ir.module.module,summary:base.module_l10n_do_timbro_pos_restaurant
 msgid "Issue one e-CF per check when a restaurant table splits its bill"
 msgstr ""
 "Emite un e-CF por cuenta cuando una mesa de restaurante divide su cuenta"
+
+#. module: l10n_do_timbro_pos_restaurant
+#: model:product.pricelist,name:l10n_do_timbro_pos_restaurant.demo_pricelist_dop
+msgid "Peso prices"
+msgstr "Precios en pesos"
 
 #. module: l10n_do_timbro_pos_restaurant
 #: model:ir.module.module,shortdesc:base.module_l10n_do_timbro_pos_restaurant

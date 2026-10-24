@@ -34,6 +34,14 @@ msgid ""
 "method of the register works, and `pos_timbro` adds a Checkout QR when the\n"
 "business collects with Checkout.\n"
 "\n"
+"For new Dominican bank payment methods, the DGII payment form defaults from "
+"the\n"
+"linked journal: bank transfer is form 2 and card is form 3. Selecting a "
+"different\n"
+"journal updates this default. Editing the journal's own default later "
+"leaves\n"
+"the payment method's saved fiscal form unchanged.\n"
+"\n"
 "Install it on the Odoo Community 20.0 database you already use. The install "
 "is\n"
 "refused while a Dominican register has an open session; close the sessions "
@@ -53,6 +61,14 @@ msgid ""
 "to another issuer. New registers of a Dominican company start with the E-"
 "series\n"
 "family once the company is connected to Timbro, and with B before that.\n"
+"Connecting also moves the company's B-series registers to the E series, "
+"unless\n"
+"a register has an open session or a saved B sale, which shows the business\n"
+"numbers it with its own B authorizations. A register whose settings the E "
+"series\n"
+"refuses, such as one that closes into a journal that is not a sales "
+"journal,\n"
+"keeps B, and connecting still succeeds.\n"
 "\n"
 "### Choosing the fiscal document\n"
 "\n"
@@ -283,6 +299,16 @@ msgstr ""
 "Checkout\n"
 "cuando el negocio cobra con Checkout.\n"
 "\n"
+"En un método de pago bancario nuevo de una empresa dominicana, la\n"
+"«Forma de pago DGII» toma por defecto la forma de pago del diario "
+"vinculado:\n"
+"la transferencia bancaria es la forma 2 y la tarjeta es la forma 3. Si "
+"eliges\n"
+"otro diario, este valor por defecto se actualiza. Si después cambias la "
+"forma\n"
+"de pago del propio diario, el método de pago conserva la forma que ya tenía\n"
+"guardada.\n"
+"\n"
 "Instálalo en la base de datos de Odoo Community 20.0 que ya usas. La\n"
 "instalación se rechaza mientras una caja dominicana tenga una sesión "
 "abierta;\n"
@@ -303,6 +329,14 @@ msgstr ""
 "con\n"
 "la serie E una vez que la empresa está conectada a Timbro, y con la B\n"
 "antes de eso.\n"
+"Al conectarse, la empresa también pasa sus cajas de la serie B a la serie "
+"E,\n"
+"salvo una caja que tenga una sesión abierta o una venta B guardada, lo que\n"
+"indica que el negocio la numera con sus propias autorizaciones B. Una caja "
+"cuya\n"
+"configuración rechaza la serie E, como una que cierra en un diario que no es "
+"de\n"
+"ventas, se queda con la B, y la conexión se completa igual.\n"
 "\n"
 "### Elegir el documento fiscal\n"
 "\n"
@@ -388,19 +422,48 @@ msgstr ""
 "hasta 20\n"
 "segundos a que la DGII acepte el e-CF. Cuando el conector acepta la factura "
 "y\n"
-"conserva su artefacto XML firmado, el ticket muestra el nombre del documento "
-"y\n"
-"el e-NCF en su encabezado, el e-NCF modificado en una devolución E34, y el "
-"QR de\n"
-"la DGII, el código de seguridad y la fecha de la firma, todo leído de la\n"
-"factura. Hasta entonces dice «Este recibo todavía no es válido como "
-"factura.», y\n"
+"conserva su artefacto XML firmado, el ticket imprime sus datos fiscales en\n"
+"español, sea cual sea el idioma del cajero. Su encabezado lleva la razón "
+"social,\n"
+"el nombre comercial, el RNC y la dirección del emisor, el nombre del "
+"documento,\n"
+"el e-NCF y la fecha de vencimiento de su secuencia, en una devolución E34 "
+"el\n"
+"e-NCF modificado y el código de modificación escrito en palabras, la fecha "
+"de\n"
+"emisión, y la razón social y el RNC del comprador, todo tal como lo indica "
+"el XML\n"
+"firmado. Una línea exenta empieza con «E», y el pie lleva el QR de la DGII, "
+"el\n"
+"código de seguridad y la fecha de la firma.\n"
+"Hasta entonces dice «Este recibo todavía no es válido como factura.», y\n"
 "al reimprimir o devolver la caja vuelve a leer la venta. Un PDF por sí solo "
 "no\n"
 "es un documento fiscal firmado. Una cuenta sin pagar no lleva línea fiscal.\n"
 "El personal ve «Factura en proceso», «Factura emitida», «Factura sin "
 "confirmar»\n"
 "o «Factura con problema».\n"
+"\n"
+"El ticket todavía no imprime tres datos que la DGII exige en un e-CF "
+"impreso: el\n"
+"municipio y la provincia del emisor, el ITBIS de cada línea y los totales "
+"con\n"
+"los nombres de la DGII (Subtotal Gravado, Subtotal Exento y Total ITBIS). "
+"Sus\n"
+"totales son los del ticket propio de Odoo.\n"
+"\n"
+"El correo «Enviar recibo» de la caja, en una venta de serie E, adjunta solo "
+"la\n"
+"imagen del recibo hasta que la DGII acepte el e-CF, y nunca el PDF de "
+"factura\n"
+"propio de Odoo. Después de la aceptación también adjunta el PDF que Timbro\n"
+"archivó, salvo que Timbro envíe el e-CF por su cuenta, y Timbro solo lo "
+"envía\n"
+"cuando la empresa se lo permite y el comprador de la factura tiene correo\n"
+"electrónico. Cuando un cliente de paso escribe su dirección de correo en la\n"
+"caja, esa dirección no queda en la factura, así que el correo del recibo "
+"lleva\n"
+"el PDF.\n"
 "\n"
 "La caja sigue vendiendo aunque Timbro no esté listo y aunque esté sin "
 "conexión.\n"
@@ -413,7 +476,13 @@ msgstr ""
 "caja\n"
 "de Timbro aparece una advertencia de que las ventas se registran y sus "
 "facturas\n"
-"quedan pendientes. Si Timbro rechaza una factura antes de la activación, la\n"
+"quedan pendientes. Cuando Timbro está activo pero todavía no puede emitir\n"
+"algunos de los tipos de factura que usa una caja (E31, E32, E44, E45 y E46, "
+"o el\n"
+"E34 de las devoluciones), la advertencia al abrir la caja nombra esos tipos "
+"con\n"
+"sus nombres de la DGII, y la caja sigue vendiendo.\n"
+"Si Timbro rechaza una factura antes de la activación, la\n"
 "factura indica que requiere acción.\n"
 "\n"
 "Las solicitudes existentes al terminal y su recuperación siguen a cargo de "
@@ -712,17 +781,17 @@ msgstr "Identidad del comprador de la empresa"
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__45
 msgid "Comprobante Gubernamental (E45)"
-msgstr ""
+msgstr "Comprobante Gubernamental (E45)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__46
 msgid "Comprobante para Exportaciones (E46)"
-msgstr ""
+msgstr "Comprobante para Exportaciones (E46)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__44
 msgid "Comprobante para Regímenes Especiales (E44)"
-msgstr ""
+msgstr "Comprobante para Regímenes Especiales (E44)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model,name:l10n_do_timbro_pos.model_res_partner
@@ -830,12 +899,12 @@ msgstr "Clasificación de exportador"
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__32
 msgid "Factura de Consumo (E32)"
-msgstr ""
+msgstr "Factura de Consumo (E32)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__31
 msgid "Factura de Crédito Fiscal (E31)"
-msgstr ""
+msgstr "Factura de Crédito Fiscal (E31)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_config__l10n_do_pos_fiscal_family
@@ -987,7 +1056,7 @@ msgstr "Entidad gubernamental"
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_company__id
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__fiscal_pending
@@ -1061,7 +1130,7 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__other_noncommercial_government
-msgid "Other non-commercial government entity"
+msgid "Other noncommercial government entity"
 msgstr "Otra entidad gubernamental no comercial"
 
 #. module: l10n_do_timbro_pos
@@ -1308,18 +1377,6 @@ msgstr ""
 "El pedido del punto de venta no tiene un tipo de comprobante de venta válido."
 
 #. module: l10n_do_timbro_pos
-#. odoo-javascript
-#: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-msgid ""
-"The price of “%s” with its discount needs more than four decimals per unit. "
-"The DGII allows four decimals per unit. Adjust the line's price or discount "
-"and try again."
-msgstr ""
-"El precio de «%s» con su descuento necesita más de cuatro decimales por "
-"unidad. La DGII admite cuatro decimales por unidad. Ajusta el precio o el "
-"descuento de la línea e inténtalo de nuevo."
-
-#. module: l10n_do_timbro_pos
 #. odoo-python
 #: code:addons/l10n_do_timbro_pos/models/pos_order_sync.py:0
 msgid ""
@@ -1430,7 +1487,7 @@ msgstr "e-CF de Timbro para Punto de venta"
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__timbro_receipt_identity
 msgid "Timbro Receipt Identity"
-msgstr ""
+msgstr "Datos del e-CF en el recibo"
 
 #. module: l10n_do_timbro_pos
 #. odoo-python
@@ -1453,6 +1510,8 @@ msgid ""
 "What the accepted e-CF prints on the receipt: document, e-NCF, DGII QR link, "
 "security code, and signing time."
 msgstr ""
+"Lo que el e-CF aceptado imprime en el recibo: documento, e-NCF, link del QR "
+"de la DGII, código de seguridad y hora de la firma."
 
 #. module: l10n_do_timbro_pos
 #. odoo-python
@@ -1486,4 +1545,4 @@ msgstr ""
 #. module: l10n_do_timbro_pos
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_view_form_timbro
 msgid "e-NCF"
-msgstr ""
+msgstr "e-NCF"

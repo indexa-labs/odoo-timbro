@@ -3,13 +3,15 @@
 
 import dataclasses
 import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 from timbro_invoices import AuthenticationError, IntegrationCredential, TimbroError
 
 from .client import TimbroClient
-from .timbro_integration import TIMBRO_INTEGRATIONS_URL
+from .timbro_integration import TIMBRO_INTEGRATIONS_PATH, TIMBRO_WORKSPACE_URL
 
 SETUP_STATES = [
     ("unsupported", "Unavailable"),
@@ -27,8 +29,10 @@ def _digits(value):
 class ResCompany(models.Model):
     _inherit = "res.company"
 
-    timbro_integration_ids = fields.One2many("timbro.integration", "company_id")
-    timbro_integration_id = fields.Many2one("timbro.integration", compute="_compute_timbro_integration_id")
+    timbro_integration_ids = fields.One2many("timbro.integration", "company_id", string="Timbro Integrations")
+    timbro_integration_id = fields.Many2one(
+        "timbro.integration", compute="_compute_timbro_integration_id", search="_search_timbro_integration_id"
+    )
     timbro_connection_state = fields.Selection(
         [("not_connected", "Not connected"), ("connected", "Connected"), ("revoked", "Approval revoked")],
         string="Timbro connection",
@@ -42,6 +46,10 @@ class ResCompany(models.Model):
     def _compute_timbro_integration_id(self):
         for company in self:
             company.timbro_integration_id = company._timbro_integration()
+
+    def _search_timbro_integration_id(self, operator, value):
+        # Odoo searches this field to find what depends on an integration, and a company has at most one.
+        return Domain("timbro_integration_ids", operator, value)
 
     @api.depends("timbro_integration_ids.state")
     def _compute_timbro_connection_state(self):
@@ -93,7 +101,8 @@ class ResCompany(models.Model):
             return (
                 self.env._("Connect Odoo to Timbro"),
                 self.env._(
-                    "Sign in to Timbro and choose your business. Odoo fills in what your company is missing "
+                    "Sign in to Timbro and connect the business with this company's RNC. "
+                    "Odoo fills in what your company is missing "
                     "and starts in test mode."
                 ),
             )
@@ -124,11 +133,23 @@ class ResCompany(models.Model):
         self.ensure_one()
         return _digits(self.vat)
 
+    def _timbro_portal_url(self, path=""):
+        """The Portal Timbro address of `path` for this company's business.
+
+        The link names the company's RNC, so Portal opens that business even when the person last used another.
+        """
+        self.ensure_one()
+        parts = urlsplit(path)
+        query = parse_qsl(parts.query)
+        if rnc := self._timbro_company_tax_id():
+            query.append(("rnc", rnc))
+        return f"{TIMBRO_WORKSPACE_URL}{parts.path or '/'}{'?' + urlencode(query) if query else ''}"
+
     def _timbro_current_database_uuid(self):
         return self.env["timbro.integration"]._current_database_uuid()
 
-    def _timbro_connection_blocker(self):
-        """Return why this company cannot call Timbro now, or False."""
+    def _timbro_connection_blocker(self, application=None):
+        """Return why this company cannot call Timbro now, or False; `application` names the add-on that calls it."""
         self.ensure_one()
         integration = self._timbro_integration()
         if not integration:
@@ -141,7 +162,7 @@ class ResCompany(models.Model):
     def _timbro_client(self, application=None):
         """The Timbro SDK on the company's integration; `application` names the add-on that calls it."""
         self.ensure_one()
-        blocker = self._timbro_connection_blocker()
+        blocker = self._timbro_connection_blocker(application)
         if blocker:
             raise self._timbro_connection_hold(blocker)
         return TimbroClient(self._timbro_integration()._credential(), application=application)
@@ -175,6 +196,11 @@ class ResCompany(models.Model):
         if state == "unsupported":
             raise UserError(self._timbro_setup_copy(state)[0])
 
+    def action_timbro_connect(self):
+        """Send the administrator to Timbro to sign in and approve this company's business."""
+        self.ensure_one()
+        return self.env["timbro.sign.in"]._start(self)
+
     def _timbro_connect(self, client_id, private_key, key_id):
         """Connect this company with the machine client it registered after an administrator approved it."""
         self.ensure_one()
@@ -205,7 +231,7 @@ class ResCompany(models.Model):
                 self.env._(
                     "Timbro has not approved live mode for this integration yet. An owner or administrator of your "
                     "business must turn it on in Timbro (%(url)s), under Settings › Connections.",
-                    url=TIMBRO_INTEGRATIONS_URL,
+                    url=self._timbro_portal_url(TIMBRO_INTEGRATIONS_PATH),
                 )
             ) from error
         except TimbroError as error:
@@ -272,14 +298,20 @@ class ResCompany(models.Model):
                     "next": {"type": "ir.actions.client", "tag": "soft_reload"},
                 },
             }
+        message, level = self._timbro_status_summary()
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
                 "title": self.env._("Status checked"),
-                "message": self.timbro_setup_heading,
-                "type": "success" if self.timbro_connection_state == "connected" else "warning",
+                "message": message,
+                "type": level,
                 "sticky": False,
                 "next": {"type": "ir.actions.client", "tag": "soft_reload"},
             },
         }
+
+    def _timbro_status_summary(self):
+        """The message and notification level that report this company's status after a check."""
+        self.ensure_one()
+        return self.timbro_setup_heading, "success" if self.timbro_connection_state == "connected" else "warning"

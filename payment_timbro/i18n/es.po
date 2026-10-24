@@ -23,7 +23,9 @@ msgid ""
 "\n"
 "Adds the **Timbro Checkout** payment provider (code `timbro`) for invoice "
 "payment\n"
-"links and other online payments in Odoo 20 Community.\n"
+"links and other online payments in Odoo 20 Community. It installs itself "
+"with\n"
+"the `timbro` add-on.\n"
 "\n"
 "The provider holds no credentials. It uses the company's Timbro connection "
 "from\n"
@@ -34,6 +36,20 @@ msgid ""
 "payment from Checkout before recording it. Tips and split payments are off, "
 "so\n"
 "the amount paid always matches the transaction.\n"
+"\n"
+"Connecting a company to Timbro publishes its Timbro Checkout provider, in "
+"test\n"
+"mode as well; switching between test and live mode keeps the "
+"administrator's\n"
+"choice. Payers see the provider only while Timbro lets the company collect "
+"in\n"
+"its mode: the integration is connected, the database is not a copy, and "
+"Timbro\n"
+"reports payments as active. The provider form shows that status. For a "
+"company\n"
+"in the Dominican Republic that uses pesos, Odoo's payment onboarding names\n"
+"Timbro Checkout, and its **Connect** buttons sign in to Timbro or, once the\n"
+"company is connected, publish the provider.\n"
 "\n"
 "The provider works without electronic invoicing. A transaction is an\n"
 "amount-only payment: it declares the paid invoices' share of ITBIS, or\n"
@@ -49,7 +65,8 @@ msgstr ""
 "# Pagos con Timbro Checkout\n"
 "\n"
 "Agrega el proveedor de pago **Timbro Checkout** (código `timbro`) para los\n"
-"links de pago de facturas y otros pagos en línea en Odoo 20 Community.\n"
+"links de pago de facturas y otros pagos en línea en Odoo 20 Community. Se\n"
+"instala solo con el módulo `timbro`.\n"
 "\n"
 "El proveedor no guarda credenciales. Usa la integración de la empresa con "
 "Timbro\n"
@@ -64,6 +81,23 @@ msgstr ""
 "propinas y los pagos divididos están desactivados, así que el monto pagado\n"
 "siempre coincide con la transacción.\n"
 "\n"
+"Al conectar una empresa con Timbro, su proveedor Timbro Checkout queda\n"
+"publicado, también en modo de prueba; al cambiar entre el modo de prueba y "
+"el\n"
+"modo en vivo se mantiene lo que haya decidido el administrador. Los clientes "
+"ven\n"
+"el proveedor solo mientras Timbro le permita cobrar a la empresa en su modo: "
+"la\n"
+"integración está conectada, la base de datos no es una copia y Timbro "
+"informa\n"
+"que los pagos están activos. El formulario del proveedor muestra ese "
+"estado.\n"
+"Para una empresa de la República Dominicana que usa pesos, la configuración "
+"de\n"
+"pagos de Odoo propone Timbro Checkout, y sus botones **Conectar** inician "
+"sesión\n"
+"en Timbro o, cuando la empresa ya está conectada, publican el proveedor.\n"
+"\n"
 "El proveedor funciona sin facturación electrónica. Una transacción es un "
 "pago\n"
 "solo por monto: declara la parte de ITBIS de las facturas pagadas, o "
@@ -77,6 +111,11 @@ msgstr ""
 "refunds`.\n"
 "Un reembolso que Checkout no puede ejecutar automáticamente queda pendiente\n"
 "hasta que Timbro lo revise.\n"
+
+#. module: payment_timbro
+#: model_terms:ir.ui.view,arch_db:payment_timbro.payment_provider_form
+msgid "<span class=\"text-muted\">Payments in Timbro</span>"
+msgstr "<span class=\"text-muted\">Pagos en Timbro</span>"
 
 #. module: payment_timbro
 #: model:payment.method,name:payment_timbro.payment_method_card
@@ -106,6 +145,11 @@ msgid "Company"
 msgstr "Empresa"
 
 #. module: payment_timbro
+#: model_terms:ir.ui.view,arch_db:payment_timbro.payment_provider_form
+msgid "Connect"
+msgstr "Conectar"
+
+#. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__display_name
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_transaction__display_name
 #: model:ir.model.fields,field_description:payment_timbro.field_res_company__display_name
@@ -117,7 +161,12 @@ msgstr "Nombre para mostrar"
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_transaction__id
 #: model:ir.model.fields,field_description:payment_timbro.field_res_company__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
+
+#. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_res_company__onboarding_payment_module
+msgid "Onboarding Payment Module"
+msgstr "Proveedor de pago sugerido"
 
 #. module: payment_timbro
 #: model:ir.model,name:payment_timbro.model_payment_provider
@@ -130,15 +179,21 @@ msgid "Payment Transaction"
 msgstr "Transacción de pago"
 
 #. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_payments_status
+msgid "Payments"
+msgstr "Pagos"
+
+#. module: payment_timbro
 #: model:ir.model.fields,help:payment_timbro.field_payment_provider__code
 msgid "The technical code of this payment provider."
 msgstr "El código técnico de este proveedor de pagos."
 
 #. module: payment_timbro
 #: model:ir.model.fields.selection,name:payment_timbro.selection__payment_provider__code__timbro
+#: model:ir.model.fields.selection,name:payment_timbro.selection__res_company__onboarding_payment_module__timbro
 #: model:payment.provider,name:payment_timbro.payment_provider_timbro
 msgid "Timbro Checkout"
-msgstr ""
+msgstr "Timbro Checkout"
 
 #. module: payment_timbro
 #: model:ir.module.module,shortdesc:base.module_payment_timbro
@@ -161,6 +216,17 @@ msgstr "Encabezado de configuración de Timbro"
 
 #. module: payment_timbro
 #. odoo-python
+#: code:addons/payment_timbro/models/payment_provider.py:0
+msgid "Timbro does not let this company collect payments yet"
+msgstr "Timbro todavía no permite cobrar a esta empresa"
+
+#. module: payment_timbro
+#: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_setup_state
+msgid "Timbro status"
+msgstr "Estado de Timbro"
+
+#. module: payment_timbro
+#. odoo-python
 #: code:addons/payment_timbro/models/payment_transaction.py:0
 msgid ""
 "Timbro will review this refund. The money returns to the customer once it is "
@@ -168,6 +234,15 @@ msgid ""
 msgstr ""
 "Timbro revisará este reembolso. El dinero vuelve al cliente cuando Timbro lo "
 "apruebe."
+
+#. module: payment_timbro
+#: model_terms:ir.ui.view,arch_db:payment_timbro.payment_provider_form
+msgid ""
+"Your customers will see Timbro Checkout once Timbro turns on payments for "
+"your business."
+msgstr ""
+"Tus clientes verán Timbro Checkout cuando Timbro active los pagos de tu "
+"negocio."
 
 #. module: payment_timbro
 #: model_terms:payment.provider,auth_msg:payment_timbro.payment_provider_timbro

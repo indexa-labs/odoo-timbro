@@ -10,6 +10,11 @@ It installs by itself, with `l10n_do_pos`, when `point_of_sale` and
 method of the register works, and `pos_timbro` adds a Checkout QR when the
 business collects with Checkout.
 
+For new Dominican bank payment methods, the DGII payment form defaults from the
+linked journal: bank transfer is form 2 and card is form 3. Selecting a different
+journal updates this default. Editing the journal's own default later leaves
+the payment method's saved fiscal form unchanged.
+
 Install it on the Odoo Community 20.0 database you already use. The install is
 refused while a Dominican register has an open session; close the sessions and
 install again. Registers move to the fiscal sales journal that
@@ -23,6 +28,11 @@ independent B adapter can be installed without Timbro. Sessions and orders keep 
 opened or created, so later configuration changes do not move a saved E sale
 to another issuer. New registers of a Dominican company start with the E-series
 family once the company is connected to Timbro, and with B before that.
+Connecting also moves the company's B-series registers to the E series, unless
+a register has an open session or a saved B sale, which shows the business
+numbers it with its own B authorizations. A register whose settings the E series
+refuses, such as one that closes into a journal that is not a sales journal,
+keeps B, and connecting still succeeds.
 
 ### Choosing the fiscal document
 

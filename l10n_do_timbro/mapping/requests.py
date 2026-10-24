@@ -16,7 +16,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from .errors import MappingError, _lt
 from .totals import allocate_cumulatively, currency_fiscal_totals
 from .values import (
+    EXPORTER_KINDS,
+    GOVERNMENT_ENTITY_KINDS,
     PAYMENT_METHODS,
+    SPECIAL_REGIME_BASIS_KINDS,
     TAX_KINDS,
     UUID_RE,
     contact_details,
@@ -49,9 +52,6 @@ SUPPLIER_LABELS = {
     "internal_code": _lt("supplier internal code"),
 }
 WITHHELD_LABELS = {"itbis_withheld": _lt("withheld ITBIS"), "income_tax_withheld": _lt("withheld ISR")}
-GOVERNMENT_KINDS = frozenset(
-    {"central_government", "decentralized_or_autonomous", "social_security", "other_noncommercial_government"}
-)
 
 
 def build_issue_request(snapshot: dict) -> dict:
@@ -168,8 +168,12 @@ def _item(line: dict, rate: Decimal = ONE, *, tax: str = "none") -> dict:
     }
     if line["additional_description"]:
         item["additionalDescription"] = line["additional_description"]
-    if line["item_codes"]:
-        item["itemCodes"] = line["item_codes"]
+    if line["internal_code"]:
+        item["itemCodes"] = [{"typeCode": "Interna", "code": line["internal_code"]}]
+    if "discount" in line:
+        discount = Decimal(line["discount"])
+        adjustment = {"kind": "percentage", "percentage": format(abs(discount), "f")}
+        item["adjustments"] = {"discounts" if discount > 0 else "surcharges": [adjustment]}
     if tax != "none":
         kind = TAX_KINDS[line["billing_indicator"]]
         item["tax"] = {"kind": kind}
@@ -466,7 +470,7 @@ def _special_regime_request(snapshot: dict) -> dict:
     basis = snapshot.get("special_regime_basis")
     if (
         not isinstance(basis, dict)
-        or basis.get("basis_kind") not in {"special_law", "ratified_contract", "ratified_agreement"}
+        or basis.get("basis_kind") not in dict(SPECIAL_REGIME_BASIS_KINDS)
         or not isinstance(basis.get("authority_reference"), str)
         or not basis["authority_reference"].strip()
     ):
@@ -543,7 +547,7 @@ def _government_request(snapshot: dict) -> dict:
     request_buyer |= contact_details(buyer)
     entity_kind = snapshot.get("government_entity_kind")
     authority = snapshot.get("government_authority_reference")
-    if entity_kind not in GOVERNMENT_KINDS or not isinstance(authority, str) or not authority.strip():
+    if entity_kind not in dict(GOVERNMENT_ENTITY_KINDS) or not isinstance(authority, str) or not authority.strip():
         raise MappingError(
             "government_eligibility_invalid",
             _lt("The government classification of the Comprobante Gubernamental (E45) is missing"),
@@ -577,7 +581,7 @@ def _export_request(snapshot: dict) -> dict:
     eligibility = snapshot.get("export_eligibility")
     if (
         not isinstance(eligibility, dict)
-        or eligibility.get("exporter_kind") not in {"national_exporter", "free_zone_business"}
+        or eligibility.get("exporter_kind") not in dict(EXPORTER_KINDS)
         or not isinstance(eligibility.get("authority_reference"), str)
         or not eligibility["authority_reference"].strip()
     ):

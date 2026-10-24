@@ -24,6 +24,15 @@ msgid ""
 "Installs itself with `l10n_do_timbro` and `payment_timbro`. It ties Timbro\n"
 "Checkout to the e-CF that Timbro issues for the same invoice.\n"
 "\n"
+"For a Dominican chart, a newly configured Timbro Checkout provider uses the\n"
+"card-receipts bank journal. Odoo creates its accounting payment-method "
+"line;\n"
+"an unused line without an account receives Odoo's outstanding-receipts\n"
+"account. An explicitly selected journal or account stays in place. Review\n"
+"existing provider mappings before collecting payments: installing this "
+"bridge\n"
+"does not reclassify a journal that the business already uses.\n"
+"\n"
 "A transaction that pays one invoice in full, once Timbro has accepted its\n"
 "e-CF, asks Checkout to collect that e-CF by its id. Checkout takes the sale "
 "and\n"
@@ -45,6 +54,18 @@ msgstr ""
 "Se instala automáticamente con `l10n_do_timbro` y `payment_timbro`. Une "
 "Timbro Checkout con\n"
 "el e-CF que Timbro emite para la misma factura.\n"
+"\n"
+"Con el plan contable dominicano, un proveedor Timbro Checkout que se "
+"configura\n"
+"por primera vez usa el diario bancario de pagos con tarjeta. Odoo crea su "
+"línea\n"
+"de método de pago contable; una línea sin usar y sin cuenta recibe la cuenta "
+"de\n"
+"recibos pendientes de Odoo. Un diario o una cuenta que se eligió de forma\n"
+"explícita se mantiene. Revisa el diario y la cuenta de los proveedores\n"
+"existentes antes de empezar a cobrar: instalar este módulo no reclasifica "
+"un\n"
+"diario que el negocio ya usa.\n"
 "\n"
 "Una transacción que paga una factura completa, una vez que Timbro aceptó su\n"
 "e-CF, pide a Checkout que cobre ese e-CF por su id. Checkout toma la venta "
@@ -74,20 +95,27 @@ msgstr ""
 
 #. module: payment_timbro_invoicing
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_account_move__display_name
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_provider__display_name
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__display_name
 msgid "Display Name"
 msgstr "Nombre para mostrar"
 
 #. module: payment_timbro_invoicing
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_account_move__id
+#: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_provider__id
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: payment_timbro_invoicing
 #: model:ir.model,name:payment_timbro_invoicing.model_account_move
 msgid "Journal Entry"
 msgstr "Asiento contable"
+
+#. module: payment_timbro_invoicing
+#: model:ir.model,name:payment_timbro_invoicing.model_payment_provider
+msgid "Payment Provider"
+msgstr "Proveedor de pago"
 
 #. module: payment_timbro_invoicing
 #: model:ir.model,name:payment_timbro_invoicing.model_payment_transaction

@@ -5,9 +5,6 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="account.view_partner_property_form"/>
         <field name="arch" type="xml">
-            <field name="l10n_do_default_document" position="before">
-                <field name="l10n_do_buyer_identity" invisible="'DO' not in fiscal_country_codes or parent_id"/>
-            </field>
             <field name="l10n_do_default_document" position="after">
                 <field name="l10n_do_government_entity_kind" invisible="'DO' not in fiscal_country_codes or parent_id"/>
             </field>

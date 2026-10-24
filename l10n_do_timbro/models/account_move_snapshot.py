@@ -13,17 +13,17 @@ from odoo.addons.l10n_do_fiscal.models.account_tax import (
 )
 
 from ..mapping import (
+    CORRECTABLE_SALE_DOCUMENT_TYPES,
+    PURCHASE_DOCUMENT_TYPES,
     TOTALS_CHECKED_DOCUMENT_TYPES,
     MappingError,
     allocate_cumulatively,
     build_issue_request,
     check_fiscal_totals,
-    check_unit_price_precision,
-    discounted_unit_price,
-    exact_unit_price,
     net_unit_price_from_total,
 )
 from ..mapping.errors import _lt
+from .projection import ACCEPTED_INVOICE_STATUSES
 
 # The DGII refuses a free (3) TipoPago on the documents that give fiscal credit.
 FISCAL_CREDIT_DOCUMENT_CODES = frozenset({"31", "33", "34", "45"})
@@ -61,7 +61,7 @@ class AccountMove(models.Model):
 
     def _timbro_purchase_snapshot(self):
         """Map Community account.move seams for E41, E43, and E47 workflows."""
-        document_type = self._l10n_do_document_code()
+        document_type = self.l10n_latam_document_type_id_code
         lines = []
         weights = {"itbis": [], "income_tax": []}
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
@@ -79,7 +79,7 @@ class AccountMove(models.Model):
                     name=self._timbro_item_name(line),
                 )
             treatment = base_taxes.l10n_do_tax_classification or "exempt"
-            computed = self._timbro_tax_totals(line)
+            self._timbro_assert_quantity(line)
             itbis_withheld, income_tax_withheld = self._timbro_line_withholdings(line)
             if (
                 document_type == "41"
@@ -113,15 +113,11 @@ class AccountMove(models.Model):
                     "source_line_id": str(line.id),
                     "description": self._timbro_item_name(line),
                     "additional_description": line.name,
-                    "item_codes": (
-                        [{"type_code": "Interna", "code": line.product_id.default_code}]
-                        if line.product_id and line.product_id.default_code
-                        else []
-                    ),
+                    "internal_code": line.product_id.default_code or None,
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                     "quantity": line.quantity,
-                    "unit_price": self._timbro_purchase_unit_price(line, base_taxes, computed),
+                    **self._timbro_purchase_price(line, base_taxes),
                     "tax_treatment": treatment,
                 }
             )
@@ -162,8 +158,6 @@ class AccountMove(models.Model):
             "document_type": document_type,
             "currency": currency,
             "exchange_rate": exchange_rate,
-            "internal_invoice_number": self.name,
-            "internal_order_number": self.id,
             "amount_untaxed": self.currency_id.round(self.amount_untaxed - rounding["untaxed"]),
             "amount_tax": self.currency_id.round(
                 self.amount_tax - rounding["tax"] + booked["itbis"] + booked["income_tax"]
@@ -193,7 +187,11 @@ class AccountMove(models.Model):
     def _timbro_affected_family_move(self, move):
         """Resolve a note chain to the original sales document family."""
         seen = set()
-        while move and move.id not in seen and move._l10n_do_document_code() in self._timbro_adjustment_document_codes:
+        while (
+            move
+            and move.id not in seen
+            and move.l10n_latam_document_type_id_code in self._timbro_adjustment_document_codes
+        ):
             seen.add(move.id)
             move = move.debit_origin_id or move.reversed_entry_id
         return move
@@ -209,14 +207,14 @@ class AccountMove(models.Model):
 
     def _timbro_snapshot(self):
         self.ensure_one()
-        document_type = self._l10n_do_document_code()
+        document_type = self.l10n_latam_document_type_id_code
         if document_type not in self._timbro_supported_document_codes:
             raise MappingError(
                 "document_type_missing",
                 _lt("The invoice has no electronic document type"),
                 _lt("Choose the document type (E31 to E47) and try again."),
             )
-        if document_type in {"41", "43", "47"}:
+        if document_type in PURCHASE_DOCUMENT_TYPES:
             return self._timbro_purchase_snapshot()
         buyer = self._timbro_buyer_snapshot(self.partner_id)
         if document_type == "44" and "identity_kind" not in buyer:
@@ -225,7 +223,7 @@ class AccountMove(models.Model):
         lines = []
         non_billable_net = 0
         non_billable_total = 0
-        sign = -1 if self.move_type in ("out_refund", "in_refund") else 1
+        sign = -1 if self.is_refund() else 1
         for line in invoice_lines:
             additional_taxes = line.tax_ids.filtered(
                 lambda tax: tax.l10n_do_tax_classification in {"legal_tip", "special_regime_additional"}
@@ -326,37 +324,26 @@ class AccountMove(models.Model):
                     _lt("Keep one or two codes on the line and try again."),
                 )
             self._timbro_assert_quantity(line)
-            unit_price, exact_price = discounted_unit_price(line.price_unit, line.discount)
             lines.append(
                 {
                     "source_line_id": line.id,
                     "description": self._timbro_item_name(line),
                     "additional_description": line.name,
-                    "item_codes": (
-                        [{"type_code": "Interna", "code": line.product_id.default_code}]
-                        if line.product_id and line.product_id.default_code
-                        else []
-                    ),
+                    "internal_code": line.product_id.default_code or None,
                     "item_kind": "service" if line.product_id.type == "service" else "good",
                     "quantity": line.quantity,
-                    "unit_price": unit_price,
-                    "exact_unit_price": exact_price,
+                    "unit_price": line.price_unit,
+                    "discount": line.discount,
                     "tax_included": treatment in {"itbis_18", "itbis_16"}
                     and self._timbro_price_includes_tax(base_taxes),
                     "tax_treatment": treatment,
-                    "additional_tax": "legal_tip" if legal_tip else None,
-                    "additional_tax_codes": additional_codes,
+                    "additional_tax_codes": ["001"] if legal_tip else additional_codes,
                     "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                 }
             )
         affected_move = self.debit_origin_id or self.reversed_entry_id
         affected_invoice_id = None
         external_original = None
-        original_source_id = None
-        original_source_version = None
-        affected_document_type = None
-        affected_government_entity_kind = None
-        affected_government_authority_reference = None
         if document_type in self._timbro_adjustment_document_codes:
             if affected_move.timbro_invoice_status == "imported":
                 # Issued before Timbro: the note names the original by its e-NCF and date.
@@ -365,10 +352,7 @@ class AccountMove(models.Model):
                     "issued_on": affected_move.invoice_date,
                     "total": abs(affected_move.amount_total_signed),
                 }
-            elif not affected_move or affected_move.timbro_invoice_status not in {
-                "accepted",
-                "accepted_with_findings",
-            }:
+            elif not affected_move or affected_move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
                 raise MappingError(
                     "affected_invoice_not_accepted",
                     _lt("The note is not linked to an invoice accepted by Timbro"),
@@ -376,10 +360,8 @@ class AccountMove(models.Model):
                 )
             affected_invoice_id = affected_move.timbro_invoice_id or None
             family_move = self._timbro_affected_family_move(affected_move)
-            original_source_id = family_move.timbro_source_id
-            original_source_version = family_move.timbro_source_version
-            affected_document_type = family_move._l10n_do_document_code() if family_move else None
-            if affected_document_type not in {"31", "32", "44", "45", "46"}:
+            affected_document_type = family_move.l10n_latam_document_type_id_code
+            if affected_document_type not in CORRECTABLE_SALE_DOCUMENT_TYPES:
                 raise MappingError(
                     "affected_document_family_unsupported",
                     _lt("The original invoice is not a sales invoice that can be corrected"),
@@ -391,9 +373,6 @@ class AccountMove(models.Model):
             # accepted original operation as their authoritative reference.
             if buyer.get("identity_kind") == "foreign_diplomat":
                 buyer["identity_kind"] = "foreign"
-            if affected_document_type == "45":
-                affected_government_entity_kind = family_move.l10n_do_government_entity_kind
-                affected_government_authority_reference = family_move.l10n_do_government_authority_reference
         purchase_order_number = (self.ref or "").strip()
         # Invoicing sales orders without a customer reference fills `ref` with the
         # orders' own names, which are also the source documents. They are the
@@ -423,8 +402,6 @@ class AccountMove(models.Model):
             "currency": currency,
             "exchange_rate": exchange_rate,
             "buyer": buyer,
-            "internal_invoice_number": self.name,
-            "internal_order_number": self.id,
             "payment_due": payment_due,
             "tax_rounding_method": self.company_id.tax_calculation_rounding_method,
             "amount_untaxed": self.currency_id.round(self.amount_untaxed - non_billable_net - rounding["untaxed"]),
@@ -437,15 +414,8 @@ class AccountMove(models.Model):
             "government_authority_reference": self.l10n_do_government_authority_reference,
             "affected_invoice_id": affected_invoice_id,
             "external_original": external_original,
-            "original_source_id": original_source_id,
-            "original_source_version": original_source_version,
-            "affected_document_type": affected_document_type,
-            "affected_government_entity_kind": affected_government_entity_kind,
-            "affected_government_authority_reference": affected_government_authority_reference,
             "adjustment_correction": self.l10n_do_adjustment_correction,
             "adjustment_reason": self.l10n_do_adjustment_reason,
-            "issued_on": self.invoice_date,
-            "signed_at": fields.Datetime.now(),
             "income_type": self.l10n_do_fiscal_income_type,
             "payment_type": payment_type,
             "withholding_basis": {
@@ -491,7 +461,7 @@ class AccountMove(models.Model):
         A document with nothing to pay is free (3) where the DGII allows it, one due after its date is on credit (2),
         and any other is cash (1).
         """
-        if self._l10n_do_document_code() not in FISCAL_CREDIT_DOCUMENT_CODES and self.currency_id.is_zero(
+        if self.l10n_latam_document_type_id_code not in FISCAL_CREDIT_DOCUMENT_CODES and self.currency_id.is_zero(
             self.amount_total
         ):
             return "3", None
@@ -513,11 +483,15 @@ class AccountMove(models.Model):
             return line.name
         return line.product_id.with_context(lang=self._get_lang(), display_default_code=False).display_name
 
-    def _timbro_purchase_unit_price(self, line, taxes, computed):
-        """Return the purchase unit price; a price that includes its tax is sent net because purchases cannot say so."""
+    def _timbro_purchase_price(self, line, taxes):
+        """Return the purchase unit price and discount; a price that includes its tax is sent net and discounted.
+
+        Purchase documents cannot say that a price includes its tax.
+        """
         if self._timbro_price_includes_tax(taxes):
-            return net_unit_price_from_total(computed["total_excluded"], line.quantity, line.currency_id.rounding)
-        return exact_unit_price(line.price_unit, line.discount, self._timbro_item_name(line))
+            total_excluded = self._timbro_tax_totals(line)["total_excluded"]
+            return {"unit_price": net_unit_price_from_total(total_excluded, line.quantity, line.currency_id.rounding)}
+        return {"unit_price": line.price_unit, "discount": line.discount}
 
     def _timbro_cash_rounding(self):
         """Return the cash-rounding amounts Odoo adds to the untaxed amount and to the tax."""
@@ -594,16 +568,13 @@ class AccountMove(models.Model):
             quantity=line.quantity,
             product=line.product_id,
             partner=self.partner_id,
-            is_refund=self.move_type in ("out_refund", "in_refund"),
+            is_refund=self.is_refund(),
             document_tax_mode=self.document_tax_mode,
         )
 
     def _timbro_issue_request(self, *, reconcile_totals=True):
         self.ensure_one()
         snapshot = self._timbro_snapshot()
-        if reconcile_totals:
-            if snapshot["document_type"] in TOTALS_CHECKED_DOCUMENT_TYPES:
-                check_fiscal_totals(snapshot)
-            else:
-                check_unit_price_precision(snapshot)
+        if reconcile_totals and snapshot["document_type"] in TOTALS_CHECKED_DOCUMENT_TYPES:
+            check_fiscal_totals(snapshot)
         return build_issue_request(snapshot)
