@@ -28,6 +28,11 @@ independent B adapter can be installed without Timbro. Sessions and orders keep 
 opened or created, so later configuration changes do not move a saved E sale
 to another issuer. New registers of a Dominican company start with the E-series
 family once the company is connected to Timbro, and with B before that.
+Connecting also moves the company's B-series registers to the E series, unless
+a register has an open session or a saved B sale, which shows the business
+numbers it with its own B authorizations. A register whose settings the E series
+refuses, such as one that closes into a journal that is not a sales journal,
+keeps B, and connecting still succeeds.
 
 ### Choosing the fiscal document
 
