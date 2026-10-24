@@ -120,7 +120,7 @@ msgstr "Nombre para mostrar"
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__id
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: pos_self_order_timbro
 #: model:ir.model,name:pos_self_order_timbro.model_pos_order

@@ -280,7 +280,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/pos_timbro/models/pos_payment_method.py:0
 msgid "%(message)s %(action)s"
-msgstr ""
+msgstr "%(message)s %(action)s"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -418,7 +418,7 @@ msgstr "Corrige la cuenta y cobra otra vez; esta solicitud no se repetirá."
 #: model:ir.model.fields,field_description:pos_timbro.field_pos_payment_method__id
 #: model:ir.model.fields,field_description:pos_timbro.field_res_company__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: pos_timbro
 #. odoo-javascript
@@ -500,7 +500,7 @@ msgstr "Este método de pago no cobra con Timbro Checkout."
 #: code:addons/pos_timbro/static/src/app/payment_timbro_checkout.js:0
 #: code:addons/pos_timbro/static/src/app/payment_timbro_register.js:0
 msgid "Timbro Checkout"
-msgstr ""
+msgstr "Timbro Checkout"
 
 #. module: pos_timbro
 #. odoo-javascript

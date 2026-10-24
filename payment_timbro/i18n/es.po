@@ -161,12 +161,12 @@ msgstr "Nombre para mostrar"
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_transaction__id
 #: model:ir.model.fields,field_description:payment_timbro.field_res_company__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_res_company__onboarding_payment_module
 msgid "Onboarding Payment Module"
-msgstr ""
+msgstr "Proveedor de pago sugerido"
 
 #. module: payment_timbro
 #: model:ir.model,name:payment_timbro.model_payment_provider
@@ -193,7 +193,7 @@ msgstr "El código técnico de este proveedor de pagos."
 #: model:ir.model.fields.selection,name:payment_timbro.selection__res_company__onboarding_payment_module__timbro
 #: model:payment.provider,name:payment_timbro.payment_provider_timbro
 msgid "Timbro Checkout"
-msgstr ""
+msgstr "Timbro Checkout"
 
 #. module: payment_timbro
 #: model:ir.module.module,shortdesc:base.module_payment_timbro

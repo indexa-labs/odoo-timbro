@@ -61,6 +61,14 @@ msgid ""
 "to another issuer. New registers of a Dominican company start with the E-"
 "series\n"
 "family once the company is connected to Timbro, and with B before that.\n"
+"Connecting also moves the company's B-series registers to the E series, "
+"unless\n"
+"a register has an open session or a saved B sale, which shows the business\n"
+"numbers it with its own B authorizations. A register whose settings the E "
+"series\n"
+"refuses, such as one that closes into a journal that is not a sales "
+"journal,\n"
+"keeps B, and connecting still succeeds.\n"
 "\n"
 "### Choosing the fiscal document\n"
 "\n"
@@ -321,6 +329,14 @@ msgstr ""
 "con\n"
 "la serie E una vez que la empresa está conectada a Timbro, y con la B\n"
 "antes de eso.\n"
+"Al conectarse, la empresa también pasa sus cajas de la serie B a la serie "
+"E,\n"
+"salvo una caja que tenga una sesión abierta o una venta B guardada, lo que\n"
+"indica que el negocio la numera con sus propias autorizaciones B. Una caja "
+"cuya\n"
+"configuración rechaza la serie E, como una que cierra en un diario que no es "
+"de\n"
+"ventas, se queda con la B, y la conexión se completa igual.\n"
 "\n"
 "### Elegir el documento fiscal\n"
 "\n"
@@ -765,17 +781,17 @@ msgstr "Identidad del comprador de la empresa"
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__45
 msgid "Comprobante Gubernamental (E45)"
-msgstr ""
+msgstr "Comprobante Gubernamental (E45)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__46
 msgid "Comprobante para Exportaciones (E46)"
-msgstr ""
+msgstr "Comprobante para Exportaciones (E46)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__44
 msgid "Comprobante para Regímenes Especiales (E44)"
-msgstr ""
+msgstr "Comprobante para Regímenes Especiales (E44)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model,name:l10n_do_timbro_pos.model_res_partner
@@ -883,12 +899,12 @@ msgstr "Clasificación de exportador"
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__32
 msgid "Factura de Consumo (E32)"
-msgstr ""
+msgstr "Factura de Consumo (E32)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_document_code__31
 msgid "Factura de Crédito Fiscal (E31)"
-msgstr ""
+msgstr "Factura de Crédito Fiscal (E31)"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_config__l10n_do_pos_fiscal_family
@@ -1040,7 +1056,7 @@ msgstr "Entidad gubernamental"
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_company__id
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__timbro_fiscal_state__fiscal_pending
@@ -1471,7 +1487,7 @@ msgstr "e-CF de Timbro para Punto de venta"
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__timbro_receipt_identity
 msgid "Timbro Receipt Identity"
-msgstr ""
+msgstr "Datos del e-CF en el recibo"
 
 #. module: l10n_do_timbro_pos
 #. odoo-python
@@ -1494,6 +1510,8 @@ msgid ""
 "What the accepted e-CF prints on the receipt: document, e-NCF, DGII QR link, "
 "security code, and signing time."
 msgstr ""
+"Lo que el e-CF aceptado imprime en el recibo: documento, e-NCF, link del QR "
+"de la DGII, código de seguridad y hora de la firma."
 
 #. module: l10n_do_timbro_pos
 #. odoo-python
@@ -1527,4 +1545,4 @@ msgstr ""
 #. module: l10n_do_timbro_pos
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_view_form_timbro
 msgid "e-NCF"
-msgstr ""
+msgstr "e-NCF"

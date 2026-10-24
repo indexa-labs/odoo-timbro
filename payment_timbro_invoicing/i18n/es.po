@@ -105,7 +105,7 @@ msgstr "Nombre para mostrar"
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_provider__id
 #: model:ir.model.fields,field_description:payment_timbro_invoicing.field_payment_transaction__id
 msgid "ID"
-msgstr ""
+msgstr "ID"
 
 #. module: payment_timbro_invoicing
 #: model:ir.model,name:payment_timbro_invoicing.model_account_move

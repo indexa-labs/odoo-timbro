@@ -220,6 +220,11 @@ msgid "Awaiting DGII confirmation"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "B-Series Authorizations"
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__2
 msgid "Bag (2)"
 msgstr ""
@@ -732,6 +737,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_adjustment_wizard__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__display_name
@@ -755,6 +761,13 @@ msgid "Document types not ready"
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_journal.py:0
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_fiscal_setup
+msgid "Dominican Accounting Setup"
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__13
 msgid "Dozen (13)"
 msgstr ""
@@ -762,12 +775,6 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__49
 msgid "Drum (49)"
-msgstr ""
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/account_journal.py:0
-msgid "E-Invoicing Settings"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -784,12 +791,18 @@ msgid "Each payment must be greater than zero"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Electronic Invoicing"
+msgstr ""
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/timbro_integration.py:0
 msgid "Electronic invoices are not active in Timbro yet"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_invoicing_state
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_state
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_state
 msgid "Electronic invoicing status"
@@ -1025,6 +1038,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_adjustment_wizard__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__id
@@ -1418,6 +1432,11 @@ msgid "Only the Timbro connection can update these fiscal details."
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Open E-Invoicing Settings"
+msgstr ""
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "Open Timbro settings"
@@ -1578,6 +1597,11 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__50
 msgid "Ration (50)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Read the DGII e-CF guide"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1819,9 +1843,11 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_setup_checklist
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_checklist
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_timbro_integration__invoices_setup_checklist
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid "Setup checklist"
 msgstr ""
 
@@ -2574,15 +2600,32 @@ msgid "Timbro Invoice"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_invoicing_heading
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_heading
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_heading
 msgid "Timbro Invoicing Heading"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_invoicing_help
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_help
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_help
 msgid "Timbro Invoicing Help"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_issues_ecf
+msgid "Timbro Issues Ecf"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_setup_heading
+msgid "Timbro Setup Heading"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_setup_help
+msgid "Timbro Setup Help"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -3001,6 +3044,14 @@ msgid "Use an exempt tax on each line."
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid ""
+"Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and\n"
+"                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;\n"
+"                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns."
+msgstr ""
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Use the legal tip or remove the tax and try again."
@@ -3073,6 +3124,11 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
 msgid "What Timbro still needs to issue e-CF, and where to do it."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "When can B-series NCFs be used?"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -3515,61 +3571,4 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "“%(field)s” must be greater than zero"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "B-Series Authorizations"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "Connect Timbro in the settings to configure electronic invoicing."
-msgstr ""
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/account_journal.py:0
-#: model:ir.model,name:l10n_do_timbro.model_l10n_do_fiscal_setup
-msgid "Dominican Accounting Setup"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid ""
-"E-series numbers are proposed by default for this company. Check the connection and issuance\n"
-"                        status in settings; test-mode invoices have no fiscal value."
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "Electronic Invoicing"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "Open E-Invoicing Settings"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "Read the DGII e-CF guide"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup__timbro_issues_ecf
-msgid "Timbro Issues Ecf"
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid ""
-"Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and\n"
-"                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;\n"
-"                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns."
-msgstr ""
-
-#. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "When can B-series NCFs be used?"
 msgstr ""
