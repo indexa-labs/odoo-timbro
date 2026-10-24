@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from ..wizards.timbro_sign_in import callback_uri, new_signing_key
 
-# The SDK's default origin, which Odoo signs in against when `timbro_base_url` is not set.
+# The SDK's default origin, which Odoo signs in against when no other origin is set.
 ISSUER = "https://api.timbro.do"
 CONNECT_TOKEN = "connect_token_for_one_business"
 TEST_SCOPES = ["invoices:test", "payments:test", "refunds:test"]

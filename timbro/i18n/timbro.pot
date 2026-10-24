@@ -281,7 +281,7 @@ msgstr ""
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
-msgid "Fix timbro_base_url in the Odoo configuration file."
+msgid "Fix the Timbro API address in ODOO_TIMBRO_BASE_URL or timbro_base_url."
 msgstr ""
 
 #. module: timbro

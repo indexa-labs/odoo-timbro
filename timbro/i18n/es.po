@@ -370,8 +370,8 @@ msgstr "Vence el"
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/client.py:0
-msgid "Fix timbro_base_url in the Odoo configuration file."
-msgstr "Corrige timbro_base_url en el archivo de configuración de Odoo."
+msgid "Fix the Timbro API address in ODOO_TIMBRO_BASE_URL or timbro_base_url."
+msgstr "Corrige la dirección de la API de Timbro en ODOO_TIMBRO_BASE_URL o timbro_base_url."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form

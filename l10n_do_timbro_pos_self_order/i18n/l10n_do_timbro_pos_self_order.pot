@@ -1,0 +1,58 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* l10n_do_timbro_pos_self_order
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Report-Msgid-Bugs-To: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: l10n_do_timbro_pos_self_order
+#: model:ir.module.module,description:base.module_l10n_do_timbro_pos_self_order
+msgid ""
+"# Timbro POS Kiosk\n"
+"\n"
+"`l10n_do_timbro_pos_self_order` prints the e-CF on the ticket of Odoo's\n"
+"self-order kiosk. It installs by itself when `l10n_do_timbro_pos` and\n"
+"`l10n_do_pos_self_order` are both installed, and it has no settings.\n"
+"\n"
+"On an E-series register, `l10n_do_pos_self_order` invoices each paid kiosk\n"
+"sale as a Factura de Consumo (E32), and Timbro issues its e-CF as it does for a\n"
+"register sale. Before printing the ticket, the kiosk waits up to 20 seconds for\n"
+"the DGII to accept the e-CF, as the register does. The ticket then shows the\n"
+"e-NCF, the security code, and the DGII's QR code. If the DGII has not accepted\n"
+"the sale by then, the ticket says that it is not valid as an invoice yet.\n"
+"\n"
+"Odoo Community 20.0 only.\n"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_self_order
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos_self_order.field_pos_order__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_self_order
+#: model:ir.model.fields,field_description:l10n_do_timbro_pos_self_order.field_pos_order__id
+msgid "ID"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_self_order
+#: model:ir.model,name:l10n_do_timbro_pos_self_order.model_pos_order
+msgid "Point of Sale Order"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_self_order
+#: model:ir.module.module,summary:base.module_l10n_do_timbro_pos_self_order
+msgid "Print the e-CF on the self-order kiosk's ticket"
+msgstr ""
+
+#. module: l10n_do_timbro_pos_self_order
+#: model:ir.module.module,shortdesc:base.module_l10n_do_timbro_pos_self_order
+msgid "Timbro POS Kiosk"
+msgstr ""

@@ -9,6 +9,7 @@ from . import controllers, models
 def post_init_hook(env):
     payment.setup_provider(env, "timbro")
     env["payment.provider"].search([("code", "=", "timbro")])._timbro_sync_mode()
+    env["timbro.integration"].search([]).company_id._timbro_checkout_providers()._timbro_publish()
 
 
 def uninstall_hook(env):
