@@ -21,7 +21,10 @@ msgid ""
 "`pos_self_order_timbro` lets a customer pay at Odoo's self-order kiosk with a\n"
 "Timbro Checkout QR. It installs by itself when `pos_self_order` and\n"
 "`pos_timbro` are both installed, and it has no settings: add the register's\n"
-"**Timbro Checkout** payment method to the kiosk.\n"
+"**Timbro Checkout** payment method to the kiosk. The kiosk does not show an\n"
+"online payment method that collects with Timbro Checkout, such as the one\n"
+"`an online payment add-on` adds to the register, because the customer already pays\n"
+"with Checkout through the QR.\n"
 "\n"
 "When the customer taps **Pay**, the server creates one Checkout payment for the\n"
 "order's total as the server priced it, never for an amount the kiosk sends, and\n"
@@ -59,12 +62,14 @@ msgstr ""
 
 #. module: pos_self_order_timbro
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__display_name
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_payment_method__display_name
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__display_name
 msgid "Display Name"
 msgstr ""
 
 #. module: pos_self_order_timbro
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__id
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_payment_method__id
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__id
 msgid "ID"
 msgstr ""
@@ -72,6 +77,11 @@ msgstr ""
 #. module: pos_self_order_timbro
 #: model:ir.model,name:pos_self_order_timbro.model_pos_order
 msgid "Point of Sale Order"
+msgstr ""
+
+#. module: pos_self_order_timbro
+#: model:ir.model,name:pos_self_order_timbro.model_pos_payment_method
+msgid "Point of Sale Payment Method"
 msgstr ""
 
 #. module: pos_self_order_timbro

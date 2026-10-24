@@ -23,7 +23,10 @@ msgid ""
 "a\n"
 "Timbro Checkout QR. It installs by itself when `pos_self_order` and\n"
 "`pos_timbro` are both installed, and it has no settings: add the register's\n"
-"**Timbro Checkout** payment method to the kiosk.\n"
+"**Timbro Checkout** payment method to the kiosk. The kiosk does not show an\n"
+"online payment method that collects with Timbro Checkout, such as the one\n"
+"`an online payment add-on` adds to the register, because the customer already pays\n"
+"with Checkout through the QR.\n"
 "\n"
 "When the customer taps **Pay**, the server creates one Checkout payment for "
 "the\n"
@@ -64,7 +67,10 @@ msgstr ""
 "autopedido de Odoo con un QR de Timbro Checkout. Se instala solo cuando\n"
 "`pos_self_order` y `pos_timbro` están instalados, y no tiene ajustes: agrega "
 "al\n"
-"quiosco el método de pago **Timbro Checkout** de la caja.\n"
+"quiosco el método de pago **Timbro Checkout** de la caja. El quiosco no\n"
+"muestra un método de pago en línea que cobre con Timbro Checkout, porque el\n"
+"cliente ya paga con Checkout\n"
+"por el QR.\n"
 "\n"
 "Cuando el cliente toca **Pagar**, el servidor crea un pago de Checkout por "
 "el\n"
@@ -112,12 +118,14 @@ msgstr "Empresa"
 
 #. module: pos_self_order_timbro
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__display_name
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_payment_method__display_name
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__display_name
 msgid "Display Name"
 msgstr "Nombre para mostrar"
 
 #. module: pos_self_order_timbro
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_order__id
+#: model:ir.model.fields,field_description:pos_self_order_timbro.field_pos_payment_method__id
 #: model:ir.model.fields,field_description:pos_self_order_timbro.field_res_company__id
 msgid "ID"
 msgstr "ID"
@@ -126,6 +134,11 @@ msgstr "ID"
 #: model:ir.model,name:pos_self_order_timbro.model_pos_order
 msgid "Point of Sale Order"
 msgstr "Pedido del punto de venta"
+
+#. module: pos_self_order_timbro
+#: model:ir.model,name:pos_self_order_timbro.model_pos_payment_method
+msgid "Point of Sale Payment Method"
+msgstr "Método de pago del punto de venta"
 
 #. module: pos_self_order_timbro
 #. odoo-javascript

@@ -6,7 +6,7 @@
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
-    "depends": ["pos_self_order", "pos_timbro"],
+    "depends": ["pos_online_payment_self_order", "pos_self_order", "pos_timbro"],
     "assets": {
         "pos_self_order.assets": [
             # The QR the customer scans.

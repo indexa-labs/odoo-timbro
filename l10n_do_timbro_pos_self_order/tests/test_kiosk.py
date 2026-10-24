@@ -26,7 +26,7 @@ class TimbroKioskTests(KioskCommon, TimbroPosTourCommon):
         response = self.kiosk_order(self.kiosk, good)
         order = self.env["pos.order"].browse(response["result"]["pos.order"][0]["id"])
 
-        self.pay_at_kiosk(order, self.kiosk.payment_method_ids)
+        self.pay_at_kiosk(order, self.kiosk.payment_method_ids.filtered(lambda method: method.type == "cash"))
 
         self.assertEqual(order.l10n_do_document_code, "32")
         self.assertEqual(order.account_move.partner_id, self.anonymous)
