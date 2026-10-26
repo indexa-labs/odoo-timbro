@@ -340,7 +340,7 @@ msgid ""
 "Checkout already has this refund, so it cannot be canceled. Wait for "
 "Checkout's answer."
 msgstr ""
-"Checkout ya tiene este reembolso, así que no se puede cancelar. Espera la "
+"Checkout ya tiene este reembolso, así que no puedes cancelarlo. Espera la "
 "respuesta de Checkout."
 
 #. module: pos_timbro
@@ -429,7 +429,7 @@ msgid ""
 "Only the return of a sale paid with Timbro Checkout can be refunded with "
 "Checkout."
 msgstr ""
-"Solo se puede reembolsar con Checkout la devolución de una venta que se pagó "
+"Solo puedes reembolsar con Checkout la devolución de una venta que se pagó "
 "con Timbro Checkout."
 
 #. module: pos_timbro

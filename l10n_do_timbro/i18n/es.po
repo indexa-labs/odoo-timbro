@@ -65,13 +65,13 @@ msgstr "Una forma de pago no tiene código de la DGII (del 1 al 8)"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/attachment.py:0
 msgid "A saved fiscal file cannot be changed."
-msgstr "Un archivo fiscal guardado no se puede cambiar."
+msgstr "No puedes cambiar un archivo fiscal guardado."
 
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/attachment.py:0
 msgid "A saved fiscal file cannot be deleted."
-msgstr "Un archivo fiscal guardado no se puede borrar."
+msgstr "No puedes borrar un archivo fiscal guardado."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -164,7 +164,7 @@ msgstr "Afecta a: %(types)s"
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "An accepted invoice cannot be issued again."
-msgstr "Una factura aceptada no se puede emitir otra vez."
+msgstr "No puedes emitir otra vez una factura aceptada."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -180,7 +180,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "An invoice accepted by Timbro cannot be changed."
-msgstr "Una factura aceptada por Timbro no se puede cambiar."
+msgstr "No puedes cambiar una factura aceptada por Timbro."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1652,7 +1652,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Queued documents cannot be deleted."
-msgstr "Los comprobantes por enviar no se pueden borrar."
+msgstr "No puedes borrar los comprobantes por enviar."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__51
@@ -2313,7 +2313,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "The admitted document and its fiscal content cannot be changed"
-msgstr "El documento admitido y su contenido fiscal no se pueden cambiar"
+msgstr "No puedes cambiar el documento admitido ni su contenido fiscal"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2381,7 +2381,7 @@ msgstr "El primer número debe ser positivo y no mayor que el último."
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "The fiscal invoice number cannot be changed."
-msgstr "El número fiscal de la factura no se puede cambiar."
+msgstr "No puedes cambiar el número fiscal de la factura."
 
 #. module: l10n_do_timbro
 #. odoo-python

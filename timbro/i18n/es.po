@@ -413,8 +413,8 @@ msgid ""
 "From now on, invoices have fiscal value and cards are charged. Switch to "
 "live mode?"
 msgstr ""
-"Desde ahora, las facturas tienen valor fiscal y se cobra a las tarjetas. "
-"¿Cambiar a modo en vivo?"
+"Desde ahora, las facturas tienen valor fiscal y Checkout cobra a las "
+"tarjetas. ¿Cambiar a modo en vivo?"
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_res_company__id
@@ -445,7 +445,7 @@ msgstr "Cliente de la integración"
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid "Invoices have fiscal value and cards are charged."
-msgstr "Las facturas tienen valor fiscal y se cobra a las tarjetas."
+msgstr "Las facturas tienen valor fiscal y Checkout cobra a las tarjetas."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_integration__is_database_copy
@@ -521,8 +521,8 @@ msgid ""
 "Nothing has fiscal value and no card is charged. To go live, approve live "
 "mode in Timbro, under Settings › Connections, and switch here."
 msgstr ""
-"Nada tiene valor fiscal y no se cobra a ninguna tarjeta. Para pasar a modo "
-"en vivo, actívalo en Timbro, en Ajustes › Conexiones, y cambia aquí."
+"Nada tiene valor fiscal y Checkout no cobra a ninguna tarjeta. Para pasar a "
+"modo en vivo, actívalo en Timbro, en Ajustes › Conexiones, y cambia aquí."
 
 #. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__oauth_state
