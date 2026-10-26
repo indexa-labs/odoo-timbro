@@ -2313,7 +2313,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "The admitted document and its fiscal content cannot be changed"
-msgstr "No puedes cambiar el documento admitido ni su contenido fiscal"
+msgstr "No puedes cambiar el documento admitido ni su contenido fiscal."
 
 #. module: l10n_do_timbro
 #. odoo-python
