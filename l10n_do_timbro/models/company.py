@@ -70,6 +70,19 @@ class ResCompany(models.Model):
     def _l10n_do_fiscal_issues_ecf(self):
         return super()._l10n_do_fiscal_issues_ecf() or self.timbro_connection_state == "connected"
 
+    def _l10n_do_fiscal_b_series_refusal(self, document_date=None):
+        refusal = super()._l10n_do_fiscal_b_series_refusal(document_date)
+        # Only a document has a type to change: a register passes no date and gives its own advice.
+        # While today is allowed, the refusal already asks for the invoice's date to change.
+        if (
+            refusal
+            and document_date
+            and self._l10n_do_fiscal_issues_ecf()
+            and super()._l10n_do_fiscal_b_series_refusal()
+        ):
+            return self.env._("%(refusal)s Change the document type to the electronic one.", refusal=refusal)
+        return refusal
+
     def _timbro_invoicing_state_value(self):
         """The state of electronic invoicing, or False while the company is not connected to Timbro."""
         self.ensure_one()

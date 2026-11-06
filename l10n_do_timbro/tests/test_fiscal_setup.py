@@ -1,6 +1,9 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+from datetime import date
+
+from freezegun import freeze_time
 from odoo.tests.common import TransactionCase, tagged
 
 from ..models.setup_progress import setup_progress
@@ -14,6 +17,38 @@ class TimbroFiscalSetupTests(TransactionCase):
         super().setUpClass()
         cls.env, cls.company, _journal, _tax = dominican_company(cls.env)
         cls.setup = cls.env["l10n_do_fiscal.setup"].create({"company_id": cls.company.id})
+
+    def test_a_connected_company_is_told_to_change_a_refused_document_to_the_electronic_type(self):
+        change_type = "Change the document type to the electronic one."
+        day = date(2026, 11, 20)
+        self.company.l10n_do_fiscal_ecf_only_from = "2020-01-01"
+        self.assertNotIn(change_type, self.company._l10n_do_fiscal_b_series_refusal(day))
+
+        connect_timbro(self.company)
+        self.assertIn(change_type, self.company._l10n_do_fiscal_b_series_refusal(day))
+        self.company.write(
+            {"l10n_do_fiscal_contingency_start": "2020-01-02", "l10n_do_fiscal_contingency_reference": "OFV total"}
+        )
+        refusal = self.company._l10n_do_fiscal_b_series_refusal(day)
+        self.assertIn("covered documents through", refusal)
+        self.assertIn(change_type, refusal)
+
+        # A register has no document type to change.
+        self.assertNotIn(change_type, self.company._l10n_do_fiscal_b_series_refusal())
+
+    @freeze_time("2026-11-20 16:00:00")
+    def test_without_a_date_of_its_own_a_connected_company_is_told_to_change_the_type_too(self):
+        connect_timbro(self.company)
+        refusal = self.company._l10n_do_fiscal_b_series_refusal(date(2026, 11, 20))
+        self.assertIn("From 11/15/2026 this company issues only electronic invoices", refusal)
+        self.assertIn("Change the document type to the electronic one.", refusal)
+
+    def test_a_connected_company_with_a_wrong_invoice_date_is_told_only_to_change_the_date(self):
+        connect_timbro(self.company)
+        self.company.l10n_do_fiscal_ecf_only_from = "2099-12-31"
+        refusal = self.company._l10n_do_fiscal_b_series_refusal(date(2100, 1, 1))
+        self.assertIn("Change the invoice date", refusal)
+        self.assertNotIn("Change the document type", refusal)
 
     def test_unconnected_setup_points_to_timbro_without_claiming_readiness(self):
         self.assertEqual(self.setup.timbro_setup_heading, "Connect Odoo to Timbro")

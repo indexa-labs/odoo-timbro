@@ -23,6 +23,12 @@ msgid "%(message)s. %(action)s"
 msgstr "%(message)s. %(action)s"
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "%(refusal)s Change the document type to the electronic one."
+msgstr "%(refusal)s Cambia el tipo de comprobante al electrónico."
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.setup_checklist
 msgid "<span class=\"fw-bold\">Test e-CF</span>:"
 msgstr "<span class=\"fw-bold\">e-CF de prueba</span>:"
@@ -3219,11 +3225,18 @@ msgid ""
 "                        declare the contingency to the DGII. A DGII outage "
 "alone does not switch invoices to B-series;\n"
 "                        if the DGII cannot receive e-CF, keep the E "
-"documents and submit them when service returns."
+"documents and submit them when service returns.\n"
+"                        Odoo numbers B-series invoices only before the e-CF "
+"only date, or during a contingency you\n"
+"                        record with the Review e-CF Only Date button on this "
+"screen."
 msgstr ""
 "Si un problema técnico te impide emitir e-CF, declara la contingencia ante "
 "la DGII y usa NCF autorizados de la serie B. Si la DGII no puede recibir e-"
-"CF, conserva los documentos E y envíalos cuando se restablezca el servicio."
+"CF, conserva los documentos E y envíalos cuando se restablezca el servicio. "
+"Odoo numera facturas de la serie B solo antes de la fecha de solo e-CF, o "
+"durante una contingencia que registres con el botón Revisar la fecha de solo "
+"e-CF de esta pantalla."
 
 #. module: l10n_do_timbro
 #. odoo-python

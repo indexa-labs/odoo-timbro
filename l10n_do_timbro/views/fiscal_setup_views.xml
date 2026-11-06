@@ -36,6 +36,8 @@
                         Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and
                         declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;
                         if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.
+                        Odoo numbers B-series invoices only before the e-CF only date, or during a contingency you
+                        record with the Review e-CF Only Date button on this screen.
                         <a href="https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx"
                            target="_blank" rel="noopener">Read the DGII e-CF guide</a>.
                     </details>
