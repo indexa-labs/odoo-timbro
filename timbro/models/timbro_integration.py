@@ -273,9 +273,19 @@ class TimbroIntegration(models.Model):
 
     @api.model
     def _cron_refresh_readiness(self):
-        for integration in self.sudo().search([("state", "=", "connected")], limit=50):
+        """Read every connected business again, least recently checked first.
+
+        A database can hold many businesses, so the run reports its progress and the cron resumes where its time
+        ran out instead of reading the same first few every time.
+        """
+        integrations = self.sudo().search([("state", "=", "connected")], order="last_checked_at ASC NULLS FIRST, id")
+        Cron = self.env["ir.cron"]
+        Cron._commit_progress(remaining=len(integrations))
+        for integration in integrations:
             with self.env.cr.savepoint():
                 integration._refresh_readiness()
+            if not Cron._commit_progress(1):
+                break
 
     @api.model
     def _cron_import_exchange_rates(self):
