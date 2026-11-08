@@ -6,6 +6,7 @@ from contextlib import suppress
 from odoo import api, fields, models
 from odoo.addons.l10n_do_fiscal.models.res_company import INCOME_TYPES
 from odoo.exceptions import UserError
+from odoo.tools.safe_eval import safe_eval
 
 from .client import APPLICATION
 
@@ -40,6 +41,8 @@ class ResCompany(models.Model):
     )
     timbro_invoicing_heading = fields.Char(compute="_compute_timbro_invoicing")
     timbro_invoicing_help = fields.Text(compute="_compute_timbro_invoicing")
+    timbro_setup_checklist = fields.Html(related="timbro_integration_id.invoices_setup_checklist", sanitize=False)
+    l10n_do_fiscal_setup_next_step = fields.Selection(selection_add=[("einvoicing", "Electronic Invoicing")])
 
     def _timbro_conflict_message(self):
         """Why another electronic invoicing module holds back e-CF, or False."""
@@ -69,6 +72,31 @@ class ResCompany(models.Model):
 
     def _l10n_do_fiscal_issues_ecf(self):
         return super()._l10n_do_fiscal_issues_ecf() or self.timbro_connection_state == "connected"
+
+    @api.depends("timbro_connection_state")
+    def _compute_l10n_do_fiscal_issues_ecf(self):
+        return super()._compute_l10n_do_fiscal_issues_ecf()
+
+    @api.depends("timbro_invoicing_state")
+    def _compute_l10n_do_fiscal_setup(self):
+        result = super()._compute_l10n_do_fiscal_setup()
+        for company in self:
+            # A connected company invoices with e-CF, so it is ready only once Timbro can issue them.
+            if (
+                company.l10n_do_fiscal_setup_next_step == "done"
+                and company._l10n_do_fiscal_issues_ecf()
+                and company.timbro_invoicing_state != "ready"
+            ):
+                company.l10n_do_fiscal_setup_next_step = "einvoicing"
+        return result
+
+    def action_l10n_do_timbro_open_settings(self):
+        self.ensure_one()
+        action = self.env.ref("account.action_account_config")._get_action_dict()
+        context = safe_eval(action.get("context") or "{}")
+        context["default_company_id"] = self.id
+        action["context"] = context
+        return action
 
     def _l10n_do_fiscal_b_series_refusal(self, document_date=None):
         refusal = super()._l10n_do_fiscal_b_series_refusal(document_date)

@@ -1,50 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="view_l10n_do_timbro_fiscal_setup_form" model="ir.ui.view">
-        <field name="name">l10n_do_timbro.fiscal.setup.form</field>
-        <field name="model">l10n_do_fiscal.setup</field>
-        <field name="inherit_id" ref="l10n_do_fiscal.view_l10n_do_fiscal_setup_form"/>
+        <field name="name">res.company.form.l10n_do_fiscal.setup.l10n_do_timbro</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="l10n_do_fiscal.view_company_form_l10n_do_fiscal_setup"/>
         <field name="arch" type="xml">
-            <xpath expr="//group[field[@name='authorization_ids']]" position="before">
-                <group string="Electronic Invoicing">
-                    <div class="fw-bold" colspan="2">
-                        <field name="timbro_setup_heading" readonly="1" nolabel="1"/>
-                    </div>
-                    <div class="text-muted" colspan="2" invisible="not timbro_setup_help">
-                        <field name="timbro_setup_help" readonly="1" nolabel="1"/>
-                    </div>
-                    <div class="fw-bold mt-2" colspan="2" invisible="not timbro_invoicing_state">
-                        <field name="timbro_invoicing_heading" readonly="1" nolabel="1"/>
-                    </div>
-                    <div class="text-muted" colspan="2" invisible="not timbro_invoicing_help">
-                        <field name="timbro_invoicing_help" readonly="1" nolabel="1"/>
-                    </div>
-                    <details colspan="2" invisible="not timbro_setup_checklist">
+            <div name="l10n_do_fiscal_setup_company" position="before">
+                <div class="d-flex flex-column align-items-start gap-1 py-3 border-bottom" name="l10n_do_timbro_setup">
+                    <div class="fs-5 fw-bold">Electronic Invoicing</div>
+                    <field name="timbro_setup_heading" class="fw-bold"/>
+                    <field name="timbro_setup_help" class="text-muted" invisible="not timbro_setup_help"/>
+                    <field name="timbro_invoicing_state" invisible="1"/>
+                    <field name="timbro_invoicing_heading" class="fw-bold" invisible="not timbro_invoicing_state"/>
+                    <field name="timbro_invoicing_help" class="text-muted" invisible="not timbro_invoicing_help"/>
+                    <details invisible="not timbro_setup_checklist">
                         <summary>Setup checklist</summary>
-                        <field name="timbro_setup_checklist" readonly="1" nolabel="1"/>
+                        <field name="timbro_setup_checklist"/>
                     </details>
-                    <button name="action_open_timbro_settings" type="object" string="Open E-Invoicing Settings"
-                            class="btn-primary" colspan="2"/>
-                </group>
-            </xpath>
-            <xpath expr="//group[field[@name='authorization_ids']]" position="attributes">
-                <attribute name="string">B-Series Authorizations</attribute>
-            </xpath>
-            <xpath expr="//group[field[@name='authorization_ids']]/div" position="before">
-                    <details colspan="2">
-                        <summary>When can B-series NCFs be used?</summary>
-                        Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and
-                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;
-                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.
-                        Odoo numbers B-series invoices only before the e-CF only date, or during a contingency you
-                        record with the Review e-CF Only Date button on this screen.
-                        <a href="https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx"
-                           target="_blank" rel="noopener">Read the DGII e-CF guide</a>.
-                    </details>
-            </xpath>
-            <xpath expr="//button[@name='action_register_authorization']" position="attributes">
-                <attribute name="class">btn-secondary</attribute>
-            </xpath>
+                    <button name="action_l10n_do_timbro_open_settings" type="object" string="Open E-Invoicing Settings"
+                            class="btn-primary" invisible="l10n_do_fiscal_setup_next_step != 'einvoicing'"/>
+                    <button name="action_l10n_do_timbro_open_settings" type="object" string="Open E-Invoicing Settings"
+                            class="btn-link px-0" invisible="l10n_do_fiscal_setup_next_step == 'einvoicing'"/>
+                </div>
+            </div>
+            <div name="l10n_do_fiscal_setup_b02" position="before">
+                <details invisible="not l10n_do_fiscal_issues_ecf">
+                    <summary>When can B-series NCFs be used?</summary>
+                    Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and
+                    declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;
+                    if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.
+                    Odoo numbers B-series invoices only before the e-CF only date, or during a contingency you
+                    record with Review the date and contingency on this page.
+                    <a href="https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx"
+                       target="_blank" rel="noopener">Read the DGII e-CF guide</a>.
+                </details>
+            </div>
         </field>
     </record>
 </odoo>
