@@ -29,6 +29,12 @@ msgid "%(refusal)s Change the document type to the electronic one."
 msgstr "%(refusal)s Cambia el tipo de comprobante al electrónico."
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid "%(refusal)s Connect Odoo to Timbro to issue electronic invoices."
+msgstr "%(refusal)s Conecta Odoo con Timbro para emitir facturas electrónicas."
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.setup_checklist
 msgid "<span class=\"fw-bold\">Test e-CF</span>:"
 msgstr "<span class=\"fw-bold\">e-CF de prueba</span>:"
@@ -336,6 +342,11 @@ msgid "Check it in Timbro before trying again."
 msgstr "Revísalo en Timbro antes de intentarlo de nuevo."
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Check now"
+msgstr "Revisar ahora"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Check the additional taxes on each line."
@@ -552,10 +563,30 @@ msgid "Confirm your contact email"
 msgstr "Confirma tu correo de contacto"
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Connect"
+msgstr "Conectar"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"Connect Odoo to Timbro before %(date)s. From that day, you can only issue "
+"electronic invoices."
+msgstr ""
+"Conecta Odoo con Timbro antes del %(date)s. Desde ese día solo podrás emitir "
+"facturas electrónicas."
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Connect Timbro again in the original mode to send it."
 msgstr "Conecta Timbro de nuevo en el modo original para enviarlo."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_connect_next
+msgid "Connect to Timbro next"
+msgstr "Conectar con Timbro es el siguiente paso"
 
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_res_partner
@@ -805,6 +836,11 @@ msgid "Drum (49)"
 msgstr "Bidón (49)"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_connect_state__due
+msgid "Due"
+msgstr "Pendiente"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid ""
@@ -820,7 +856,6 @@ msgstr "Cada pago debe ser mayor que cero"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_fiscal_setup_next_step__einvoicing
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid "Electronic Invoicing"
 msgstr "Facturación electrónica"
 
@@ -829,6 +864,11 @@ msgstr "Facturación electrónica"
 #: code:addons/l10n_do_timbro/models/timbro_integration.py:0
 msgid "Electronic invoices are not active in Timbro yet"
 msgstr "Las facturas electrónicas todavía no están activas en Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_einvoicing_state
+msgid "Electronic invoicing setup status"
+msgstr "Estado de la facturación electrónica en la configuración"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_state
@@ -941,6 +981,7 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid "Finish in Timbro"
 msgstr "Terminar en Timbro"
 
@@ -1022,6 +1063,15 @@ msgstr "Timbro todavía solo emite %(documents)s en pesos dominicanos"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_exporter_kind__free_zone_business
 msgid "Free zone company"
 msgstr "Empresa de zona franca"
+
+#. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid ""
+"From now on, invoices have fiscal value and cards are charged. Switch to "
+"live mode?"
+msgstr ""
+"Desde ahora, las facturas tienen valor fiscal y los pagos con tarjeta usan "
+"dinero real. ¿Cambiar a modo en vivo?"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__15
@@ -1308,6 +1358,12 @@ msgid "Minute (30)"
 msgstr "Minuto (30)"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_connect_state__missing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_einvoicing_state__missing
+msgid "Missing"
+msgstr "Falta"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__mode
 msgid "Mode"
 msgstr "Modo"
@@ -1494,11 +1550,6 @@ msgid "Only the Timbro connection can update these fiscal details."
 msgstr "Solo la integración con Timbro puede actualizar estos datos fiscales."
 
 #. module: l10n_do_timbro
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
-msgid "Open E-Invoicing Settings"
-msgstr "Abrir ajustes de facturación electrónica"
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "Open Timbro settings"
@@ -1672,6 +1723,8 @@ msgstr "Ver la guía de e-CF de la DGII"
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__ready
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_connect_state__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_einvoicing_state__ready
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_invoicing_state__ready
 msgid "Ready"
 msgstr "Listo"
@@ -1917,11 +1970,9 @@ msgstr ""
 "ni afectar la base, e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_setup_checklist
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_setup_checklist
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_timbro_integration__invoices_setup_checklist
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
-#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid "Setup checklist"
 msgstr "Lista de configuración"
 
@@ -2023,6 +2074,11 @@ msgid "Stored"
 msgstr "Guardado"
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Switch to live mode"
+msgstr "Cambiar a modo en vivo"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__38
 msgid "Tank (38)"
 msgstr "Tanque (38)"
@@ -2039,6 +2095,7 @@ msgstr "Detalles técnicos"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__mode__test
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_einvoicing_state__test
 msgid "Test"
 msgstr "Prueba"
 
@@ -2740,6 +2797,11 @@ msgid "Timbro Invoicing Help"
 msgstr "Ayuda de la facturación con Timbro"
 
 #. module: l10n_do_timbro
+#: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
+msgid "Timbro Settings"
+msgstr "Ajustes de Timbro"
+
+#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/projection.py:0
 msgid ""
@@ -2806,6 +2868,11 @@ msgid "Timbro confirms it with the DGII. The checklist shows when it is ready."
 msgstr ""
 "Timbro la confirma con la DGII. La lista de configuración muestra cuándo "
 "está lista."
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_connect_state
+msgid "Timbro connection setup status"
+msgstr "Estado de la conexión con Timbro en la configuración"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -3284,6 +3351,11 @@ msgid "What Timbro still needs to issue e-CF, and where to do it."
 msgstr "Lo que Timbro aún necesita para emitir e-CF y dónde hacerlo."
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_connect_hint
+msgid "What connecting to Timbro needs"
+msgstr "Lo que falta para conectar con Timbro"
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid "When can B-series NCFs be used?"
 msgstr "¿Cuándo puedes usar NCF de la serie B?"
@@ -3323,6 +3395,16 @@ msgstr "Sin un certificado vigente, Timbro no puede firmar tus e-CF."
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__41
 msgid "Yard (41)"
 msgstr "Yarda (41)"
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/company.py:0
+msgid ""
+"You can make test invoices. They have no fiscal value until you switch to "
+"live mode."
+msgstr ""
+"Ya puedes hacer facturas de prueba. No tienen valor fiscal hasta que cambies "
+"a modo en vivo."
 
 #. module: l10n_do_timbro
 #. odoo-python

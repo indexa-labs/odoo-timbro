@@ -1,12 +1,24 @@
+from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.modules.neutralize import get_installed_modules, get_neutralization_queries
 from odoo.tests import new_test_user
 from odoo.tests.common import HttpCase, TransactionCase, tagged
 
-from .common import CLIENT_ID, ISSUER, ISSUER_TAX_ID, business, fake_timbro, sign_in, timbro_company
+from ..wizards.timbro_sign_in import SETTINGS_PATH
+from .common import (
+    CLIENT_ID,
+    ISSUER,
+    ISSUER_TAX_ID,
+    business,
+    connect_signed_in,
+    fake_timbro,
+    sign_in,
+    timbro_company,
+)
 
 OTHER_RNC = "101010101"
 
@@ -58,6 +70,26 @@ class TimbroSignInTests(TransactionCase):
             SignIn._from_state(query["state"])._complete_authorization(code=None, issuer=None, error="access_denied")
         self.assertFalse(self.company._timbro_integration())
 
+    def test_a_sign_in_returns_only_to_a_path_on_this_odoo(self):
+        self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
+        SignIn = self.env["timbro.sign.in"]
+        for path in (
+            "https://attacker.example/odoo",
+            "//attacker.example",
+            "/\\attacker.example",
+            "odoo",
+            # Browsers drop tabs and newlines from a link, which would leave "//attacker.example".
+            "/\t/attacker.example",
+            "/\n/attacker.example",
+            "/odoo\\..\\attacker.example",
+        ):
+            with self.subTest(path), self.assertRaises(ValueError):
+                SignIn._start(self.company, return_path=path)
+        self.assertFalse(SignIn.search([]))
+
+        SignIn._start(self.company)
+        self.assertEqual(SignIn.search([]).return_path, SETTINGS_PATH)
+
     def test_without_an_https_address_odoo_asks_for_one_before_signing_in(self):
         for base_url in ("http://odoo.lan:8069", "http://localhost:8069"):
             with self.subTest(base_url):
@@ -103,6 +135,18 @@ class TimbroSignInTests(TransactionCase):
         with self.assertRaisesRegex(UserError, r"/settings/business\?tab=connections&rnc=101010101"):
             conex._timbro_switch_to_live()
 
+    def test_settings_buttons_act_on_the_company_and_reload_the_page(self):
+        connect_signed_in(self.company)
+        settings = self.env["res.config.settings"].create({})
+        portal = settings.action_timbro_open_workspace()
+        self.assertEqual(portal, self.company.action_timbro_open_workspace())
+        self.assertEqual((portal["url"], portal["target"]), (f"https://app.timbro.do/?rnc={ISSUER_TAX_ID}", "new"))
+
+        soft_reload = {"type": "ir.actions.client", "tag": "soft_reload"}
+        self.assertEqual(self.company.action_timbro_refresh_readiness()["params"]["next"], soft_reload)
+        self.assertEqual(settings.action_timbro_switch_to_live()["params"]["next"], soft_reload)
+        self.assertEqual(self.company._timbro_integration().mode, "live")
+
     def test_a_disconnected_or_copied_integration_forgets_its_client_and_key(self):
         sign_in(self.company, self.timbro)
         self.company._timbro_disconnect()
@@ -121,8 +165,49 @@ class TimbroSignInTests(TransactionCase):
 
 @tagged("post_install", "-at_install")
 class TimbroSignInCallbackTests(HttpCase):
-    def test_a_callback_odoo_did_not_start_shows_why_and_the_way_back(self):
+    def setUp(self):
+        super().setUp()
+        self.timbro = self.enterContext(fake_timbro())
+        self.enterContext(patch.object(self.registry["res.company"], "_timbro_webhook_events", lambda self: []))
+        self.env["ir.config_parameter"].sudo().set_str("web.base.url", "https://erp.example.com")
+        self.admin = self.env.ref("base.user_admin")
+        _env, company = timbro_company(self.env)
+        self.admin.company_ids |= company
+        self.company = company.with_user(self.admin)
         self.authenticate("admin", "admin")
+
+    def _callback(self, return_path=SETTINGS_PATH, error=None, expired=False):
+        """Start a sign-in as the administrator, and open the callback Timbro sends them back to."""
+        SignIn = self.env["timbro.sign.in"].with_user(self.admin)
+        action = SignIn._start(self.company, return_path=return_path)
+        if expired:
+            SignIn.search([], order="id desc", limit=1).sudo().expires_at = fields.Datetime.now() - timedelta(seconds=1)
+        callback = urlsplit(self.timbro.approve(action["url"]))
+        query = f"{callback.query}&error={error}" if error else callback.query
+        response = self.url_open(f"{callback.path}?{query}", allow_redirects=False)
+        self.env.invalidate_all()
+        return response
+
+    def test_a_sign_in_from_settings_returns_to_settings(self):
+        response = self._callback()
+        self.assertEqual((response.status_code, response.headers["Location"]), (303, SETTINGS_PATH))
+        self.assertEqual(self.company.timbro_setup_state, "connected")
+
+    def test_a_sign_in_returns_to_the_page_that_started_it_even_when_it_fails(self):
+        declined = self._callback("/odoo/action-timbro-page", error="access_denied")
+        self.assertIn("You did not approve the connection in Timbro.", declined.text)
+        self.assertIn('href="/odoo/action-timbro-page"', declined.text)
+        # Approving in Timbro can outlast the sign-in, which still knows its way back.
+        expired = self._callback("/odoo/action-timbro-page", expired=True)
+        self.assertIn("This sign-in expired", expired.text)
+        self.assertIn('href="/odoo/action-timbro-page"', expired.text)
+        self.assertFalse(self.company._timbro_integration())
+
+        approved = self._callback("/odoo/action-timbro-page")
+        self.assertEqual(approved.headers["Location"], "/odoo/action-timbro-page")
+        self.assertEqual(self.company.timbro_setup_state, "connected")
+
+    def test_a_callback_odoo_did_not_start_shows_why_and_the_way_back(self):
         response = self.url_open("/timbro/oauth/callback?code=stolen&state=forged&iss=https://api.timbro.do")
         self.assertEqual(response.status_code, 200)
         self.assertIn("We could not connect to Timbro", response.text)

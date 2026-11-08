@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from contextlib import suppress
+from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.addons.l10n_do_fiscal.models.res_company import INCOME_TYPES
+from odoo.addons.l10n_do_fiscal.models.res_company import INCOME_TYPES, SETUP_STATES
 from odoo.exceptions import UserError
+from odoo.tools import format_date
 from odoo.tools.safe_eval import safe_eval
 
 from .client import APPLICATION
@@ -24,6 +26,10 @@ INVOICING_STATES = [
     ("action_required", "Action required"),
     ("ready", "Ready"),
 ]
+# The Timbro states in which an administrator connects the company, or connects it again.
+CONNECT_STATES = ("not_connected", "revoked", "database_copy")
+# The setup page's path, with the company the router passes to it as active_id.
+SETUP_PATH = "/odoo/{company_id}/dominican-setup"
 
 
 class ResCompany(models.Model):
@@ -41,8 +47,24 @@ class ResCompany(models.Model):
     )
     timbro_invoicing_heading = fields.Char(compute="_compute_timbro_invoicing")
     timbro_invoicing_help = fields.Text(compute="_compute_timbro_invoicing")
-    timbro_setup_checklist = fields.Html(related="timbro_integration_id.invoices_setup_checklist", sanitize=False)
     l10n_do_fiscal_setup_next_step = fields.Selection(selection_add=[("einvoicing", "Electronic Invoicing")])
+    # "due" while the company can still invoice with B-series NCFs, so the page may say it is ready.
+    l10n_do_timbro_setup_connect_state = fields.Selection(
+        [*SETUP_STATES, ("due", "Due")],
+        string="Timbro connection setup status",
+        compute="_compute_l10n_do_fiscal_setup",
+    )
+    l10n_do_timbro_setup_connect_hint = fields.Text(
+        string="What connecting to Timbro needs", compute="_compute_l10n_do_fiscal_setup"
+    )
+    l10n_do_timbro_setup_connect_next = fields.Boolean(
+        string="Connect to Timbro next", compute="_compute_l10n_do_fiscal_setup"
+    )
+    l10n_do_timbro_setup_einvoicing_state = fields.Selection(
+        [("ready", "Ready"), ("test", "Test"), ("missing", "Missing")],
+        string="Electronic invoicing setup status",
+        compute="_compute_l10n_do_fiscal_setup",
+    )
 
     def _timbro_conflict_message(self):
         """Why another electronic invoicing module holds back e-CF, or False."""
@@ -77,18 +99,77 @@ class ResCompany(models.Model):
     def _compute_l10n_do_fiscal_issues_ecf(self):
         return super()._compute_l10n_do_fiscal_issues_ecf()
 
-    @api.depends("timbro_invoicing_state")
+    @api.depends(
+        "currency_id",
+        "timbro_invoicing_state",
+        "timbro_integration_ids.state",
+        "timbro_integration_ids.mode",
+        "timbro_integration_ids.database_uuid",
+        "timbro_integration_ids.invoices_status",
+        "timbro_integration_ids.invoices_unready_document_codes",
+    )
     def _compute_l10n_do_fiscal_setup(self):
         result = super()._compute_l10n_do_fiscal_setup()
         for company in self:
+            invoicing_state = company.timbro_invoicing_state
             # A connected company invoices with e-CF, so it is ready only once Timbro can issue them.
             if (
                 company.l10n_do_fiscal_setup_next_step == "done"
                 and company._l10n_do_fiscal_issues_ecf()
-                and company.timbro_invoicing_state != "ready"
+                and invoicing_state != "ready"
             ):
                 company.l10n_do_fiscal_setup_next_step = "einvoicing"
+                company.l10n_do_fiscal_setup_ready_message = False
+            setup_state = company.timbro_setup_state
+            needs_connection = setup_state in CONNECT_STATES
+            # Until B-series NCFs are refused, a company that is not connected can still invoice with them, so
+            # connecting comes first only then, or when its e-CF wait for Timbro, as in a database copy.
+            connect_next = needs_connection and (
+                company.l10n_do_fiscal_setup_b_series_refused or company.l10n_do_fiscal_setup_next_step == "einvoicing"
+            )
+            if connect_next:
+                connect_state, connect_hint = "missing", company.timbro_setup_help
+            elif needs_connection:
+                last_day = company._l10n_do_fiscal_b_series_allowed_through()
+                connect_state = "due"
+                connect_hint = self.env._(
+                    "Connect Odoo to Timbro before %(date)s. From that day, you can only issue electronic invoices.",
+                    date=format_date(self.env, last_day + timedelta(days=1)),
+                )
+                if setup_state != "not_connected":
+                    # A revoked approval or a database copy keeps the reason it must connect again.
+                    connect_hint = f"{company.timbro_setup_help} {connect_hint}"
+            elif setup_state == "connected":
+                connect_state, connect_hint = "ready", False
+            else:
+                connect_state, connect_hint = False, company.timbro_setup_help
+            if invoicing_state == "ready":
+                einvoicing_state = "test" if company._timbro_integration().mode == "test" else "ready"
+            else:
+                einvoicing_state = invoicing_state and "missing"
+            company.update(
+                {
+                    "l10n_do_timbro_setup_connect_state": connect_state,
+                    "l10n_do_timbro_setup_connect_hint": connect_hint,
+                    "l10n_do_timbro_setup_connect_next": connect_next,
+                    "l10n_do_timbro_setup_einvoicing_state": einvoicing_state,
+                }
+            )
         return result
+
+    def _l10n_do_fiscal_setup_ready_message(self):
+        if self.timbro_invoicing_state == "ready" and self._timbro_integration().mode == "test":
+            return self.env._("You can make test invoices. They have no fiscal value until you switch to live mode.")
+        return super()._l10n_do_fiscal_setup_ready_message()
+
+    def _l10n_do_fiscal_setup_leads_past_refusal(self):
+        # Connecting ends the refusal, so a refused invoice leads to the page instead of to a contingency.
+        return super()._l10n_do_fiscal_setup_leads_past_refusal() or self.l10n_do_timbro_setup_connect_next
+
+    def action_l10n_do_timbro_setup_connect(self):
+        """Connect to Timbro from the setup page, which the sign-in then returns to."""
+        self.ensure_one()
+        return self.env["timbro.sign.in"]._start(self, return_path=SETUP_PATH.format(company_id=self.id))
 
     def action_l10n_do_timbro_open_settings(self):
         self.ensure_one()
@@ -109,6 +190,8 @@ class ResCompany(models.Model):
             and super()._l10n_do_fiscal_b_series_refusal()
         ):
             return self.env._("%(refusal)s Change the document type to the electronic one.", refusal=refusal)
+        if refusal and document_date and self.l10n_do_timbro_setup_connect_next:
+            return self.env._("%(refusal)s Connect Odoo to Timbro to issue electronic invoices.", refusal=refusal)
         return refusal
 
     def _timbro_invoicing_state_value(self):

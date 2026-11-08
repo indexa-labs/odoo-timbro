@@ -5,22 +5,82 @@
         <field name="model">res.company</field>
         <field name="inherit_id" ref="l10n_do_fiscal.view_company_form_l10n_do_fiscal_setup"/>
         <field name="arch" type="xml">
+            <field name="l10n_do_fiscal_setup_next_step" position="after">
+                <field name="timbro_invoicing_state" invisible="1"/>
+                <field name="l10n_do_timbro_setup_connect_next" invisible="1"/>
+            </field>
             <div name="l10n_do_fiscal_setup_company" position="before">
-                <div class="d-flex flex-column align-items-start gap-1 py-3 border-bottom" name="l10n_do_timbro_setup">
-                    <div class="fs-5 fw-bold">Electronic Invoicing</div>
-                    <field name="timbro_setup_heading" class="fw-bold"/>
-                    <field name="timbro_setup_help" class="text-muted" invisible="not timbro_setup_help"/>
-                    <field name="timbro_invoicing_state" invisible="1"/>
-                    <field name="timbro_invoicing_heading" class="fw-bold" invisible="not timbro_invoicing_state"/>
+                <div class="d-flex flex-column align-items-start gap-1 py-3 border-bottom" name="l10n_do_timbro_setup_connect">
+                    <div class="d-flex align-items-center gap-2">
+                        <field name="timbro_setup_heading" class="fs-5 fw-bold"/>
+                        <field name="l10n_do_timbro_setup_connect_state" widget="badge"
+                               decoration-success="l10n_do_timbro_setup_connect_state == 'ready'"
+                               decoration-warning="l10n_do_timbro_setup_connect_state == 'missing'"
+                               decoration-muted="l10n_do_timbro_setup_connect_state == 'due'"
+                               invisible="not l10n_do_timbro_setup_connect_state"/>
+                    </div>
+                    <field name="l10n_do_timbro_setup_connect_hint" class="text-muted"
+                           invisible="not l10n_do_timbro_setup_connect_hint"/>
+                    <button name="action_l10n_do_timbro_setup_connect" type="object" string="Connect" class="btn-primary"
+                            groups="base.group_system" invisible="not l10n_do_timbro_setup_connect_next"/>
+                    <button name="action_l10n_do_timbro_setup_connect" type="object" string="Connect" class="btn-link px-0"
+                            groups="base.group_system"
+                            invisible="l10n_do_timbro_setup_connect_state not in ('missing', 'due') or l10n_do_timbro_setup_connect_next"/>
+                </div>
+            </div>
+            <!-- Connecting fills in the company details, so while it comes first the steps below it wait. -->
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_company'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_company'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible" add="not l10n_do_timbro_setup_connect_next" separator="and"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_itbis'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_itbis'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible">l10n_do_fiscal_setup_accounting_fix != 'tax' or (l10n_do_fiscal_setup_next_step == 'accounting' and not l10n_do_timbro_setup_connect_next)</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_accounting_settings'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_accounting_settings'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible" add="not l10n_do_timbro_setup_connect_next" separator="and"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_journals'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_journals'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible" add="not l10n_do_timbro_setup_connect_next" separator="and"/>
+            </xpath>
+            <div name="l10n_do_fiscal_setup_optional" position="before">
+                <div class="d-flex flex-column align-items-start gap-1 py-3 border-bottom" name="l10n_do_timbro_setup_einvoicing"
+                     invisible="not l10n_do_timbro_setup_einvoicing_state">
+                    <div class="d-flex align-items-center gap-2">
+                        <field name="timbro_invoicing_heading" class="fs-5 fw-bold"/>
+                        <field name="l10n_do_timbro_setup_einvoicing_state" widget="badge"
+                               decoration-success="l10n_do_timbro_setup_einvoicing_state == 'ready'"
+                               decoration-info="l10n_do_timbro_setup_einvoicing_state == 'test'"
+                               decoration-warning="l10n_do_timbro_setup_einvoicing_state == 'missing'"/>
+                    </div>
                     <field name="timbro_invoicing_help" class="text-muted" invisible="not timbro_invoicing_help"/>
-                    <details invisible="not timbro_setup_checklist">
-                        <summary>Setup checklist</summary>
-                        <field name="timbro_setup_checklist"/>
-                    </details>
-                    <button name="action_l10n_do_timbro_open_settings" type="object" string="Open E-Invoicing Settings"
-                            class="btn-primary" invisible="l10n_do_fiscal_setup_next_step != 'einvoicing'"/>
-                    <button name="action_l10n_do_timbro_open_settings" type="object" string="Open E-Invoicing Settings"
-                            class="btn-link px-0" invisible="l10n_do_fiscal_setup_next_step == 'einvoicing'"/>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
+                                class="btn-primary"
+                                invisible="timbro_invoicing_state != 'action_required' or l10n_do_fiscal_setup_next_step != 'einvoicing'"/>
+                        <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
+                                class="btn-link px-0"
+                                invisible="timbro_invoicing_state != 'action_required' or l10n_do_fiscal_setup_next_step == 'einvoicing'"/>
+                        <button name="action_timbro_refresh_readiness" type="object" string="Check now"
+                                class="btn-secondary" groups="base.group_system"
+                                invisible="timbro_invoicing_state != 'action_required'"/>
+                        <button name="action_timbro_switch_to_live" type="object" string="Switch to live mode"
+                                class="btn-link px-0" groups="base.group_system"
+                                invisible="l10n_do_timbro_setup_einvoicing_state != 'test'"
+                                confirm="From now on, invoices have fiscal value and cards are charged. Switch to live mode?"/>
+                        <button name="action_l10n_do_timbro_open_settings" type="object" string="Timbro Settings"
+                                class="btn-link px-0" groups="base.group_system"/>
+                    </div>
                 </div>
             </div>
             <div name="l10n_do_fiscal_setup_b02" position="before">

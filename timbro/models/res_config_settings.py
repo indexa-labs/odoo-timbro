@@ -32,17 +32,7 @@ class ResConfigSettings(models.TransientModel):
 
     def action_timbro_switch_to_live(self):
         self.ensure_one()
-        self.company_id._timbro_switch_to_live()
-        return {
-            "type": "ir.actions.client",
-            "tag": "display_notification",
-            "params": {
-                "title": self.env._("Live mode"),
-                "message": self.company_id.timbro_setup_heading,
-                "type": "success",
-                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
-            },
-        }
+        return self.company_id.action_timbro_switch_to_live()
 
     def action_timbro_disconnect(self):
         self.ensure_one()
@@ -54,4 +44,4 @@ class ResConfigSettings(models.TransientModel):
 
     def action_timbro_open_workspace(self):
         self.ensure_one()
-        return {"type": "ir.actions.act_url", "url": self.company_id._timbro_portal_url(), "target": "new"}
+        return self.company_id.action_timbro_open_workspace()
