@@ -359,6 +359,14 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertNotIn("additionalDescription", item)
         self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "CAF"}])
 
+    def test_a_typed_line_declares_the_kind_it_was_given(self):
+        move = self._sale([("Reparación de aire acondicionado", 2500), ("Filtro", 300)])
+        move.invoice_line_ids[0].l10n_do_timbro_item_kind = "service"
+        move.action_post()
+
+        items = json.loads(self._row(move).payload_json)["items"]
+        self.assertEqual([item["kind"] for item in items], ["service", "good"])
+
     def test_a_refused_invoice_is_blocked_and_never_resent(self):
         self.timbro.refusal = problem(422, "validation_failed")
         move = self._posted_sale()

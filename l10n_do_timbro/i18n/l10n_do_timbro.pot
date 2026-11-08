@@ -732,6 +732,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_debit_note__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_journal__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_reversal__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_send__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__display_name
@@ -988,6 +989,16 @@ msgid "Gallon (15)"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move_line__l10n_do_timbro_item_kind__good
+msgid "Good"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__l10n_do_timbro_item_kind
+msgid "Good or service"
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_government_authority_reference
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_government_authority_reference
 msgid "Government Authority Reference"
@@ -1033,6 +1044,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_debit_note__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_journal__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_reversal__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_send__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__id
@@ -1106,6 +1118,11 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model,name:l10n_do_timbro.model_account_move_reversal
 msgid "Journal Entry Reversal"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_account_move_line
+msgid "Journal Item"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1827,6 +1844,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/wizards/sequence_record.py:0
 msgid "Sequence recorded"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move_line__l10n_do_timbro_item_kind__service
+msgid "Service"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -3124,6 +3146,13 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
 msgid "What Timbro still needs to issue e-CF, and where to do it."
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,help:l10n_do_timbro.field_account_move_line__l10n_do_timbro_item_kind
+msgid ""
+"What the e-CF declares for this line. When empty, the product's type "
+"decides."
 msgstr ""
 
 #. module: l10n_do_timbro
