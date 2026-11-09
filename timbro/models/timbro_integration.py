@@ -275,13 +275,18 @@ class TimbroIntegration(models.Model):
 
     @api.model
     def _cron_refresh_readiness(self):
-        """Read every connected business again, least recently checked first.
+        """Read each connected business once per cycle of the cron, least recently tried first.
 
         A database can hold many businesses, so the run reports its progress and the cron resumes where its time
-        ran out instead of reading the same first few every time.
+        ran out. A cycle ends once every business was tried since the last cycle ended, which Odoo passes as
+        `lastcall`; until then the cron resumes with the businesses still due, and after it waits its interval.
         """
+        due = [("readiness_attempted_at", "=", False)]
+        if lastcall := self.env.context.get("lastcall"):
+            # Odoo records lastcall to the second, as it does this field, so a business tried in that second is due.
+            due = ["|", *due, ("readiness_attempted_at", "<=", lastcall)]
         integrations = self.sudo().search(
-            [("state", "=", "connected")], order="readiness_attempted_at ASC NULLS FIRST, id"
+            [("state", "=", "connected"), *due], order="readiness_attempted_at ASC NULLS FIRST, id"
         )
         Cron = self.env["ir.cron"]
         Cron._commit_progress(remaining=len(integrations))
