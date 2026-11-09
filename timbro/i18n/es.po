@@ -589,6 +589,11 @@ msgid "RNC"
 msgstr "RNC"
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_integration__readiness_attempted_at
+msgid "Readiness Attempted At"
+msgstr "Último intento de verificación"
+
+#. module: timbro
 #: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__redirect_uri
 msgid "Redirect Uri"
 msgstr "URI de redirección"

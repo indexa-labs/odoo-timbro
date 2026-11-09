@@ -70,6 +70,8 @@ class TimbroIntegration(models.Model):
     invoices_status = fields.Selection(CAPABILITY_STATUSES, string="Electronic invoices", readonly=True, copy=False)
     payments_status = fields.Selection(CAPABILITY_STATUSES, string="Payments", readonly=True, copy=False)
     last_checked_at = fields.Datetime(string="Last check", readonly=True, copy=False)
+    # When the readiness cron last tried this integration, answered or not, so a failing one cannot hold the queue.
+    readiness_attempted_at = fields.Datetime(readonly=True, copy=False)
     webhook_endpoint_id = fields.Char(string="Timbro webhook", readonly=True, copy=False)
     webhook_secret = fields.Char(groups="base.group_system", copy=False)
     webhook_token = fields.Char(groups="base.group_system", copy=False, index="btree_not_null")
@@ -278,10 +280,13 @@ class TimbroIntegration(models.Model):
         A database can hold many businesses, so the run reports its progress and the cron resumes where its time
         ran out instead of reading the same first few every time.
         """
-        integrations = self.sudo().search([("state", "=", "connected")], order="last_checked_at ASC NULLS FIRST, id")
+        integrations = self.sudo().search(
+            [("state", "=", "connected")], order="readiness_attempted_at ASC NULLS FIRST, id"
+        )
         Cron = self.env["ir.cron"]
         Cron._commit_progress(remaining=len(integrations))
         for integration in integrations:
+            integration.readiness_attempted_at = fields.Datetime.now()
             with self.env.cr.savepoint():
                 integration._refresh_readiness()
             if not Cron._commit_progress(1):
