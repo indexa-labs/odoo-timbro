@@ -36,7 +36,9 @@ msgid ""
 "  `private_key_jwt`. The SDKs take that client as an `IntegrationCredential`.\n"
 "  Timbro sends the administrator back to `/timbro/oauth/callback` on Odoo's\n"
 "  HTTPS address or on a `127.0.0.1` loopback address, so Odoo connects only\n"
-"  from one of them.\n"
+"  from one of them. The callback then returns the administrator to the Odoo\n"
+"  page where the sign-in started, such as the settings or the Dominican setup\n"
+"  page of `l10n_do_timbro`.\n"
 "- **Live mode.** An integration starts in test mode. Once an owner or\n"
 "  administrator of the business approves live mode in Portal Timbro, **Switch\n"
 "  to live mode** moves it, and its live token also records e-NCF sequences.\n"
@@ -120,7 +122,7 @@ msgstr ""
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
-msgid "Back to Settings"
+msgid "Back to Odoo"
 msgstr ""
 
 #. module: timbro
@@ -373,7 +375,7 @@ msgstr ""
 
 #. module: timbro
 #. odoo-python
-#: code:addons/timbro/models/res_config_settings.py:0
+#: code:addons/timbro/models/res_company.py:0
 msgid "Live mode"
 msgstr ""
 
@@ -466,6 +468,11 @@ msgid "Redirect Uri"
 msgstr ""
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__return_path
+msgid "Return Path"
+msgstr ""
+
+#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
@@ -511,7 +518,7 @@ msgstr ""
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/wizards/timbro_sign_in.py:0
-msgid "The answer did not come from Timbro. Connect again from Settings."
+msgid "The answer did not come from Timbro. Connect again."
 msgstr ""
 
 #. module: timbro
@@ -543,7 +550,7 @@ msgstr ""
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/wizards/timbro_sign_in.py:0
-msgid "This sign-in expired. Connect again from Settings."
+msgid "This sign-in expired. Connect again."
 msgstr ""
 
 #. module: timbro

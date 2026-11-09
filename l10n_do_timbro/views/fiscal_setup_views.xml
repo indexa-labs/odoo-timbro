@@ -1,48 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="view_l10n_do_timbro_fiscal_setup_form" model="ir.ui.view">
-        <field name="name">l10n_do_timbro.fiscal.setup.form</field>
-        <field name="model">l10n_do_fiscal.setup</field>
-        <field name="inherit_id" ref="l10n_do_fiscal.view_l10n_do_fiscal_setup_form"/>
+        <field name="name">res.company.form.l10n_do_fiscal.setup.l10n_do_timbro</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="l10n_do_fiscal.view_company_form_l10n_do_fiscal_setup"/>
         <field name="arch" type="xml">
-            <xpath expr="//group[field[@name='authorization_ids']]" position="before">
-                <group string="Electronic Invoicing">
-                    <div class="fw-bold" colspan="2">
-                        <field name="timbro_setup_heading" readonly="1" nolabel="1"/>
+            <field name="l10n_do_fiscal_setup_next_step" position="after">
+                <field name="timbro_invoicing_state" invisible="1"/>
+                <field name="l10n_do_timbro_setup_connect_next" invisible="1"/>
+            </field>
+            <div name="l10n_do_fiscal_setup_company" position="before">
+                <div class="d-flex flex-column align-items-start gap-1 py-3 border-bottom" name="l10n_do_timbro_setup_connect">
+                    <div class="d-flex align-items-center gap-2">
+                        <field name="timbro_setup_heading" class="fs-5 fw-bold"/>
+                        <field name="l10n_do_timbro_setup_connect_state" widget="badge"
+                               decoration-success="l10n_do_timbro_setup_connect_state == 'ready'"
+                               decoration-warning="l10n_do_timbro_setup_connect_state == 'missing'"
+                               decoration-muted="l10n_do_timbro_setup_connect_state == 'due'"
+                               invisible="not l10n_do_timbro_setup_connect_state"/>
                     </div>
-                    <div class="text-muted" colspan="2" invisible="not timbro_setup_help">
-                        <field name="timbro_setup_help" readonly="1" nolabel="1"/>
+                    <field name="l10n_do_timbro_setup_connect_hint" class="text-muted"
+                           invisible="not l10n_do_timbro_setup_connect_hint"/>
+                    <button name="action_l10n_do_timbro_setup_connect" type="object" string="Connect" class="btn-primary"
+                            groups="base.group_system" invisible="not l10n_do_timbro_setup_connect_next"/>
+                    <button name="action_l10n_do_timbro_setup_connect" type="object" string="Connect" class="btn-link px-0"
+                            groups="base.group_system"
+                            invisible="l10n_do_timbro_setup_connect_state not in ('missing', 'due') or l10n_do_timbro_setup_connect_next"/>
+                </div>
+            </div>
+            <!-- Connecting fills in the company details, so while it comes first the steps below it wait. -->
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_company'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_company'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible" add="not l10n_do_timbro_setup_connect_next" separator="and"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_itbis'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_itbis'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible">l10n_do_fiscal_setup_accounting_fix != 'tax' or (l10n_do_fiscal_setup_next_step == 'accounting' and not l10n_do_timbro_setup_connect_next)</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_accounting_settings'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_accounting_settings'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible" add="not l10n_do_timbro_setup_connect_next" separator="and"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_journals'][hasclass('btn-primary')]" position="attributes">
+                <attribute name="invisible" add="l10n_do_timbro_setup_connect_next" separator="or"/>
+            </xpath>
+            <xpath expr="//button[@name='action_l10n_do_fiscal_setup_journals'][hasclass('btn-link')]" position="attributes">
+                <attribute name="invisible" add="not l10n_do_timbro_setup_connect_next" separator="and"/>
+            </xpath>
+            <div name="l10n_do_fiscal_setup_optional" position="before">
+                <div class="d-flex flex-column align-items-start gap-1 py-3 border-bottom" name="l10n_do_timbro_setup_einvoicing"
+                     invisible="not l10n_do_timbro_setup_einvoicing_state">
+                    <div class="d-flex align-items-center gap-2">
+                        <field name="timbro_invoicing_heading" class="fs-5 fw-bold"/>
+                        <field name="l10n_do_timbro_setup_einvoicing_state" widget="badge"
+                               decoration-success="l10n_do_timbro_setup_einvoicing_state == 'ready'"
+                               decoration-info="l10n_do_timbro_setup_einvoicing_state == 'test'"
+                               decoration-warning="l10n_do_timbro_setup_einvoicing_state == 'missing'"/>
                     </div>
-                    <div class="fw-bold mt-2" colspan="2" invisible="not timbro_invoicing_state">
-                        <field name="timbro_invoicing_heading" readonly="1" nolabel="1"/>
+                    <field name="timbro_invoicing_help" class="text-muted" invisible="not timbro_invoicing_help"/>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
+                                class="btn-primary"
+                                invisible="timbro_invoicing_state != 'action_required' or l10n_do_fiscal_setup_next_step != 'einvoicing'"/>
+                        <button name="action_timbro_open_workspace" type="object" string="Finish in Timbro"
+                                class="btn-link px-0"
+                                invisible="timbro_invoicing_state != 'action_required' or l10n_do_fiscal_setup_next_step == 'einvoicing'"/>
+                        <button name="action_timbro_refresh_readiness" type="object" string="Check now"
+                                class="btn-secondary" groups="base.group_system"
+                                invisible="timbro_invoicing_state != 'action_required'"/>
+                        <button name="action_timbro_switch_to_live" type="object" string="Switch to live mode"
+                                class="btn-link px-0" groups="base.group_system"
+                                invisible="l10n_do_timbro_setup_einvoicing_state != 'test'"
+                                confirm="From now on, invoices have fiscal value and cards are charged. Switch to live mode?"/>
+                        <button name="action_l10n_do_timbro_open_settings" type="object" string="Timbro Settings"
+                                class="btn-link px-0" groups="base.group_system"/>
                     </div>
-                    <div class="text-muted" colspan="2" invisible="not timbro_invoicing_help">
-                        <field name="timbro_invoicing_help" readonly="1" nolabel="1"/>
-                    </div>
-                    <details colspan="2" invisible="not timbro_setup_checklist">
-                        <summary>Setup checklist</summary>
-                        <field name="timbro_setup_checklist" readonly="1" nolabel="1"/>
-                    </details>
-                    <button name="action_open_timbro_settings" type="object" string="Open E-Invoicing Settings"
-                            class="btn-primary" colspan="2"/>
-                </group>
-            </xpath>
-            <xpath expr="//group[field[@name='authorization_ids']]" position="attributes">
-                <attribute name="string">B-Series Authorizations</attribute>
-            </xpath>
-            <xpath expr="//group[field[@name='authorization_ids']]/div" position="before">
-                    <details colspan="2">
-                        <summary>When can B-series NCFs be used?</summary>
-                        Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and
-                        declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;
-                        if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.
-                        <a href="https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx"
-                           target="_blank" rel="noopener">Read the DGII e-CF guide</a>.
-                    </details>
-            </xpath>
-            <xpath expr="//button[@name='action_register_authorization']" position="attributes">
-                <attribute name="class">btn-secondary</attribute>
-            </xpath>
+                </div>
+            </div>
+            <div name="l10n_do_fiscal_setup_b02" position="before">
+                <details invisible="not l10n_do_fiscal_issues_ecf">
+                    <summary>When can B-series NCFs be used?</summary>
+                    Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and
+                    declare the contingency to the DGII. A DGII outage alone does not switch invoices to B-series;
+                    if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.
+                    Odoo numbers B-series invoices only before the e-CF only date, or during a contingency you
+                    record with Review the date and contingency on this page.
+                    <a href="https://dgii.gov.do/cicloContribuyente/facturacion/comprobantesFiscalesElectronicosE-CF/Paginas/documentacionSobreE-CF.aspx"
+                       target="_blank" rel="noopener">Read the DGII e-CF guide</a>.
+                </details>
+            </div>
         </field>
     </record>
 </odoo>

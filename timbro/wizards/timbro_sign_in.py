@@ -82,10 +82,22 @@ class TimbroSignIn(models.TransientModel):
     oauth_state = fields.Char(groups="base.group_system")
     code_verifier = fields.Char(groups="base.group_system")
     expires_at = fields.Datetime(readonly=True)
+    return_path = fields.Char(readonly=True, default=SETTINGS_PATH)
 
     @api.model
-    def _start(self, company):
-        """Begin connecting `company`; return the action that takes the administrator to Timbro."""
+    def _start(self, company, return_path=SETTINGS_PATH):
+        """Begin connecting `company`; return the action that takes the administrator to Timbro.
+
+        Once Timbro answers, the callback sends the administrator to `return_path`, a path on this Odoo.
+        """
+        # Browsers read "//host" as another site, a backslash as a slash, and drop tabs and newlines, so any of them
+        # could turn the callback and its failure page's link into an open redirect.
+        if (
+            not return_path.startswith("/")
+            or return_path.startswith("//")
+            or any(char == "\\" or char.isspace() or not char.isprintable() for char in return_path)
+        ):
+            raise ValueError(f"The sign-in can only return to a path on this Odoo, not {return_path!r}")
         company._timbro_check_connectable()
         redirect_uri = callback_uri(company.get_base_url())
         if not redirect_uri:
@@ -105,6 +117,7 @@ class TimbroSignIn(models.TransientModel):
                 "oauth_state": secrets.token_urlsafe(32),
                 "code_verifier": secrets.token_urlsafe(48),
                 "expires_at": fields.Datetime.now() + SIGN_IN_LIFETIME,
+                "return_path": return_path,
             }
         )
         return {
@@ -134,29 +147,25 @@ class TimbroSignIn(models.TransientModel):
 
     @api.model
     def _from_state(self, state):
-        """The current user's pending sign-in that `state` names; empty when it expired or is unknown."""
+        """The current user's sign-in that `state` names, even an expired one, which still knows its way back.
+
+        Empty when the state is unknown.
+        """
         if not state:
             return self.browse()
-        return self.search(
-            [
-                ("oauth_state", "=", state),
-                ("create_uid", "=", self.env.uid),
-                ("expires_at", ">", fields.Datetime.now()),
-            ],
-            limit=1,
-        )
+        return self.search([("oauth_state", "=", state), ("create_uid", "=", self.env.uid)], limit=1)
 
     def _complete_authorization(self, *, code, issuer, error):
         """Finish the sign-in with what Timbro sent back to the callback."""
-        if not self:
-            raise UserError(self.env._("This sign-in expired. Connect again from Settings."))
+        if not self or self.expires_at <= fields.Datetime.now():
+            raise UserError(self.env._("This sign-in expired. Connect again."))
         self.ensure_one()
         if error == "access_denied":
             raise UserError(self.env._("You did not approve the connection in Timbro."))
         if error or not code:
             raise UserError(self.env._("Timbro did not complete the sign-in (%(code)s).", code=error or "no_code"))
         if issuer != self.issuer:
-            raise UserError(self.env._("The answer did not come from Timbro. Connect again from Settings."))
+            raise UserError(self.env._("The answer did not come from Timbro. Connect again."))
         token = self._token(
             {
                 "grant_type": "authorization_code",

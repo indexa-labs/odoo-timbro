@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.addons.l10n_do_fiscal.tests.common import record_ecf_only_date
 from odoo.exceptions import RedirectWarning
 from odoo.tests.common import HttpCase, tagged
 from odoo.tools import BinaryBytes
@@ -154,6 +155,7 @@ class TimbroSeveralCompaniesTests(HttpCase):
         )
         authorization.evidence_file = BinaryBytes(b"%PDF", filename="dgii.pdf")
         authorization.action_activate()
+        record_ecf_only_date(self.bakery.sudo())
         bakery_sale = self._posted_sale(self.bakery)
         self._posted_sale(self.colmado)
         self._drain()

@@ -214,6 +214,25 @@ class ResCompany(models.Model):
         self._timbro_save_connection(values, business)
         return True
 
+    def action_timbro_open_workspace(self):
+        """Open the company's business in Portal Timbro, in a new tab."""
+        self.ensure_one()
+        return {"type": "ir.actions.act_url", "url": self._timbro_portal_url(), "target": "new"}
+
+    def action_timbro_switch_to_live(self):
+        self.ensure_one()
+        self._timbro_switch_to_live()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": self.env._("Live mode"),
+                "message": self.timbro_setup_heading,
+                "type": "success",
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
+
     def _timbro_switch_to_live(self):
         """Use the integration in live mode, once its business approved live mode in Timbro."""
         self.ensure_one()

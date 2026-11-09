@@ -29,6 +29,11 @@
         "wizards/account_move_reversal_views.xml",
         "wizards/sequence_record_views.xml",
     ],
+    "assets": {
+        "web.assets_tests": [
+            "l10n_do_timbro/static/tests/tours/*",
+        ],
+    },
     "uninstall_hook": "_uninstall_hook",
     "installable": True,
     "application": False,

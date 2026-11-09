@@ -45,7 +45,10 @@ msgid ""
 "`IntegrationCredential`.\n"
 "  Timbro sends the administrator back to `/timbro/oauth/callback` on Odoo's\n"
 "  HTTPS address or on a `127.0.0.1` loopback address, so Odoo connects only\n"
-"  from one of them.\n"
+"  from one of them. The callback then returns the administrator to the Odoo\n"
+"  page where the sign-in started, such as the settings or the Dominican "
+"setup\n"
+"  page of `l10n_do_timbro`.\n"
 "- **Live mode.** An integration starts in test mode. Once an owner or\n"
 "  administrator of the business approves live mode in Portal Timbro, "
 "**Switch\n"
@@ -133,7 +136,9 @@ msgstr ""
 "  administrador a `/timbro/oauth/callback` en la dirección HTTPS de Odoo o "
 "en una\n"
 "  dirección local `127.0.0.1`, así que Odoo solo se conecta desde una de "
-"ellas.\n"
+"ellas. Luego, Odoo devuelve al\n"
+"  administrador a la página donde empezó a conectar, como los ajustes o\n"
+"  **Configura tu empresa para facturar** de `l10n_do_timbro`.\n"
 "- **Modo en vivo.** Una integración empieza en modo de prueba. Cuando una\n"
 "  persona propietaria o administradora del negocio activa el modo en vivo "
 "en\n"
@@ -234,8 +239,8 @@ msgstr "Aprobación retirada"
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.sign_in_failed
-msgid "Back to Settings"
-msgstr "Volver a Ajustes"
+msgid "Back to Odoo"
+msgstr "Volver a Odoo"
 
 #. module: timbro
 #. odoo-python
@@ -499,7 +504,7 @@ msgstr "En vivo"
 
 #. module: timbro
 #. odoo-python
-#: code:addons/timbro/models/res_config_settings.py:0
+#: code:addons/timbro/models/res_company.py:0
 msgid "Live mode"
 msgstr "Modo en vivo"
 
@@ -599,6 +604,11 @@ msgid "Redirect Uri"
 msgstr "URI de redirección"
 
 #. module: timbro
+#: model:ir.model.fields,field_description:timbro.field_timbro_sign_in__return_path
+msgid "Return Path"
+msgstr "Página de regreso"
+
+#. module: timbro
 #. odoo-python
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
@@ -648,8 +658,8 @@ msgstr "La dirección de la API de Timbro debe empezar con https://"
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/wizards/timbro_sign_in.py:0
-msgid "The answer did not come from Timbro. Connect again from Settings."
-msgstr "La respuesta no vino de Timbro. Conecta de nuevo desde Ajustes."
+msgid "The answer did not come from Timbro. Connect again."
+msgstr "La respuesta no vino de Timbro. Conecta de nuevo."
 
 #. module: timbro
 #. odoo-python
@@ -682,8 +692,8 @@ msgstr ""
 #. module: timbro
 #. odoo-python
 #: code:addons/timbro/wizards/timbro_sign_in.py:0
-msgid "This sign-in expired. Connect again from Settings."
-msgstr "Este inicio de sesión venció. Conecta de nuevo desde Ajustes."
+msgid "This sign-in expired. Connect again."
+msgstr "Este inicio de sesión venció. Conecta de nuevo."
 
 #. module: timbro
 #: model_terms:ir.ui.view,arch_db:timbro.res_config_settings_view_form
