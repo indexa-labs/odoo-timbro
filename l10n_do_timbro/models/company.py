@@ -179,15 +179,15 @@ class ResCompany(models.Model):
         action["context"] = context
         return action
 
-    def _l10n_do_fiscal_b_series_refusal(self, document_date=None):
-        refusal = super()._l10n_do_fiscal_b_series_refusal(document_date)
+    def _l10n_do_fiscal_b_series_refusal(self, document_date=None, numbered_on=None):
+        refusal = super()._l10n_do_fiscal_b_series_refusal(document_date, numbered_on)
         # Only a document has a type to change: a register passes no date and gives its own advice.
         # While today is allowed, the refusal already asks for the invoice's date to change.
         if (
             refusal
             and document_date
             and self._l10n_do_fiscal_issues_ecf()
-            and super()._l10n_do_fiscal_b_series_refusal()
+            and super()._l10n_do_fiscal_b_series_refusal(numbered_on=numbered_on)
         ):
             return self.env._("%(refusal)s Change the document type to the electronic one.", refusal=refusal)
         if refusal and document_date and self.l10n_do_timbro_setup_connect_next:
