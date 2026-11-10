@@ -1,6 +1,7 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
+from freezegun import freeze_time
 from odoo import fields
 from odoo.tests.common import TransactionCase, tagged
 from stdnum.do import rnc
@@ -79,10 +80,23 @@ class TimbroReadinessCronTests(TransactionCase):
             Integration._cron_refresh_readiness()
             self.assertEqual((progress["remaining"], len(timbro.business_reads)), (0, 2))
 
-            # The cycle ended half an hour ago, so the next one reads every business again.
-            now = fields.Datetime.now()
-            Integration.search([]).readiness_attempted_at = now - timedelta(hours=1)
-            Integration = Integration.with_context(lastcall=now - timedelta(minutes=30))
+            # Both were tried before the cycle started, so it reads each of them once.
+            Integration.search([]).readiness_attempted_at = fields.Datetime.now() - timedelta(hours=1)
             Integration._cron_refresh_readiness()
             Integration._cron_refresh_readiness()
             self.assertEqual((progress["remaining"], len(timbro.business_reads)), (0, 4))
+
+    def test_a_business_tried_during_a_run_is_read_at_the_next_interval(self):
+        for name, vat in (("Negocio uno", "101850043"), ("Negocio dos", "131793916")):
+            connect_timbro(timbro_company(self.env, name=name, vat=vat)[1])
+        self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
+        started = datetime(2026, 11, 10, 12, 0, 0)
+        Integration = self.env["timbro.integration"]
+        with routed_to(FakeTimbro()) as timbro:
+            # Odoo records lastcall as the moment a run started, before it tried any business.
+            with freeze_time(started + timedelta(seconds=5)):
+                Integration.with_context(lastcall=started - timedelta(minutes=30))._cron_refresh_readiness()
+            with freeze_time(started + timedelta(minutes=30)):
+                Integration.with_context(lastcall=started)._cron_refresh_readiness()
+
+        self.assertEqual(len(timbro.business_reads), 4)

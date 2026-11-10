@@ -35,6 +35,7 @@ CAPABILITY_STATUSES = [
 EVENT_FAMILIES = {"invoice": "invoices", "payment": "payments", "refund": "refunds"}
 # The foreign currencies Timbro publishes DGII's reference rate for.
 RATE_CURRENCIES = ("USD", "EUR")
+READINESS_CYCLE_PARAMETER = "timbro.readiness_cycle_started_at"
 DOMINICAN_TIME = ZoneInfo("America/Santo_Domingo")
 _logger = logging.getLogger(__name__)
 
@@ -278,16 +279,29 @@ class TimbroIntegration(models.Model):
         """Read each connected business once per cycle of the cron, least recently tried first.
 
         A database can hold many businesses, so the run reports its progress and the cron resumes where its time
-        ran out. A cycle ends once every business was tried since the last cycle ended, which Odoo passes as
-        `lastcall`; until then the cron resumes with the businesses still due, and after it waits its interval.
+        ran out. A cycle reads every business not tried since the cycle started; once none is left, the next run
+        starts a new cycle. Odoo's `lastcall` cannot mark a cycle: it is when the last run started, so it falls
+        before the businesses that run tried.
         """
-        due = [("readiness_attempted_at", "=", False)]
-        if lastcall := self.env.context.get("lastcall"):
-            # Odoo records lastcall to the second, as it does this field, so a business tried in that second is due.
-            due = ["|", *due, ("readiness_attempted_at", "<=", lastcall)]
-        integrations = self.sudo().search(
-            [("state", "=", "connected"), *due], order="readiness_attempted_at ASC NULLS FIRST, id"
-        )
+        Parameters = self.env["ir.config_parameter"].sudo()
+
+        def due(started):
+            return self.sudo().search(
+                [
+                    ("state", "=", "connected"),
+                    "|",
+                    ("readiness_attempted_at", "=", False),
+                    ("readiness_attempted_at", "<", started),
+                ],
+                order="readiness_attempted_at ASC NULLS FIRST, id",
+            )
+
+        started = Parameters.get_str(READINESS_CYCLE_PARAMETER)
+        integrations = due(started) if started else self.browse()
+        if not integrations:
+            started = fields.Datetime.to_string(fields.Datetime.now())
+            Parameters.set_str(READINESS_CYCLE_PARAMETER, started)
+            integrations = due(started)
         Cron = self.env["ir.cron"]
         Cron._commit_progress(remaining=len(integrations))
         for integration in integrations:
