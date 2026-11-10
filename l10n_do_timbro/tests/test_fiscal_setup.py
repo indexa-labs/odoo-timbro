@@ -222,6 +222,20 @@ class TimbroFiscalSetupTests(TransactionCase):
         self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "einvoicing")
         self.assertEqual(self.company.l10n_do_timbro_setup_einvoicing_state, "missing")
 
+    def test_what_timbro_has_pending_reads_in_the_owner_language_after_a_background_refresh(self):
+        self.env["res.lang"]._activate_lang("es_DO")
+        self.env["ir.module.module"]._load_module_terms(["l10n_do_timbro"], ["es_DO"])
+        connect_timbro(self.company)
+        # The readiness cron runs without the owner's language.
+        self.company.timbro_integration_id.with_context(lang=None)._apply_business(business(invoices="inactive"))
+        self.company.invalidate_recordset()
+
+        company = self.company.with_context(lang="es_DO")
+        self.assertEqual(company.timbro_invoicing_state, "action_required")
+        self.assertEqual(
+            company.timbro_invoicing_heading, "Las facturas electrónicas todavía no están activas en Timbro"
+        )
+
 
 @tagged("post_install", "-at_install")
 class TimbroSetupPageTests(HttpCase):

@@ -823,8 +823,7 @@ msgid "Electronic Invoicing"
 msgstr ""
 
 #. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/timbro_integration.py:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__timbro_integration__invoices_pending_reason__inactive
 msgid "Electronic invoices are not active in Timbro yet"
 msgstr ""
 
@@ -1574,7 +1573,7 @@ msgid "Pending"
 msgstr ""
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_timbro_integration__invoices_status_message
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_timbro_integration__invoices_pending_reason
 msgid "Pending in Timbro"
 msgstr ""
 
@@ -2831,8 +2830,7 @@ msgid "Timbro needs your company's currency to be the Dominican peso (DOP)"
 msgstr ""
 
 #. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/timbro_integration.py:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__timbro_integration__invoices_pending_reason__review
 msgid "Timbro or the DGII are reviewing your setup"
 msgstr ""
 
@@ -3246,8 +3244,7 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/timbro_integration.py:0
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__timbro_integration__invoices_pending_reason__merchant_setup
 msgid "You still need to finish setting up your business in Timbro"
 msgstr ""
 

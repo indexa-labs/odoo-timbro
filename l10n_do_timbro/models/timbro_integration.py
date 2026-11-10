@@ -20,7 +20,17 @@ class TimbroIntegration(models.Model):
         copy=False,
         help="e-CF types Timbro cannot issue yet in this mode, such as 34,45; empty when every type is ready.",
     )
-    invoices_status_message = fields.Text(string="Pending in Timbro", readonly=True, copy=False)
+    # A key, not the message: the readiness cron writes it without the owner's language.
+    invoices_pending_reason = fields.Selection(
+        [
+            ("merchant_setup", "You still need to finish setting up your business in Timbro"),
+            ("review", "Timbro or the DGII are reviewing your setup"),
+            ("inactive", "Electronic invoices are not active in Timbro yet"),
+        ],
+        string="Pending in Timbro",
+        readonly=True,
+        copy=False,
+    )
 
     def _apply_business(self, business):
         """Store what Checkout reports about electronic invoicing in this mode: what remains to activate it."""
@@ -34,22 +44,27 @@ class TimbroIntegration(models.Model):
         # Each e-CF type's numbering and certificate readiness; Timbro omits it when it cannot tell.
         document_types = ((business.get("invoicing") or {}).get(self.mode) or {}).get("documentTypes") or []
         unready = sorted(entry["type"].removeprefix("E") for entry in document_types if entry["status"] != "ready")
-        message = False
+        reason = False
         if capabilities["invoices"][self.mode]["status"] != "active":
             if any(requirement["owner"] == "merchant" for requirement in pending):
-                message = self.env._("You still need to finish setting up your business in Timbro")
+                reason = "merchant_setup"
             elif pending:
-                message = self.env._("Timbro or the DGII are reviewing your setup")
+                reason = "review"
             else:
-                message = self.env._("Electronic invoices are not active in Timbro yet")
+                reason = "inactive"
         self.sudo().write(
             {
                 "invoices_unready_document_codes": ",".join(unready) or False,
-                "invoices_status_message": message,
+                "invoices_pending_reason": reason,
                 "invoices_setup_progress": setup_progress(business, self.mode),
             }
         )
         return result
+
+    def _invoices_pending_message(self):
+        """What keeps electronic invoicing inactive, in the reader's language, or False."""
+        labels = dict(self._fields["invoices_pending_reason"]._description_selection(self.env))
+        return labels.get(self.invoices_pending_reason, False)
 
     def _refresh_readiness(self, *, raise_on_error=False):
         refreshed = super()._refresh_readiness(raise_on_error=raise_on_error)

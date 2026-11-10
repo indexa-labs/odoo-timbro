@@ -544,7 +544,7 @@ class AccountMove(models.Model):
                 company._timbro_refresh_readiness()
             if not company._timbro_can_issue():
                 raise move._timbro_settings_redirect(
-                    company._timbro_integration().invoices_status_message
+                    company._timbro_integration()._invoices_pending_message()
                     or self.env._("Finish the Timbro setup before confirming electronic invoices.")
                 )
             if not company._timbro_can_issue(code):

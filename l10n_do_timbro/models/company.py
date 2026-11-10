@@ -82,7 +82,7 @@ class ResCompany(models.Model):
         "timbro_integration_ids.mode",
         "timbro_integration_ids.database_uuid",
         "timbro_integration_ids.invoices_status",
-        "timbro_integration_ids.invoices_status_message",
+        "timbro_integration_ids.invoices_pending_reason",
     )
     def _compute_timbro_invoicing(self):
         for company in self:
@@ -212,7 +212,7 @@ class ResCompany(models.Model):
             return self.env._("Ready to invoice in test mode"), False
         if state == "action_required":
             return (
-                self._timbro_integration().invoices_status_message or self.env._("Finish the setup in Timbro"),
+                self._timbro_integration()._invoices_pending_message() or self.env._("Finish the setup in Timbro"),
                 self.env._("Finish it in Timbro, then click “Check now”."),
             )
         return False, False
