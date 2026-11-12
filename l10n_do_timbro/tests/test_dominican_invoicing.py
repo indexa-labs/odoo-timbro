@@ -379,6 +379,33 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self._drain()
         self.assertEqual(self.timbro.created, [])
 
+    def test_the_drain_saves_problems_in_the_business_language(self):
+        self.env["res.lang"]._activate_lang("es_DO")
+        self.company.partner_id.lang = "es_DO"
+        # The cron runs as a user whose language is not the business's.
+        drain = self.env["l10n_do_timbro.outbox"].with_context(lang="en_US")._cron_drain
+        self.timbro.refusal = problem(422, "validation_failed")
+        refused = self._posted_sale()
+        drain()
+        self.timbro.refusal = None
+        self.timbro.invoice_overrides = {
+            "status": "operatorRequired",
+            "fiscalIdentity": {"type": "E32", "eNcf": "E320000000002", "signature": None},
+        }
+        held = self._posted_sale()
+        drain()
+        self.env.invalidate_all()
+
+        self.assertEqual(
+            self._row(refused).last_error_message,
+            "Timbro rechazó estos campos (validation_failed): /x. Corrígelos e inténtalo de nuevo.",
+        )
+        self.assertEqual(refused.timbro_last_error_message, self._row(refused).last_error_message)
+        self.assertEqual(
+            held.timbro_last_error_message,
+            "La DGII o Timbro necesitan que revises este comprobante en Timbro antes de continuar.",
+        )
+
     def test_a_closed_invoice_is_issued_again_under_a_new_e_ncf(self):
         # Signing failed: Timbro assigned the e-NCF and never sent the e-CF to the DGII.
         self.timbro.invoice_overrides = {

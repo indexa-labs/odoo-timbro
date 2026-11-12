@@ -232,9 +232,16 @@ class TimbroOutbox(models.Model):
             }
         )
 
+    def _in_company_language(self):
+        """The row in its company's language, so the text it saves reads the same whoever processes it."""
+        lang = self.company_id.partner_id.lang
+        if not lang or not self.env["res.lang"]._lang_get(lang):
+            return self
+        return self.with_context(lang=lang)
+
     def _hold_for_review(self, error):
         """Block a row that must not be sent as built, recording why on the row and its invoice."""
-        self._write_error(
+        self._in_company_language()._write_error(
             TimbroRefusal(error.code, error.message, action=error.action, params=error.params),
             blocked=True,
         )
@@ -580,6 +587,8 @@ class TimbroOutbox(models.Model):
                 break
             if not row:
                 continue
+            # The cron user's language is not the business's: build and save every message in the company's.
+            row = row._in_company_language()
             self.env["ir.cron"]._commit_progress()
             try:
                 if row._process_claimed():
