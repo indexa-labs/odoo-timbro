@@ -30,6 +30,11 @@ class PosPaymentMethod(models.Model):
             provider = values.get("payment_provider", self.env.context.get("default_payment_provider"))
             explicit_journal_id = values.get("journal_id") or self.env.context.get("default_journal_id")
             if provider == "timbro":
+                # point_of_sale's create() defaults a bank method's outstanding account from these values alone,
+                # with the current company, before context defaults apply.
+                values.setdefault("company_id", company.id)
+                if not values.get("outstanding_account_id") and "default_outstanding_account_id" in self.env.context:
+                    values["outstanding_account_id"] = self.env.context["default_outstanding_account_id"]
                 payment_provider = self._timbro_checkout_provider(company)
                 if payment_provider and payment_provider.journal_id and not explicit_journal_id:
                     values["journal_id"] = payment_provider.journal_id.id
