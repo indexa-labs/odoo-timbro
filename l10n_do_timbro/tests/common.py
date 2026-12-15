@@ -159,7 +159,7 @@ class FakeTimbro(FakeTimbroBusiness):
             currency=request["currency"],
             buyer=request.get("buyer") or {"kind": "anonymous"},
             items=request["items"],
-            paymentTerms=request["paymentTerms"],
+            paymentTerms=request.get("paymentTerms"),
             source={**request["source"], "contentSha256": "d" * 64},
             fiscalIdentity={
                 "type": invoice_type,
