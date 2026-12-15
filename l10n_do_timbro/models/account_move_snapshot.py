@@ -156,6 +156,7 @@ class AccountMove(models.Model):
             "source_id": self._timbro_source_identity(),
             "source_version": self.timbro_source_version or "v1",
             "document_type": document_type,
+            **({"issued_on": self.invoice_date} if document_type in {"43", "47"} else {}),
             "currency": currency,
             "exchange_rate": exchange_rate,
             "amount_untaxed": self.currency_id.round(self.amount_untaxed - rounding["untaxed"]),

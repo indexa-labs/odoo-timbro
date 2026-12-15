@@ -438,7 +438,13 @@ def _minor_expense_request(snapshot: dict) -> dict:
         )
         items.append(_item(line))
     request = _header(snapshot, "43", layout="receipt80mm", rate=rate)
-    request.update({"items": items, "expectedTotals": _expected_totals(snapshot, rate)})
+    request.update(
+        {
+            "issuedOn": iso_date(snapshot.get("issued_on"), _lt("issue date")),
+            "items": items,
+            "expectedTotals": _expected_totals(snapshot, rate),
+        }
+    )
     if terms:
         request["paymentTerms"] = terms
     return request
@@ -663,6 +669,7 @@ def _foreign_payment_request(snapshot: dict) -> dict:
     request = _header(snapshot, "47", layout="a4", rate=rate)
     request.update(
         {
+            "issuedOn": iso_date(snapshot.get("issued_on"), _lt("issue date")),
             "foreignPayee": {
                 "foreignId": text(payee.get("foreign_identifier"), _lt("foreign payee identification"), 20),
                 "legalName": text(payee.get("legal_name"), _lt("foreign payee name"), 150),
