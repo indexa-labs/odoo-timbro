@@ -45,10 +45,14 @@ registry.category("web_tour.tours").add("pos_timbro_checkout_cancel", {
                 trigger: ".o_qr_popup img.qr-code",
             },
             Dialog.confirm("Close", ".btn-secondary"),
-            PaymentScreen.clickForceDoneButton(),
             {
-                content: "force done does not mark an unconfirmed Checkout payment as paid",
-                trigger: ".paymentline_status_actions .paymentline_status_actions_button_cancel",
+                content: "ask Checkout to confirm the payment with Force done",
+                trigger: ".paymentline_status_actions .paymentline_status_actions_button_force_done",
+                run: "click",
+            },
+            {
+                content: "only Checkout can confirm the payment",
+                trigger: ".o_notification:contains('Checkout has not confirmed this payment yet.')",
             },
             PaymentScreen.clickCancelButton(),
             {
