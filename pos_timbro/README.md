@@ -13,7 +13,7 @@ Payment Form" declares it on the e-CF.
 
 Checkout payments use the company's Timbro connection from the `timbro`
 add-on (**Invoicing › Configuration › Settings › Timbro**) through the
-`timbro-payments` Python SDK (`>=0.22.0,<0.23`). An integration holds the
+`timbro-payments` Python SDK (`>=0.25.0,<0.26`). An integration holds the
 payments and refunds scopes of its mode: test payments in test mode and live
 ones once the business approves live mode. The `ODOO_TIMBRO_BASE_URL`
 environment variable, or the `timbro_base_url` server option, changes the API

@@ -7,7 +7,7 @@
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["account_payment", "timbro"],
-    "external_dependencies": {"python": ["timbro-payments[integration]>=0.22.0,<0.23"]},
+    "external_dependencies": {"python": ["timbro-payments[integration]>=0.25.0,<0.26"]},
     "data": [
         "views/payment_provider_views.xml",
         "data/payment_provider_data.xml",

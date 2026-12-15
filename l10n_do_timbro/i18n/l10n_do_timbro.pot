@@ -3466,6 +3466,12 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "issue date"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "line description"
 msgstr ""
