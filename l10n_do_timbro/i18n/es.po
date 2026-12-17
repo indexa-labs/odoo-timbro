@@ -438,6 +438,7 @@ msgstr ""
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Choose another correction type and try again."
 msgstr "Elige otro tipo de corrección e inténtalo de nuevo."
 
@@ -2147,6 +2148,7 @@ msgstr "Esa emisión de Timbro ya pertenece a otra factura de esta empresa."
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "That correction type is not allowed on this document"
 msgstr "Ese tipo de corrección no se admite en este comprobante"
 

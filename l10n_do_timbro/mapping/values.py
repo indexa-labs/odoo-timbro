@@ -21,6 +21,9 @@ ADJUSTMENT_DOCUMENT_TYPES = frozenset({"33", "34"})
 LINE_ADJUSTMENT_DOCUMENT_TYPES = SUPPORTED_DOCUMENT_TYPES - {"43", "47"}
 # Sales e-CF that a credit or debit note can correct.
 CORRECTABLE_SALE_DOCUMENT_TYPES = frozenset({"31", "32", "44", "45", "46"})
+# Purchase e-CF the business issues itself that a credit note (E34) annuls in full. Timbro restates no withholding or
+# counterparty on an E34, so a Comprobante de Compras (E41) or para Pagos al Exterior (E47) stays out.
+ANNULLABLE_PURCHASE_DOCUMENT_TYPES = frozenset({"43"})
 FOREIGN_CURRENCIES = frozenset(
     {
         "BRL",

@@ -14,6 +14,7 @@ from timbro_invoices import TimbroError
 from ..mapping import (
     ADJUSTMENT_CORRECTIONS,
     ADJUSTMENT_DOCUMENT_TYPES,
+    ANNULLABLE_PURCHASE_DOCUMENT_TYPES,
     EXPORTER_KINDS,
     GOVERNMENT_ENTITY_KINDS,
     HELD_FOR_REVIEW_ERROR_CODES,
@@ -418,7 +419,14 @@ class AccountMove(models.Model):
         code = self.l10n_latam_document_type_id_code
         if self.is_sale_document():
             return code in self._timbro_supported_document_codes - PURCHASE_DOCUMENT_TYPES
-        return self.is_purchase_document() and code in PURCHASE_DOCUMENT_TYPES
+        if not self.is_purchase_document():
+            return False
+        # The credit note that annuls a purchase e-CF the business issued is the business's own e-CF too.
+        return code in PURCHASE_DOCUMENT_TYPES or (
+            self.move_type == "in_refund"
+            and code == "34"
+            and self.reversed_entry_id.l10n_latam_document_type_id_code in ANNULLABLE_PURCHASE_DOCUMENT_TYPES
+        )
 
     def _timbro_source_identity(self):
         """Return the invoice reference Timbro deduplicates on: unique per database, company, and move."""

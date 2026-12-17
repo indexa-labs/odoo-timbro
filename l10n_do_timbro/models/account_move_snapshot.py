@@ -13,6 +13,7 @@ from odoo.addons.l10n_do_fiscal.models.account_tax import (
 )
 
 from ..mapping import (
+    ANNULLABLE_PURCHASE_DOCUMENT_TYPES,
     CORRECTABLE_SALE_DOCUMENT_TYPES,
     PURCHASE_DOCUMENT_TYPES,
     TOTALS_CHECKED_DOCUMENT_TYPES,
@@ -362,13 +363,27 @@ class AccountMove(models.Model):
             affected_invoice_id = affected_move.timbro_invoice_id or None
             family_move = self._timbro_affected_family_move(affected_move)
             affected_document_type = family_move.l10n_latam_document_type_id_code
-            if affected_document_type not in CORRECTABLE_SALE_DOCUMENT_TYPES:
+            # Timbro annuls only an expense it signed, so one issued before Timbro stays refused below.
+            annulment = (
+                self.move_type == "in_refund"
+                and not external_original
+                and affected_document_type in ANNULLABLE_PURCHASE_DOCUMENT_TYPES
+            )
+            if not annulment and affected_document_type not in CORRECTABLE_SALE_DOCUMENT_TYPES:
                 raise MappingError(
                     "affected_document_family_unsupported",
                     _lt("The original invoice is not a sales invoice that can be corrected"),
                     _lt("Link the note to an accepted invoice (E31, E32, E44, E45, or E46) and try again."),
                 )
-            buyer = self._timbro_buyer_snapshot(family_move.partner_id)
+            if annulment and self.l10n_do_adjustment_correction not in (False, "cancel"):
+                raise MappingError(
+                    "adjustment_correction_invalid",
+                    _lt("That correction type is not allowed on this document"),
+                    _lt("Choose another correction type and try again."),
+                )
+            # A minor expense names no buyer, so the note that annuls it names none either: Timbro reads the original
+            # it annuls, its e-NCF and the date the DGII holds, from the e-CF it signed.
+            buyer = {"identity_kind": "anonymous"} if annulment else self._timbro_buyer_snapshot(family_move.partner_id)
             # E44 distinguishes a foreign diplomat on the original document.
             # E33/E34 use the common foreign-buyer shape while retaining the
             # accepted original operation as their authoritative reference.
