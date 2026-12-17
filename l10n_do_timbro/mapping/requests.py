@@ -346,7 +346,7 @@ def _external_original(external: dict, snapshot: dict) -> dict:
 
 def _purchase_request(snapshot: dict) -> dict:
     """E41: a purchase from a supplier who does not issue e-CF, with the ITBIS and ISR the buyer withholds."""
-    rate, _currency = exchange(snapshot)
+    rate, currency = exchange(snapshot)
     supplier = snapshot.get("supplier") or {}
     municipality = location_code(supplier.get("municipality_code"), _lt("municipality"))
     province = location_code(supplier.get("province_code"), _lt("province"))
@@ -381,10 +381,11 @@ def _purchase_request(snapshot: dict) -> dict:
     if province:
         request_supplier["provinceCode"] = province
 
+    lines = fiscal_lines(snapshot, "41")
     items = []
     itbis_weights: list[tuple[int, Decimal]] = []
     isr_weights: list[tuple[int, Decimal]] = []
-    for index, (entry, line) in enumerate(zip(snapshot.get("lines", []), fiscal_lines(snapshot, "41"), strict=True)):
+    for index, (entry, line) in enumerate(zip(snapshot.get("lines", []), lines, strict=True)):
         item = _item(line, tax="kind")
         for key, target, bucket in (
             ("itbis_withheld", "itbisAmount", itbis_weights),
@@ -404,11 +405,23 @@ def _purchase_request(snapshot: dict) -> dict:
         items.append(item)
 
     # Item withholdings on E41 are always sent to Timbro in DOP, allocated cumulatively so lines sum to the DOP total.
+    # On foreign E41, derive 100% ITBIS withholding from the authoritative fiscal DOP tax so fractional cents in the
+    # pricing currency never diverge from expectedTotals.fiscal.tax.
+    fiscal_totals_pair = currency_fiscal_totals(lines, rate) if currency != "DOP" else None
     for target, bucket in (("itbisAmount", itbis_weights), ("incomeTaxAmount", isr_weights)):
         if not bucket:
             continue
         weights = [amount for _, amount in bucket]
-        allocated = allocate_cumulatively(money(sum(weights, Decimal("0")) * rate), weights)
+        source_total = sum(weights, Decimal("0"))
+        if (
+            target == "itbisAmount"
+            and fiscal_totals_pair is not None
+            and source_total == fiscal_totals_pair.pricing.tax
+        ):
+            dop_total = fiscal_totals_pair.fiscal.tax
+        else:
+            dop_total = money(source_total * rate)
+        allocated = allocate_cumulatively(dop_total, weights)
         for (item_index, _weight), converted in zip(bucket, allocated, strict=True):
             if converted != 0 or target == "itbisAmount":
                 items[item_index].setdefault("withholding", {})[target] = format(converted, ".2f")
