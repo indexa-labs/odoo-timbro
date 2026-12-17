@@ -3493,12 +3493,6 @@ msgstr ""
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
-msgid "notes"
-msgstr ""
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "original e-NCF"
 msgstr ""
 

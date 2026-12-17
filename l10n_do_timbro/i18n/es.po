@@ -3688,12 +3688,6 @@ msgstr "municipio"
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
-msgid "notes"
-msgstr "notas"
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "original e-NCF"
 msgstr "e-NCF original"
 

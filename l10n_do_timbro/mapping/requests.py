@@ -32,7 +32,6 @@ from .values import (
     money,
     payment_allocations,
     payment_type,
-    require_dop,
     snapshot_money,
     tax_id,
     text,
@@ -97,7 +96,7 @@ def _income_type(snapshot: dict) -> str:
     return text(snapshot.get("income_type") or "01", _lt("income type"), 2)
 
 
-def _expected_totals(snapshot: dict, rate: Decimal = ONE) -> dict[str, str]:
+def _expected_totals(snapshot: dict, rate: Decimal = ONE, *, include_fiscal: bool = True) -> dict[str, str]:
     result = {
         key: format(snapshot_money(snapshot.get(field)), ".2f")
         for key, field in (
@@ -107,7 +106,7 @@ def _expected_totals(snapshot: dict, rate: Decimal = ONE) -> dict[str, str]:
             ("nonBillable", "amount_non_billable"),
         )
     }
-    if str(snapshot.get("currency") or "DOP").upper() != "DOP":
+    if include_fiscal and str(snapshot.get("currency") or "DOP").upper() != "DOP":
         code = document_type(snapshot)
         lines = fiscal_lines(snapshot, code)
         totals = currency_fiscal_totals(lines, rate).fiscal
@@ -286,11 +285,7 @@ def _note_request(snapshot: dict, code: str) -> dict:
     """E33 and E34: a debit or credit note on an invoice Timbro accepted, or on an e-CF issued before Timbro."""
     original_id = snapshot.get("affected_invoice_id")
     external = snapshot.get("external_original")
-    # A foreign note on a Timbro original is capped by what Timbro already credited; no such history exists for
-    # an external original, so it is priced at its own exchange rate like any foreign invoice.
-    if not external:
-        require_dop(snapshot, _lt("notes"))
-    elif str(external.get("fiscal_number") or "").startswith("E32"):
+    if external and str(external.get("fiscal_number") or "").startswith("E32"):
         _require_dop_consumer_invoice(
             snapshot,
             _lt("Notes on a Factura de Consumo (E32) are issued in Dominican pesos"),
@@ -320,7 +315,8 @@ def _note_request(snapshot: dict, code: str) -> dict:
             # A credit note carries no payment table.
             "paymentTerms": _payment_terms(snapshot, rate, with_allocations=code != "34"),
             "items": _taxed_items(snapshot, code),
-            "expectedTotals": _expected_totals(snapshot, rate),
+            # Partial foreign credit notes against an internal original use Timbro's per-group remainder balances.
+            "expectedTotals": _expected_totals(snapshot, rate, include_fiscal=not (code == "34" and not external)),
         }
     )
     if external:
@@ -350,7 +346,7 @@ def _external_original(external: dict, snapshot: dict) -> dict:
 
 def _purchase_request(snapshot: dict) -> dict:
     """E41: a purchase from a supplier who does not issue e-CF, with the ITBIS and ISR the buyer withholds."""
-    require_dop(snapshot)
+    rate, _currency = exchange(snapshot)
     supplier = snapshot.get("supplier") or {}
     municipality = location_code(supplier.get("municipality_code"), _lt("municipality"))
     province = location_code(supplier.get("province_code"), _lt("province"))
@@ -386,32 +382,44 @@ def _purchase_request(snapshot: dict) -> dict:
         request_supplier["provinceCode"] = province
 
     items = []
-    for entry, line in zip(snapshot.get("lines", []), fiscal_lines(snapshot, "41"), strict=True):
+    itbis_weights: list[tuple[int, Decimal]] = []
+    isr_weights: list[tuple[int, Decimal]] = []
+    for index, (entry, line) in enumerate(zip(snapshot.get("lines", []), fiscal_lines(snapshot, "41"), strict=True)):
         item = _item(line, tax="kind")
-        withholding = {}
-        for key, target in (("itbis_withheld", "itbisAmount"), ("income_tax_withheld", "incomeTaxAmount")):
+        for key, target, bucket in (
+            ("itbis_withheld", "itbisAmount", itbis_weights),
+            ("income_tax_withheld", "incomeTaxAmount", isr_weights),
+        ):
             if entry.get(key) is None:
                 continue
-            amount = decimal_text(entry[key], 2, WITHHELD_LABELS[key])
-            if target == "incomeTaxAmount" and Decimal(amount) > 0 and line["kind"] != "service":
+            amount = Decimal(decimal_text(entry[key], 2, WITHHELD_LABELS[key]))
+            if target == "incomeTaxAmount" and amount > 0 and line["kind"] != "service":
                 raise MappingError(
                     "income_tax_withholding_not_applicable",
                     _lt("The ISR withholding of the Comprobante de Compras (E41) applies only to services"),
                     _lt("Use a service product to withhold ISR, or correct the line's withholding."),
                 )
-            if Decimal(amount) != 0 or target == "itbisAmount":
-                withholding[target] = amount
-        if withholding:
-            item["withholding"] = withholding
+            if amount != 0 or target == "itbisAmount":
+                bucket.append((index, amount))
         items.append(item)
 
-    request = _header(snapshot, "41", layout="receipt80mm")
+    # Item withholdings on E41 are always sent to Timbro in DOP, allocated cumulatively so lines sum to the DOP total.
+    for target, bucket in (("itbisAmount", itbis_weights), ("incomeTaxAmount", isr_weights)):
+        if not bucket:
+            continue
+        weights = [amount for _, amount in bucket]
+        allocated = allocate_cumulatively(money(sum(weights, Decimal("0")) * rate), weights)
+        for (item_index, _weight), converted in zip(bucket, allocated, strict=True):
+            if converted != 0 or target == "itbisAmount":
+                items[item_index].setdefault("withholding", {})[target] = format(converted, ".2f")
+
+    request = _header(snapshot, "41", layout="receipt80mm", rate=rate)
     request.update(
         {
-            "paymentTerms": _payment_terms(snapshot),
+            "paymentTerms": _payment_terms(snapshot, rate),
             "supplier": request_supplier,
             "items": items,
-            "expectedTotals": _expected_totals(snapshot),
+            "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
     return request
@@ -527,7 +535,7 @@ def _special_regime_request(snapshot: dict) -> dict:
 
 def _government_request(snapshot: dict) -> dict:
     """E45: a sale to a government entity."""
-    require_dop(snapshot)
+    rate, _currency = exchange(snapshot)
     buyer = snapshot.get("buyer") or {}
     if buyer.get("identity_kind") not in (None, "domestic") or (
         buyer.get("identity_kind") is None and not buyer.get("tax_id")
@@ -559,14 +567,14 @@ def _government_request(snapshot: dict) -> dict:
             _lt("The government classification of the Comprobante Gubernamental (E45) is missing"),
             _lt("Choose the government entity, enter its reference on the invoice, and try again."),
         )
-    request = _header(snapshot, "45", layout="a4")
+    request = _header(snapshot, "45", layout="a4", rate=rate)
     request.update(
         {
-            "paymentTerms": _payment_terms(snapshot),
+            "paymentTerms": _payment_terms(snapshot, rate),
             "buyer": request_buyer,
             "governmentEligibility": {"entityKind": entity_kind, "authorityReference": authority.strip()},
             "items": _taxed_items(snapshot, "45"),
-            "expectedTotals": _expected_totals(snapshot),
+            "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
     if snapshot.get("income_type"):
