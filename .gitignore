@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+coverage.xml
+*.log
+.env
+.odoo-data/
+.postgres-data/
+dist/
+artifacts/
+node_modules/
+.venv/
