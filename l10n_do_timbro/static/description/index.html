@@ -71,7 +71,7 @@
     <p class="text-muted">Works on Odoo Community 20.0, on Odoo.sh and on your own server. Odoo Online does not run add-ons that include Python code.</p>
     <ol class="pl-4">
       <li class="mb-2">Install the Timbro Python package on your server. <strong>Odoo.sh:</strong> add it to the <code>requirements.txt</code> at the root of your repository, one per line (<code>timbro-invoices[integration]&gt;=0.25.0,&lt;0.26</code>), then push; Odoo.sh installs it when it builds. <strong>Self-hosted:</strong> run <code>pip install "timbro-invoices[integration]&gt;=0.25.0,&lt;0.26"</code> in the Python environment of your Odoo server, then restart Odoo.</li>
-      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), update the Apps list, and install <strong>Timbro e-CF Invoicing</strong> from Apps.</li>
+      <li class="mb-2">Add the add-on to your addons path (on Odoo.sh, to your repository), along with <strong>DGII Taxes and NCF</strong> (<code>l10n_do_fiscal</code>) from the Dominican localization repository or the Odoo Apps Store, update the Apps list, and install <strong>Timbro e-CF Invoicing</strong> from Apps.</li>
       <li class="mb-2">Odoo refuses to install the add-on while a required Python package is missing, and says which one.</li>
     </ol>
   </div>

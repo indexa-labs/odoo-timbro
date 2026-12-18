@@ -1,7 +1,7 @@
 {
     "name": "POS Timbro Checkout",
     "summary": "Collect point of sale payments with a Timbro Checkout QR",
-    "version": "20.0.6.0.2",
+    "version": "20.0.6.0.3",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",

@@ -1,8 +1,8 @@
 # Timbro Checkout Payments
 
 Adds the **Timbro Checkout** payment provider (code `timbro`) for invoice payment
-links and other online payments in Odoo 20 Community. It installs itself with
-the `timbro` add-on.
+links and other online payments in Odoo 20 Community. Install it when you collect
+online payments with Timbro Checkout; Odoo installs the `timbro` add-on with it.
 
 The provider holds no credentials. It uses the company's Timbro connection from
 the `timbro` add-on, and its live or test mode follows that integration. A

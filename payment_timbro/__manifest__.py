@@ -1,7 +1,7 @@
 {
     "name": "Timbro Checkout Payments",
     "summary": "Collect invoice and order payments with Timbro Checkout and refund from Odoo",
-    "version": "20.0.2.1.0",
+    "version": "20.0.2.1.1",
     "category": "Accounting/Payment Providers",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
@@ -14,7 +14,7 @@
     ],
     "post_init_hook": "post_init_hook",
     "uninstall_hook": "uninstall_hook",
-    "auto_install": True,
+    "auto_install": False,
     "installable": True,
     "application": False,
 }

@@ -11,7 +11,7 @@ class PosPaymentMethod(models.Model):
     @api.model
     def _load_pos_self_data_domain(self, data):
         # The kiosk collects Timbro Checkout with its QR method. Odoo's kiosk also offers every online method of the
-        # register, so one that collects through Timbro, would offer Checkout twice.
+        # register, so one that collects through Timbro would offer Checkout twice.
         domain = super()._load_pos_self_data_domain(data)
         config = data["pos.config"]
         if config.self_ordering_mode != "kiosk":

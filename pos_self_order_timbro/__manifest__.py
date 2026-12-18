@@ -1,7 +1,7 @@
 {
     "name": "Timbro Checkout Kiosk",
     "summary": "Collect self-order kiosk payments with a Timbro Checkout QR",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Point of Sale",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
