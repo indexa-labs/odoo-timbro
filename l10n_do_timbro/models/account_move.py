@@ -9,7 +9,7 @@ from lxml import etree
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import error_text
 from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
-from timbro_invoices import TimbroError
+from timbro_sdk import TimbroError
 
 from ..mapping import (
     ADJUSTMENT_CORRECTIONS,
@@ -634,7 +634,7 @@ class AccountMove(models.Model):
         """Ask Timbro to email this accepted e-CF, with its PDF and signed XML, to `email`."""
         self.ensure_one()
         try:
-            delivery = self.company_id._timbro_invoices_client().invoices.deliver(
+            delivery = self.company_id._timbro_client(application=APPLICATION).invoices.deliver(
                 self.timbro_invoice_id,
                 {"recipientEmail": email, "attachments": {"pdf": True, "xml": True}},
                 # One key per request to send; the SDK reuses it on its own retries.
@@ -650,7 +650,7 @@ class AccountMove(models.Model):
         if delivery_id != self.timbro_delivery_id:
             return
         try:
-            delivery = self.company_id._timbro_invoices_client().invoices.retrieve_delivery(
+            delivery = self.company_id._timbro_client(application=APPLICATION).invoices.retrieve_delivery(
                 self.timbro_invoice_id, delivery_id
             )
         except TimbroError as error:

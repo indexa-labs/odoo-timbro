@@ -2896,6 +2896,14 @@ msgstr ""
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/projection.py:0
+msgid ""
+"Timbro sent the invoice collection summary in a format that Odoo does not "
+"recognize"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/projection.py:0
 msgid "Timbro sent the invoice status without a fiscal identity"
 msgstr ""
 

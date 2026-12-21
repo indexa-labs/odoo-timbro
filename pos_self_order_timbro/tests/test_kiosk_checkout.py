@@ -1,9 +1,8 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
-from odoo.addons.pos_timbro.tests.common import fake_checkout
+from odoo.addons.pos_timbro.tests.common import fake_checkout, payment_fixture
 from odoo.tests import tagged
-from timbro_payments import testing
 
 from .common import TimbroKioskCommon, paid_checkout
 
@@ -19,9 +18,10 @@ class TimbroKioskCheckoutTests(TimbroKioskCommon):
 
         request = checkout.payments[shown["id"]]
         pending = order.payment_ids
-        self.assertEqual(request["amount"], {"currency": "DOP", "value": "118.00"})
-        self.assertEqual(request["tax"], {"includedAmount": "18.00"})
-        self.assertEqual(request["paymentReference"], f"odoo-pos-{order.session_id.id}-{pending.uuid}-1")
+        self.assertEqual(request["sale"]["kind"], "amount")
+        self.assertEqual(request["sale"]["amount"], {"currency": "DOP", "value": "118.00"})
+        self.assertEqual(request["sale"]["tax"], {"includedAmount": "18.00"})
+        self.assertEqual(request["reference"], f"odoo-pos-{order.session_id.id}-{pending.uuid}-1")
         self.assertEqual((pending.payment_status, pending.transaction_id), ("waitingScan", shown["id"]))
         # Checkout waits for the payer, then declines a card; the payer pays the same QR with another.
         first = self.qr_call("payment-status", order)["result"]
@@ -41,9 +41,7 @@ class TimbroKioskCheckoutTests(TimbroKioskCommon):
         checkout = self.enterContext(fake_checkout(statuses=("succeeded",)))
         order = self.kiosk_order()
         shown = self.qr_call("payment", order, payment_method_id=self.checkout_method.id)["result"]
-        payment = testing.payment(
-            "succeeded", id=shown["id"], paymentReference=checkout.payments[shown["id"]]["paymentReference"]
-        )
+        payment = payment_fixture("succeeded", id=shown["id"], reference=checkout.payments[shown["id"]]["reference"])
 
         self.kiosk.company_id._timbro_checkout_updated(payment, refund=False)
 

@@ -64,10 +64,9 @@ conexión.
    y `https://github.com/indexa-labs/odoo-timbro.git` como submódulos de Git en la
    rama `20.0`.
 2. Odoo.sh instala automáticamente el `requirements.txt` del submódulo
-   `odoo-timbro` al construir la rama (`timbro-invoices[integration]>=0.25.0,<0.26`
-   y `timbro-payments[integration]>=0.25.0,<0.26`). Si copias las carpetas
-   directamente sin submódulo, agrega esas dos líneas al `requirements.txt` en
-   la raíz de tu repositorio de Odoo.sh.
+   `odoo-timbro` al construir la rama (`timbro-sdk[integration]>=0.1.0,<0.2`).
+   Si copias las carpetas directamente sin submódulo, agrega esa línea al
+   `requirements.txt` en la raíz de tu repositorio de Odoo.sh.
 3. Sube los cambios para que Odoo.sh construya la rama, actualiza la lista de
    aplicaciones e instala **Timbro e-CF Invoicing** (`l10n_do_timbro`).
 

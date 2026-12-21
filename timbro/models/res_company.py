@@ -8,9 +8,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.fields import Domain
-from timbro_invoices import AuthenticationError, IntegrationCredential, TimbroError
+from timbro_sdk import AuthenticationError, IntegrationCredential, TimbroError
 
-from .client import TimbroClient
+from .client import TimbroAdminClient, TimbroClient
 from .timbro_integration import TIMBRO_INTEGRATIONS_PATH, TIMBRO_WORKSPACE_URL
 
 SETUP_STATES = [
@@ -125,7 +125,7 @@ class ResCompany(models.Model):
             self.env._("Connected to Timbro in test mode"),
             self.env._(
                 "Nothing has fiscal value and no card is charged. To go live, approve live mode in Timbro, "
-                "under Settings › Connections, and switch here."
+                "under Settings › Integrations, and switch here."
             ),
         )
 
@@ -159,13 +159,29 @@ class ResCompany(models.Model):
     def _timbro_connection_hold(self, reason):
         return self._timbro_integration()._hold(reason)
 
-    def _timbro_client(self, application=None):
-        """The Timbro SDK on the company's integration; `application` names the add-on that calls it."""
+    def _timbro_client(self, application=None, *, max_retries=None):
+        """The unified Timbro SDK on the company's integration; `application` names the add-on that calls it."""
         self.ensure_one()
         blocker = self._timbro_connection_blocker(application)
         if blocker:
             raise self._timbro_connection_hold(blocker)
-        return TimbroClient(self._timbro_integration()._credential(), application=application)
+        return TimbroClient(
+            self._timbro_integration()._credential(),
+            application=application,
+            max_retries=max_retries,
+        )
+
+    def _timbro_admin_client(self, application=None, *, max_retries=None):
+        """The admin Timbro SDK on the company's integration, sharing the connection pool and token cache."""
+        self.ensure_one()
+        blocker = self._timbro_connection_blocker(application)
+        if blocker:
+            raise self._timbro_connection_hold(blocker)
+        return TimbroAdminClient(
+            self._timbro_integration()._credential(),
+            application=application,
+            max_retries=max_retries,
+        )
 
     def _timbro_mark_revoked(self):
         self._timbro_integration()._mark_revoked()
@@ -207,7 +223,7 @@ class ResCompany(models.Model):
         self._timbro_check_connectable()
         credential = IntegrationCredential(client_id=client_id, private_key=private_key, key_id=key_id, mode="test")
         try:
-            business = TimbroClient(credential).business.retrieve()
+            business = TimbroAdminClient(credential).business.retrieve()
         except TimbroError as error:
             raise UserError(self.env["timbro.integration"]._call_error_message(error)) from error
         values = {"client_id": client_id, "private_key": private_key, "key_id": key_id, "mode": "test"}
@@ -242,14 +258,14 @@ class ResCompany(models.Model):
             raise UserError(self.env._("Only a connected integration in test mode can switch to live mode."))
         credential = dataclasses.replace(integration._credential(), mode="live")
         try:
-            business = TimbroClient(credential).business.retrieve()
+            business = TimbroAdminClient(credential).business.retrieve()
         except AuthenticationError as error:
             if error.code != "invalid_scope":
                 raise UserError(integration._call_error_message(error)) from error
             raise UserError(
                 self.env._(
                     "Timbro has not approved live mode for this integration yet. An owner or administrator of your "
-                    "business must turn it on in Timbro (%(url)s), under Settings › Connections.",
+                    "business must turn it on in Timbro (%(url)s), under Settings › Integrations.",
                     url=self._timbro_portal_url(TIMBRO_INTEGRATIONS_PATH),
                 )
             ) from error
@@ -267,7 +283,7 @@ class ResCompany(models.Model):
             raise UserError(
                 self.env._(
                     "You chose the business with RNC %(business)s, and your company has the RNC %(company)s. "
-                    "Remove that integration in Timbro, under Settings › Connections, and connect again "
+                    "Remove that integration in Timbro, under Settings › Integrations, and connect again "
                     "choosing the business with RNC %(company)s.",
                     business=_digits(business.get("rnc")),
                     company=self._timbro_company_tax_id(),

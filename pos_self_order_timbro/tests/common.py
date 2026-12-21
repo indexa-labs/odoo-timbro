@@ -3,14 +3,12 @@
 import json
 import uuid
 from contextlib import contextmanager
-from unittest.mock import patch
 
 import httpx
 from odoo import Command
-from odoo.addons.payment_timbro.models.res_company import payments_client
 from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCommon
 from odoo.addons.pos_timbro.tests.common import FakeCheckout
-from odoo.addons.timbro.tests.common import connect_timbro
+from odoo.addons.timbro.tests.common import connect_timbro, routed_to
 
 
 class PaidCheckout(FakeCheckout):
@@ -27,13 +25,8 @@ class PaidCheckout(FakeCheckout):
 
 @contextmanager
 def paid_checkout():
-    checkout = PaidCheckout(statuses=("succeeded",))
-    transport = httpx.Client(transport=httpx.MockTransport(checkout))
-
-    def client(credential, base_url, **_kwargs):
-        return payments_client(credential, base_url, http_client=transport)
-
-    with patch("odoo.addons.payment_timbro.models.res_company.payments_client", side_effect=client):
+    """Route every Timbro SDK call in the block to a `PaidCheckout`."""
+    with routed_to(PaidCheckout(statuses=("succeeded",))) as checkout:
         yield checkout
 
 

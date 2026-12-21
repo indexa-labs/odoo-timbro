@@ -15,7 +15,7 @@ from odoo.exceptions import AccessError, UserError
 from psycopg2 import Error as DatabaseError
 from psycopg2 import IntegrityError
 from psycopg2.errors import SerializationFailure
-from timbro_invoices import AuthenticationError, TimbroError
+from timbro_sdk import AuthenticationError, TimbroError
 
 from ..mapping import request_source_coordinate
 from .client import APPLICATION, find_invoice
@@ -194,7 +194,7 @@ class TimbroOutbox(models.Model):
                 retryable=False,
                 action=self.env._("Connect Timbro again in the original mode to send it."),
             )
-        return self.company_id._timbro_invoices_client()
+        return self.company_id._timbro_client(application=APPLICATION)
 
     def _write_error(self, error, *, blocked=False):
         attempted_at = fields.Datetime.now()

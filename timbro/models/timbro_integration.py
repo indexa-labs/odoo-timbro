@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
-from timbro_invoices import (
+from timbro_sdk import (
     APIConnectionError,
     AuthenticationError,
     IntegrationCredential,
@@ -32,7 +32,12 @@ CAPABILITY_STATUSES = [
     ("unavailable", "Unavailable"),
 ]
 # The scope family that each webhook event's object belongs to; Timbro delivers only the families a token holds.
-EVENT_FAMILIES = {"invoice": "invoices", "payment": "payments", "refund": "refunds"}
+EVENT_FAMILIES = {
+    "invoice": "invoices",
+    "payment": "payments",
+    "refund": "refunds",
+    "subscription": "subscriptions",
+}
 # The foreign currencies Timbro publishes DGII's reference rate for.
 RATE_CURRENCIES = ("USD", "EUR")
 READINESS_CYCLE_PARAMETER = "timbro.readiness_cycle_started_at"
@@ -220,7 +225,7 @@ class TimbroIntegration(models.Model):
         """Read the business again; return whether Timbro answered."""
         self.ensure_one()
         try:
-            business = self.company_id._timbro_client().business.retrieve()
+            business = self.company_id._timbro_admin_client().business.retrieve()
         except TimbroError as error:
             if isinstance(error, AuthenticationError):
                 self._mark_revoked()

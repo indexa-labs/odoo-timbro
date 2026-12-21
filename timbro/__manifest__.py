@@ -1,13 +1,13 @@
 {
     "name": "Timbro Connection",
     "summary": "Connect the company to Timbro for electronic invoicing and online payments",
-    "version": "20.0.1.3.0",
+    "version": "20.0.1.3.1",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["account"],
-    "external_dependencies": {"python": ["timbro-invoices[integration]>=0.25.0,<0.26", "cryptography>=42"]},
+    "external_dependencies": {"python": ["timbro-sdk[integration]>=0.1.0,<0.2", "cryptography>=42"]},
     "data": [
         "security/ir.access.csv",
         "data/ir_cron_data.xml",

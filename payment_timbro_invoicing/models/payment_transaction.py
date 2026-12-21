@@ -6,7 +6,7 @@ import logging
 from odoo import models
 from odoo.addons.l10n_do_timbro.models.projection import ACCEPTED_INVOICE_STATUSES
 from odoo.exceptions import UserError
-from timbro_payments import TimbroError
+from timbro_sdk import TimbroError
 
 _logger = logging.getLogger(__name__)
 
@@ -30,8 +30,20 @@ class PaymentTransaction(models.Model):
         invoice = self._timbro_collected_invoice()
         if invoice:
             # Checkout takes the sale from the e-CF, and its refunds can then carry the E34.
-            return {"invoicing": {"mode": "existing", "invoiceId": invoice.timbro_invoice_id}}
+            return {
+                "sale": {"kind": "invoice", "invoiceId": invoice.timbro_invoice_id},
+                "invoicing": {"mode": "existing", "invoiceId": invoice.timbro_invoice_id},
+            }
         return super()._timbro_collection_terms()
+
+    def _timbro_refund_tax(self, *, client=None):
+        """Use the exact credit-note ITBIS on partial refunds when a posted credit note matches this refund."""
+        source = self.source_transaction_id
+        if source and source.amount and self.currency_id.compare_amounts(-self.amount, source.amount) < 0:
+            note = self.invoice_ids or self._timbro_credit_note()
+            if len(note) == 1:
+                return note.amount_tax
+        return super()._timbro_refund_tax(client=client)
 
     def _timbro_prepare_collection(self, client):
         result = super()._timbro_prepare_collection(client)
@@ -89,7 +101,7 @@ class PaymentTransaction(models.Model):
             if not tx.provider_reference or note.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
                 continue
             try:
-                with tx.company_id._timbro_payments_client() as client:
+                with tx.company_id._timbro_checkout_client() as client:
                     client.refunds.attach_invoice(tx.provider_reference, {"invoiceId": note.timbro_invoice_id})
             except (TimbroError, UserError) as error:
                 _logger.warning("E34 of %s not attached to Checkout refund %s: %s", note.name, tx.reference, error)

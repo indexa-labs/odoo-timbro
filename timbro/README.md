@@ -41,7 +41,7 @@ Configuration › Settings › Timbro**.
   the private key and the webhook secret. Odoo never shows them or sends them
   to the browser. Disconnecting deletes them. Timbro keeps listing a
   disconnected integration, which can no longer sign a request, until someone
-  removes it in Portal Timbro under **Settings › Connections**.
+  removes it in Portal Timbro under **Settings › Integrations**.
 - **Webhook.** On an HTTPS server, connecting registers a webhook endpoint for
   the company with the events of the installed Timbro add-ons. Without HTTPS,
   the add-ons poll Timbro.

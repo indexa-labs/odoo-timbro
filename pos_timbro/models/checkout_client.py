@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from timbro_payments import (
+from timbro_sdk import (
     APIError,
     AuthenticationError,
     PermissionDeniedError,

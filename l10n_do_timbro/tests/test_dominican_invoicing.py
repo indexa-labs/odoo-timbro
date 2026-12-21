@@ -434,7 +434,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.assertTrue(any("E320000000001" in body for body in move.message_ids.mapped("body")))
 
         # A late event about the closed invoice leaves the reissued one as it is.
-        self.company._timbro_handle_webhook_event({"type": "invoice.operatorRequired", "data": {"id": closed_id}})
+        self.company._timbro_handle_webhook_event({"type": "invoice.operator_required", "data": {"id": closed_id}})
         self._drain()
         self.assertEqual((move.timbro_fiscal_number, move.timbro_last_error_code), ("E320000000002", False))
 

@@ -9,9 +9,8 @@ from odoo.addons.point_of_sale.tests.test_frontend import TestPointOfSaleHttpCom
 from odoo.addons.timbro.tests.common import connect_timbro
 from odoo.exceptions import UserError
 from odoo.tests import tagged
-from timbro_payments import testing
 
-from .common import DECLINED_ATTEMPT, fake_checkout
+from .common import DECLINED_ATTEMPT, fake_checkout, payment_fixture, refund_fixture
 
 SALE_LINE_UUID = "5f0c6e2a-7d1b-4b8e-9a3c-2f4d6e8a0b1c"
 RETURN_LINE_UUID = "8a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
@@ -168,9 +167,10 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
 
     def _assert_checkout_request(self, checkout, payment):
         request = checkout.payments[payment.transaction_id]
-        self.assertRegex(request["paymentReference"], rf"^odoo-pos-{payment.session_id.id}-{payment.uuid}-\d+$")
-        self.assertEqual(request["amount"], {"currency": "DOP", "value": "118.00"})
-        self.assertEqual(request["tax"], {"includedAmount": "18.00"})
+        self.assertRegex(request["reference"], rf"^odoo-pos-{payment.session_id.id}-{payment.uuid}-\d+$")
+        self.assertEqual(request["sale"]["kind"], "amount")
+        self.assertEqual(request["sale"]["amount"], {"currency": "DOP", "value": "118.00"})
+        self.assertEqual(request["sale"]["tax"], {"includedAmount": "18.00"})
 
     def test_cashier_collects_with_checkout_once_the_payer_pays(self):
         checkout = self.enterContext(fake_checkout())
@@ -267,7 +267,7 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
         refund = self._refund_return(session, sale)
         self.env["pos.order"].sync_from_ui([self._return_data(session, sale, refund)])
 
-        self.config.company_id._timbro_checkout_updated(testing.refund("declined", id=refund["id"]), refund=True)
+        self.config.company_id._timbro_checkout_updated(refund_fixture("declined", id=refund["id"]), refund=True)
 
         self.assertIn(
             "Timbro did not approve the Checkout refund of this return",
@@ -289,9 +289,7 @@ class PosTimbroCheckoutTests(TestPointOfSaleHttpCommon):
         )
         self._open_session(other)
         created = self.checkout_method.create_timbro_payment(session.id, SALE_LINE_UUID, 1, 118.0, 18.0)
-        payment = testing.payment(
-            id=created["id"], paymentReference=checkout.payments[created["id"]]["paymentReference"]
-        )
+        payment = payment_fixture(id=created["id"], reference=checkout.payments[created["id"]]["reference"])
 
         with patch.object(self.registry["pos.config"], "_notify", autospec=True) as notify:
             self.config.company_id._timbro_checkout_updated(payment, refund=False)

@@ -4,7 +4,7 @@
 from odoo import api, models
 from odoo.addons.payment_timbro.utils import timbro_amount, timbro_money
 from odoo.exceptions import AccessError, UserError
-from timbro_payments import TimbroError
+from timbro_sdk import TimbroError
 
 from .checkout_client import (
     CHECKOUT_EXPIRES_AFTER_SECONDS,
@@ -113,10 +113,13 @@ class PosPaymentMethod(models.Model):
             )
         currency = self.company_id.currency_id
         request = {
-            "paymentReference": checkout_payment_reference(session.id, payment_uuid, send_key),
-            "amount": timbro_money(currency, amount),
-            "tax": {"includedAmount": timbro_amount(currency, tax_included)},
-            "description": self.name,
+            "reference": checkout_payment_reference(session.id, payment_uuid, send_key),
+            "sale": {
+                "kind": "amount",
+                "amount": timbro_money(currency, amount),
+                "tax": {"includedAmount": timbro_amount(currency, tax_included)},
+                "description": self.name,
+            },
             "expiresAfterSeconds": CHECKOUT_EXPIRES_AFTER_SECONDS,
             "checkoutPreferences": {"splits": False, "tips": False},
         }
@@ -175,6 +178,15 @@ class PosPaymentMethod(models.Model):
             "refundReference": checkout_refund_reference(payment_uuid),
             "amount": timbro_money(currency, amount),
         }
+        if currency.compare_amounts(amount, refunded.amount) < 0:
+            order_total = -order.amount_total
+            if not currency.compare_amounts(amount, order_total):
+                refund_tax = -order.amount_tax
+            elif currency.compare_amounts(order_total, 0) > 0:
+                refund_tax = (-order.amount_tax) * amount / order_total
+            else:
+                refund_tax = 0.0
+            request["taxAmount"] = timbro_money(currency, refund_tax)
         return self._timbro_refund_projection(self._timbro_checkout(lambda client: client.refunds.create(request)))
 
     def get_timbro_refund(self, refund_id):
@@ -199,7 +211,7 @@ class PosPaymentMethod(models.Model):
         """Run `operation` on the company's Payments client; an SDK error becomes the register's message."""
         self.ensure_one()
         try:
-            with self.company_id._timbro_payments_client() as client:
+            with self.company_id._timbro_checkout_client() as client:
                 return operation(client)
         except TimbroError as error:
             message, action = describe_error(error, self.env)
@@ -208,12 +220,17 @@ class PosPaymentMethod(models.Model):
     @api.model
     def _timbro_payment_projection(self, payment):
         # A declined attempt keeps the Payment open: `lastDecline` is the newest one, until the payer submits again.
-        return {
+        projection = {
             "id": payment["id"],
             "status": payment["status"],
-            "url": payment["checkout"]["url"],
+            "url": (payment.get("nextAction") or {}).get("url"),
             "lastDecline": payment.get("lastDecline"),
         }
+        if payment.get("hold") is not None:
+            projection["hold"] = payment["hold"]
+        if payment.get("split") is not None:
+            projection["split"] = payment["split"]
+        return projection
 
     @api.model
     def _timbro_refund_projection(self, refund):

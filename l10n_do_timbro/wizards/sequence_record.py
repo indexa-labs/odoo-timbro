@@ -4,9 +4,10 @@
 from odoo import fields, models
 from odoo.addons.timbro.models.client import error_text
 from odoo.exceptions import UserError
-from timbro_invoices import TimbroError
+from timbro_sdk import TimbroError
 
 from ..mapping import SUPPORTED_DOCUMENT_TYPES
+from ..models.client import APPLICATION
 
 
 class SequenceRecord(models.TransientModel):
@@ -45,7 +46,7 @@ class SequenceRecord(models.TransientModel):
             "expiresOn": fields.Date.to_string(self.expires_on) if self.expires_on else None,
         }
         try:
-            business = self.company_id._timbro_invoices_client().business.record_sequence(request)
+            business = self.company_id._timbro_admin_client(application=APPLICATION).business.record_sequence(request)
         except TimbroError as error:
             raise UserError(error_text(error, self.env)) from error
         integration._apply_business(business)

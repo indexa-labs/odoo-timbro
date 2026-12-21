@@ -15,9 +15,7 @@ class ResCompany(models.Model):
             if data.get("status") == "declined":
                 self._timbro_checkout_refund_declined(data["id"])
             return result
-        session = (
-            self.env["pos.session"].browse(checkout_payment_session_id(data.get("paymentReference")) or []).exists()
-        )
+        session = self.env["pos.session"].browse(checkout_payment_session_id(data.get("reference")) or []).exists()
         if session.company_id == self and session.state != "closed":
             # The register waiting for this payment asks Checkout for its status at once.
             session.config_id._notify("TIMBRO_CHECKOUT_PAYMENT", {"id": data["id"]})

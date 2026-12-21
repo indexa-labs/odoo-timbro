@@ -44,7 +44,7 @@ class PosPayment(models.Model):
             currency = payment.currency_id
             remote = payment.payment_method_id._timbro_checkout_payment(payment.transaction_id)
             if (
-                not is_checkout_payment_reference(remote.get("paymentReference"), payment.session_id.id, payment.uuid)
+                not is_checkout_payment_reference(remote.get("reference"), payment.session_id.id, payment.uuid)
                 or remote.get("status") != "succeeded"
                 or remote.get("totalAmount") != timbro_money(currency, payment.amount)
             ):

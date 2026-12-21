@@ -4,26 +4,14 @@
 import logging
 
 from odoo import api, fields, models
-from odoo.addons.timbro.models import client as timbro_client
 from odoo.exceptions import UserError
 from odoo.modules import Manifest
-from timbro_payments import TimbroError, TimbroPayments
+from timbro_sdk import TimbroError
 
 _logger = logging.getLogger(__name__)
 APPLICATION = f"odoo-payment_timbro/{Manifest.for_addon('payment_timbro').version}"
 PAYMENT_EVENTS = ["payment.succeeded", "payment.declined", "payment.canceled", "payment.expired"]
 REFUND_EVENTS = ["refund.succeeded", "refund.declined", "refund.operator_required"]
-
-
-def payments_client(credential, origin, *, http_client=None):
-    """Return a Payments client for one unit of work, on the shared connection pool; use it as a context manager."""
-    return TimbroPayments(
-        credential=credential,
-        base_url=origin,
-        max_retries=1,
-        http_client=http_client or timbro_client.shared_http_client(),
-        application=APPLICATION,
-    )
 
 
 class ResCompany(models.Model):
@@ -53,13 +41,13 @@ class ResCompany(models.Model):
     def _timbro_checkout_providers(self):
         return self.env["payment.provider"].sudo().search([("code", "=", "timbro"), ("company_id", "in", self.ids)])
 
-    def _timbro_payments_client(self):
-        """A Payments client on the company's Timbro integration; use it as a context manager."""
+    def _timbro_checkout_client(self):
+        """A unified Timbro client for Checkout calls on this company's integration; use it as a context manager."""
         self.ensure_one()
         blocker = self._timbro_connection_blocker()
         if blocker:
             raise UserError(blocker)
-        return payments_client(self._timbro_integration()._credential(), timbro_client.api_origin())
+        return self._timbro_client(application=APPLICATION, max_retries=1)
 
     def _timbro_connected(self):
         result = super()._timbro_connected()
@@ -74,7 +62,7 @@ class ResCompany(models.Model):
         if event["type"].startswith(("payment.", "refund.")):
             refund = event["type"].startswith("refund.")
             try:
-                with self._timbro_payments_client() as client:
+                with self._timbro_checkout_client() as client:
                     data = (client.refunds if refund else client.payments).retrieve(event["data"]["id"])
             except (TimbroError, UserError) as error:
                 _logger.warning("Timbro Checkout %s not read for its webhook: %s", event["data"]["id"], error)
@@ -88,7 +76,7 @@ class ResCompany(models.Model):
             [
                 ("provider_code", "=", "timbro"),
                 ("company_id", "=", self.id),
-                ("reference", "=", data["refundReference" if refund else "paymentReference"]),
+                ("reference", "=", data["refundReference" if refund else "reference"]),
             ]
         )
         if tx:

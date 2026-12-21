@@ -16,7 +16,6 @@ from odoo.addons.timbro.tests.common import (
     sign_in,
 )
 from odoo.addons.timbro.tests.common import FakeTimbro as FakeTimbroBusiness
-from timbro_invoices import testing
 
 __all__ = ["ISSUER_TAX_ID", "WEBHOOK_SECRET", "business", "connect_signed_in", "connect_timbro", "sign_in"]
 
@@ -63,6 +62,43 @@ PDF = b"%PDF-1.7\n"
 FILE_HEADERS = {"timbro-file-created-at": "2026-10-01T12:00:00.000Z", "timbro-certificate-sha256": "c" * 64}
 
 
+def invoice_fixture(**overrides):
+    """Build a Stage 3 `/v1` accepted Invoice fixture for `FakeTimbro`."""
+    invoice = {
+        "acceptedAt": "2026-10-01T12:00:00Z",
+        "additionalInformation": None,
+        "buyer": {"kind": "anonymous"},
+        "buyerDeliveryReadiness": {"status": "ready"},
+        "collection": {
+            "invoiced": {"currency": "DOP", "value": "118.00"},
+            "collected": {"currency": "DOP", "value": "0.00"},
+            "reserved": {"currency": "DOP", "value": "0.00"},
+            "available": {"currency": "DOP", "value": "118.00"},
+            "status": "free",
+        },
+        "corrections": [],
+        "createdAt": "2026-10-01T12:00:00Z",
+        "currency": "DOP",
+        "diagnostics": [],
+        "environment": "sandbox",
+        "exchangeRate": None,
+        "foreignPayment": None,
+        "governmentEligibility": None,
+        "items": [],
+        "latestEvent": None,
+        "originalInvoiceId": None,
+        "paymentTerms": None,
+        "referenceInformation": None,
+        "replacesInvoiceId": None,
+        "status": "accepted",
+        "supplier": None,
+        "totals": None,
+        "updatedAt": "2026-10-01T12:00:00Z",
+    }
+    invoice.update(overrides)
+    return invoice
+
+
 def problem(status, code, path="/x"):
     """A Timbro Problem response refusing one request field."""
     return httpx.Response(
@@ -70,7 +106,7 @@ def problem(status, code, path="/x"):
         json={
             "code": code,
             "title": "Invalid request",
-            "problems": [{"path": path, "code": "invalid", "message": "x"}],
+            "errors": [{"path": path, "code": "invalid", "message": "x"}],
         },
     )
 
@@ -151,7 +187,7 @@ class FakeTimbro(FakeTimbroBusiness):
         signed = {"buyer": original["buyer"], **request} if original else request
         xml = signed_xml(signed, original and original["fiscalIdentity"]["eNcf"], issuer_tax_id)
         # The SDK's own Invoice fixture keeps this fake on the published contract.
-        invoice = testing.invoice(
+        invoice = invoice_fixture(
             id=f"00000000-0000-4000-8000-{sequence:012d}",
             invoiceReference=request["invoiceReference"],
             type=invoice_type,

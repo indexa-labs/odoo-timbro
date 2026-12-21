@@ -17,14 +17,16 @@ import httpx
 from odoo.modules import Manifest
 from odoo.tools import config
 from odoo.tools.translate import get_translated_module, get_translation
-from timbro_invoices import (
+from timbro_sdk import (
+    DEFAULT_MAX_RETRIES,
     APIError,
     AuthenticationError,
     IntegrationCredential,
     PermissionDeniedError,
     RateLimitError,
+    Timbro,
+    TimbroAdmin,
     TimbroError,
-    TimbroInvoices,
 )
 
 _logger = logging.getLogger(__name__)
@@ -179,12 +181,12 @@ def _error_copy(error: TimbroError, env) -> tuple[str, str]:
     if isinstance(error, PermissionDeniedError):
         return (
             env._("The integration does not have permission for this operation"),
-            env._("Turn on live mode for the integration in Timbro, under Settings › Connections."),
+            env._("Turn on live mode for the integration in Timbro, under Settings › Integrations."),
         )
     if isinstance(error, RateLimitError):
         return env._("Timbro received too many requests"), retry
     if isinstance(error, APIError) and not error.retryable:
-        paths = ", ".join(problem["path"] for problem in error.problems if problem.get("path"))
+        paths = ", ".join(problem["path"] for problem in error.errors if problem.get("path"))
         if paths:
             return (
                 env._("Timbro rejected these fields (%(code)s): %(paths)s", code=error.code, paths=paths),
@@ -208,8 +210,32 @@ def error_text(error: TimbroError, env) -> str:
     return env._("%(message)s. %(action)s", message=message, action=action)
 
 
-class TimbroClient(TimbroInvoices):
-    """The SDK on the shared connection pool, signed with the company's integration key.
+def _client_kwargs(
+    credential: IntegrationCredential,
+    *,
+    application: str | None = None,
+    max_retries: int | None = None,
+    http_client: httpx.Client | None = None,
+) -> dict:
+    return {
+        "credential": credential,
+        "http_client": http_client or shared_http_client(),
+        "application": application or APPLICATION,
+        "base_url": api_origin(),
+        "max_retries": DEFAULT_MAX_RETRIES if max_retries is None else max_retries,
+    }
+
+
+def _invalid_base_url(error: ValueError) -> TimbroRefusal:
+    return TimbroRefusal(
+        "invalid_base_url",
+        _lt("The Timbro API address must start with https://"),
+        action=_lt("Fix the Timbro API address in ODOO_TIMBRO_BASE_URL or timbro_base_url."),
+    )
+
+
+class TimbroClient(Timbro):
+    """The unified Timbro SDK on the shared connection pool, signed with the company's integration key.
 
     `application` names the add-on that makes the calls, so Timbro can tell them apart.
     """
@@ -219,17 +245,41 @@ class TimbroClient(TimbroInvoices):
         credential: IntegrationCredential,
         *,
         application: str | None = None,
+        max_retries: int | None = None,
+        http_client: httpx.Client | None = None,
     ):
         try:
             super().__init__(
-                credential=credential,
-                http_client=shared_http_client(),
-                application=application or APPLICATION,
-                base_url=api_origin(),
+                **_client_kwargs(
+                    credential,
+                    application=application,
+                    max_retries=max_retries,
+                    http_client=http_client,
+                )
             )
         except ValueError as error:
-            raise TimbroRefusal(
-                "invalid_base_url",
-                _lt("The Timbro API address must start with https://"),
-                action=_lt("Fix the Timbro API address in ODOO_TIMBRO_BASE_URL or timbro_base_url."),
-            ) from error
+            raise _invalid_base_url(error) from error
+
+
+class TimbroAdminClient(TimbroAdmin):
+    """The admin surface of the unified Timbro SDK on the shared connection pool and token cache."""
+
+    def __init__(
+        self,
+        credential: IntegrationCredential,
+        *,
+        application: str | None = None,
+        max_retries: int | None = None,
+        http_client: httpx.Client | None = None,
+    ):
+        try:
+            super().__init__(
+                **_client_kwargs(
+                    credential,
+                    application=application,
+                    max_retries=max_retries,
+                    http_client=http_client,
+                )
+            )
+        except ValueError as error:
+            raise _invalid_base_url(error) from error

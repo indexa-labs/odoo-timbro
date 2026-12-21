@@ -4,8 +4,9 @@
 import logging
 
 from odoo import fields, models
-from timbro_invoices import TimbroError
+from timbro_sdk import TimbroError
 
+from .client import APPLICATION
 from .setup_progress import setup_progress
 
 _logger = logging.getLogger(__name__)
@@ -70,7 +71,7 @@ class TimbroIntegration(models.Model):
         refreshed = super()._refresh_readiness(raise_on_error=raise_on_error)
         if refreshed:
             try:
-                self._refresh_test_invoice(self.company_id._timbro_invoices_client())
+                self._refresh_test_invoice(self.company_id._timbro_client(application=APPLICATION))
             except TimbroError as error:
                 _logger.info("Timbro test invoice refresh skipped for company %s: %s", self.company_id.id, error.code)
         return refreshed

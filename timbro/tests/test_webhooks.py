@@ -2,9 +2,9 @@ import json
 from unittest.mock import patch
 
 from odoo.tests import HttpCase, tagged
-from timbro_invoices.testing import invoice_event, sign_webhook
+from timbro_sdk.testing import sign_webhook
 
-from .common import WEBHOOK_SECRET, connect_signed_in, fake_timbro, timbro_company
+from .common import WEBHOOK_SECRET, connect_signed_in, fake_timbro, invoice_event, timbro_company
 
 
 @tagged("post_install", "-at_install")
@@ -32,17 +32,17 @@ class TimbroWebhookTests(HttpCase):
 
     def test_a_signed_event_reaches_the_company_whose_endpoint_received_it(self):
         event = invoice_event(
-            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="01930000-0000-7000-8000-000000000101"
+            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="event_0123456789abcdefghjkmnp1"
         )
         with patch.object(self.registry["res.company"], "_timbro_handle_webhook_event", autospec=True) as handle:
             self.assertEqual(self._deliver(event).status_code, 204)
         company, delivered = handle.call_args.args
         self.assertEqual(company, self.company)
-        self.assertEqual(delivered["id"], "01930000-0000-7000-8000-000000000101")
+        self.assertEqual(delivered["id"], "event_0123456789abcdefghjkmnp1")
 
     def test_an_event_signed_with_another_secret_is_refused(self):
         event = invoice_event(
-            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="01930000-0000-7000-8000-000000000102"
+            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="event_0123456789abcdefghjkmnp2"
         )
         with patch.object(self.registry["res.company"], "_timbro_handle_webhook_event", autospec=True) as handle:
             self.assertEqual(self._deliver(event, secret="whsec_" + "b" * 44).status_code, 400)
@@ -50,13 +50,13 @@ class TimbroWebhookTests(HttpCase):
 
     def test_an_unknown_endpoint_is_not_found(self):
         event = invoice_event(
-            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="01930000-0000-7000-8000-000000000103"
+            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="event_0123456789abcdefghjkmnp3"
         )
         self.assertEqual(self._deliver(event, token="unknown").status_code, 404)
 
     def test_disconnecting_stops_the_endpoint_from_being_found(self):
         self.company._timbro_disconnect()
         event = invoice_event(
-            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="01930000-0000-7000-8000-000000000104"
+            "invoice.accepted", "00000000-0000-4000-8000-000000000001", id="event_0123456789abcdefghjkmnp4"
         )
         self.assertEqual(self._deliver(event).status_code, 404)

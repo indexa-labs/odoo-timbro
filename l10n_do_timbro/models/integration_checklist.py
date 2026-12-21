@@ -7,9 +7,10 @@ from datetime import timedelta
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import error_text
 from odoo.exceptions import UserError
-from timbro_invoices import AuthenticationError, TimbroError
+from timbro_sdk import AuthenticationError, TimbroError
 
 from ..mapping import build_issue_request
+from .client import APPLICATION
 from .projection import normalize_projection
 from .setup_progress import MODES
 
@@ -305,7 +306,7 @@ class TimbroIntegrationChecklist(models.Model):
         if self.mode != "test":
             raise UserError(self.env._("Only test mode sends a test e-CF. Live mode issues e-CF with fiscal value."))
         try:
-            client = self.company_id._timbro_invoices_client()
+            client = self.company_id._timbro_client(application=APPLICATION)
             if (self.invoices_test_invoice or {}).get("status") == "processing":
                 self._refresh_test_invoice(client)
             else:
@@ -333,7 +334,7 @@ class TimbroIntegrationChecklist(models.Model):
         invoice_id = event["data"]["id"]
         mine = (self.invoices_test_invoice or {}).get("id") == invoice_id
         recent = self.last_checked_at and fields.Datetime.now() - self.last_checked_at < (WEBHOOK_REFRESH_INTERVAL)
-        if event["type"] in {"invoice.accepted", "invoice.rejected", "invoice.operatorRequired"} and (
+        if event["type"] in {"invoice.accepted", "invoice.rejected", "invoice.operator_required"} and (
             mine or not recent
         ):
             self._refresh_readiness()

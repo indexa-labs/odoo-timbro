@@ -17,7 +17,12 @@ ISSUER = "https://api.timbro.do"
 CONNECT_TOKEN = "connect_token_for_one_business"
 TEST_SCOPES = ["invoices:test", "payments:test", "refunds:test"]
 # The scope family each webhook event's object belongs to.
-EVENT_FAMILIES = {"invoice": "invoices", "payment": "payments", "refund": "refunds"}
+EVENT_FAMILIES = {
+    "invoice": "invoices",
+    "payment": "payments",
+    "refund": "refunds",
+    "subscription": "subscriptions",
+}
 LIVE_SCOPES = ["invoices:live", "sequences:live", "payments:live", "refunds:live"]
 # An integration the fake already registered and approved for both modes, as if an administrator had signed in.
 CLIENT_ID = "MMgKoObJOsPXpTuaWygBdDHuydNtlylR"
@@ -400,6 +405,27 @@ def sign_in(company, timbro, rnc=None):
     return company._timbro_integration()
 
 
+def invoice_event(
+    event_type,
+    invoice_id,
+    *,
+    id="event_0123456789abcdefghjkmnp1",
+    integration_id="22222222-2222-4222-8222-222222222222",
+    delivery_id=None,
+):
+    """Build a unified snake_case Standard Webhooks invoice event envelope."""
+    data = {"id": invoice_id, "object": "invoice", "integrationId": integration_id}
+    if delivery_id is not None:
+        data["deliveryId"] = delivery_id
+    return {
+        "id": id,
+        "type": event_type,
+        "apiVersion": "2026-10-01",
+        "occurredAt": "2026-12-20T20:23:00Z",
+        "data": data,
+    }
+
+
 def refusal(status, code="invalid_request"):
     """A Timbro Problem response that refuses a whole request."""
     return httpx.Response(
@@ -407,7 +433,7 @@ def refusal(status, code="invalid_request"):
         json={
             "code": code,
             "title": "Refused",
-            "problems": [{"path": "/x", "code": "invalid", "message": "x"}],
+            "errors": [{"path": "/x", "code": "invalid", "message": "x"}],
         },
     )
 

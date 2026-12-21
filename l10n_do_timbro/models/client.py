@@ -26,7 +26,7 @@ def mapping_error_text(error, env) -> tuple[str, str]:
 
 def find_invoice(client, invoice_reference: str) -> dict | None:
     """Return the invoice Timbro holds for a reference, or None when it holds none."""
-    invoices = client.invoices.list(invoice_reference=invoice_reference)["data"]
+    invoices = client.invoices.list(invoice_reference=invoice_reference).data
     if len(invoices) > 1:
         raise TimbroRefusal(
             "invoice_reference_response_invalid",

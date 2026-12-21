@@ -16,10 +16,10 @@ CONFLICTING_EINVOICE_MODULES = ("l10n_do_edi", "l10n_do_ecf_invoicing", "l10n_do
 INVOICE_EVENTS = [
     "invoice.accepted",
     "invoice.rejected",
-    "invoice.operatorRequired",
+    "invoice.operator_required",
     "invoice.ready",
-    "invoice.deliverySent",
-    "invoice.deliveryFailed",
+    "invoice.delivery_sent",
+    "invoice.delivery_failed",
 ]
 INVOICING_STATES = [
     ("conflict", "Another module installed"),
@@ -231,10 +231,6 @@ class ResCompany(models.Model):
                 return conflict
         return super()._timbro_connection_blocker(application)
 
-    def _timbro_invoices_client(self):
-        """The Timbro SDK for electronic invoicing."""
-        return self._timbro_client(application=APPLICATION)
-
     def _timbro_save_connection(self, values, business):
         result = super()._timbro_save_connection(values, business)
         self._timbro_fill_company_details(business)
@@ -276,7 +272,7 @@ class ResCompany(models.Model):
     def _timbro_handle_webhook_event(self, event):
         """Refetch the invoice an event names; events are thin."""
         result = super()._timbro_handle_webhook_event(event)
-        if event["type"] in {"invoice.deliverySent", "invoice.deliveryFailed"}:
+        if event["type"] in {"invoice.delivery_sent", "invoice.delivery_failed"}:
             rows = self.env["l10n_do_timbro.outbox"].search(
                 [("company_id", "=", self.id), ("timbro_invoice_id", "=", event["data"]["id"])]
             )

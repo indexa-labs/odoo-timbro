@@ -1,2 +1,1 @@
-timbro-invoices[integration]>=0.25.0,<0.26
-timbro-payments[integration]>=0.25.0,<0.26
+timbro-sdk[integration]>=0.1.0,<0.2

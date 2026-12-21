@@ -48,8 +48,8 @@ See the [full module catalog](docs/reference.md#module-catalog) for all 9 add-on
 
 1. Add `https://github.com/indexa-labs/odoo-timbro.git` (branch `20.0`) as a Git submodule in your Odoo.sh repository.
    If you will issue e-CF invoices, also add `https://github.com/indexa-labs/odoo-dominicana.git` (branch `20.0`).
-2. Odoo.sh installs `requirements.txt` from the `odoo-timbro` submodule automatically (`timbro-invoices[integration]>=0.25.0,<0.26` and `timbro-payments[integration]>=0.25.0,<0.26`).
-   If you copy the folders without a Git submodule, add those two lines to your Odoo.sh repository's root `requirements.txt`.
+2. Odoo.sh installs `requirements.txt` from the `odoo-timbro` submodule automatically (`timbro-sdk[integration]>=0.1.0,<0.2`).
+   If you copy the folders without a Git submodule, add that line to your Odoo.sh repository's root `requirements.txt`.
 3. Push your branch to Odoo.sh.
 4. Update the Apps list and install **Timbro e-CF Invoicing** (`l10n_do_timbro`), **Timbro Checkout Payments** (`payment_timbro`), or both.
 
@@ -81,7 +81,7 @@ That single integration handles both e-CF invoicing and Timbro Checkout payments
 2. In Odoo, open **Invoicing > Configuration > Settings > Timbro** and click **Connect**. Sign in to Timbro and approve the business for your company's RNC.
    Timbro redirects you back to Odoo in **Test mode**.
 3. When Odoo shows **Ready to invoice**, confirm a test invoice. If you only collect with Checkout, publish the **Timbro Checkout** payment provider instead.
-4. When you are ready for **Live mode**, enable live invoicing for the integration in Portal Timbro under **Settings > Connections**.
+4. When you are ready for **Live mode**, enable live invoicing for the integration in Portal Timbro under **Settings > Integrations**.
    Return to Odoo, click **Switch to live mode**, and register your e-NCF sequence from the setup checklist.
 
 ## Go further

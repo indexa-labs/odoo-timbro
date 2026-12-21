@@ -55,6 +55,26 @@ def _timestamp(value, name: str) -> datetime | None:
     return moment.astimezone(UTC).replace(tzinfo=None, microsecond=0)
 
 
+COLLECTION_STATUSES = frozenset({"free", "collecting", "partial", "paid"})
+
+
+def _collection_summary(projection: dict) -> dict | None:
+    collection = projection.get("collection")
+    if collection is None:
+        return None
+    if not isinstance(collection, dict) or collection.get("status") not in COLLECTION_STATUSES:
+        raise _invalid(_lt("Timbro sent the invoice collection summary in a format that Odoo does not recognize"))
+    for key in ("invoiced", "collected", "reserved", "available"):
+        amount = collection.get(key)
+        if (
+            not isinstance(amount, dict)
+            or not isinstance(amount.get("currency"), str)
+            or not isinstance(amount.get("value"), str)
+        ):
+            raise _invalid(_lt("Timbro sent the invoice collection summary in a format that Odoo does not recognize"))
+    return collection
+
+
 def normalize_projection(projection: dict, expected_request: dict | None = None) -> dict:
     """Project one canonical Invoice resource into Odoo's retained fiscal state."""
     if not isinstance(projection, dict):
@@ -135,4 +155,5 @@ def normalize_projection(projection: dict, expected_request: dict | None = None)
         "printed_sha256": pdf.get("pdfSha256"),
         "diagnostic_code": first.get("code"),
         "diagnostic_message": first.get("message"),
+        "collection": _collection_summary(projection),
     }

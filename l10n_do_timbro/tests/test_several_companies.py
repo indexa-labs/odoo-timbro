@@ -5,10 +5,11 @@ from unittest.mock import patch
 
 from odoo import Command
 from odoo.addons.l10n_do_fiscal.tests.common import record_ecf_only_date
+from odoo.addons.timbro.tests.common import invoice_event
 from odoo.exceptions import RedirectWarning
 from odoo.tests.common import HttpCase, tagged
 from odoo.tools import BinaryBytes
-from timbro_invoices.testing import invoice_event, sign_webhook
+from timbro_sdk.testing import sign_webhook
 
 from .common import ISSUER_TAX_ID, business, dominican_company, fake_timbro, sign_in
 
@@ -104,16 +105,14 @@ class TimbroSeveralCompaniesTests(HttpCase):
         self.assertEqual([colmado_sale.name, hardware_sale.name], ["E320000000001", "E320000000001"])
 
         accepted = invoice_event(
-            "invoice.accepted", hardware_sale.timbro_invoice_id, id="01930000-0000-7000-8000-000000000201"
+            "invoice.accepted", hardware_sale.timbro_invoice_id, id="event_0123456789abcdefghjkmnp1"
         )
         self.assertEqual(self._deliver(self.hardware, accepted).status_code, 204)
         self.assertEqual(self._row(hardware_sale).state, "retry")
         self.assertEqual(self._row(colmado_sale).state, "succeeded")
 
         # An endpoint touches only its own company's invoices, even when an event names another one.
-        stray = invoice_event(
-            "invoice.accepted", colmado_sale.timbro_invoice_id, id="01930000-0000-7000-8000-000000000202"
-        )
+        stray = invoice_event("invoice.accepted", colmado_sale.timbro_invoice_id, id="event_0123456789abcdefghjkmnp2")
         self.assertEqual(self._deliver(self.hardware, stray).status_code, 204)
         self.assertEqual(self._row(colmado_sale).state, "succeeded")
 

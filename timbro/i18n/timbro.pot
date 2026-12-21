@@ -59,7 +59,7 @@ msgid ""
 "  the private key and the webhook secret. Odoo never shows them or sends them\n"
 "  to the browser. Disconnecting deletes them. Timbro keeps listing a\n"
 "  disconnected integration, which can no longer sign a request, until someone\n"
-"  removes it in Portal Timbro under **Settings › Connections**.\n"
+"  removes it in Portal Timbro under **Settings › Integrations**.\n"
 "- **Webhook.** On an HTTPS server, connecting registers a webhook endpoint for\n"
 "  the company with the events of the installed Timbro add-ons. Without HTTPS,\n"
 "  the add-ons poll Timbro.\n"
@@ -396,7 +396,7 @@ msgstr ""
 #: code:addons/timbro/models/res_company.py:0
 msgid ""
 "Nothing has fiscal value and no card is charged. To go live, approve live "
-"mode in Timbro, under Settings › Connections, and switch here."
+"mode in Timbro, under Settings › Integrations, and switch here."
 msgstr ""
 
 #. module: timbro
@@ -636,7 +636,7 @@ msgstr ""
 msgid ""
 "Timbro has not approved live mode for this integration yet. An owner or "
 "administrator of your business must turn it on in Timbro (%(url)s), under "
-"Settings › Connections."
+"Settings › Integrations."
 msgstr ""
 
 #. module: timbro
@@ -739,7 +739,7 @@ msgstr ""
 #: code:addons/timbro/models/client.py:0
 msgid ""
 "Turn on live mode for the integration in Timbro, under Settings › "
-"Connections."
+"Integrations."
 msgstr ""
 
 #. module: timbro
@@ -813,7 +813,7 @@ msgstr ""
 msgid ""
 "You chose the business with RNC %(business)s, and your company has the RNC "
 "%(company)s. Remove that integration in Timbro, under Settings › "
-"Connections, and connect again choosing the business with RNC %(company)s."
+"Integrations, and connect again choosing the business with RNC %(company)s."
 msgstr ""
 
 #. module: timbro

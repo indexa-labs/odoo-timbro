@@ -48,8 +48,8 @@ Consulta el [catálogo completo de módulos](docs/referencia.md#catálogo-de-mó
 
 1. Agrega `https://github.com/indexa-labs/odoo-timbro.git` (rama `20.0`) como submódulo de Git en tu repositorio de Odoo.sh.
    Si vas a emitir e-CF, agrega también `https://github.com/indexa-labs/odoo-dominicana.git` (rama `20.0`).
-2. Odoo.sh instala automáticamente el `requirements.txt` del submódulo `odoo-timbro` (`timbro-invoices[integration]>=0.25.0,<0.26` y `timbro-payments[integration]>=0.25.0,<0.26`).
-   Si copias las carpetas sin submódulo, agrega esas dos líneas al `requirements.txt` en la raíz de tu repositorio de Odoo.sh.
+2. Odoo.sh instala automáticamente el `requirements.txt` del submódulo `odoo-timbro` (`timbro-sdk[integration]>=0.1.0,<0.2`).
+   Si copias las carpetas sin submódulo, agrega esa línea al `requirements.txt` en la raíz de tu repositorio de Odoo.sh.
 3. Sube los cambios a Odoo.sh.
 4. Actualiza la lista de aplicaciones e instala **Timbro e-CF Invoicing** (`l10n_do_timbro`), **Timbro Checkout Payments** (`payment_timbro`) o ambos.
 
@@ -81,7 +81,7 @@ Esa misma integración emite facturas electrónicas y cobra con Timbro Checkout.
 2. En Odoo, abre **Facturación › Configuración › Ajustes › Timbro** y haz clic en **Conectar**. Inicia sesión en Timbro y aprueba el negocio con el RNC de tu empresa.
    Timbro te devuelve a Odoo en **modo de prueba**.
 3. Cuando Odoo muestre «Listo para facturar», confirma una factura de prueba. Si solo cobras con Checkout, publica el proveedor **Timbro Checkout**.
-4. Cuando estés listo para **modo en vivo**, conecta la facturación en vivo de la integración en Portal Timbro, en **Ajustes › Conexiones**.
+4. Cuando estés listo para **modo en vivo**, activa el modo en vivo de la integración en Portal Timbro, en **Ajustes › Integraciones**.
    Vuelve a Odoo, haz clic en **Cambiar a modo en vivo** y registra tu secuencia de e-NCF desde la lista de configuración.
 
 ## Más información
