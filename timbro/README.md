@@ -49,7 +49,7 @@ Configuration › Settings › Timbro**.
   original's key; an administrator connects it again, which registers a new
   integration. `data/neutralize.sql` removes the integrations, their keys, and
   pending sign-ins from a neutralized copy.
-- **Status.** Odoo asks Timbro for the business again every 30 minutes and
+- **Status.** Odoo asks Timbro for the business again every 12 hours and
   when an administrator clicks **Check now**.
 - **Exchange rates.** Every six hours, Odoo records today's DGII reference rate
   for each active US dollar or euro currency, unless the company already has a
