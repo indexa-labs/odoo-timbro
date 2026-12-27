@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# Odoo discovers model and test registrations through these imports.
+"**/__init__.py" = ["F401"]
+# The abstract projection must register before account.move inherits it.
+"l10n_do_timbro/models/__init__.py" = ["F401", "I001"]

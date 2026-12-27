@@ -40,16 +40,20 @@ class SequenceRecord(models.TransientModel):
         if not 0 < self.first_number <= self.last_number:
             raise UserError(self.env._("The first number must be positive and not greater than the last one."))
         request = {
-            "documentType": self.document_type_id.doc_code_prefix,
-            "firstNumber": self.first_number,
-            "lastNumber": self.last_number,
-            "expiresOn": fields.Date.to_string(self.expires_on) if self.expires_on else None,
+            "sequences": [
+                {
+                    "documentType": self.document_type_id.doc_code_prefix,
+                    "firstNumber": self.first_number,
+                    "lastNumber": self.last_number,
+                    "expiresOn": fields.Date.to_string(self.expires_on) if self.expires_on else None,
+                }
+            ]
         }
         try:
-            business = self.company_id._timbro_admin_client(application=APPLICATION).business.record_sequence(request)
+            recording = self.company_id._timbro_admin_client(application=APPLICATION).business.record_sequences(request)
         except TimbroError as error:
             raise UserError(error_text(error, self.env)) from error
-        integration._apply_business(business)
+        integration._apply_business(recording["business"])
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",

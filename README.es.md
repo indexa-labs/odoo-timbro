@@ -20,7 +20,7 @@ Estos módulos requieren una cuenta en [Portal Timbro](https://app.timbro.do) y 
 
 | Qué quieres hacer | Repositorios que debes instalar |
 | --- | --- |
-| Usar Odoo en República Dominicana por tu cuenta, sin cuenta en Timbro (NCF serie B, impuestos y reportes 606, 607 y 608) | Solo [indexa-labs/odoo-dominicana](https://github.com/indexa-labs/odoo-dominicana/blob/20.0/README.es.md) |
+| Usar Odoo en República Dominicana por tu cuenta, sin cuenta en Timbro (NCF serie B, impuestos, reportes 607 y 608 en Community y mejoras al 606 en Enterprise) | Solo [indexa-labs/odoo-dominicana](https://github.com/indexa-labs/odoo-dominicana/blob/20.0/README.es.md) |
 | Emitir facturas electrónicas (e-CF) ante la DGII con Timbro | Ambos: [indexa-labs/odoo-dominicana](https://github.com/indexa-labs/odoo-dominicana/blob/20.0/README.es.md) e `indexa-labs/odoo-timbro` |
 | Cobrar en línea o por QR en el punto de venta con Timbro Checkout (sin e-CF) | Solo `indexa-labs/odoo-timbro` |
 
@@ -48,14 +48,15 @@ Consulta el [catálogo completo de módulos](docs/referencia.md#catálogo-de-mó
 
 1. Agrega `https://github.com/indexa-labs/odoo-timbro.git` (rama `20.0`) como submódulo de Git en tu repositorio de Odoo.sh.
    Si vas a emitir e-CF, agrega también `https://github.com/indexa-labs/odoo-dominicana.git` (rama `20.0`).
-2. Odoo.sh instala automáticamente el `requirements.txt` del submódulo `odoo-timbro` (`timbro-sdk[integration]>=0.1.0,<0.2`).
-   Si copias las carpetas sin submódulo, agrega esa línea al `requirements.txt` en la raíz de tu repositorio de Odoo.sh.
+   La rama `20.0` sigue la versión más reciente para Odoo 20; si quieres despliegues repetibles, fija una etiqueta de lanzamiento (en GitHub Releases) en ambos submódulos.
+2. Agrega `timbro-sdk[integration]>=0.1.0,<0.2` (o `-r odoo-timbro/requirements.txt`) al archivo `requirements.txt` en la raíz de tu repositorio de Odoo.sh.
+   Odoo.sh lee las dependencias de Python desde el `requirements.txt` de la raíz del proyecto y no de forma automática desde los submódulos.
 3. Sube los cambios a Odoo.sh.
 4. Actualiza la lista de aplicaciones e instala **Timbro e-CF Invoicing** (`l10n_do_timbro`), **Timbro Checkout Payments** (`payment_timbro`) o ambos.
 
 ### En un servidor propio
 
-1. Clona la rama `20.0` en tu ruta de módulos. Omite `odoo-dominicana` si solo usas Timbro Checkout sin e-CF.
+1. Clona la rama `20.0` (o fija una etiqueta de lanzamiento si quieres despliegues repetibles) en tu ruta de módulos. Omite `odoo-dominicana` si solo usas Timbro Checkout sin e-CF.
 
    ```sh
    git clone --branch 20.0 https://github.com/indexa-labs/odoo-dominicana.git /mnt/extra-addons/odoo-dominicana

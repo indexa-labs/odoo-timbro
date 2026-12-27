@@ -1,0 +1,93 @@
+minimum_pre_commit_version: '4.7.0'
+# System hooks use the locked quality venv and npm ci, locally and in CI.
+# Hooks report source defects without silently rewriting source files.
+repos:
+  - repo: local
+    hooks:
+      - id: check-yaml
+        name: YAML syntax
+        entry: python -m pre_commit_hooks.check_yaml
+        language: system
+        types: [yaml]
+      - id: check-json
+        name: JSON syntax
+        entry: python -m pre_commit_hooks.check_json
+        language: system
+        types: [json]
+      - id: check-xml
+        name: XML syntax
+        entry: python -m pre_commit_hooks.check_xml
+        language: system
+        types: [xml]
+      - id: check-merge-conflict
+        name: Merge conflict markers
+        entry: python -m pre_commit_hooks.check_merge_conflict
+        language: system
+        types: [text]
+      - id: detect-private-key
+        name: Private key material
+        entry: python -m pre_commit_hooks.detect_private_key
+        language: system
+        types: [text]
+      - id: ruff
+        name: Python correctness
+        entry: python -m ruff check
+        language: system
+        types: [python]
+      - id: ruff-new-code
+        name: New Python imports and common defects
+        # Odoo manifests are literal dictionaries evaluated by the module loader.
+        entry: python -m ruff check --extend-select I,B,UP --extend-per-file-ignores **/__manifest__.py:B018
+        language: system
+        types: [python]
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro|tools)/
+      - id: ruff-format
+        name: New Python formatting
+        entry: python -m ruff format --check
+        language: system
+        types: [python]
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro|tools)/
+      - id: pylint-odoo
+        name: Odoo 20 Python contracts
+        entry: python -m pylint --rcfile=.pylintrc
+        language: system
+        types: [python]
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/
+        require_serial: true
+      - id: oca-module
+        name: Odoo manifest, CSV and XML
+        entry: oca-checks-odoo-module
+        language: system
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/.*(\.(csv|xml)$|/__manifest__\.py$)
+        require_serial: true
+      - id: oca-po
+        name: Translation catalogs
+        entry: oca-checks-po
+        language: system
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/.*\.(po|pot)$
+      - id: oca-python
+        name: Odoo unused loggers
+        entry: oca-checks-odoo-module-fixit --enable unused-logger --no-expand-manifest
+        language: system
+        types: [python]
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/
+        require_serial: true
+      - id: odoo20-source-contracts
+        name: Odoo 20 removed patterns
+        entry: python tools/check_odoo20.py
+        language: system
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/.*\.(py|xml|csv)$
+      - id: eslint
+        name: JavaScript and Owl 3 contracts
+        entry: node_modules/.bin/eslint
+        language: system
+        types: [javascript]
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/
+        exclude: /static/lib/
+      - id: stylelint
+        name: Stylesheet correctness
+        entry: node_modules/.bin/stylelint
+        language: system
+        types_or: [css, scss]
+        files: ^(l10n_do_timbro|l10n_do_timbro_pos|l10n_do_timbro_pos_restaurant|l10n_do_timbro_pos_self_order|payment_timbro|payment_timbro_invoicing|pos_timbro|pos_self_order_timbro|timbro)/
+        exclude: /static/lib/

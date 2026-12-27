@@ -2,8 +2,14 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, models
-from odoo.addons.payment_timbro.utils import timbro_amount, timbro_money
-from odoo.exceptions import AccessError, UserError
+from odoo.addons.payment_timbro.utils import (
+    timbro_amount,
+    timbro_decimal,
+    timbro_money,
+    timbro_tax_is_itbis,
+    timbro_zero_refund_tax,
+)
+from odoo.exceptions import AccessError, UserError, ValidationError
 from timbro_sdk import TimbroError
 
 from .checkout_client import (
@@ -179,15 +185,73 @@ class PosPaymentMethod(models.Model):
             "amount": timbro_money(currency, amount),
         }
         if currency.compare_amounts(amount, refunded.amount) < 0:
-            order_total = -order.amount_total
-            if not currency.compare_amounts(amount, order_total):
-                refund_tax = -order.amount_tax
-            elif currency.compare_amounts(order_total, 0) > 0:
-                refund_tax = (-order.amount_tax) * amount / order_total
+            refund_amount = timbro_decimal(currency, amount)
+            order_total = timbro_decimal(currency, -order.amount_total)
+            order_tax = timbro_decimal(currency, -order.amount_tax)
+            zero = timbro_decimal(currency, 0)
+            if order_tax == zero:
+                request["taxAmount"] = timbro_money(currency, zero)
+            elif refund_amount == order_total:
+                return_itbis = self._timbro_return_order_itbis(order, currency)
+                if return_itbis is None:
+                    raise ValidationError(
+                        self.env._(
+                            "Timbro needs the exact ITBIS for this partial refund. Classify every tax on the "
+                            "return order so its exact ITBIS can be determined."
+                        )
+                    )
+                request["taxAmount"] = timbro_money(currency, return_itbis)
             else:
-                refund_tax = 0.0
-            request["taxAmount"] = timbro_money(currency, refund_tax)
+
+                def _create_refund(client):
+                    zero_tax = timbro_zero_refund_tax(client, currency, refunded.transaction_id)
+                    if zero_tax is None:
+                        raise ValidationError(
+                            self.env._(
+                                "Timbro needs the exact ITBIS for this partial refund. Match the refund amount to "
+                                "the return order total."
+                            )
+                        )
+                    request["taxAmount"] = timbro_money(currency, zero_tax)
+                    return client.refunds.create(request)
+
+                return self._timbro_refund_projection(self._timbro_checkout(_create_refund))
         return self._timbro_refund_projection(self._timbro_checkout(lambda client: client.refunds.create(request)))
+
+    def _timbro_return_order_itbis(self, order, currency):
+        """Return exact ITBIS on a POS return order from classified line taxes, or None if unprovable."""
+        zero = timbro_decimal(currency, 0)
+        lines = getattr(order, "lines", None)
+        if lines is None:
+            return timbro_decimal(currency, -order.amount_tax)
+        if not lines:
+            return zero if timbro_decimal(currency, -order.amount_tax) == zero else None
+        itbis = zero
+        for line in lines:
+            taxes = getattr(line, "tax_ids_after_fiscal_position", None)
+            if taxes is None:
+                taxes = getattr(line, "tax_ids", ())
+            if not taxes:
+                continue
+            flat_taxes = taxes.flatten_taxes_hierarchy() if hasattr(taxes, "flatten_taxes_hierarchy") else taxes
+            tax_by_id = {}
+            for tax in flat_taxes:
+                is_itbis = timbro_tax_is_itbis(tax)
+                if is_itbis is None:
+                    return None
+                tax_by_id[tax.id] = is_itbis
+            unit_price = line.price_unit * (1 - (getattr(line, "discount", 0.0) or 0.0) / 100.0)
+            computed = taxes.compute_all(
+                unit_price,
+                currency,
+                -line.qty,
+                product=getattr(line, "product_id", None),
+                partner=getattr(order, "partner_id", None),
+            )
+            for tax_data in computed.get("taxes", ()):
+                if tax_by_id.get(tax_data["id"]):
+                    itbis += timbro_decimal(currency, tax_data["amount"])
+        return itbis if itbis >= zero else None
 
     def get_timbro_refund(self, refund_id):
         self._timbro_checkout_check_access()

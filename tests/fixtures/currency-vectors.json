@@ -1,0 +1,4122 @@
+{
+ "specification": "ADR 0019 as revised for foreign pricing (Checkout ADR 0016)",
+ "policy": "exact foreign line x rate; each tax group rounds once in DOP and once in the pricing currency; credit notes against an internal foreign original take per-group cap and remainder",
+ "generator": "generate_currency_vectors.py, a Python Decimal reference that shares no code with the Rust engine",
+ "amounts": "decimal strings; header, group, and line amounts have 2 decimals; unit prices have up to 4",
+ "count": 17,
+ "vectors": [
+  {
+   "id": "C1",
+   "kind": "document",
+   "description": "USD 150.0000 x 1, ITBIS 18% included",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "61.1168",
+    "lines": [
+     {
+      "quantity": "1",
+      "unitPrice": "150.0000",
+      "tax": {
+       "kind": "itbis_18",
+       "included": true
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": 1,
+    "dop": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "7769.08",
+       "tax": "1398.44"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "7769.08",
+       "tax": "1398.44"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": null,
+     "montoGravadoTotal": "7769.08",
+     "totalItbis": "1398.44",
+     "montoTotal": "9167.52",
+     "lines": [
+      {
+       "montoItem": "9167.52",
+       "itbis": "1398.44",
+       "precioUnitarioItem": "9167.52"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "127.12",
+       "tax": "22.88"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "127.12",
+       "tax": "22.88"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": null,
+     "montoGravadoTotal": "127.12",
+     "totalItbis": "22.88",
+     "montoTotal": "150.00",
+     "lines": [
+      {
+       "montoItem": "150.00",
+       "itbis": "22.88",
+       "precioOtraMoneda": "150.0000"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C2",
+   "kind": "document",
+   "description": "USD 1.0010 x 3, exempt: MontoTotal is not round(3.00 x rate)",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "61.1168",
+    "lines": [
+     {
+      "quantity": "3",
+      "unitPrice": "1.0010",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": null,
+    "dop": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "183.53",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "183.53",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "183.53",
+     "lines": [
+      {
+       "montoItem": "183.53",
+       "itbis": "0.00",
+       "precioUnitarioItem": "61.1779"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "3.00",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "3.00",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "3.00",
+     "lines": [
+      {
+       "montoItem": "3.00",
+       "itbis": "0.00",
+       "precioOtraMoneda": "1.0010"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C3",
+   "kind": "document",
+   "description": "USD 0.01 x 1, exempt",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "60.5000",
+    "lines": [
+     {
+      "quantity": "1",
+      "unitPrice": "0.01",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": null,
+    "dop": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "0.61",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "0.61",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "0.61",
+     "lines": [
+      {
+       "montoItem": "0.61",
+       "itbis": "0.00",
+       "precioUnitarioItem": "0.605"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "0.01",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "0.01",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "0.01",
+     "lines": [
+      {
+       "montoItem": "0.01",
+       "itbis": "0.00",
+       "precioOtraMoneda": "0.01"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C4",
+   "kind": "document",
+   "description": "USD 32828.70 x 1, exempt (odoo-pro test_account_move.py:728-762)",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "61.7500",
+    "lines": [
+     {
+      "quantity": "1",
+      "unitPrice": "32828.70",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": null,
+    "dop": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "2027172.23",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "2027172.23",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "2027172.23",
+     "lines": [
+      {
+       "montoItem": "2027172.23",
+       "itbis": "0.00",
+       "precioUnitarioItem": "2027172.225"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "32828.70",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "32828.70",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "32828.70",
+     "lines": [
+      {
+       "montoItem": "32828.70",
+       "itbis": "0.00",
+       "precioOtraMoneda": "32828.70"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C5a",
+   "kind": "document",
+   "description": "18% included and exempt groups at 58.2500",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "58.2500",
+    "lines": [
+     {
+      "quantity": "3",
+      "unitPrice": "19.99",
+      "tax": {
+       "kind": "itbis_18",
+       "included": true
+      }
+     },
+     {
+      "quantity": "2",
+      "unitPrice": "7.3333",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": 1,
+    "dop": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "2960.38",
+       "tax": "532.87"
+      },
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        1
+       ],
+       "base": "854.33",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "2960.38",
+       "tax": "532.87"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "854.33",
+     "montoGravadoTotal": "2960.38",
+     "totalItbis": "532.87",
+     "montoTotal": "4347.58",
+     "lines": [
+      {
+       "montoItem": "3493.25",
+       "itbis": "532.87",
+       "precioUnitarioItem": "1164.4175"
+      },
+      {
+       "montoItem": "854.33",
+       "itbis": "0.00",
+       "precioUnitarioItem": "427.1647"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "50.82",
+       "tax": "9.15"
+      },
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        1
+       ],
+       "base": "14.67",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "50.82",
+       "tax": "9.15"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "14.67",
+     "montoGravadoTotal": "50.82",
+     "totalItbis": "9.15",
+     "montoTotal": "74.64",
+     "lines": [
+      {
+       "montoItem": "59.97",
+       "itbis": "9.15",
+       "precioOtraMoneda": "19.99"
+      },
+      {
+       "montoItem": "14.67",
+       "itbis": "0.00",
+       "precioOtraMoneda": "7.3333"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C5b",
+   "kind": "document",
+   "description": "18% included and exempt groups at 58.0000",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "58.0000",
+    "lines": [
+     {
+      "quantity": "3",
+      "unitPrice": "19.99",
+      "tax": {
+       "kind": "itbis_18",
+       "included": true
+      }
+     },
+     {
+      "quantity": "2",
+      "unitPrice": "7.3333",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": 1,
+    "dop": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "2947.68",
+       "tax": "530.58"
+      },
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        1
+       ],
+       "base": "850.66",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "2947.68",
+       "tax": "530.58"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "850.66",
+     "montoGravadoTotal": "2947.68",
+     "totalItbis": "530.58",
+     "montoTotal": "4328.92",
+     "lines": [
+      {
+       "montoItem": "3478.26",
+       "itbis": "530.58",
+       "precioUnitarioItem": "1159.42"
+      },
+      {
+       "montoItem": "850.66",
+       "itbis": "0.00",
+       "precioUnitarioItem": "425.3314"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "50.82",
+       "tax": "9.15"
+      },
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        1
+       ],
+       "base": "14.67",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "50.82",
+       "tax": "9.15"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "14.67",
+     "montoGravadoTotal": "50.82",
+     "totalItbis": "9.15",
+     "montoTotal": "74.64",
+     "lines": [
+      {
+       "montoItem": "59.97",
+       "itbis": "9.15",
+       "precioOtraMoneda": "19.99"
+      },
+      {
+       "montoItem": "14.67",
+       "itbis": "0.00",
+       "precioOtraMoneda": "7.3333"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C5c",
+   "kind": "document",
+   "description": "18% included and exempt groups at 63.1234",
+   "input": {
+    "documentType": "31",
+    "currency": "EUR",
+    "exchangeRate": "63.1234",
+    "lines": [
+     {
+      "quantity": "3",
+      "unitPrice": "19.99",
+      "tax": {
+       "kind": "itbis_18",
+       "included": true
+      }
+     },
+     {
+      "quantity": "2",
+      "unitPrice": "7.3333",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": 1,
+    "dop": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "3208.06",
+       "tax": "577.45"
+      },
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        1
+       ],
+       "base": "925.81",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "3208.06",
+       "tax": "577.45"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "925.81",
+     "montoGravadoTotal": "3208.06",
+     "totalItbis": "577.45",
+     "montoTotal": "4711.32",
+     "lines": [
+      {
+       "montoItem": "3785.51",
+       "itbis": "577.45",
+       "precioUnitarioItem": "1261.8368"
+      },
+      {
+       "montoItem": "925.81",
+       "itbis": "0.00",
+       "precioUnitarioItem": "462.9028"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "itbis_18",
+       "included": true,
+       "lines": [
+        0
+       ],
+       "base": "50.82",
+       "tax": "9.15"
+      },
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        1
+       ],
+       "base": "14.67",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": {
+       "base": "50.82",
+       "tax": "9.15"
+      },
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "14.67",
+     "montoGravadoTotal": "50.82",
+     "totalItbis": "9.15",
+     "montoTotal": "74.64",
+     "lines": [
+      {
+       "montoItem": "59.97",
+       "itbis": "9.15",
+       "precioOtraMoneda": "19.99"
+      },
+      {
+       "montoItem": "14.67",
+       "itbis": "0.00",
+       "precioOtraMoneda": "7.3333"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C6",
+   "kind": "document",
+   "description": "E46 export at USD 58.2500: TotalITBIS3OtraMoneda 0.00",
+   "input": {
+    "documentType": "46",
+    "currency": "USD",
+    "exchangeRate": "58.2500",
+    "lines": [
+     {
+      "quantity": "2",
+      "unitPrice": "125.50",
+      "tax": {
+       "kind": "zero_rated"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": 0,
+    "dop": {
+     "groups": [
+      {
+       "kind": "zero_rated",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "14620.75",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": "14620.75",
+     "exempt": null,
+     "montoGravadoTotal": "14620.75",
+     "totalItbis": "0.00",
+     "montoTotal": "14620.75",
+     "lines": [
+      {
+       "montoItem": "14620.75",
+       "itbis": "0.00",
+       "precioUnitarioItem": "7310.375"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "zero_rated",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "251.00",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": "251.00",
+     "exempt": null,
+     "montoGravadoTotal": "251.00",
+     "totalItbis": "0.00",
+     "montoTotal": "251.00",
+     "lines": [
+      {
+       "montoItem": "251.00",
+       "itbis": "0.00",
+       "precioOtraMoneda": "125.50"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C7",
+   "kind": "credit_notes",
+   "description": "Credit notes 33.33, 33.33, and 83.34 against an exempt USD 150.00 original",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "USD",
+     "exchangeRate": "61.1168",
+     "lines": [
+      {
+       "quantity": "1",
+       "unitPrice": "150.00",
+       "tax": {
+        "kind": "exempt"
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "33.33",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "33.33",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "83.34",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": null,
+     "dop": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "9167.52",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "9167.52",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "9167.52",
+      "lines": [
+       {
+        "montoItem": "9167.52",
+        "itbis": "0.00",
+        "precioUnitarioItem": "9167.52"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "150.00",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "150.00",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "150.00",
+      "lines": [
+       {
+        "montoItem": "150.00",
+        "itbis": "0.00",
+        "precioOtraMoneda": "150.00"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "2037.02",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "2037.02",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "2037.02",
+       "lines": [
+        {
+         "montoItem": "2037.02",
+         "itbis": "0.00",
+         "precioUnitarioItem": "2037.0229"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "33.33",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "33.33",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "33.33",
+       "lines": [
+        {
+         "montoItem": "33.33",
+         "itbis": "0.00",
+         "precioOtraMoneda": "33.33"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "2037.02",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "2037.02",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "2037.02",
+       "lines": [
+        {
+         "montoItem": "2037.02",
+         "itbis": "0.00",
+         "precioUnitarioItem": "2037.0229"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "33.33",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "33.33",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "33.33",
+       "lines": [
+        {
+         "montoItem": "33.33",
+         "itbis": "0.00",
+         "precioOtraMoneda": "33.33"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "5093.48",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "5093.48",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "5093.48",
+       "lines": [
+        {
+         "montoItem": "5093.48",
+         "itbis": "0.00",
+         "precioUnitarioItem": "5093.4741"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "83.34",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "83.34",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "83.34",
+       "lines": [
+        {
+         "montoItem": "83.34",
+         "itbis": "0.00",
+         "precioOtraMoneda": "83.34"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "C8",
+   "kind": "refusals",
+   "description": "Foreign-priced inputs every implementation refuses",
+   "cases": [
+    {
+     "id": "C8-rate-integer-digits",
+     "description": "A rate with four integer digits",
+     "layer": "document",
+     "input": {
+      "documentType": "31",
+      "currency": "USD",
+      "exchangeRate": "1000",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     "expected": {
+      "code": "invalid_exchange_rate"
+     }
+    },
+    {
+     "id": "C8-rate-zero",
+     "description": "A zero rate",
+     "layer": "document",
+     "input": {
+      "documentType": "31",
+      "currency": "USD",
+      "exchangeRate": "0.0000",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     "expected": {
+      "code": "invalid_exchange_rate"
+     }
+    },
+    {
+     "id": "C8-rate-five-decimals",
+     "description": "A rate with five decimals",
+     "layer": "document",
+     "input": {
+      "documentType": "31",
+      "currency": "USD",
+      "exchangeRate": "61.11685",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     "expected": {
+      "code": "invalid_exchange_rate"
+     }
+    },
+    {
+     "id": "C8-legal-tip",
+     "description": "A legal tip on a foreign-priced document",
+     "layer": "document",
+     "input": {
+      "documentType": "31",
+      "currency": "USD",
+      "exchangeRate": "61.1168",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        },
+        "legalTip": true
+       }
+      ]
+     },
+     "expected": {
+      "code": "currency_not_supported_for_fiscal_document"
+     }
+    },
+    {
+     "id": "C8-draft-additional-tax",
+     "description": "An additional tax on a foreign Source draft",
+     "layer": "source_draft",
+     "input": {
+      "documentType": "31",
+      "currency": "USD",
+      "exchangeRate": "61.1168",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        },
+        "legalTip": true
+       }
+      ]
+     },
+     "expected": {
+      "code": "currency_not_supported_for_fiscal_document"
+     }
+    },
+    {
+     "id": "C8-non-billable",
+     "description": "A non-billable line on a foreign-priced document",
+     "layer": "document",
+     "input": {
+      "documentType": "31",
+      "currency": "USD",
+      "exchangeRate": "61.1168",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       },
+       {
+        "quantity": "1",
+        "unitPrice": "5.00",
+        "tax": {
+         "kind": "non_billable"
+        }
+       }
+      ]
+     },
+     "expected": {
+      "code": "currency_not_supported_for_fiscal_document"
+     }
+    },
+    {
+     "id": "C8-e32",
+     "description": "An E32 priced in USD",
+     "layer": "document",
+     "input": {
+      "documentType": "32",
+      "currency": "USD",
+      "exchangeRate": "61.1168",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     "expected": {
+      "code": "currency_not_supported_for_fiscal_document"
+     }
+    },
+    {
+     "id": "C8-e34-against-e32",
+     "description": "A USD E34 against an E32",
+     "layer": "document",
+     "input": {
+      "documentType": "34",
+      "currency": "USD",
+      "exchangeRate": "61.1168",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ],
+      "originalDocumentType": "32"
+     },
+     "expected": {
+      "code": "currency_not_supported_for_fiscal_document"
+     }
+    },
+    {
+     "id": "C8-e34-rate-mismatch",
+     "description": "An E34 whose rate differs from its internal original",
+     "layer": "invoice_request",
+     "input": {
+      "documentType": "34",
+      "currency": "USD",
+      "exchangeRate": "61.1168",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "150.00",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ],
+      "originalDocumentType": "31",
+      "originalExchangeRate": "61.1169"
+     },
+     "expected": {
+      "code": "credit_note_currency_mismatch"
+     }
+    }
+   ]
+  },
+  {
+   "id": "C9",
+   "kind": "document",
+   "description": "USD 19.99 x 1000, exempt: exact line x rate, not a 4-decimal unit price",
+   "input": {
+    "documentType": "31",
+    "currency": "USD",
+    "exchangeRate": "61.1168",
+    "lines": [
+     {
+      "quantity": "1000",
+      "unitPrice": "19.99",
+      "tax": {
+       "kind": "exempt"
+      }
+     }
+    ]
+   },
+   "expected": {
+    "indicator": null,
+    "dop": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "1221724.83",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "1221724.83",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "1221724.83",
+     "lines": [
+      {
+       "montoItem": "1221724.83",
+       "itbis": "0.00",
+       "precioUnitarioItem": "1221.7248"
+      }
+     ]
+    },
+    "foreign": {
+     "groups": [
+      {
+       "kind": "exempt",
+       "included": false,
+       "lines": [
+        0
+       ],
+       "base": "19990.00",
+       "tax": "0.00"
+      }
+     ],
+     "buckets": {
+      "18": null,
+      "16": null
+     },
+     "zeroRated": null,
+     "exempt": "19990.00",
+     "montoGravadoTotal": "0.00",
+     "totalItbis": "0.00",
+     "montoTotal": "19990.00",
+     "lines": [
+      {
+       "montoItem": "19990.00",
+       "itbis": "0.00",
+       "precioOtraMoneda": "19.99"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "C10",
+   "kind": "credit_notes",
+   "description": "Two notes of USD 5.01 against an exempt USD 10.02 original",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "USD",
+     "exchangeRate": "60.5000",
+     "lines": [
+      {
+       "quantity": "1",
+       "unitPrice": "10.02",
+       "tax": {
+        "kind": "exempt"
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "5.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "5.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": null,
+     "dop": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "606.21",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "606.21",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "606.21",
+      "lines": [
+       {
+        "montoItem": "606.21",
+        "itbis": "0.00",
+        "precioUnitarioItem": "606.21"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "10.02",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "10.02",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "10.02",
+      "lines": [
+       {
+        "montoItem": "10.02",
+        "itbis": "0.00",
+        "precioOtraMoneda": "10.02"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "303.11",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "303.11",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "303.11",
+       "lines": [
+        {
+         "montoItem": "303.11",
+         "itbis": "0.00",
+         "precioUnitarioItem": "303.105"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "5.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "5.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "5.01",
+       "lines": [
+        {
+         "montoItem": "5.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "5.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "303.10",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "303.10",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "303.10",
+       "lines": [
+        {
+         "montoItem": "303.10",
+         "itbis": "0.00",
+         "precioUnitarioItem": "303.105"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "5.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "5.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "5.01",
+       "lines": [
+        {
+         "montoItem": "5.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "5.01"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "C11",
+   "kind": "credit_notes",
+   "description": "Cancel after the first two C7 notes",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "USD",
+     "exchangeRate": "61.1168",
+     "lines": [
+      {
+       "quantity": "1",
+       "unitPrice": "150.00",
+       "tax": {
+        "kind": "exempt"
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "33.33",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "33.33",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "cancel",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "83.34",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": null,
+     "dop": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "9167.52",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "9167.52",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "9167.52",
+      "lines": [
+       {
+        "montoItem": "9167.52",
+        "itbis": "0.00",
+        "precioUnitarioItem": "9167.52"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "150.00",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "150.00",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "150.00",
+      "lines": [
+       {
+        "montoItem": "150.00",
+        "itbis": "0.00",
+        "precioOtraMoneda": "150.00"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "2037.02",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "2037.02",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "2037.02",
+       "lines": [
+        {
+         "montoItem": "2037.02",
+         "itbis": "0.00",
+         "precioUnitarioItem": "2037.0229"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "33.33",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "33.33",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "33.33",
+       "lines": [
+        {
+         "montoItem": "33.33",
+         "itbis": "0.00",
+         "precioOtraMoneda": "33.33"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "2037.02",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "2037.02",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "2037.02",
+       "lines": [
+        {
+         "montoItem": "2037.02",
+         "itbis": "0.00",
+         "precioUnitarioItem": "2037.0229"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "33.33",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "33.33",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "33.33",
+       "lines": [
+        {
+         "montoItem": "33.33",
+         "itbis": "0.00",
+         "precioOtraMoneda": "33.33"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "5093.48",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "5093.48",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "5093.48",
+       "lines": [
+        {
+         "montoItem": "5093.48",
+         "itbis": "0.00",
+         "precioUnitarioItem": "5093.4741"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "83.34",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "83.34",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "83.34",
+       "lines": [
+        {
+         "montoItem": "83.34",
+         "itbis": "0.00",
+         "precioOtraMoneda": "83.34"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "C12",
+   "kind": "credit_notes",
+   "description": "Ten notes of USD 0.01 against an exempt USD 0.10 original",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "USD",
+     "exchangeRate": "60.5000",
+     "lines": [
+      {
+       "quantity": "1",
+       "unitPrice": "0.10",
+       "tax": {
+        "kind": "exempt"
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "0.01",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": null,
+     "dop": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "6.05",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "6.05",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "6.05",
+      "lines": [
+       {
+        "montoItem": "6.05",
+        "itbis": "0.00",
+        "precioUnitarioItem": "6.05"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "0.10",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "0.10",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "0.10",
+      "lines": [
+       {
+        "montoItem": "0.10",
+        "itbis": "0.00",
+        "precioOtraMoneda": "0.10"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.61",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.61",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.61",
+       "lines": [
+        {
+         "montoItem": "0.61",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.56",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.56",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.56",
+       "lines": [
+        {
+         "montoItem": "0.56",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.605"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "0.01",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "0.01",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "0.01",
+       "lines": [
+        {
+         "montoItem": "0.01",
+         "itbis": "0.00",
+         "precioOtraMoneda": "0.01"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "C13",
+   "kind": "credit_notes",
+   "description": "Note USD 33.33 with ITBIS 5.08 against C1",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "USD",
+     "exchangeRate": "61.1168",
+     "lines": [
+      {
+       "quantity": "1",
+       "unitPrice": "150.0000",
+       "tax": {
+        "kind": "itbis_18",
+        "included": true
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "33.33",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": 1,
+     "dop": {
+      "groups": [
+       {
+        "kind": "itbis_18",
+        "included": true,
+        "lines": [
+         0
+        ],
+        "base": "7769.08",
+        "tax": "1398.44"
+       }
+      ],
+      "buckets": {
+       "18": {
+        "base": "7769.08",
+        "tax": "1398.44"
+       },
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": null,
+      "montoGravadoTotal": "7769.08",
+      "totalItbis": "1398.44",
+      "montoTotal": "9167.52",
+      "lines": [
+       {
+        "montoItem": "9167.52",
+        "itbis": "1398.44",
+        "precioUnitarioItem": "9167.52"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "itbis_18",
+        "included": true,
+        "lines": [
+         0
+        ],
+        "base": "127.12",
+        "tax": "22.88"
+       }
+      ],
+      "buckets": {
+       "18": {
+        "base": "127.12",
+        "tax": "22.88"
+       },
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": null,
+      "montoGravadoTotal": "127.12",
+      "totalItbis": "22.88",
+      "montoTotal": "150.00",
+      "lines": [
+       {
+        "montoItem": "150.00",
+        "itbis": "22.88",
+        "precioOtraMoneda": "150.0000"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1726.29",
+         "tax": "310.73"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1726.29",
+         "tax": "310.73"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1726.29",
+       "totalItbis": "310.73",
+       "montoTotal": "2037.02",
+       "lines": [
+        {
+         "montoItem": "2037.02",
+         "itbis": "310.73",
+         "precioUnitarioItem": "2037.0229"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "28.25",
+         "tax": "5.08"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "28.25",
+         "tax": "5.08"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "28.25",
+       "totalItbis": "5.08",
+       "montoTotal": "33.33",
+       "lines": [
+        {
+         "montoItem": "33.33",
+         "itbis": "5.08",
+         "precioOtraMoneda": "33.33"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "C14",
+   "kind": "credit_notes",
+   "description": "Three notes of one unit against C2",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "USD",
+     "exchangeRate": "61.1168",
+     "lines": [
+      {
+       "quantity": "3",
+       "unitPrice": "1.0010",
+       "tax": {
+        "kind": "exempt"
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "1.0010",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "1.0010",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "1.0010",
+        "tax": {
+         "kind": "exempt"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": null,
+     "dop": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "183.53",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "183.53",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "183.53",
+      "lines": [
+       {
+        "montoItem": "183.53",
+        "itbis": "0.00",
+        "precioUnitarioItem": "61.1779"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "exempt",
+        "included": false,
+        "lines": [
+         0
+        ],
+        "base": "3.00",
+        "tax": "0.00"
+       }
+      ],
+      "buckets": {
+       "18": null,
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": "3.00",
+      "montoGravadoTotal": "0.00",
+      "totalItbis": "0.00",
+      "montoTotal": "3.00",
+      "lines": [
+       {
+        "montoItem": "3.00",
+        "itbis": "0.00",
+        "precioOtraMoneda": "1.0010"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "61.18",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "61.18",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "61.18",
+       "lines": [
+        {
+         "montoItem": "61.18",
+         "itbis": "0.00",
+         "precioUnitarioItem": "61.1779"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "1.00",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "1.00",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "1.00",
+       "lines": [
+        {
+         "montoItem": "1.00",
+         "itbis": "0.00",
+         "precioOtraMoneda": "1.0010"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "61.18",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "61.18",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "61.18",
+       "lines": [
+        {
+         "montoItem": "61.18",
+         "itbis": "0.00",
+         "precioUnitarioItem": "61.1779"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "1.00",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "1.00",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "1.00",
+       "lines": [
+        {
+         "montoItem": "1.00",
+         "itbis": "0.00",
+         "precioOtraMoneda": "1.0010"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": null,
+      "dop": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "61.17",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "61.17",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "61.17",
+       "lines": [
+        {
+         "montoItem": "61.17",
+         "itbis": "0.00",
+         "precioUnitarioItem": "61.1779"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "exempt",
+         "included": false,
+         "lines": [
+          0
+         ],
+         "base": "1.00",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": null,
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": "1.00",
+       "montoGravadoTotal": "0.00",
+       "totalItbis": "0.00",
+       "montoTotal": "1.00",
+       "lines": [
+        {
+         "montoItem": "1.00",
+         "itbis": "0.00",
+         "precioOtraMoneda": "1.0010"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "C15",
+   "kind": "credit_notes",
+   "description": "Nine notes of COP 2.00 and a Cancel against COP 20.00 with ITBIS 18% included",
+   "input": {
+    "original": {
+     "documentType": "31",
+     "currency": "COP",
+     "exchangeRate": "0.0150",
+     "lines": [
+      {
+       "quantity": "1",
+       "unitPrice": "20.00",
+       "tax": {
+        "kind": "itbis_18",
+        "included": true
+       }
+      }
+     ]
+    },
+    "notes": [
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "correct_amounts",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     },
+     {
+      "correction": "cancel",
+      "lines": [
+       {
+        "quantity": "1",
+        "unitPrice": "2.00",
+        "tax": {
+         "kind": "itbis_18",
+         "included": true
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "expected": {
+    "original": {
+     "indicator": 1,
+     "dop": {
+      "groups": [
+       {
+        "kind": "itbis_18",
+        "included": true,
+        "lines": [
+         0
+        ],
+        "base": "0.25",
+        "tax": "0.05"
+       }
+      ],
+      "buckets": {
+       "18": {
+        "base": "0.25",
+        "tax": "0.05"
+       },
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": null,
+      "montoGravadoTotal": "0.25",
+      "totalItbis": "0.05",
+      "montoTotal": "0.30",
+      "lines": [
+       {
+        "montoItem": "0.30",
+        "itbis": "0.05",
+        "precioUnitarioItem": "0.3"
+       }
+      ]
+     },
+     "foreign": {
+      "groups": [
+       {
+        "kind": "itbis_18",
+        "included": true,
+        "lines": [
+         0
+        ],
+        "base": "16.95",
+        "tax": "3.05"
+       }
+      ],
+      "buckets": {
+       "18": {
+        "base": "16.95",
+        "tax": "3.05"
+       },
+       "16": null
+      },
+      "zeroRated": null,
+      "exempt": null,
+      "montoGravadoTotal": "16.95",
+      "totalItbis": "3.05",
+      "montoTotal": "20.00",
+      "lines": [
+       {
+        "montoItem": "20.00",
+        "itbis": "3.05",
+        "precioOtraMoneda": "20.00"
+       }
+      ]
+     }
+    },
+    "notes": [
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.03",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.03",
+         "tax": "0.00"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.03",
+       "totalItbis": "0.00",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.02",
+         "tax": "0.01"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.02",
+         "tax": "0.01"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.02",
+       "totalItbis": "0.01",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.01",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.03",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.03",
+         "tax": "0.00"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.03",
+       "totalItbis": "0.00",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.02",
+         "tax": "0.01"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.02",
+         "tax": "0.01"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.02",
+       "totalItbis": "0.01",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.01",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.03",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.03",
+         "tax": "0.00"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.03",
+       "totalItbis": "0.00",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.02",
+         "tax": "0.01"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.02",
+         "tax": "0.01"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.02",
+       "totalItbis": "0.01",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.01",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.03",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.03",
+         "tax": "0.00"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.03",
+       "totalItbis": "0.00",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.02",
+         "tax": "0.01"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.02",
+         "tax": "0.01"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.02",
+       "totalItbis": "0.01",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.01",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.03",
+         "tax": "0.00"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.03",
+         "tax": "0.00"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.03",
+       "totalItbis": "0.00",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.00",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     },
+     {
+      "indicator": 1,
+      "dop": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "0.02",
+         "tax": "0.01"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "0.02",
+         "tax": "0.01"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "0.02",
+       "totalItbis": "0.01",
+       "montoTotal": "0.03",
+       "lines": [
+        {
+         "montoItem": "0.03",
+         "itbis": "0.01",
+         "precioUnitarioItem": "0.03"
+        }
+       ]
+      },
+      "foreign": {
+       "groups": [
+        {
+         "kind": "itbis_18",
+         "included": true,
+         "lines": [
+          0
+         ],
+         "base": "1.69",
+         "tax": "0.31"
+        }
+       ],
+       "buckets": {
+        "18": {
+         "base": "1.69",
+         "tax": "0.31"
+        },
+        "16": null
+       },
+       "zeroRated": null,
+       "exempt": null,
+       "montoGravadoTotal": "1.69",
+       "totalItbis": "0.31",
+       "montoTotal": "2.00",
+       "lines": [
+        {
+         "montoItem": "2.00",
+         "itbis": "0.31",
+         "precioOtraMoneda": "2.00"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

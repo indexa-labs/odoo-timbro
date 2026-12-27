@@ -1,0 +1,685 @@
+{
+  "E31": {
+    "buyer": {
+      "address": "Calle 1",
+      "email": "a@b.do",
+      "legalName": "Buyer",
+      "taxId": "101010101"
+    },
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:31",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "allocations": [
+        {
+          "amount": "100.00",
+          "method": "card"
+        }
+      ],
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:31",
+      "version": "v1"
+    },
+    "type": "E31"
+  },
+  "E31 credit": {
+    "buyer": {
+      "legalName": "Buyer",
+      "taxId": "101010101"
+    },
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:31",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "dueOn": "2026-11-05",
+      "type": "credit"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:31",
+      "version": "v1"
+    },
+    "type": "E31"
+  },
+  "E32 anonymous": {
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "84.75",
+      "nonBillable": "0.00",
+      "tax": "15.25",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:32",
+    "items": [
+      {
+        "description": "Café",
+        "id": "1",
+        "itemCodes": [
+          {
+            "code": "CAFE",
+            "typeCode": "Interna"
+          }
+        ],
+        "kind": "good",
+        "quantity": "2.00",
+        "tax": {
+          "included": true,
+          "kind": "itbis_18"
+        },
+        "unit": "unit",
+        "unitPrice": "50.0000"
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "receipt80mm",
+    "source": {
+      "id": "odoo:db:1:account.move:32",
+      "version": "v1"
+    },
+    "type": "E32"
+  },
+  "E32 discount": {
+    "invoiceReference": "odoo:db:1:account.move:32",
+    "type": "E32",
+    "source": {
+      "id": "odoo:db:1:account.move:32",
+      "version": "v1"
+    },
+    "currency": "DOP",
+    "pdfLayout": "receipt80mm",
+    "incomeType": "01",
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "items": [
+      {
+        "id": "1",
+        "description": "Camisa",
+        "quantity": "3.00",
+        "unit": "unit",
+        "kind": "good",
+        "unitPrice": "19.9900",
+        "adjustments": {
+          "discounts": [
+            {
+              "kind": "percentage",
+              "percentage": "12.5"
+            }
+          ]
+        },
+        "tax": {
+          "kind": "itbis_18",
+          "included": true
+        }
+      }
+    ],
+    "expectedTotals": {
+      "net": "44.47",
+      "tax": "8.00",
+      "total": "52.47",
+      "nonBillable": "0.00"
+    }
+  },
+  "E32 legal tip": {
+    "buyer": {
+      "foreignId": "P1",
+      "kind": "foreign",
+      "legalName": "Tourist"
+    },
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "28.00",
+      "total": "128.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:32",
+    "items": [
+      {
+        "description": "Cena",
+        "id": "1",
+        "kind": "service",
+        "legalTip": true,
+        "quantity": "1.00",
+        "tax": {
+          "included": false,
+          "kind": "itbis_18"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "receipt80mm",
+    "source": {
+      "id": "odoo:db:1:account.move:32",
+      "version": "v1"
+    },
+    "type": "E32"
+  },
+  "E33": {
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:33",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "modificationCode": "3",
+    "originalInvoiceId": "00000000-0000-4000-8000-000000000001",
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "reason": "Ajuste",
+    "source": {
+      "id": "odoo:db:1:account.move:33",
+      "version": "v1"
+    },
+    "type": "E33"
+  },
+  "E34": {
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:34",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "modificationCode": "1",
+    "originalInvoiceId": "00000000-0000-4000-8000-000000000001",
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "reason": "Devolución",
+    "source": {
+      "id": "odoo:db:1:account.move:34",
+      "version": "v1"
+    },
+    "type": "E34"
+  },
+  "E34 credit": {
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:34",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "modificationCode": "1",
+    "originalInvoiceId": "00000000-0000-4000-8000-000000000001",
+    "paymentTerms": {
+      "dueOn": "2026-11-05",
+      "type": "credit"
+    },
+    "pdfLayout": "a4",
+    "reason": "Devolución",
+    "source": {
+      "id": "odoo:db:1:account.move:34",
+      "version": "v1"
+    },
+    "type": "E34"
+  },
+  "E41": {
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "18.00",
+      "total": "118.00"
+    },
+    "invoiceReference": "odoo:db:1:account.move:41",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "itbis_18"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000",
+        "withholding": {
+          "incomeTaxAmount": "10.00",
+          "itbisAmount": "18.00"
+        }
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "receipt80mm",
+    "source": {
+      "id": "odoo:db:1:account.move:41",
+      "version": "v1"
+    },
+    "supplier": {
+      "legalName": "Proveedor",
+      "taxId": "40200000000"
+    },
+    "type": "E41"
+  },
+  "E41 credit": {
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "invoiceReference": "odoo:db:1:account.move:41",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "dueOn": "2026-11-05",
+      "type": "credit"
+    },
+    "pdfLayout": "receipt80mm",
+    "source": {
+      "id": "odoo:db:1:account.move:41",
+      "version": "v1"
+    },
+    "supplier": {
+      "legalName": "Proveedor",
+      "taxId": "40200000000"
+    },
+    "type": "E41"
+  },
+  "E43": {
+    "issuedOn": "2026-10-15",
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "invoiceReference": "odoo:db:1:account.move:43",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "pdfLayout": "receipt80mm",
+    "source": {
+      "id": "odoo:db:1:account.move:43",
+      "version": "v1"
+    },
+    "type": "E43"
+  },
+  "E43 discount": {
+    "issuedOn": "2026-10-15",
+    "invoiceReference": "odoo:db:1:account.move:43",
+    "type": "E43",
+    "source": {
+      "id": "odoo:db:1:account.move:43",
+      "version": "v1"
+    },
+    "currency": "DOP",
+    "pdfLayout": "receipt80mm",
+    "items": [
+      {
+        "id": "1",
+        "description": "Servicio",
+        "quantity": "1.00",
+        "unit": "unit",
+        "kind": "service",
+        "unitPrice": "90.0000"
+      }
+    ],
+    "expectedTotals": {
+      "net": "90.00",
+      "tax": "0.00",
+      "total": "90.00",
+      "nonBillable": "0.00"
+    }
+  },
+  "E44": {
+    "buyer": {
+      "kind": "domestic",
+      "legalName": "Buyer",
+      "taxId": "101010101"
+    },
+    "currency": "DOP",
+    "eligibility": {
+      "authorityReference": "Ley 8-90",
+      "basisKind": "special_law"
+    },
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:44",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:44",
+      "version": "v1"
+    },
+    "type": "E44"
+  },
+  "E44 credit": {
+    "buyer": {
+      "kind": "domestic",
+      "legalName": "Buyer",
+      "taxId": "101010101"
+    },
+    "currency": "DOP",
+    "eligibility": {
+      "authorityReference": "Ley 8-90",
+      "basisKind": "special_law"
+    },
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:44",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "dueOn": "2026-11-05",
+      "type": "credit"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:44",
+      "version": "v1"
+    },
+    "type": "E44"
+  },
+  "E45": {
+    "buyer": {
+      "legalName": "Buyer",
+      "taxId": "101010101"
+    },
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "governmentEligibility": {
+      "authorityReference": "DIGECOG-1",
+      "entityKind": "central_government"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:45",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "kind": "service",
+        "quantity": "1.00",
+        "tax": {
+          "kind": "exempt"
+        },
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:45",
+      "version": "v1"
+    },
+    "type": "E45"
+  },
+  "E46": {
+    "buyer": {
+      "foreignId": "X1",
+      "kind": "foreign",
+      "legalName": "Foreign"
+    },
+    "currency": "DOP",
+    "eligibility": {
+      "authorityReference": "EXP-1",
+      "exporterKind": "national_exporter"
+    },
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "incomeType": "01",
+    "invoiceReference": "odoo:db:1:account.move:46",
+    "items": [
+      {
+        "description": "Bien",
+        "id": "1",
+        "kind": "good",
+        "quantity": "1.00",
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:46",
+      "version": "v1"
+    },
+    "type": "E46"
+  },
+  "E47": {
+    "issuedOn": "2026-10-15",
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "foreignPayee": {
+      "foreignId": "X1",
+      "legalName": "Payee"
+    },
+    "invoiceReference": "odoo:db:1:account.move:47",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "incomeTaxWithheld": "27.00",
+        "kind": "service",
+        "quantity": "1.00",
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "type": "immediate"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:47",
+      "version": "v1"
+    },
+    "type": "E47",
+    "withholdingBasis": {
+      "authorityReference": "Art. 305",
+      "basisKind": "dominican_source_income"
+    }
+  },
+  "E47 credit": {
+    "issuedOn": "2026-10-15",
+    "currency": "DOP",
+    "expectedTotals": {
+      "net": "100.00",
+      "nonBillable": "0.00",
+      "tax": "0.00",
+      "total": "100.00"
+    },
+    "foreignPayee": {
+      "foreignId": "X1",
+      "legalName": "Payee"
+    },
+    "invoiceReference": "odoo:db:1:account.move:47",
+    "items": [
+      {
+        "description": "Servicio",
+        "id": "1",
+        "incomeTaxWithheld": "0.00",
+        "kind": "service",
+        "quantity": "1.00",
+        "unit": "unit",
+        "unitPrice": "100.0000"
+      }
+    ],
+    "paymentTerms": {
+      "dueOn": "2026-11-05",
+      "type": "credit"
+    },
+    "pdfLayout": "a4",
+    "source": {
+      "id": "odoo:db:1:account.move:47",
+      "version": "v1"
+    },
+    "type": "E47",
+    "withholdingBasis": {
+      "authorityReference": "Art. 305",
+      "basisKind": "dominican_source_income"
+    }
+  }
+}

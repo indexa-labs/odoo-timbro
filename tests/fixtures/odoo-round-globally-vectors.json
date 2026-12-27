@@ -1,0 +1,3477 @@
+{
+ "description": "Documents priced by Odoo 20.0 own tax engine (addons/account/static/src/helpers/account_tax.js, round_globally) with ITBIS, optional 10% legal tip, exact line discounts and fractional quantities. 'kind' is i18/e18/i16/e16 (price includes or excludes ITBIS), exempt or zero. The single-kind documents here share one tax group, where Odoo's document rounding equals one rounding per group.",
+ "vectors": [
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1253.66",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "2075.96",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1055.3580",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "6769.23",
+   "tax": "1218.46",
+   "total": "7987.69"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1714.7278",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2820.4607",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3980.83",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "10907.80",
+   "tax": "1745.25",
+   "total": "12653.05"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4832.8071",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "956.74",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "13598.10",
+   "tax": "2447.66",
+   "total": "16045.76"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "228.72",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3019.2744",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "3476.71",
+   "tax": "556.27",
+   "total": "4032.98"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3928.9665",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "3598.73",
+   "tax": "575.80",
+   "total": "4174.53"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3978.6350",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "3978.64",
+   "tax": "636.58",
+   "total": "4615.22"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "311.2971",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "319.6436",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3774.06",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "5132.47",
+   "tax": "923.85",
+   "total": "6056.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4728.64",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2479.7129",
+     "discount": "5"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2857.9783",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "11994.11",
+   "tax": "1919.06",
+   "total": "13913.17"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3131.8289",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "3317.62",
+   "tax": "597.17",
+   "total": "3914.79"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4529.25",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "146.3299",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1356.3632",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "13562.98",
+   "tax": "2441.34",
+   "total": "16004.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3306.5998",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "5621.22",
+   "tax": "1011.82",
+   "total": "6633.04"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1433.27",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3485.9079",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3072.94",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2487.05",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "16101.47",
+   "tax": "2898.26",
+   "total": "18999.73"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4690.5505",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "913.1038",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "8191.60",
+   "tax": "1474.49",
+   "total": "9666.09"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4771.2552",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4967.5184",
+     "discount": "5"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3692.89",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2595.7846",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "14016.90",
+   "tax": "2523.04",
+   "total": "16539.94"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "180.4971",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "72.66",
+   "tax": "13.08",
+   "total": "85.74"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4784.8427",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "12374.60",
+   "tax": "1979.93",
+   "total": "14354.53"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1036.4502",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "1309.9700",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "85.7830",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3776.3136",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4122.7549",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "10627.49",
+   "tax": "1912.95",
+   "total": "12540.44"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2905.5601",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2313.8713",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "5888.32",
+   "tax": "1059.90",
+   "total": "6948.22"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2311.3405",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1305.00",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "3765.67",
+   "tax": "677.82",
+   "total": "4443.49"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "952.3510",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2261.83",
+   "tax": "361.89",
+   "total": "2623.72"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "2032.96",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3827.0449",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "6014.89",
+   "tax": "1082.68",
+   "total": "7097.57"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3688.77",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3684.7925",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3889.92",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "19484.36",
+   "tax": "3507.18",
+   "total": "22991.54"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "424.82",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "217.18",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2792.77",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "6264.64",
+   "tax": "1127.63",
+   "total": "7392.27"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4514.5750",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "197.8254",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1079.2249",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "3312.67",
+   "tax": "596.28",
+   "total": "3908.95"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4887.97",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3278.61",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "966.80",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3669.84",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2059.29",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "14213.28",
+   "tax": "2558.39",
+   "total": "16771.67"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4567.9956",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "4597.02",
+   "tax": "827.47",
+   "total": "5424.49"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4838.5810",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4166.6221",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3166.14",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2112.79",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "24061.37",
+   "tax": "3849.82",
+   "total": "27911.19"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3251.70",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "2342.33",
+   "tax": "421.62",
+   "total": "2763.95"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4191.6012",
+     "discount": "15"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "747.92",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4103.21",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "5235.20",
+   "tax": "837.63",
+   "total": "6072.83"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1803.9524",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2225.18",
+     "discount": "15"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1661.13",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "3540.89",
+   "tax": "566.54",
+   "total": "4107.43"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4741.6263",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "1186.4525",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4307.34",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "16331.44",
+   "tax": "2939.66",
+   "total": "19271.10"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "3.8349",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "551.7673",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4292.58",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "3061.59",
+   "tax": "551.09",
+   "total": "3612.68"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2751.9905",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3682.0709",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "767.8520",
+     "discount": "5"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "163.16",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "13075.61",
+   "tax": "2092.10",
+   "total": "15167.71"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1747.57",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2731.78",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "5685.34",
+   "tax": "1023.36",
+   "total": "6708.70"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2631.69",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4177.3426",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "210.42",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "6560.19",
+   "tax": "1180.83",
+   "total": "7741.02"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4418.30",
+     "discount": "15"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3792.25",
+     "discount": "5"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1542.9770",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "17314.62",
+   "tax": "2770.34",
+   "total": "20084.96"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "586.1991",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2902.31",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1376.34",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "6769.15",
+   "tax": "1218.45",
+   "total": "7987.60"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2045.21",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1561.4783",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4073.85",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1600.39",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3970.94",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "20782.58",
+   "tax": "3325.21",
+   "total": "24107.79"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4088.9978",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "2848.26",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "9710.98",
+   "tax": "1747.98",
+   "total": "11458.96"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2467.54",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "316.17",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "5136.64",
+   "tax": "924.59",
+   "total": "6061.23"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2282.8042",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4958.2231",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "7912.41",
+   "tax": "1424.23",
+   "total": "9336.64"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4395.3478",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3707.94",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1146.66",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "6765.61",
+   "tax": "1082.50",
+   "total": "7848.11"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3444.81",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2760.3709",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1601.02",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "13836.73",
+   "tax": "2490.61",
+   "total": "16327.34"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2300.72",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "1852.27",
+   "tax": "333.41",
+   "total": "2185.68"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2781.16",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "419.83",
+     "discount": "5"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "915.3985",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "9867.14",
+   "tax": "1776.08",
+   "total": "11643.22"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1068.6659",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1300.68",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3531.85",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "9164.78",
+   "tax": "1649.66",
+   "total": "10814.44"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "4996.73",
+     "discount": "5"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2509.80",
+     "discount": "15"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3869.40",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1162.7709",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "1724.7867",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "28106.02",
+   "tax": "4496.96",
+   "total": "32602.98"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2472.7106",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "1640.91",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2461.98",
+     "discount": "15"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1507.79",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "12824.60",
+   "tax": "2051.94",
+   "total": "14876.54"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3614.9466",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "7275.85",
+   "tax": "1309.65",
+   "total": "8585.50"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2327.61",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1088.0899",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1743.5067",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "7495.70",
+   "tax": "1349.23",
+   "total": "8844.93"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1312.5324",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "1112.31",
+   "tax": "200.22",
+   "total": "1312.53"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3716.23",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3970.9377",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1497.22",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3008.36",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3237.29",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "24685.88",
+   "tax": "4443.46",
+   "total": "29129.34"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3089.24",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "5236.00",
+   "tax": "942.48",
+   "total": "6178.48"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3934.4930",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2648.99",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "8246.68",
+   "tax": "1484.40",
+   "total": "9731.08"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "875.5493",
+     "discount": "10"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2282.78",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "959.0601",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2183.97",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "9317.54",
+   "tax": "1490.81",
+   "total": "10808.35"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4684.1233",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "3337.44",
+   "tax": "600.74",
+   "total": "3938.18"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "874.0794",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4113.6908",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "3240.90",
+   "tax": "583.36",
+   "total": "3824.26"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3360.5295",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3263.6833",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4317.18",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2051.63",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "12755.72",
+   "tax": "2040.91",
+   "total": "14796.63"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "583.8459",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "1606.26",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "3727.72",
+   "tax": "670.99",
+   "total": "4398.71"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3149.50",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1398.8852",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "863.3017",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "6692.64",
+   "tax": "1204.68",
+   "total": "7897.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4362.38",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2494.41",
+     "discount": "5"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "4452.81",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "4629.9833",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4141.6704",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "31447.24",
+   "tax": "5660.50",
+   "total": "37107.74"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2325.5407",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "1675.18",
+   "tax": "301.53",
+   "total": "1976.71"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4126.67",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "10491.53",
+   "tax": "1888.48",
+   "total": "12380.01"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "115.7963",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2361.8566",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "1142.81",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1685.11",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "5077.79",
+   "tax": "914.00",
+   "total": "5991.79"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "769.6342",
+     "discount": "15"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "34.8967",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4737.68",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1826.12",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "6310.71",
+   "tax": "1135.93",
+   "total": "7446.64"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4138.5906",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1757.2945",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "361.87",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "717.1237",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3388.67",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "15997.61",
+   "tax": "2879.57",
+   "total": "18877.18"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3535.8077",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4360.5709",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3723.5546",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "2220.44",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4863.91",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "17480.44",
+   "tax": "3146.48",
+   "total": "20626.92"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3511.65",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1663.17",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2657.69",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1268.0786",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "9504.92",
+   "tax": "1520.79",
+   "total": "11025.71"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2841.79",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "50.29",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4987.7184",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "3571.1145",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "17398.02",
+   "tax": "3131.64",
+   "total": "20529.66"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "700.6913",
+     "discount": "5"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2374.61",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1123.2340",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "7223.56",
+   "tax": "1300.24",
+   "total": "8523.80"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4166.9499",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "21.47",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "961.77",
+     "discount": "5"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "619.49",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "15121.90",
+   "tax": "2721.94",
+   "total": "17843.84"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "353.4638",
+     "discount": "10"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1467.56",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3523.44",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4579.0052",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3200.3349",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "21341.37",
+   "tax": "3414.62",
+   "total": "24755.99"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3118.0202",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1164.79",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "3897.0196",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "1233.95",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4675.01",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "20249.11",
+   "tax": "3644.84",
+   "total": "23893.95"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2913.9417",
+     "discount": "15"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3589.01",
+     "discount": "10"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3869.5967",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "3917.9480",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "22848.14",
+   "tax": "3655.70",
+   "total": "26503.84"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2937.6393",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2729.9767",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "1423.8339",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2091.0501",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1607.76",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "11841.69",
+   "tax": "2131.50",
+   "total": "13973.19"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4259.74",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1984.12",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3803.16",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "77.1343",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "13853.90",
+   "tax": "2216.62",
+   "total": "16070.52"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4235.00",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "3457.7125",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "3435.38",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "2040.46",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "21243.55",
+   "tax": "3823.84",
+   "total": "25067.39"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "2200.8574",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1496.64",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "5638.32",
+   "tax": "1014.90",
+   "total": "6653.22"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "897.13",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2140.7365",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "357.7089",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4891.29",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "3784.80",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "21800.77",
+   "tax": "3924.14",
+   "total": "25724.91"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "2937.0260",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1607.0318",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4309.81",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "1751.4741",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3821.1190",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "13641.64",
+   "tax": "2455.50",
+   "total": "16097.14"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4160.85",
+     "discount": "10"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4450.74",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1916.9044",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4947.33",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "8760.84",
+   "tax": "1401.74",
+   "total": "10162.58"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1752.4546",
+     "discount": "15"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "699.1469",
+     "discount": "5"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "436.03",
+     "discount": "10"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2243.45",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "4906.96",
+   "tax": "785.11",
+   "total": "5692.07"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2702.26",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4706.3004",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3518.95",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "9557.33",
+   "tax": "1720.32",
+   "total": "11277.65"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "2460.98",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "4271.14",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "123.1813",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "8158.17",
+   "tax": "1305.31",
+   "total": "9463.48"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1556.4471",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4205.00",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "358.0307",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "1923.7464",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "2901.93",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "20060.54",
+   "tax": "3610.90",
+   "total": "23671.44"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "525.9138",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "2287.98",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4150.54",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "8994.79",
+   "tax": "1619.06",
+   "total": "10613.85"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "624.70",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "1249.40",
+   "tax": "224.89",
+   "total": "1474.29"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "3995.85",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "4944.63",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4029.72",
+     "discount": "5"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3576.50",
+     "discount": "10"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "647.0823",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "13853.53",
+   "tax": "2216.57",
+   "total": "16070.10"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4206.48",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "707.2973",
+     "discount": "0"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "3578.01",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "15978.11",
+   "tax": "2876.06",
+   "total": "18854.17"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "487.39",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "1242.84",
+   "tax": "223.71",
+   "total": "1466.55"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "2981.7014",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "1964.7508",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "2479.78",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3281.45",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "30.96",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "13384.60",
+   "tax": "2409.23",
+   "total": "15793.83"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1854.70",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "202.86",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "1959.8639",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "4719.09",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "974.1979",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "7991.22",
+   "tax": "1438.42",
+   "total": "9429.64"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "2131.36",
+     "discount": "0"
+    },
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "4668.2703",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "13162.53",
+   "tax": "2106.00",
+   "total": "15268.53"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "819.23",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "1945.67",
+   "tax": "350.22",
+   "total": "2295.89"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "598.2953",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3348.17",
+     "discount": "10"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "2872.75",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4197.44",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "1665.1523",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "17189.01",
+   "tax": "3094.02",
+   "total": "20283.03"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1.25",
+     "unit_price": "799.75",
+     "discount": "5"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2108.99",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "3",
+     "unit_price": "659.28",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1879.3052",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "8182.12",
+   "tax": "1472.78",
+   "total": "9654.90"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3006.6239",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "2590.30",
+     "discount": "0"
+    },
+    {
+     "kind": "e16",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "4866.40",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "6448.26",
+   "tax": "1031.72",
+   "total": "7479.98"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "2968.77",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "4455.5497",
+     "discount": "5"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "0.75",
+     "unit_price": "476.7441",
+     "discount": "0"
+    },
+    {
+     "kind": "i18",
+     "tip": false,
+     "quantity": "2.375",
+     "unit_price": "4239.88",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "17673.41",
+   "tax": "3181.21",
+   "total": "20854.62"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "1185.7199",
+     "discount": "15"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1449.7846",
+     "discount": "10"
+    },
+    {
+     "kind": "e18",
+     "tip": false,
+     "quantity": "1",
+     "unit_price": "459.15",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "4053.67",
+   "tax": "729.66",
+   "total": "4783.33"
+  },
+  {
+   "lines": [
+    {
+     "kind": "i16",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "4639.32",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "7998.83",
+   "tax": "1279.81",
+   "total": "9278.64"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1.25",
+     "unit_price": "4130.2329",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "4646.51",
+   "tax": "464.65",
+   "total": "5111.16"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "607.54",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "455.66",
+   "tax": "45.57",
+   "total": "501.23"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1133.96",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1459.27",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "3006.6239",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2605.43",
+   "tax": "260.54",
+   "total": "2865.97"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "115.15",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "207.27",
+   "tax": "20.73",
+   "total": "228.00"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "3796.46",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "11389.38",
+   "tax": "1138.94",
+   "total": "12528.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1009.6406",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "504.82",
+   "tax": "50.48",
+   "total": "555.30"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "3036.59",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "2163.57",
+   "tax": "216.36",
+   "total": "2379.93"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1.25",
+     "unit_price": "2816.6937",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "2992.74",
+   "tax": "299.27",
+   "total": "3292.01"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "2668.4737",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "5336.95",
+   "tax": "1387.60",
+   "total": "6724.55"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3855.2838",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1",
+     "unit_price": "550.31",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2188.81",
+   "tax": "55.03",
+   "total": "2243.84"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "1834.29",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "1375.72",
+   "tax": "137.57",
+   "total": "1513.29"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1551.00",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "1706.37",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "7499.85",
+   "tax": "486.32",
+   "total": "7986.17"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "607.54",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "455.66",
+   "tax": "45.57",
+   "total": "501.23"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1133.96",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1459.27",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "3006.6239",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2605.43",
+   "tax": "260.54",
+   "total": "2865.97"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "115.15",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "207.27",
+   "tax": "20.73",
+   "total": "228.00"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "3796.46",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "11389.38",
+   "tax": "1138.94",
+   "total": "12528.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1009.6406",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "504.82",
+   "tax": "50.48",
+   "total": "555.30"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "3036.59",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "2163.57",
+   "tax": "216.36",
+   "total": "2379.93"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1.25",
+     "unit_price": "2816.6937",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "2992.74",
+   "tax": "299.27",
+   "total": "3292.01"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "2668.4737",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "5336.95",
+   "tax": "1387.60",
+   "total": "6724.55"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3855.2838",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1",
+     "unit_price": "550.31",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2188.81",
+   "tax": "55.03",
+   "total": "2243.84"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "1834.29",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "1375.72",
+   "tax": "137.57",
+   "total": "1513.29"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1551.00",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "1706.37",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "7499.85",
+   "tax": "486.32",
+   "total": "7986.17"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "607.54",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "455.66",
+   "tax": "45.57",
+   "total": "501.23"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1133.96",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1459.27",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "3006.6239",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2605.43",
+   "tax": "260.54",
+   "total": "2865.97"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "115.15",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "207.27",
+   "tax": "20.73",
+   "total": "228.00"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "3796.46",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "11389.38",
+   "tax": "1138.94",
+   "total": "12528.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1009.6406",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "504.82",
+   "tax": "50.48",
+   "total": "555.30"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "3036.59",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "2163.57",
+   "tax": "216.36",
+   "total": "2379.93"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1.25",
+     "unit_price": "2816.6937",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "2992.74",
+   "tax": "299.27",
+   "total": "3292.01"
+  },
+  {
+   "lines": [
+    {
+     "kind": "e16",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "2668.4737",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "5336.95",
+   "tax": "1387.60",
+   "total": "6724.55"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": false,
+     "quantity": "0.5",
+     "unit_price": "3855.2838",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1",
+     "unit_price": "550.31",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2188.81",
+   "tax": "55.03",
+   "total": "2243.84"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "1834.29",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "1375.72",
+   "tax": "137.57",
+   "total": "1513.29"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": false,
+     "quantity": "2",
+     "unit_price": "1551.00",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "1706.37",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "7499.85",
+   "tax": "486.32",
+   "total": "7986.17"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "607.54",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "455.66",
+   "tax": "45.57",
+   "total": "501.23"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1133.96",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1459.27",
+     "discount": "15"
+    },
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "3006.6239",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "2605.43",
+   "tax": "260.54",
+   "total": "2865.97"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "2",
+     "unit_price": "115.15",
+     "discount": "10"
+    }
+   ],
+   "untaxed": "207.27",
+   "tax": "20.73",
+   "total": "228.00"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "3",
+     "unit_price": "3796.46",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "11389.38",
+   "tax": "1138.94",
+   "total": "12528.32"
+  },
+  {
+   "lines": [
+    {
+     "kind": "zero",
+     "tip": true,
+     "quantity": "0.5",
+     "unit_price": "1009.6406",
+     "discount": "0"
+    }
+   ],
+   "untaxed": "504.82",
+   "tax": "50.48",
+   "total": "555.30"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "0.75",
+     "unit_price": "3036.59",
+     "discount": "5"
+    }
+   ],
+   "untaxed": "2163.57",
+   "tax": "216.36",
+   "total": "2379.93"
+  },
+  {
+   "lines": [
+    {
+     "kind": "exempt",
+     "tip": true,
+     "quantity": "1.25",
+     "unit_price": "2816.6937",
+     "discount": "15"
+    }
+   ],
+   "untaxed": "2992.74",
+   "tax": "299.27",
+   "total": "3292.01"
+  }
+ ]
+}
