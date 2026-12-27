@@ -556,6 +556,27 @@ msgstr ""
 
 #. module: pos_timbro
 #. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid ""
+"Timbro needs the exact ITBIS for this partial refund. Classify every tax on "
+"the return order so its exact ITBIS can be determined."
+msgstr ""
+"Timbro necesita el ITBIS exacto para este reembolso parcial. Clasifica todos "
+"los impuestos de la orden de devolución para poder determinar su ITBIS "
+"exacto."
+
+#. module: pos_timbro
+#. odoo-python
+#: code:addons/pos_timbro/models/pos_payment_method.py:0
+msgid ""
+"Timbro needs the exact ITBIS for this partial refund. Match the refund "
+"amount to the return order total."
+msgstr ""
+"Timbro necesita el ITBIS exacto para este reembolso parcial. Haz que el "
+"monto del reembolso coincida con el total de la orden de devolución."
+
+#. module: pos_timbro
+#. odoo-python
 #: code:addons/pos_timbro/models/checkout_client.py:0
 msgid "Timbro no longer accepts this company's integration."
 msgstr "Timbro ya no acepta la integración de esta empresa."

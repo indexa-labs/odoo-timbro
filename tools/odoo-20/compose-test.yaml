@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_INITDB_ARGS: --lc-collate=C --lc-ctype=C
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U odoo -d postgres]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks: [qualification]
+  odoo:
+    image: ${ODOO_TIMBRO_TEST_IMAGE:-odoo-timbro-dev:20.0}
+    build: tools/odoo-20
+    # Google Chrome, which runs Odoo's browser tests, and the wkhtmltox package exist only for amd64 Linux.
+    platform: linux/amd64
+    entrypoint: [python3, /odoo-src/odoo-bin]
+    volumes:
+      - ${ODOO_COMMUNITY_SOURCE:?Set the refreshed Community source}:/odoo-src:ro
+      - ${ODOO_TEST_ADDONS_DIR:-./}:/mnt/extra-addons:ro
+    # Odoo is a namespace package: installed add-ons otherwise precede --addons-path.
+    # Keep the image's dependencies, but load every Odoo module from the mounted source.
+    tmpfs:
+      - /usr/lib/python3/dist-packages/odoo:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [qualification]
+networks:
+  qualification:
+    internal: true

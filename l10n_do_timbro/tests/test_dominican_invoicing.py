@@ -565,5 +565,5 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         ).action_record()
         self.assertEqual(
             self.timbro.recorded_sequences,
-            [{"documentType": "E45", "firstNumber": 1, "lastNumber": 100, "expiresOn": None}],
+            [{"sequences": [{"documentType": "E45", "firstNumber": 1, "lastNumber": 100, "expiresOn": None}]}],
         )

@@ -1,7 +1,7 @@
 {
     "name": "Timbro Checkout e-CF",
     "summary": "Collect accepted e-CF with Timbro Checkout and attach the Nota de Crédito (E34) to its refunds",
-    "version": "20.0.1.0.2",
+    "version": "20.0.1.0.3",
     "category": "Accounting/Payment Providers",
     "author": "INDEXA SRL",
     "license": "LGPL-3",

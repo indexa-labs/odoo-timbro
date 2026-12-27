@@ -1,0 +1,91 @@
+name: Odoo 20 tests
+
+on:
+  push:
+    branches: ["20.0"]
+  pull_request:
+    branches: ["20.0"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odoo-20-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mapping:
+    name: Mapping and ITBIS vectors
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - run: "python -m pip install --require-hashes --only-binary=:all: -r tools/odoo-20/timbro-requirements.txt"
+      - run: python -m unittest discover -s tests -p 'test_*.py'
+      - run: node --test tests/js/*.test.mjs
+
+  odoo:
+    name: Install and test on Odoo 20 Community
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: indexa-labs/odoo-dominicana
+          ref: "20.0"
+          path: _odoo-dominicana
+      - run: tools/test-community-20.sh
+        env:
+          ODOO_DOMINICANA_SOURCE: _odoo-dominicana
+
+  translations:
+    name: Translation catalogs up to date
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: indexa-labs/odoo-dominicana
+          ref: "20.0"
+          path: _odoo-dominicana
+      - run: tools/export-translations.sh --check
+        env:
+          ODOO_DOMINICANA_SOURCE: _odoo-dominicana
+
+  pos-ecf-without-checkout:
+    name: POS e-CF without Checkout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: indexa-labs/odoo-dominicana
+          ref: "20.0"
+          path: _odoo-dominicana
+      - name: Refuse a Checkout dependency
+        # A register must issue e-CF with no Timbro Checkout add-on installed.
+        run: |
+          python3 - <<'PYTHON'
+          import ast
+          from pathlib import Path
+
+          todo, seen = ["l10n_do_timbro_pos", "l10n_do_timbro_pos_restaurant", "l10n_do_timbro_pos_self_order"], set()
+          while todo:
+              module = todo.pop()
+              manifest = Path(module, "__manifest__.py")
+              if module not in seen and manifest.exists():
+                  seen.add(module)
+                  todo += ast.literal_eval(manifest.read_text())["depends"]
+          assert not seen & {"payment_timbro", "pos_timbro"}, sorted(seen)
+          PYTHON
+      - run: tools/test-community-20.sh
+        env:
+          ODOO_DOMINICANA_SOURCE: _odoo-dominicana
+          ODOO_TEST_MODULES: l10n_do_timbro_pos,l10n_do_timbro_pos_restaurant,l10n_do_timbro_pos_self_order
+          ODOO_TEST_TAGS: /l10n_do_timbro_pos,/l10n_do_timbro_pos_restaurant,/l10n_do_timbro_pos_self_order

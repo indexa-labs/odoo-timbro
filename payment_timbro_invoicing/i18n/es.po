@@ -113,6 +113,18 @@ msgid "Journal Entry"
 msgstr "Asiento contable"
 
 #. module: payment_timbro_invoicing
+#. odoo-python
+#: code:addons/payment_timbro_invoicing/models/payment_transaction.py:0
+msgid ""
+"Multiple posted credit notes match this partial refund. Link the exact "
+"credit note to this refund transaction so Timbro can determine its exact "
+"ITBIS."
+msgstr ""
+"Varias notas de crédito publicadas coinciden con este reembolso parcial. "
+"Vincula la nota de crédito exacta a esta transacción de reembolso para que "
+"Timbro pueda determinar su ITBIS exacto."
+
+#. module: payment_timbro_invoicing
 #: model:ir.model,name:payment_timbro_invoicing.model_payment_provider
 msgid "Payment Provider"
 msgstr "Proveedor de pago"
@@ -121,6 +133,16 @@ msgstr "Proveedor de pago"
 #: model:ir.model,name:payment_timbro_invoicing.model_payment_transaction
 msgid "Payment Transaction"
 msgstr "Transacción de pago"
+
+#. module: payment_timbro_invoicing
+#. odoo-python
+#: code:addons/payment_timbro_invoicing/models/payment_transaction.py:0
+msgid ""
+"The credit note linked to this refund does not reverse the invoice collected "
+"by the original Timbro Checkout payment."
+msgstr ""
+"La nota de crédito vinculada a este reembolso no revierte la factura cobrada "
+"con el pago original de Timbro Checkout."
 
 #. module: payment_timbro_invoicing
 #: model:ir.module.module,shortdesc:base.module_payment_timbro_invoicing

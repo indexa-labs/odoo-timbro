@@ -20,7 +20,7 @@ These add-ons require a Timbro account in [Portal Timbro](https://app.timbro.do)
 
 | What you want | Repositories to install |
 | --- | --- |
-| Use Odoo in the Dominican Republic independently, with no Timbro account (B-series NCFs, taxes, and 606/607/608 reports) | [indexa-labs/odoo-dominicana](https://github.com/indexa-labs/odoo-dominicana) only |
+| Use Odoo in the Dominican Republic independently, with no Timbro account (B-series NCFs, taxes, 607/608 reports in Community, and 606 enhancements in Enterprise) | [indexa-labs/odoo-dominicana](https://github.com/indexa-labs/odoo-dominicana) only |
 | Issue DGII electronic invoices (e-CF) with Timbro | Both [indexa-labs/odoo-dominicana](https://github.com/indexa-labs/odoo-dominicana) and `indexa-labs/odoo-timbro` |
 | Collect online or POS QR payments with Timbro Checkout only (no e-CF) | `indexa-labs/odoo-timbro` only |
 
@@ -48,14 +48,15 @@ See the [full module catalog](docs/reference.md#module-catalog) for all 9 add-on
 
 1. Add `https://github.com/indexa-labs/odoo-timbro.git` (branch `20.0`) as a Git submodule in your Odoo.sh repository.
    If you will issue e-CF invoices, also add `https://github.com/indexa-labs/odoo-dominicana.git` (branch `20.0`).
-2. Odoo.sh installs `requirements.txt` from the `odoo-timbro` submodule automatically (`timbro-sdk[integration]>=0.1.0,<0.2`).
-   If you copy the folders without a Git submodule, add that line to your Odoo.sh repository's root `requirements.txt`.
+   Branch `20.0` tracks the latest Odoo 20 release; for repeatable deployments, pin a release tag (from GitHub Releases) on both submodules.
+2. Add `timbro-sdk[integration]>=0.1.0,<0.2` (or `-r odoo-timbro/requirements.txt`) to your Odoo.sh repository's root `requirements.txt`.
+   Odoo.sh reads Python dependencies from the project root `requirements.txt`, not automatically from submodule folders.
 3. Push your branch to Odoo.sh.
 4. Update the Apps list and install **Timbro e-CF Invoicing** (`l10n_do_timbro`), **Timbro Checkout Payments** (`payment_timbro`), or both.
 
 ### On a self-hosted server
 
-1. Clone branch `20.0` into your add-ons directory. Skip `odoo-dominicana` if you only use Timbro Checkout without e-CF.
+1. Clone branch `20.0` (or check out a release tag for repeatable deployments) into your add-ons directory. Skip `odoo-dominicana` if you only use Timbro Checkout without e-CF.
 
    ```sh
    git clone --branch 20.0 https://github.com/indexa-labs/odoo-dominicana.git /mnt/extra-addons/odoo-dominicana

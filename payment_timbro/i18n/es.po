@@ -166,6 +166,18 @@ msgid "ID"
 msgstr "ID"
 
 #. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Multiple posted credit notes match this partial refund. Link the exact "
+"credit note to this refund transaction so Timbro can determine its exact "
+"ITBIS."
+msgstr ""
+"Varias notas de crédito publicadas coinciden con este reembolso parcial. "
+"Vincula la nota de crédito exacta a esta transacción de reembolso para que "
+"Timbro pueda determinar su ITBIS exacto."
+
+#. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_res_company__onboarding_payment_module
 msgid "Onboarding Payment Module"
 msgstr "Proveedor de pago sugerido"
@@ -184,6 +196,16 @@ msgstr "Transacción de pago"
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_payments_status
 msgid "Payments"
 msgstr "Pagos"
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"The credit note linked to this refund does not reverse the invoice collected "
+"by the original Timbro Checkout payment."
+msgstr ""
+"La nota de crédito vinculada a este reembolso no revierte la factura cobrada "
+"con el pago original de Timbro Checkout."
 
 #. module: payment_timbro
 #: model:ir.model.fields,help:payment_timbro.field_payment_provider__code
@@ -227,6 +249,28 @@ msgstr "Timbro no devolvió un enlace de pago para este cobro."
 #: code:addons/payment_timbro/models/payment_provider.py:0
 msgid "Timbro does not let this company collect payments yet"
 msgstr "Timbro todavía no permite cobrar a esta empresa"
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Timbro needs the exact ITBIS for this partial refund. Classify every tax on "
+"the matching credit note so its exact ITBIS can be determined."
+msgstr ""
+"Timbro necesita el ITBIS exacto para este reembolso parcial. Clasifica todos "
+"los impuestos de la nota de crédito correspondiente para poder determinar su "
+"ITBIS exacto."
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Timbro needs the exact ITBIS for this partial refund. Post a matching credit "
+"note with classified ITBIS taxes before refunding."
+msgstr ""
+"Timbro necesita el ITBIS exacto para este reembolso parcial. Publica una "
+"nota de crédito correspondiente con los impuestos de ITBIS clasificados "
+"antes de reembolsar."
 
 #. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_setup_state

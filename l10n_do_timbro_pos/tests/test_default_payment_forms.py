@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo.addons.l10n_do_timbro.tests.common import dominican_company
+from odoo.addons.l10n_do_timbro_pos.models.pos_payment_method import DGII_PAYMENT_FORM_BY_JOURNAL_FORM
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.tests import Form, tagged
 
@@ -40,6 +41,40 @@ class DominicanPosPaymentFormTests(CommonPosTest):
         )
 
         self.assertEqual(methods.mapped("l10n_do_payment_form"), ["2", "3"])
+
+    def test_bank_pos_method_maps_all_dominican_journal_payment_forms(self):
+        self.assertEqual(
+            DGII_PAYMENT_FORM_BY_JOURNAL_FORM,
+            {"cash": "1", "bank": "2", "card": "3", "gift": "5", "swap": "6", "other": "8"},
+        )
+        available_forms = {
+            code for code, _label in self.env["account.journal"]._fields["l10n_do_payment_form"].selection
+        }
+        expected = [
+            (form_code, dgii_code)
+            for form_code, dgii_code in (("gift", "5"), ("swap", "6"), ("other", "8"))
+            if form_code in available_forms
+        ]
+        self.assertTrue(expected)
+        for index, (form_code, dgii_code) in enumerate(expected, start=1):
+            journal = self.env["account.journal"].create(
+                {
+                    "name": f"POS Journal {form_code}",
+                    "type": "bank",
+                    "code": f"PF{index}",
+                    "company_id": self.company.id,
+                    "l10n_do_payment_form": form_code,
+                }
+            )
+            method = self.env["pos.payment.method"].create(
+                {
+                    "name": f"POS {form_code}",
+                    "company_id": self.company.id,
+                    "type": "bank",
+                    "journal_id": journal.id,
+                }
+            )
+            self.assertEqual(method.l10n_do_payment_form, dgii_code, form_code)
 
     def test_an_existing_explicit_payment_form_survives_journal_default_changes(self):
         method = self.env["pos.payment.method"].create(

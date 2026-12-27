@@ -136,11 +136,14 @@ class FakeTimbro(FakeTimbroBusiness):
         path, method = request.url.path, request.method
         if path.startswith("/v1/invoices") and (refused := self.authorized(request)):
             return refused
-        if method == "POST" and path == "/v1/business/record-sequence":
+        if method == "POST" and path == "/v1/business/record-sequences":
             if "sequences:live" not in self.scopes_of(request):
                 return problem(403, "operation_not_permitted")
             self.recorded_sequences.append(json.loads(request.content))
-            return httpx.Response(200, json=self.business)
+            return httpx.Response(
+                200,
+                json={"object": "business_sequence_recording", "sequences": [], "business": self.business},
+            )
         if method == "POST" and path == "/v1/invoices":
             return self.refusal or self._accept(json.loads(request.content), self.rnc_of(request))
         match = re.fullmatch(r"/v1/invoices/([^/]+)/replacements", path)

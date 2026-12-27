@@ -1,0 +1,70 @@
+[MAIN]
+load-plugins=pylint_odoo
+reports=no
+score=no
+persistent=no
+
+[MESSAGES CONTROL]
+disable=all
+# Audited against every message in pylint-odoo 10.0.11.
+# Applicability and exclusions: docs/development/lint-policy.md.
+enable=attribute-deprecated,
+       attribute-string-redundant,
+       context-overridden,
+       development-status-allowed,
+       except-pass,
+       inheritable-method-lambda,
+       inheritable-method-string,
+       invalid-email,
+       license-allowed,
+       manifest-author-string,
+       manifest-behind-migrations,
+       manifest-deprecated-key,
+       manifest-maintainers-list,
+       manifest-required-key,
+       manifest-summary-multiline,
+       no-raise-unlink,
+       no-search-all,
+       no-wizard-in-models,
+       odoo-addons-relative-import,
+       odoo-exception-warning,
+       prefer-env-translation,
+       print-used,
+       test-folder-imported,
+       translation-field,
+       translation-format-truncated,
+       translation-positional-used,
+       use-vim-comment,
+       website-manifest-key-not-valid-uri,
+       invalid-commit,
+       sql-injection,
+       external-request-timeout,
+       no-write-in-compute,
+       method-required-super,
+       missing-return,
+       super-method-mismatch,
+       deprecated-name-get,
+       deprecated-odoo-model-method,
+       deprecated-self-cr,
+       deprecated-inselect-operator,
+       renamed-field-parameter,
+       method-compute,
+       method-search,
+       method-inverse,
+       translation-required,
+       translation-fstring-interpolation,
+       translation-not-lazy,
+       translation-format-interpolation,
+       translation-injection,
+       translation-unsupported-format,
+       translation-too-many-args,
+       translation-too-few-args,
+       manifest-version-format,
+       manifest-data-duplicated,
+       manifest-external-assets,
+       resource-not-exist
+
+[ODOOLINT]
+valid-odoo-versions=20.0
+# Extend the OCA defaults with the removed Odoo 20 declaration.
+attribute-deprecated=_columns,_defaults,length,_sql_constraints

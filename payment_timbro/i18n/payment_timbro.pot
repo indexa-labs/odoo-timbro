@@ -100,6 +100,15 @@ msgid "ID"
 msgstr ""
 
 #. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Multiple posted credit notes match this partial refund. Link the exact "
+"credit note to this refund transaction so Timbro can determine its exact "
+"ITBIS."
+msgstr ""
+
+#. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_res_company__onboarding_payment_module
 msgid "Onboarding Payment Module"
 msgstr ""
@@ -117,6 +126,14 @@ msgstr ""
 #. module: payment_timbro
 #: model:ir.model.fields,field_description:payment_timbro.field_payment_provider__timbro_payments_status
 msgid "Payments"
+msgstr ""
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"The credit note linked to this refund does not reverse the invoice collected"
+" by the original Timbro Checkout payment."
 msgstr ""
 
 #. module: payment_timbro
@@ -158,6 +175,22 @@ msgstr ""
 #. odoo-python
 #: code:addons/payment_timbro/models/payment_provider.py:0
 msgid "Timbro does not let this company collect payments yet"
+msgstr ""
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Timbro needs the exact ITBIS for this partial refund. Classify every tax on "
+"the matching credit note so its exact ITBIS can be determined."
+msgstr ""
+
+#. module: payment_timbro
+#. odoo-python
+#: code:addons/payment_timbro/models/payment_transaction.py:0
+msgid ""
+"Timbro needs the exact ITBIS for this partial refund. Post a matching credit"
+" note with classified ITBIS taxes before refunding."
 msgstr ""
 
 #. module: payment_timbro

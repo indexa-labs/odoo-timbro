@@ -12,7 +12,13 @@ from odoo.tools.urls import urljoin
 from timbro_sdk import TimbroError
 
 from ..controllers.main import RETURN_ROUTE
-from ..utils import timbro_amount, timbro_money
+from ..utils import (
+    timbro_amount,
+    timbro_decimal,
+    timbro_money,
+    timbro_move_itbis,
+    timbro_zero_refund_tax,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -96,30 +102,99 @@ class PaymentTransaction(models.Model):
         total = sum(self.invoice_ids.mapped("amount_total"))
         return sum(self.invoice_ids.mapped("amount_tax")) * self.amount / total if total else 0.0
 
+    def _timbro_matching_credit_note(self):
+        """Return the single posted credit note matching this refund's amount and currency, if any."""
+        notes = self.invoice_ids.filtered(
+            lambda move: (
+                move.move_type == "out_refund"
+                and move.state == "posted"
+                and move.currency_id == self.currency_id
+                and not self.currency_id.compare_amounts(move.amount_total, -self.amount)
+            )
+        )
+        if len(notes) > 1:
+            raise ValidationError(
+                self.env._(
+                    "Multiple posted credit notes match this partial refund. Link the exact credit note "
+                    "to this refund transaction so Timbro can determine its exact ITBIS."
+                )
+            )
+        if notes:
+            source = self.source_transaction_id
+            if notes.reversed_entry_id and source.invoice_ids and notes.reversed_entry_id not in source.invoice_ids:
+                raise ValidationError(
+                    self.env._(
+                        "The credit note linked to this refund does not reverse the invoice collected by "
+                        "the original Timbro Checkout payment."
+                    )
+                )
+            return notes
+        return self.env["account.move"]
+
+    def _timbro_credit_note_itbis(self, note):
+        """Return exact ITBIS from `note`'s classified tax lines, or raise ValidationError."""
+        itbis = timbro_move_itbis(note, self.currency_id)
+        if itbis is None:
+            raise ValidationError(
+                self.env._(
+                    "Timbro needs the exact ITBIS for this partial refund. Classify every tax on the "
+                    "matching credit note so its exact ITBIS can be determined."
+                )
+            )
+        return itbis
+
     def _timbro_source_included_tax(self, *, client=None):
-        """The ITBIS collected on this payment, falling back to Checkout when no local record declares it."""
-        source_tax = self._timbro_included_tax()
-        if source_tax is not None:
-            return source_tax
+        """The exact ITBIS collected on this payment as a Decimal, or None when it cannot be proven."""
+        currency = self.currency_id
+        zero = timbro_decimal(currency, 0)
+        if self.invoice_ids:
+            move_taxes = [timbro_move_itbis(inv, currency) for inv in self.invoice_ids]
+            if all(tax is not None for tax in move_taxes):
+                total = sum(
+                    (timbro_decimal(currency, amount) for amount in self.invoice_ids.mapped("amount_total")), zero
+                )
+                tax = sum(move_taxes, zero)
+                if tax == zero:
+                    return zero
+                if total and timbro_decimal(currency, self.amount) == total:
+                    return tax
+        else:
+            source_tax = self._timbro_included_tax()
+            if source_tax is not None:
+                return timbro_decimal(currency, source_tax)
         if client is not None and self.provider_reference:
             payment = client.payments.retrieve(self.provider_reference)
             included = (payment.get("tax") or {}).get("includedAmount")
             if included is not None:
-                return float(included)
+                return timbro_decimal(currency, included)
         return None
 
     def _timbro_refund_tax(self, *, client=None):
-        """The ITBIS returned by this refund; None for full refunds or without known source tax."""
+        """The exact ITBIS returned by this refund as a Decimal, or None for full refunds.
+
+        Raises `ValidationError` when a partial refund cannot prove its exact ITBIS.
+        """
         source = self.source_transaction_id
-        if not source or not source.amount:
+        currency = self.currency_id
+        if not source or not source.amount or currency.compare_amounts(source.amount, 0) <= 0:
             return None
-        refund_amount = -self.amount
-        if self.currency_id.compare_amounts(refund_amount, source.amount) >= 0:
+        refund_amount = timbro_decimal(currency, -self.amount)
+        source_amount = timbro_decimal(currency, source.amount)
+        if refund_amount >= source_amount:
             return None
+        note = self._timbro_matching_credit_note()
+        if note:
+            return self._timbro_credit_note_itbis(note)
         source_tax = source._timbro_source_included_tax(client=client)
-        if source_tax is None:
-            return None
-        return source_tax * refund_amount / source.amount if source_tax else 0.0
+        zero_tax = timbro_zero_refund_tax(client, currency, source.provider_reference, source_tax=source_tax)
+        if zero_tax is not None:
+            return zero_tax
+        raise ValidationError(
+            self.env._(
+                "Timbro needs the exact ITBIS for this partial refund. Post a matching credit note "
+                "with classified ITBIS taxes before refunding."
+            )
+        )
 
     def _timbro_refund_request(self, *, client=None):
         """The Checkout refund request for this transaction, including exact `taxAmount` on partial refunds."""
