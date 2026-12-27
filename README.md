@@ -49,7 +49,7 @@ See the [full module catalog](docs/reference.md#module-catalog) for all 9 add-on
 1. Add `https://github.com/indexa-labs/odoo-timbro.git` (branch `20.0`) as a Git submodule in your Odoo.sh repository.
    If you will issue e-CF invoices, also add `https://github.com/indexa-labs/odoo-dominicana.git` (branch `20.0`).
    Branch `20.0` tracks the latest Odoo 20 release; for repeatable deployments, pin a release tag (from GitHub Releases) on both submodules.
-2. Add `timbro-sdk[integration]>=0.1.0,<0.2` (or `-r odoo-timbro/requirements.txt`) to your Odoo.sh repository's root `requirements.txt`.
+2. Add `timbro-sdk[integration]>=0.2.0,<0.3` (or `-r odoo-timbro/requirements.txt`) to your Odoo.sh repository's root `requirements.txt`.
    Odoo.sh reads Python dependencies from the project root `requirements.txt`, not automatically from submodule folders.
 3. Push your branch to Odoo.sh.
 4. Update the Apps list and install **Timbro e-CF Invoicing** (`l10n_do_timbro`), **Timbro Checkout Payments** (`payment_timbro`), or both.

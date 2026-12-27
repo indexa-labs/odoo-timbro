@@ -46,7 +46,7 @@ class TimbroSignInTests(TransactionCase):
         self.assertEqual(self.company.timbro_setup_heading, "Connected to Timbro in test mode")
         self.assertFalse(self.env["timbro.sign.in"].search([]), "a finished sign-in is forgotten")
 
-        self.company._timbro_admin_client().business.retrieve()
+        self.company._timbro_client().business.retrieve()
         self.assertRegex(self.timbro.business_reads[-1], r"^Bearer machine_token_\d+$")
 
         accountant = new_test_user(self.env, login="timbro-accountant", groups="account.group_account_manager")

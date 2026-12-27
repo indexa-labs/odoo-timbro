@@ -225,7 +225,7 @@ class TimbroIntegration(models.Model):
         """Read the business again; return whether Timbro answered."""
         self.ensure_one()
         try:
-            business = self.company_id._timbro_admin_client().business.retrieve()
+            business = self.company_id._timbro_client().business.retrieve()
         except TimbroError as error:
             if isinstance(error, AuthenticationError):
                 self._mark_revoked()
