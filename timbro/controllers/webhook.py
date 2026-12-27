@@ -3,7 +3,6 @@
 
 from odoo import http
 from odoo.http import request
-from timbro_sdk import EVENT_SHAPES
 from timbro_sdk.webhooks import WebhookVerificationError, verify
 
 
@@ -25,7 +24,6 @@ class TimbroWebhook(http.Controller):
                 body=request.httprequest.get_data(),
                 headers=request.httprequest.headers,
                 secret=integration.webhook_secret,
-                event_shapes=EVENT_SHAPES,
             )
         except (WebhookVerificationError, TypeError, ValueError):
             return request.make_response("", status=400)

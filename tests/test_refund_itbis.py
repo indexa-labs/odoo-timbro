@@ -676,6 +676,35 @@ class RefundItbisContractTests(unittest.TestCase):
         admin_client.business.record_sequence.assert_not_called()
         integration._apply_business.assert_called_once_with(business)
 
+    def test_sequence_record_wizard_reports_range_overlap_replaces_conflict_clearly(self):
+        from timbro_sdk import ConflictError
+
+        integration = MagicMock(mode="live")
+        admin_client = MagicMock()
+        conflict = ConflictError(
+            "Sequence range overlaps an existing E45 sequence; pass replaces to supersede it.",
+            status=409,
+            title="Conflict",
+            code="sequence_range_overlap",
+            request_id="req_seq_overlap_1",
+        )
+        admin_client.business.record_sequences.side_effect = conflict
+        wizard = self.SeqWizard()
+        wizard.ensure_one = lambda: None
+        wizard.env = _FakeEnv()
+        wizard.document_type_id = types.SimpleNamespace(doc_code_prefix="E45")
+        wizard.first_number = 1
+        wizard.last_number = 100
+        wizard.expires_on = None
+        wizard.company_id = types.SimpleNamespace(
+            _timbro_integration=lambda: integration,
+            _timbro_admin_client=lambda application: admin_client,
+        )
+
+        with self.assertRaisesRegex(_ExactUserError, "overlaps.*replaces"):
+            wizard.action_record()
+        integration._apply_business.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

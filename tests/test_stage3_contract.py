@@ -15,7 +15,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from timbro_sdk import (
-    EVENT_SHAPES,
     WEBHOOK_EVENT_TYPES,
     InvalidRequestError,
     Timbro,
@@ -334,13 +333,13 @@ def _load_addon_module(path: Path, name: str, *, package: str | None = None, ext
 class Stage3ContractTests(unittest.TestCase):
     def test_unified_sdk_pin_in_requirements_and_manifests(self):
         req = (ROOT / "requirements.txt").read_text("utf-8")
-        self.assertIn("timbro-sdk[integration]>=0.1.0,<0.2", req)
+        self.assertIn("timbro-sdk[integration]>=0.2.0,<0.3", req)
         self.assertNotIn("timbro-invoices", req)
         self.assertNotIn("timbro-payments", req)
         for addon in ("timbro", "l10n_do_timbro", "payment_timbro"):
             manifest = ast.literal_eval((ROOT / addon / "__manifest__.py").read_text("utf-8"))
             deps = manifest["external_dependencies"]["python"]
-            self.assertIn("timbro-sdk[integration]>=0.1.0,<0.2", deps, addon)
+            self.assertIn("timbro-sdk[integration]>=0.2.0,<0.3", deps, addon)
             self.assertFalse(any("timbro-invoices" in d or "timbro-payments" in d for d in deps), addon)
 
     def test_invoice_events_are_snake_case_and_verified_by_timbro_sdk(self):
@@ -397,9 +396,24 @@ class Stage3ContractTests(unittest.TestCase):
             )
             body = json.dumps(event).encode()
             headers = sign_webhook(body, WEBHOOK_SECRET, webhook_id=event["id"])
-            verified = verify(body=body, headers=headers, secret=WEBHOOK_SECRET, event_shapes=EVENT_SHAPES)
+            verified = verify(body=body, headers=headers, secret=WEBHOOK_SECRET)
             self.assertEqual(verified["type"], event_type)
             self.assertEqual(verified["data"]["object"], "invoice")
+
+        # timbro-sdk >= 0.2.0 rejects malformed known events with default verify() (no explicit event_shapes).
+        from timbro_sdk.webhooks import WebhookVerificationError
+
+        malformed = {
+            "id": "evt_malformed_1",
+            "type": "invoice.accepted",
+            "apiVersion": "2026-01-01",
+            "createdAt": "2026-12-27T00:00:00Z",
+            "data": {"object": "invoice"},
+        }
+        malformed_body = json.dumps(malformed).encode()
+        malformed_headers = sign_webhook(malformed_body, WEBHOOK_SECRET, webhook_id=malformed["id"])
+        with self.assertRaises(WebhookVerificationError):
+            verify(body=malformed_body, headers=malformed_headers, secret=WEBHOOK_SECRET)
 
     def test_payment_and_invoicing_stage3_request_shapes_and_partial_refund_tax_amount(self):
         saved, env = _install_minimal_odoo_stubs()

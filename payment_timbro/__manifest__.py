@@ -1,13 +1,13 @@
 {
     "name": "Timbro Checkout Payments",
     "summary": "Collect invoice and order payments with Timbro Checkout and refund from Odoo",
-    "version": "20.0.2.1.2",
+    "version": "20.0.2.1.3",
     "category": "Accounting/Payment Providers",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
     "website": "https://timbro.do",
     "depends": ["account_payment", "timbro"],
-    "external_dependencies": {"python": ["timbro-sdk[integration]>=0.1.0,<0.2"]},
+    "external_dependencies": {"python": ["timbro-sdk[integration]>=0.2.0,<0.3"]},
     "data": [
         "views/payment_provider_views.xml",
         "data/payment_provider_data.xml",

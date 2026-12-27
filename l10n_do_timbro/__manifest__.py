@@ -1,7 +1,7 @@
 {
     "name": "Timbro e-CF Invoicing",
     "summary": "Issue Dominican e-CF with Timbro",
-    "version": "20.0.6.9.2",
+    "version": "20.0.6.9.3",
     "category": "Accounting/Localizations",
     "author": "INDEXA SRL",
     "license": "LGPL-3",
@@ -14,7 +14,7 @@
         "l10n_latam_invoice_document",
         "timbro",
     ],
-    "external_dependencies": {"python": ["timbro-sdk[integration]>=0.1.0,<0.2"]},
+    "external_dependencies": {"python": ["timbro-sdk[integration]>=0.2.0,<0.3"]},
     "data": [
         "security/ir.access.csv",
         "data/uom_uom_data.xml",

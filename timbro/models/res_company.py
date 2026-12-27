@@ -223,7 +223,7 @@ class ResCompany(models.Model):
         self._timbro_check_connectable()
         credential = IntegrationCredential(client_id=client_id, private_key=private_key, key_id=key_id, mode="test")
         try:
-            business = TimbroAdminClient(credential).business.retrieve()
+            business = TimbroClient(credential).business.retrieve()
         except TimbroError as error:
             raise UserError(self.env["timbro.integration"]._call_error_message(error)) from error
         values = {"client_id": client_id, "private_key": private_key, "key_id": key_id, "mode": "test"}
@@ -258,7 +258,7 @@ class ResCompany(models.Model):
             raise UserError(self.env._("Only a connected integration in test mode can switch to live mode."))
         credential = dataclasses.replace(integration._credential(), mode="live")
         try:
-            business = TimbroAdminClient(credential).business.retrieve()
+            business = TimbroClient(credential).business.retrieve()
         except AuthenticationError as error:
             if error.code != "invalid_scope":
                 raise UserError(integration._call_error_message(error)) from error
