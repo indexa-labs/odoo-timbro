@@ -28,7 +28,7 @@ En una empresa dominicana nueva, la instalación prepara estos valores sin cambi
 
 - Los diarios de ventas y compras que todavía no tienen asientos activan comprobantes fiscales.
 - Una factura de cliente nueva propone el «Comprobante por defecto» del cliente. Si está vacío, propone Factura de Crédito Fiscal (`E31`) cuando el cliente tiene RNC o cédula, y Factura de Consumo (`E32`) en los demás casos, incluso para clientes del exterior. La Factura de Exportación (`E46`) se propone solo si es su comprobante por defecto. El punto de venta aplica la misma regla.
-- Los impuestos ITBIS 18 %, ITBIS 16 %, tasa cero, exento y propina legal del plan contable reciben su clasificación DGII, y sus retenciones de ITBIS e ISR de compras quedan clasificadas como retenciones.
+- Los impuestos ITBIS 18 %, ITBIS 16 %, tasa cero, exento y propina legal del plan contable reciben su indicador de facturación e-CF o código de impuesto adicional, y sus retenciones de ITBIS e ISR de compras quedan marcadas como retenciones.
 - Odoo crea el contacto «Consumidor final», sin RNC. Una sucursal usa el de su empresa principal.
 - El tipo de ingreso por defecto es «01».
 
@@ -39,7 +39,7 @@ Odoo no permite activar comprobantes fiscales en un diario con asientos confirma
 - Si el diario de ventas por defecto ya tiene asientos, Odoo crea el diario **Facturas fiscales** (código `FISC`, o `FISC2` si ya existe) con comprobantes fiscales y lo pone primero.
 - Los diarios de compras con asientos confirmados siguen sin comprobantes fiscales. Para emitir un Comprobante de Compras (`E41`), crea un diario de compras con comprobantes fiscales.
 - Las cajas del punto de venta cuyo diario de facturas tiene asientos pasan a **Facturas fiscales** (salvo si usan otra moneda). Las ventas ya cobradas no cambian.
-- Los impuestos de ventas sin clasificación DGII aparecen en **Facturación › Configuración › Ajustes › República Dominicana (DGII)**, en «Impuestos de ventas por clasificar».
+- Los impuestos de ventas sin indicador de facturación e-CF ni código de impuesto adicional aparecen en **Facturación › Configuración › Ajustes › República Dominicana (DGII)**, en «Impuestos de ventas por clasificar».
 - La instalación falla mientras una caja dominicana tenga una sesión abierta. Cierra la sesión antes de instalar los módulos.
 
 ## Conexión, seguridad y varias empresas

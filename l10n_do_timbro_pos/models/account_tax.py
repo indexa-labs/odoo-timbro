@@ -11,6 +11,6 @@ class AccountTax(models.Model):
     def _load_pos_data_fields(self, config):
         return [
             *super()._load_pos_data_fields(config),
-            "l10n_do_tax_classification",
+            "l10n_do_invoicing_indicator",
             "l10n_do_additional_tax_code",
         ]

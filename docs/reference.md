@@ -28,7 +28,7 @@ On a new Dominican company, installation applies these defaults without overwrit
 
 - Sales and purchase journals that have no posted entries yet enable fiscal documents.
 - A new customer invoice proposes the customer's default document type. When empty, it proposes Factura de Crédito Fiscal (`E31`) if the customer has an RNC or cédula, and Factura de Consumo (`E32`) otherwise, including foreign customers. Factura de Exportación (`E46`) is proposed only when configured as the customer's default document type. The POS applies the same rule.
-- Standard chart-of-accounts taxes (18% ITBIS, 16% ITBIS, zero-rated, exempt, and legal tip) receive their DGII classifications, and purchase ITBIS/ISR withholdings are classified as withholdings.
+- Standard chart-of-accounts taxes (18% ITBIS, 16% ITBIS, zero-rated, exempt, and legal tip) receive their e-CF invoicing indicator or additional tax code, and purchase ITBIS/ISR withholdings are flagged as withholdings.
 - Odoo creates the `Consumidor final` contact with no RNC. Branch companies reuse their parent company's contact.
 - The default income type is `01`.
 

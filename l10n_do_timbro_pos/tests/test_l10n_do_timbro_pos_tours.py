@@ -85,9 +85,7 @@ class PosTimbroTourTests(TimbroPosTourCommon):
         self._issued_sale()
 
     def test_cashier_prints_a_credit_invoice_that_names_its_buyer_and_marks_its_exempt_line(self):
-        exempt = self.timbro_tax.copy(
-            {"name": "POS Timbro exempt", "amount": 0, "l10n_do_tax_classification": "exempt"}
-        )
+        exempt = self.timbro_tax.copy({"name": "POS Timbro exempt", "amount": 0, "l10n_do_invoicing_indicator": "4"})
         self.env["product.product"].create(
             {
                 "name": "Timbro POS exempt",

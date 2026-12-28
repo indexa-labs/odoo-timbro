@@ -83,7 +83,7 @@ msgstr ""
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
-msgid "A tax on line %(identifier)s has no DGII classification"
+msgid "A tax on line %(identifier)s has no e-CF invoicing indicator"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -419,12 +419,6 @@ msgstr ""
 msgid ""
 "Choose the government entity, enter its reference on the invoice, and try "
 "again."
-msgstr ""
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
-msgid "Choose the line's additional tax code and try again."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1356,14 +1350,6 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
-#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
-msgid ""
-"On a Comprobante para Regímenes Especiales (E44), the legal tip must carry "
-"its additional tax code"
-msgstr ""
-
-#. module: l10n_do_timbro
-#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Only a credit payment has a due date"
 msgstr ""
@@ -1428,8 +1414,8 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid ""
-"Open it in Invoicing › Configuration › Taxes, choose its DGII "
-"classification, and try again."
+"Open it in Invoicing › Configuration › Taxes, choose its e-CF invoicing "
+"indicator, and try again."
 msgstr ""
 
 #. module: l10n_do_timbro

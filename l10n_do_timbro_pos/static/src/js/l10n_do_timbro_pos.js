@@ -21,7 +21,13 @@ import { ITBIS_RATES, timbroFiscalTotals } from "./fiscal_totals";
 
 const REQUIRED_LINE_TREATMENTS = { 44: "exempt", 46: "zero_rated" };
 const SPECIAL_REGIME_BUYER_KINDS = { special_regime: "domestic", foreign_diplomat: "foreign_diplomat" };
-const BASE_TAX_CLASSIFICATIONS = new Set(["itbis_18", "itbis_16", "zero_rated", "exempt", "non_billable"]);
+const INDICATOR_TO_TREATMENT = {
+    0: "non_billable",
+    1: "itbis_18",
+    2: "itbis_16",
+    3: "zero_rated",
+    4: "exempt",
+};
 const FOREIGN_IDENTIFIER_MAX_LENGTH = 20;
 const E_SERIES = "e";
 
@@ -193,8 +199,8 @@ patch(PosOrder.prototype, {
             const taxes = fiscalPosition
                 ? fiscalPosition.getTaxesAfterFiscalPosition(line.tax_ids)
                 : line.tax_ids;
-            const baseTaxes = taxes.filter((tax) => BASE_TAX_CLASSIFICATIONS.has(tax.l10n_do_tax_classification));
-            const treatment = baseTaxes.length === 1 && baseTaxes[0].l10n_do_tax_classification;
+            const baseTaxes = taxes.filter((tax) => Object.hasOwn(INDICATOR_TO_TREATMENT, tax.l10n_do_invoicing_indicator));
+            const treatment = baseTaxes.length === 1 && INDICATOR_TO_TREATMENT[baseTaxes[0].l10n_do_invoicing_indicator];
             if (treatment === "non_billable") {
                 nonBillable += line.priceIncl;
                 continue;
@@ -212,13 +218,7 @@ patch(PosOrder.prototype, {
                     ? details.raw_total_excluded_currency + baseTaxAmount
                     : details.raw_total_excluded_currency,
                 base: details.raw_total_excluded_currency,
-                codes: taxes
-                    .map(
-                        (tax) =>
-                            tax.l10n_do_additional_tax_code ||
-                            (tax.l10n_do_tax_classification === "legal_tip" && "001")
-                    )
-                    .filter(Boolean),
+                codes: taxes.map((tax) => tax.l10n_do_additional_tax_code).filter(Boolean),
             });
         }
         const totals = timbroFiscalTotals(lines, round);
@@ -234,17 +234,18 @@ patch(PosOrder.prototype, {
             const taxes = fiscalPosition
                 ? fiscalPosition.getTaxesAfterFiscalPosition(line.tax_ids)
                 : line.tax_ids;
-            const baseTaxes = taxes.filter((tax) => BASE_TAX_CLASSIFICATIONS.has(tax.l10n_do_tax_classification));
+            const baseTaxes = taxes.filter((tax) => Object.hasOwn(INDICATOR_TO_TREATMENT, tax.l10n_do_invoicing_indicator));
             const additionalTaxes = taxes.filter(
-                (tax) => !BASE_TAX_CLASSIFICATIONS.has(tax.l10n_do_tax_classification)
+                (tax) => !Object.hasOwn(INDICATOR_TO_TREATMENT, tax.l10n_do_invoicing_indicator)
             );
-            if (baseTaxes.length !== 1 || baseTaxes[0].l10n_do_tax_classification !== treatment) {
+            if (
+                baseTaxes.length !== 1 ||
+                INDICATOR_TO_TREATMENT[baseTaxes[0].l10n_do_invoicing_indicator] !== treatment
+            ) {
                 return false;
             }
             if (code === "44") {
-                return additionalTaxes.every(
-                    (tax) => tax.l10n_do_tax_classification === "special_regime_additional"
-                );
+                return additionalTaxes.every((tax) => Boolean(tax.l10n_do_additional_tax_code));
             }
             return additionalTaxes.length === 0;
         });

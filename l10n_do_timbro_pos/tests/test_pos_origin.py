@@ -60,7 +60,7 @@ class PosFiscalOriginTests(CommonPosTest):
                 "type_tax_use": "sale",
                 "company_id": cls.company.id,
                 "tax_group_id": tax_group.id,
-                "l10n_do_tax_classification": "itbis_18",
+                "l10n_do_invoicing_indicator": "1",
                 "invoice_repartition_line_ids": tax_repartition_lines,
                 "refund_repartition_line_ids": tax_repartition_lines,
             }
@@ -460,7 +460,7 @@ class PosFiscalOriginTests(CommonPosTest):
         buyer = self.env["res.partner"].create(
             {"name": "Cliente Crédito Fiscal", "vat": "101850043", "country_id": self.company.country_id.id}
         )
-        exempt = self.tax.copy({"name": "POS source exempt", "amount": 0, "l10n_do_tax_classification": "exempt"})
+        exempt = self.tax.copy({"name": "POS source exempt", "amount": 0, "l10n_do_invoicing_indicator": "4"})
         self.pos_session = self._open_session()
         sale_data = self._ui_order_data("pos-origin-e31-0001", to_invoice=True)
         [(_create, _id, taxed)] = sale_data["lines"]
@@ -518,7 +518,7 @@ class PosFiscalOriginTests(CommonPosTest):
     def test_a_reprinted_ticket_marks_the_lines_the_signed_e_cf_declares_exempt(self):
         self.enterContext(fake_timbro())
         self.enterContext(patch.object(self.env.cr, "commit", lambda: None))
-        exempt = self.tax.copy({"name": "POS source exempt", "amount": 0, "l10n_do_tax_classification": "exempt"})
+        exempt = self.tax.copy({"name": "POS source exempt", "amount": 0, "l10n_do_invoicing_indicator": "4"})
         bread = self.product.copy({"name": "POS source bread", "taxes_id": [(6, 0, exempt.ids)]})
         self.pos_session = self._open_session()
         sale_data = self._ui_order_data("pos-origin-exempt-reprint-0001", to_invoice=True)
@@ -533,8 +533,8 @@ class PosFiscalOriginTests(CommonPosTest):
         exempt_sale_line = sale.lines.filtered(lambda line: line.tax_ids == exempt)
 
         # Reclassifying the taxes after the DGII accepted the e-CF leaves the ticket as the e-CF was signed.
-        exempt.l10n_do_tax_classification = "itbis_18"
-        self.tax.l10n_do_tax_classification = "exempt"
+        exempt.l10n_do_invoicing_indicator = "1"
+        self.tax.l10n_do_invoicing_indicator = "4"
         self.env.invalidate_all()
 
         self.assertEqual(sale.timbro_fiscal_state, "fiscal_issued")
