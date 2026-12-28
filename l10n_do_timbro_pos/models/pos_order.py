@@ -5,7 +5,7 @@ from datetime import UTC
 
 from odoo import api, fields, models
 from odoo.addons.l10n_do_fiscal.models.res_partner import CONSUMER_IDENTITY_THRESHOLD_DOP
-from odoo.addons.l10n_do_timbro.mapping import EXPORTER_KINDS, GOVERNMENT_ENTITY_KINDS, SPECIAL_REGIME_BASIS_KINDS
+from odoo.addons.l10n_do_timbro.mapping import EXPORTER_KINDS
 from odoo.addons.l10n_do_timbro.models.projection import ACCEPTED_INVOICE_STATUSES
 from odoo.addons.timbro.models.timbro_integration import DOMINICAN_TIME
 from odoo.exceptions import UserError, ValidationError
@@ -45,28 +45,6 @@ class PosOrder(models.Model):
             ("46", "Comprobante para Exportaciones (E46)"),
         ],
         string="Document Type",
-        copy=False,
-        readonly=True,
-    )
-    l10n_do_government_entity_kind = fields.Selection(
-        selection=GOVERNMENT_ENTITY_KINDS,
-        string="Government Entity",
-        copy=False,
-        readonly=True,
-    )
-    l10n_do_government_authority_reference = fields.Char(
-        string="Government Authority Reference",
-        copy=False,
-        readonly=True,
-    )
-    l10n_do_special_regime_basis_kind = fields.Selection(
-        selection=SPECIAL_REGIME_BASIS_KINDS,
-        string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
-        copy=False,
-        readonly=True,
-    )
-    l10n_do_special_regime_authority_reference = fields.Char(
-        string="Authority Reference (Comprobante para Regímenes Especiales, E44)",
         copy=False,
         readonly=True,
     )

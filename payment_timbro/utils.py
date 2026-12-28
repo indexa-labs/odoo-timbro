@@ -5,20 +5,8 @@
 
 from decimal import ROUND_HALF_UP, Decimal
 
-ITBIS_TAX_CLASSIFICATIONS = frozenset({"itbis_18", "itbis_16"})
-NON_ITBIS_TAX_CLASSIFICATIONS = frozenset(
-    {
-        "zero_rated",
-        "exempt",
-        "non_billable",
-        "legal_tip",
-        "special_regime_additional",
-        "itbis_withholding",
-        "isr_withholding",
-        "itbis_withholding_professional",
-        "isr_withholding_professional",
-    }
-)
+ITBIS_INVOICING_INDICATORS = frozenset({"1", "2", "3"})
+NON_ITBIS_INVOICING_INDICATORS = frozenset({"0", "4"})
 ITBIS_TAX_GROUP_SUFFIXES = (
     "_tax_group_itbis_18",
     "_tax_group_itbis_16",
@@ -61,12 +49,16 @@ def timbro_tax_is_itbis(tax) -> bool | None:
     """Return True for an ITBIS tax, False for a known non-ITBIS tax, or None when unclassified."""
     if not tax:
         return None
-    classification = getattr(tax, "l10n_do_tax_classification", False)
-    if classification in ITBIS_TAX_CLASSIFICATIONS:
-        return True
-    if classification in NON_ITBIS_TAX_CLASSIFICATIONS:
+    if getattr(tax, "is_withholding_tax", False):
         return False
-    if classification:
+    if getattr(tax, "l10n_do_additional_tax_code", False):
+        return False
+    indicator = getattr(tax, "l10n_do_invoicing_indicator", False)
+    if indicator in ITBIS_INVOICING_INDICATORS:
+        return True
+    if indicator in NON_ITBIS_INVOICING_INDICATORS:
+        return False
+    if indicator:
         return None
     tax_group = getattr(tax, "tax_group_id", None)
     if tax_group:

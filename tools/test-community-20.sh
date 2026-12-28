@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the Timbro connector add-ons on a fresh Odoo 20 Community database and run their tests.
-# ODOO_COMMUNITY_SOURCE reuses an Odoo 20.0 checkout; otherwise the branch is cloned.
+# ODOO_COMMUNITY_SOURCE reuses an Odoo 20.0 checkout; otherwise ODOO_COMMUNITY_REF is fetched.
+# ODOO_COMMUNITY_REF pins the Odoo 20.0 commit/ref fetched when ODOO_COMMUNITY_SOURCE is unset.
 # ODOO_DOMINICANA_SOURCE reuses an indexa-labs/odoo-dominicana 20.0 checkout; otherwise the branch is cloned.
 # ODOO_TEST_ADDONS (comma-separated) puts only those add-ons of this repository on the addons path.
 # ODOO_ENTERPRISE_SOURCE adds an Odoo 20.0 Enterprise checkout to the addons path.
@@ -49,16 +50,25 @@ if [[ -n "${ODOO_ENTERPRISE_SOURCE:-}" ]]; then
   echo "Odoo 20.0 Enterprise source: $(git -C "$ODOO_ENTERPRISE_SOURCE" rev-parse HEAD 2>/dev/null || echo "not a git checkout")"
 fi
 
+ODOO_COMMUNITY_REF="${ODOO_COMMUNITY_REF:-efef05a93e5b657e7235808dfa56e29c73f26442}"
 if [[ -z "${ODOO_COMMUNITY_SOURCE:-}" ]]; then
   cloned_source="$(mktemp -d)"
-  git clone --quiet --depth=1 --branch=20.0 https://github.com/odoo/odoo.git "$cloned_source"
+  git init --quiet "$cloned_source"
+  git -C "$cloned_source" remote add origin https://github.com/odoo/odoo.git
+  git -C "$cloned_source" fetch --quiet --depth=1 origin "$ODOO_COMMUNITY_REF"
+  git -C "$cloned_source" checkout --quiet FETCH_HEAD
   # The container's odoo user must be able to read the checkout.
   chmod 755 "$cloned_source"
   export ODOO_COMMUNITY_SOURCE="$cloned_source"
 fi
 ODOO_COMMUNITY_SOURCE="$(realpath "$ODOO_COMMUNITY_SOURCE")"
 export ODOO_COMMUNITY_SOURCE
-echo "Odoo 20.0 source: $(git -C "$ODOO_COMMUNITY_SOURCE" rev-parse HEAD)"
+if ! grep -q '"ret_15_income_person"' "$ODOO_COMMUNITY_SOURCE/addons/l10n_do/data/template/account.tax-do.csv" 2>/dev/null; then
+  echo "Error: ODOO_COMMUNITY_SOURCE ($ODOO_COMMUNITY_SOURCE) is stale (missing ret_15_income_person in l10n_do)." >&2
+  echo "Use an Odoo 20.0 Community checkout at or after commit 89ffcfcac7c3, or unset ODOO_COMMUNITY_SOURCE to fetch $ODOO_COMMUNITY_REF." >&2
+  exit 1
+fi
+echo "Odoo 20.0 source: $(git -C "$ODOO_COMMUNITY_SOURCE" rev-parse HEAD 2>/dev/null || echo "not a git checkout")"
 
 "${compose[@]}" build odoo
 "${compose[@]}" up --detach --wait db

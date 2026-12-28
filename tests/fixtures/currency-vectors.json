@@ -255,7 +255,7 @@
   {
    "id": "C4",
    "kind": "document",
-   "description": "USD 32828.70 x 1, exempt (odoo-pro test_account_move.py:728-762)",
+   "description": "USD 32828.70 x 1, exempt",
    "input": {
     "documentType": "31",
     "currency": "USD",

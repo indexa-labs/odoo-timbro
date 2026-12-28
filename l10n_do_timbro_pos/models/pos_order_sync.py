@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
 from odoo import api, models
-from odoo.addons.l10n_do_fiscal.models.account_tax import DO_BASE_TAX_CLASSIFICATIONS
+from odoo.addons.l10n_do_fiscal.models.account_tax import DO_INDICATOR_TO_TREATMENT
 from odoo.addons.l10n_do_timbro.mapping import EXPORTER_KINDS, GOVERNMENT_ENTITY_KINDS, SPECIAL_REGIME_BASIS_KINDS
 from odoo.addons.l10n_do_timbro.models.projection import ACCEPTED_INVOICE_STATUSES
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -69,12 +69,14 @@ def _export_issue(partner, exporter_kind, authority_reference):
 
 
 def _line_taxes_fit(taxes, code):
-    base_taxes = taxes.filtered(lambda tax: tax.l10n_do_tax_classification in DO_BASE_TAX_CLASSIFICATIONS)
+    base_taxes = taxes.filtered(lambda tax: tax.l10n_do_invoicing_indicator in DO_INDICATOR_TO_TREATMENT)
     additional_taxes = taxes - base_taxes
-    if base_taxes.mapped("l10n_do_tax_classification") != [REQUIRED_LINE_TREATMENTS[code]]:
+    if [DO_INDICATOR_TO_TREATMENT[tax.l10n_do_invoicing_indicator] for tax in base_taxes] != [
+        REQUIRED_LINE_TREATMENTS[code]
+    ]:
         return False
     if code == "44":
-        return all(tax.l10n_do_tax_classification == "special_regime_additional" for tax in additional_taxes)
+        return all(bool(tax.l10n_do_additional_tax_code) for tax in additional_taxes)
     return not additional_taxes
 
 

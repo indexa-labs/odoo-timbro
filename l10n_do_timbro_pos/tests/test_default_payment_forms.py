@@ -1,8 +1,8 @@
 # Copyright 2026 Timbro contributors
 # SPDX-License-Identifier: LGPL-3.0-or-later
 
+from odoo.addons.l10n_do_fiscal.tools.payment_forms import to_ecf_code
 from odoo.addons.l10n_do_timbro.tests.common import dominican_company
-from odoo.addons.l10n_do_timbro_pos.models.pos_payment_method import DGII_PAYMENT_FORM_BY_JOURNAL_FORM
 from odoo.addons.point_of_sale.tests.common import CommonPosTest
 from odoo.tests import Form, tagged
 
@@ -40,23 +40,13 @@ class DominicanPosPaymentFormTests(CommonPosTest):
             ]
         )
 
-        self.assertEqual(methods.mapped("l10n_do_payment_form"), ["2", "3"])
+        self.assertEqual(methods.mapped("l10n_do_payment_form"), ["bank", "card"])
+        self.assertEqual([method._timbro_ecf_payment_form() for method in methods], ["2", "3"])
 
     def test_bank_pos_method_maps_all_dominican_journal_payment_forms(self):
-        self.assertEqual(
-            DGII_PAYMENT_FORM_BY_JOURNAL_FORM,
-            {"cash": "1", "bank": "2", "card": "3", "gift": "5", "swap": "6", "other": "8"},
-        )
-        available_forms = {
-            code for code, _label in self.env["account.journal"]._fields["l10n_do_payment_form"].selection
-        }
-        expected = [
-            (form_code, dgii_code)
-            for form_code, dgii_code in (("gift", "5"), ("swap", "6"), ("other", "8"))
-            if form_code in available_forms
-        ]
-        self.assertTrue(expected)
+        expected = (("cash", "1"), ("bank", "2"), ("card", "3"), ("gift", "5"), ("barter", "6"), ("other", "8"))
         for index, (form_code, dgii_code) in enumerate(expected, start=1):
+            self.assertEqual(to_ecf_code(form_code), dgii_code, form_code)
             journal = self.env["account.journal"].create(
                 {
                     "name": f"POS Journal {form_code}",
@@ -74,7 +64,8 @@ class DominicanPosPaymentFormTests(CommonPosTest):
                     "journal_id": journal.id,
                 }
             )
-            self.assertEqual(method.l10n_do_payment_form, dgii_code, form_code)
+            self.assertEqual(method.l10n_do_payment_form, form_code, form_code)
+            self.assertEqual(method._timbro_ecf_payment_form(), dgii_code, form_code)
 
     def test_an_existing_explicit_payment_form_survives_journal_default_changes(self):
         method = self.env["pos.payment.method"].create(
@@ -83,13 +74,14 @@ class DominicanPosPaymentFormTests(CommonPosTest):
                 "company_id": self.company.id,
                 "type": "bank",
                 "journal_id": self.transfer_journal.id,
-                "l10n_do_payment_form": "8",
+                "l10n_do_payment_form": "other",
             }
         )
 
         self.transfer_journal.l10n_do_payment_form = "card"
 
-        self.assertEqual(method.l10n_do_payment_form, "8")
+        self.assertEqual(method.l10n_do_payment_form, "other")
+        self.assertEqual(method._timbro_ecf_payment_form(), "8")
 
     def test_selecting_a_transfer_journal_in_the_native_form_defaults_to_transfer(self):
         with Form(self.env["pos.payment.method"].with_company(self.company)) as form:
@@ -97,7 +89,7 @@ class DominicanPosPaymentFormTests(CommonPosTest):
             form.type = "bank"
             form.journal_id = self.transfer_journal
             form.outstanding_account_id = self.chart.ref("account_journal_payment_debit_account_id")
-            self.assertEqual(form.l10n_do_payment_form, "2")
+            self.assertEqual(form.l10n_do_payment_form, "bank")
 
     def test_new_dominican_register_derives_forms_from_its_default_journals(self):
         sale_journal = self.chart.ref("sale")
@@ -116,6 +108,14 @@ class DominicanPosPaymentFormTests(CommonPosTest):
 
         bank_methods = config.payment_method_ids.filtered(lambda method: method.type == "bank")
         self.assertEqual(
-            {method.journal_id.l10n_do_payment_form: method.l10n_do_payment_form for method in bank_methods},
+            {method.journal_id.l10n_do_payment_form: method._timbro_ecf_payment_form() for method in bank_methods},
             {"bank": "2", "card": "3"},
         )
+
+    def test_pay_later_method_saves_cleanly_and_maps_to_ecf_credit(self):
+        with Form(self.env["pos.payment.method"].with_company(self.company)) as form:
+            form.name = "Customer Account"
+            form.type = "pay_later"
+            method = form.save()
+        self.assertFalse(method.l10n_do_payment_form)
+        self.assertEqual(method._timbro_ecf_payment_form(), "4")

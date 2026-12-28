@@ -127,15 +127,29 @@ class _FakeRecordSet(list):
         raise AttributeError(name)
 
 
-def _tax(classification=False, *, tax_id=1, xmlid=""):
+def _tax(indicator=False, *, additional_code=False, is_withholding=False, tax_id=1, xmlid=""):
     group = types.SimpleNamespace(id=tax_id, xmlid=xmlid) if xmlid else None
-    return types.SimpleNamespace(id=tax_id, l10n_do_tax_classification=classification, tax_group_id=group)
+    return types.SimpleNamespace(
+        id=tax_id,
+        l10n_do_invoicing_indicator=indicator,
+        l10n_do_additional_tax_code=additional_code,
+        is_withholding_tax=is_withholding,
+        tax_group_id=group,
+    )
 
 
-def _tax_line(amount, classification=False, *, direction_sign=1, tax_id=1, xmlid=""):
+def _tax_line(
+    amount, indicator=False, *, additional_code=False, is_withholding=False, direction_sign=1, tax_id=1, xmlid=""
+):
     return types.SimpleNamespace(
         display_type="tax",
-        tax_line_id=_tax(classification, tax_id=tax_id, xmlid=xmlid),
+        tax_line_id=_tax(
+            indicator,
+            additional_code=additional_code,
+            is_withholding=is_withholding,
+            tax_id=tax_id,
+            xmlid=xmlid,
+        ),
         amount_currency=direction_sign * amount,
     )
 
@@ -170,7 +184,7 @@ class _FakeMove:
         if tax_lines is not None:
             self.line_ids = _FakeRecordSet(tax_lines)
         elif amount_tax:
-            self.line_ids = _FakeRecordSet([_tax_line(amount_tax, "itbis_18", direction_sign=self.direction_sign)])
+            self.line_ids = _FakeRecordSet([_tax_line(amount_tax, "1", direction_sign=self.direction_sign)])
         else:
             self.line_ids = _FakeRecordSet()
 
@@ -398,6 +412,19 @@ class RefundItbisContractTests(unittest.TestCase):
     def test_remaining_balance_fallback_removed_per_adr0008(self):
         self.assertFalse(hasattr(self.utils, "timbro_remaining_refund_tax"))
 
+    def test_timbro_tax_is_itbis_uses_invoicing_indicators_additional_codes_and_withholding(self):
+        for indicator in ("1", "2", "3"):
+            self.assertTrue(
+                self.utils.timbro_tax_is_itbis(types.SimpleNamespace(l10n_do_invoicing_indicator=indicator))
+            )
+        for indicator in ("0", "4"):
+            self.assertFalse(
+                self.utils.timbro_tax_is_itbis(types.SimpleNamespace(l10n_do_invoicing_indicator=indicator))
+            )
+        self.assertFalse(self.utils.timbro_tax_is_itbis(types.SimpleNamespace(l10n_do_additional_tax_code="001")))
+        self.assertFalse(self.utils.timbro_tax_is_itbis(types.SimpleNamespace(is_withholding_tax=True)))
+        self.assertIsNone(self.utils.timbro_tax_is_itbis(types.SimpleNamespace()))
+
     def test_credit_note_itbis_excludes_legal_tip_and_rejects_unclassified_taxes(self):
         inv = _FakeMove(amount_total=128.0, amount_tax=28.0)
         note_with_tip = _FakeMove(
@@ -406,8 +433,8 @@ class RefundItbisContractTests(unittest.TestCase):
             move_type="out_refund",
             reversed_entry_id=inv,
             tax_lines=[
-                _tax_line(9.0, "itbis_18", direction_sign=1, tax_id=1),
-                _tax_line(5.0, "legal_tip", direction_sign=1, tax_id=2),
+                _tax_line(9.0, "1", direction_sign=1, tax_id=1),
+                _tax_line(5.0, additional_code="001", direction_sign=1, tax_id=2),
             ],
         )
         env = _FakeEnv([inv, note_with_tip])
@@ -423,7 +450,7 @@ class RefundItbisContractTests(unittest.TestCase):
         )
         self.assertEqual(refund._timbro_refund_request()["taxAmount"], {"currency": "DOP", "value": "9.00"})
 
-        # Credit note with tax group xmlid fallback (no l10n_do_tax_classification) works for ITBIS 16% + ISC.
+        # Credit note with tax group xmlid fallback (no l10n_do_invoicing_indicator) works for ITBIS 16% + ISC.
         note_group = _FakeMove(
             amount_total=63.0,
             amount_tax=13.0,
@@ -585,8 +612,8 @@ class RefundItbisContractTests(unittest.TestCase):
         sale_line = types.SimpleNamespace(uuid="sale-1", amount=200.0, transaction_id="pay_pos_1")
 
         # Return order with ITBIS 18% + 10% legal tip sends ONLY ITBIS (18.00), not aggregate amount_tax (28.00).
-        itbis_tax = _tax("itbis_18", tax_id=1)
-        tip_tax = _tax("legal_tip", tax_id=2)
+        itbis_tax = _tax("1", tax_id=1)
+        tip_tax = _tax(additional_code="001", tax_id=2)
         pos_taxes = _FakePosTaxes([itbis_tax, tip_tax], [{"id": 1, "amount": 18.0}, {"id": 2, "amount": 10.0}])
         order_line = types.SimpleNamespace(
             tax_ids_after_fiscal_position=pos_taxes, price_unit=100.0, discount=0.0, qty=-1.0, product_id=None

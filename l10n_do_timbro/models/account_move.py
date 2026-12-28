@@ -16,10 +16,8 @@ from ..mapping import (
     ADJUSTMENT_DOCUMENT_TYPES,
     ANNULLABLE_PURCHASE_DOCUMENT_TYPES,
     EXPORTER_KINDS,
-    GOVERNMENT_ENTITY_KINDS,
     HELD_FOR_REVIEW_ERROR_CODES,
     PURCHASE_DOCUMENT_TYPES,
-    SPECIAL_REGIME_BASIS_KINDS,
     SUPPORTED_DOCUMENT_TYPES,
     MappingError,
     request_source_coordinate,
@@ -182,32 +180,6 @@ class AccountMove(models.Model):
     l10n_do_adjustment_reason = fields.Char(
         string="Correction Reason", copy=False, help="Filled from the reason given in the credit or debit note wizard."
     )
-    # Filled when an E45 draft's customer or type changes, not across the entries that exist at install.
-    l10n_do_government_entity_kind = fields.Selection(
-        GOVERNMENT_ENTITY_KINDS,
-        string="Government Entity",
-        compute="_compute_l10n_do_government_eligibility",
-        store=True,
-        readonly=False,
-        copy=False,
-        init_storage=lambda model: None,
-    )
-    l10n_do_government_authority_reference = fields.Char(
-        string="Government Authority Reference",
-        compute="_compute_l10n_do_government_eligibility",
-        store=True,
-        readonly=False,
-        copy=False,
-        init_storage=lambda model: None,
-    )
-    l10n_do_special_regime_basis_kind = fields.Selection(
-        SPECIAL_REGIME_BASIS_KINDS,
-        string="Legal Basis (Comprobante para Regímenes Especiales, E44)",
-        copy=False,
-    )
-    l10n_do_special_regime_authority_reference = fields.Char(
-        string="Authority Reference (Comprobante para Regímenes Especiales, E44)", copy=False
-    )
     l10n_do_exporter_kind = fields.Selection(
         EXPORTER_KINDS,
         string="Exporter Type (Comprobante para Exportaciones, E46)",
@@ -283,18 +255,6 @@ class AccountMove(models.Model):
         ):
             raise UserError(self.env._("An invoice accepted by Timbro cannot be changed."))
         return super().write(vals)
-
-    @api.depends("partner_id", "l10n_latam_document_type_id")
-    def _compute_l10n_do_government_eligibility(self):
-        # A draft E45 takes them from its customer when the type or the customer changes; the user can override them.
-        for move in self:
-            if move.state == "draft" and move.partner_id and move.l10n_latam_document_type_id_code == "45":
-                kind, reference = move.partner_id._l10n_do_government_eligibility()
-                move.l10n_do_government_entity_kind = kind
-                move.l10n_do_government_authority_reference = reference
-            else:
-                move.l10n_do_government_entity_kind = move.l10n_do_government_entity_kind
-                move.l10n_do_government_authority_reference = move.l10n_do_government_authority_reference
 
     def _must_check_constrains_date_sequence(self):
         self.ensure_one()

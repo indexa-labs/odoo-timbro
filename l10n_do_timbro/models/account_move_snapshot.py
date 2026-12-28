@@ -8,9 +8,10 @@ from decimal import Decimal
 
 from odoo import fields, models
 from odoo.addons.l10n_do_fiscal.models.account_tax import (
-    DO_BASE_TAX_CLASSIFICATIONS,
-    DO_WITHHOLDING_CLASSIFICATIONS,
+    DO_BASE_INVOICING_INDICATORS,
+    DO_INDICATOR_TO_TREATMENT,
 )
+from odoo.addons.l10n_do_fiscal.tools.provinces import province_code_for_state
 
 from ..mapping import (
     ANNULLABLE_PURCHASE_DOCUMENT_TYPES,
@@ -68,18 +69,21 @@ class AccountMove(models.Model):
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
             taxes = line.tax_ids.flatten_taxes_hierarchy()
             base_taxes = taxes.filtered(
-                lambda tax: tax.l10n_do_tax_classification not in DO_WITHHOLDING_CLASSIFICATIONS
+                lambda tax: not (tax.is_withholding_tax or tax._l10n_do_fiscal_withholding_kind())
             )
             if len(base_taxes) > 1 or (
-                base_taxes and base_taxes.l10n_do_tax_classification not in DO_BASE_TAX_CLASSIFICATIONS
+                base_taxes and base_taxes.l10n_do_invoicing_indicator not in DO_BASE_INVOICING_INDICATORS
             ):
                 raise MappingError(
                     "tax_treatment_missing",
                     _lt("The line “%(name)s” needs one ITBIS, zero-rated, or exempt tax, besides its withholdings"),
-                    _lt("Open it in Invoicing › Configuration › Taxes, choose its DGII classification, and try again."),
+                    _lt(
+                        "Open it in Invoicing › Configuration › Taxes, choose its e-CF invoicing indicator, "
+                        "and try again."
+                    ),
                     name=self._timbro_item_name(line),
                 )
-            treatment = base_taxes.l10n_do_tax_classification or "exempt"
+            treatment = DO_INDICATOR_TO_TREATMENT.get(base_taxes.l10n_do_invoicing_indicator) or "exempt"
             self._timbro_assert_quantity(line)
             itbis_withheld, income_tax_withheld = self._timbro_line_withholdings(line)
             if (
@@ -176,7 +180,8 @@ class AccountMove(models.Model):
                 "email": self.partner_id.email,
                 "address": _street_address(self.partner_id),
                 "municipality_code": self.partner_id.l10n_do_municipality_code,
-                "province_code": self.partner_id.l10n_do_province_code,
+                "province_code": self.partner_id.l10n_do_province_code
+                or province_code_for_state(self.partner_id.state_id),
                 "internal_code": self.partner_id.ref,
             },
             "foreign_payee": {"foreign_identifier": self.partner_id.vat, "legal_name": self.partner_id.name},
@@ -227,37 +232,9 @@ class AccountMove(models.Model):
         non_billable_total = 0
         sign = -1 if self.is_refund() else 1
         for line in invoice_lines:
-            additional_taxes = line.tax_ids.filtered(
-                lambda tax: tax.l10n_do_tax_classification in {"legal_tip", "special_regime_additional"}
-            )
-            legal_taxes = additional_taxes.filtered(lambda tax: tax.l10n_do_tax_classification == "legal_tip")
-            special_regime_taxes = additional_taxes - legal_taxes
-            if legal_taxes and document_type == "44":
-                raise MappingError(
-                    "special_regime_additional_tax_ambiguous",
-                    _lt(
-                        "On a Comprobante para Regímenes Especiales (E44), the legal tip must carry its "
-                        "additional tax code"
-                    ),
-                    _lt("Choose the line's additional tax code and try again."),
-                )
-            if document_type != "44" and special_regime_taxes:
-                raise MappingError(
-                    "additional_tax_unsupported",
-                    _lt(
-                        "Special regime additional tax codes are used only on the Comprobante para "
-                        "Regímenes Especiales (E44)"
-                    ),
-                    _lt("Remove that code from the line and try again."),
-                )
-            if len(legal_taxes) > 1:
-                raise MappingError(
-                    "additional_tax_unsupported",
-                    _lt("A line has more than one legal tip"),
-                    _lt("Keep a single legal tip per line and try again."),
-                )
+            additional_taxes = line.tax_ids.filtered("l10n_do_additional_tax_code")
             sale_withholdings = line.tax_ids.flatten_taxes_hierarchy().filtered(
-                lambda tax: tax.l10n_do_tax_classification in DO_WITHHOLDING_CLASSIFICATIONS
+                lambda tax: tax.is_withholding_tax or tax._l10n_do_fiscal_withholding_kind()
             )
             if sale_withholdings:
                 raise MappingError(
@@ -267,44 +244,63 @@ class AccountMove(models.Model):
                     tax=sale_withholdings[0].name,
                 )
             base_taxes = line.tax_ids - additional_taxes
-            treatments = base_taxes.mapped("l10n_do_tax_classification")
-            treatment = treatments[0] if len(treatments) == 1 and treatments[0] in DO_BASE_TAX_CLASSIFICATIONS else None
-            legal_tip = legal_taxes[:1]
-            if legal_tip:
-                if self.currency_id.name != "DOP":
+            indicators = base_taxes.mapped("l10n_do_invoicing_indicator")
+            treatment = (
+                DO_INDICATOR_TO_TREATMENT.get(indicators[0])
+                if len(indicators) == 1 and indicators[0] in DO_BASE_INVOICING_INDICATORS
+                else None
+            )
+            if document_type != "44":
+                if additional_taxes.filtered(lambda tax: tax.l10n_do_additional_tax_code != "001"):
                     raise MappingError(
-                        "legal_tip_foreign_currency",
-                        _lt("The legal tip is allowed only on invoices in Dominican pesos"),
-                        _lt("Use DOP or remove the legal tip and try again."),
+                        "additional_tax_unsupported",
+                        _lt(
+                            "Special regime additional tax codes are used only on the Comprobante para "
+                            "Regímenes Especiales (E44)"
+                        ),
+                        _lt("Remove that code from the line and try again."),
                     )
-                if len(base_taxes) != 1 or treatments[0] not in {"itbis_18", "itbis_16", "zero_rated", "exempt"}:
+                if len(additional_taxes) > 1:
                     raise MappingError(
-                        "legal_tip_base_unsupported",
-                        _lt("The legal tip needs a line with a single base tax"),
-                        _lt(
-                            "Use a single base tax on the line (ITBIS 18%, ITBIS 16%, zero rate, or "
-                            "exempt) plus the 10% legal tip, and try again."
-                        ),
+                        "additional_tax_unsupported",
+                        _lt("A line has more than one legal tip"),
+                        _lt("Keep a single legal tip per line and try again."),
                     )
-                legal_tax = legal_tip[0]
-                if (
-                    legal_tax.amount_type != "percent"
-                    or legal_tax.amount != 10
-                    or legal_tax.price_include
-                    or legal_tax.include_base_amount
-                    or legal_tax.type_tax_use != "sale"
-                ):
-                    raise MappingError(
-                        "legal_tip_configuration_invalid",
-                        _lt(
-                            "The legal tip must be a 10% sales tax that is not included in the price and "
-                            "does not change the base"
-                        ),
-                        _lt(
-                            "Set up the legal tip as a 10% tax that is not price-included and does not "
-                            "affect the base, and try again."
-                        ),
-                    )
+                if additional_taxes:
+                    if self.currency_id.name != "DOP":
+                        raise MappingError(
+                            "legal_tip_foreign_currency",
+                            _lt("The legal tip is allowed only on invoices in Dominican pesos"),
+                            _lt("Use DOP or remove the legal tip and try again."),
+                        )
+                    if len(base_taxes) != 1 or treatment not in {"itbis_18", "itbis_16", "zero_rated", "exempt"}:
+                        raise MappingError(
+                            "legal_tip_base_unsupported",
+                            _lt("The legal tip needs a line with a single base tax"),
+                            _lt(
+                                "Use a single base tax on the line (ITBIS 18%, ITBIS 16%, zero rate, or "
+                                "exempt) plus the 10% legal tip, and try again."
+                            ),
+                        )
+                    legal_tax = additional_taxes[0]
+                    if (
+                        legal_tax.amount_type != "percent"
+                        or legal_tax.amount != 10
+                        or legal_tax.price_include
+                        or legal_tax.include_base_amount
+                        or legal_tax.type_tax_use != "sale"
+                    ):
+                        raise MappingError(
+                            "legal_tip_configuration_invalid",
+                            _lt(
+                                "The legal tip must be a 10% sales tax that is not included in the price and "
+                                "does not change the base"
+                            ),
+                            _lt(
+                                "Set up the legal tip as a 10% tax that is not price-included and does not "
+                                "affect the base, and try again."
+                            ),
+                        )
             if treatment == "non_billable":
                 computed = self._timbro_tax_totals(line, base_taxes)
                 if not line.currency_id.is_zero(computed["total_included"] - computed["total_excluded"]):
@@ -315,8 +311,8 @@ class AccountMove(models.Model):
                     )
                 non_billable_net += sign * computed["total_excluded"]
                 non_billable_total += sign * computed["total_included"]
-            additional_codes = special_regime_taxes.mapped("l10n_do_special_regime_additional_code")
-            if len(additional_codes) > 2:
+            additional_codes = additional_taxes.mapped("l10n_do_additional_tax_code")
+            if document_type == "44" and len(additional_codes) > 2:
                 raise MappingError(
                     "special_regime_additional_tax_invalid",
                     _lt(
@@ -339,7 +335,7 @@ class AccountMove(models.Model):
                     "tax_included": treatment in {"itbis_18", "itbis_16"}
                     and self._timbro_price_includes_tax(base_taxes),
                     "tax_treatment": treatment,
-                    "additional_tax_codes": ["001"] if legal_tip else additional_codes,
+                    "additional_tax_codes": additional_codes,
                     "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                 }
             )
@@ -526,13 +522,11 @@ class AccountMove(models.Model):
         AccountTax._round_base_lines_tax_details([base_line], self.company_id)
         kinds = {
             "itbis_withholding": "itbis",
-            "itbis_withholding_professional": "itbis",
             "isr_withholding": "income_tax",
-            "isr_withholding_professional": "income_tax",
         }
         withheld = {"itbis": 0.0, "income_tax": 0.0}
         for tax_data in base_line["tax_details"]["taxes_data"]:
-            if kind := kinds.get(tax_data["tax"].l10n_do_tax_classification):
+            if kind := kinds.get(tax_data["tax"]._l10n_do_fiscal_withholding_kind()):
                 withheld[kind] -= tax_data["tax_amount_currency"]
         return withheld["itbis"], withheld["income_tax"]
 
@@ -542,7 +536,8 @@ class AccountMove(models.Model):
             sum(
                 self.direction_sign * tax_line.amount_currency
                 for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax")
-                if tax_line.tax_line_id.l10n_do_tax_classification in {"itbis_18", "itbis_16"}
+                if DO_INDICATOR_TO_TREATMENT.get(tax_line.tax_line_id.l10n_do_invoicing_indicator)
+                in {"itbis_18", "itbis_16"}
             )
         )
 
@@ -552,19 +547,14 @@ class AccountMove(models.Model):
         kinds = {"itbis_withholding": "itbis", "isr_withholding": "income_tax"}
         for tax_line in self.line_ids.filtered(lambda line: line.display_type == "tax"):
             if self._timbro_bill_withholdings(tax_line.tax_line_id):
-                totals[kinds[tax_line.tax_line_id.l10n_do_tax_classification]] -= (
+                totals[kinds[tax_line.tax_line_id._l10n_do_fiscal_withholding_kind()]] -= (
                     self.direction_sign * tax_line.amount_currency
                 )
         return {kind: self.currency_id.round(amount) for kind, amount in totals.items()}
 
     def _timbro_bill_withholdings(self, taxes):
         """Return the withholdings among `taxes` that the bill itself books, rather than its payment."""
-        return taxes.filtered(
-            lambda tax: (
-                tax.l10n_do_tax_classification in {"itbis_withholding", "isr_withholding"}
-                and not tax.is_withholding_tax
-            )
-        )
+        return taxes.filtered(lambda tax: bool(tax._l10n_do_fiscal_withholding_kind()) and not tax.is_withholding_tax)
 
     def _timbro_assert_quantity(self, line):
         if line.quantity <= 0:

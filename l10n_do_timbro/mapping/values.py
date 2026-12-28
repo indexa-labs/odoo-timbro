@@ -137,17 +137,28 @@ ADDITIONAL_TAX_RATES = {
 }
 ADDITIONAL_TAX_CODES = frozenset(ADDITIONAL_TAX_RATES)
 # Closed lists of the Odoo fields and the request, as (key, English label).
-GOVERNMENT_ENTITY_KINDS = (
-    ("central_government", "Central government"),
-    ("decentralized_or_autonomous", "Decentralized or autonomous"),
-    ("social_security", "Social security"),
-    ("other_noncommercial_government", "Other noncommercial government entity"),
-)
-SPECIAL_REGIME_BASIS_KINDS = (
-    ("special_law", "Special law"),
-    ("ratified_contract", "Ratified contract"),
-    ("ratified_agreement", "Ratified agreement"),
-)
+try:
+    from odoo.addons.l10n_do_fiscal.models.res_partner import (
+        GOVERNMENT_ENTITY_KINDS as _FISCAL_GOVERNMENT_ENTITY_KINDS,
+    )
+    from odoo.addons.l10n_do_fiscal.models.res_partner import (
+        SPECIAL_REGIME_BASIS_KINDS as _FISCAL_SPECIAL_REGIME_BASIS_KINDS,
+    )
+
+    GOVERNMENT_ENTITY_KINDS = tuple(_FISCAL_GOVERNMENT_ENTITY_KINDS)
+    SPECIAL_REGIME_BASIS_KINDS = tuple(_FISCAL_SPECIAL_REGIME_BASIS_KINDS)
+except ImportError:
+    GOVERNMENT_ENTITY_KINDS = (
+        ("central_government", "Central government"),
+        ("decentralized_or_autonomous", "Decentralized or autonomous"),
+        ("social_security", "Social security"),
+        ("other_noncommercial_government", "Other noncommercial government entity"),
+    )
+    SPECIAL_REGIME_BASIS_KINDS = (
+        ("special_law", "Special law"),
+        ("ratified_contract", "Ratified contract"),
+        ("ratified_agreement", "Ratified agreement"),
+    )
 EXPORTER_KINDS = (
     ("national_exporter", "National exporter"),
     ("free_zone_business", "Free zone company"),
@@ -391,8 +402,8 @@ def fiscal_line(entry: dict, *, document_type: str) -> dict:
     if treatment not in BILLING_INDICATORS:
         raise MappingError(
             "tax_treatment_missing",
-            _lt("A tax on line %(identifier)s has no DGII classification"),
-            _lt("Open it in Invoicing › Configuration › Taxes, choose its DGII classification, and try again."),
+            _lt("A tax on line %(identifier)s has no e-CF invoicing indicator"),
+            _lt("Open it in Invoicing › Configuration › Taxes, choose its e-CF invoicing indicator, and try again."),
             identifier=identifier,
         )
     kind = str(entry.get("item_kind") or "good")

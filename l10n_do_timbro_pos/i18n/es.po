@@ -705,12 +705,6 @@ msgid "Authority Reference (Comprobante para Exportaciones, E46)"
 msgstr "Referencia de la autoridad (Comprobante para Exportaciones, E46)"
 
 #. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_special_regime_authority_reference
-msgid "Authority Reference (Comprobante para Regímenes Especiales, E44)"
-msgstr ""
-"Referencia de la autoridad (Comprobante para Regímenes Especiales, E44)"
-
-#. module: l10n_do_timbro_pos
 #: model:ir.model.fields,help:l10n_do_timbro_pos.field_res_partner__l10n_do_commercial_buyer_identity
 #: model:ir.model.fields,help:l10n_do_timbro_pos.field_res_users__l10n_do_commercial_buyer_identity
 msgid ""
@@ -735,19 +729,8 @@ msgstr ""
 "B usa los NCF de la serie B autorizados por la DGII. E emite e-CF con Timbro."
 
 #. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__6
-msgid "Barter"
-msgstr "Permuta"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__1
-msgid "Cash"
-msgstr "Efectivo"
-
-#. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__central_government
 msgid "Central government"
 msgstr "Gobierno central"
 
@@ -755,11 +738,6 @@ msgstr "Gobierno central"
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_receipt
 msgid "Check this document's validity with the QR code."
 msgstr "Consulta la validez de este documento con el código QR."
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__2
-msgid "Check, transfer, or deposit"
-msgstr "Cheque, transferencia o depósito"
 
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
@@ -799,26 +777,6 @@ msgid "Contact"
 msgstr "Contacto"
 
 #. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_payment_method__country_code
-msgid "Country Code"
-msgstr "Código de país"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__3
-msgid "Credit or debit card"
-msgstr "Tarjeta de crédito o débito"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__4
-msgid "Credit sale"
-msgstr "Venta a crédito"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_payment_method__l10n_do_payment_form
-msgid "DGII Payment Form"
-msgstr "Forma de pago para la DGII"
-
-#. module: l10n_do_timbro_pos
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro_pos.pos_order_receipt
 msgid "DGII QR code"
 msgstr "Código QR de la DGII"
@@ -826,7 +784,6 @@ msgstr "Código QR de la DGII"
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__decentralized_or_autonomous
 msgid "Decentralized or autonomous"
 msgstr "Descentralizada o autónoma"
 
@@ -1015,27 +972,11 @@ msgstr ""
 "dominicana válida."
 
 #. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_partner__l10n_do_foreign_buyer
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_res_users__l10n_do_foreign_buyer
-msgid "Foreign Buyer"
-msgstr "Comprador extranjero"
-
-#. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
 #: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_exporter_kind__free_zone_business
 msgid "Free zone company"
 msgstr "Empresa de zona franca"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_government_authority_reference
-msgid "Government Authority Reference"
-msgstr "Referencia de autoridad gubernamental"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_government_entity_kind
-msgid "Government Entity"
-msgstr "Entidad gubernamental"
 
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
@@ -1090,11 +1031,6 @@ msgid "Journal Entry"
 msgstr "Asiento contable"
 
 #. module: l10n_do_timbro_pos
-#: model:ir.model.fields,field_description:l10n_do_timbro_pos.field_pos_order__l10n_do_special_regime_basis_kind
-msgid "Legal Basis (Comprobante para Regímenes Especiales, E44)"
-msgstr "Base legal (Comprobante para Regímenes Especiales, E44)"
-
-#. module: l10n_do_timbro_pos
 #: model:ir.model,name:l10n_do_timbro_pos.model_ir_module_module
 msgid "Module"
 msgstr "Módulo"
@@ -1129,19 +1065,8 @@ msgstr ""
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__other_noncommercial_government
 msgid "Other noncommercial government entity"
 msgstr "Otra entidad gubernamental no comercial"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__8
-msgid "Other payment forms"
-msgstr "Otras formas de pago"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields,help:l10n_do_timbro_pos.field_pos_payment_method__l10n_do_payment_form
-msgid "Payment form the electronic invoice declares for this method."
-msgstr "Forma de pago que la factura electrónica declara para este método."
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model,name:l10n_do_timbro_pos.model_pos_config
@@ -1176,14 +1101,12 @@ msgstr "Sesión del punto de venta"
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_special_regime_basis_kind__ratified_agreement
 msgid "Ratified agreement"
 msgstr "Acuerdo ratificado"
 
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_special_regime_basis_kind__ratified_contract
 msgid "Ratified contract"
 msgstr "Contrato ratificado"
 
@@ -1242,14 +1165,12 @@ msgstr "Configura el consumidor final anónimo antes de activar Timbro."
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_government_entity_kind__social_security
 msgid "Social security"
 msgstr "Seguridad social"
 
 #. module: l10n_do_timbro_pos
 #. odoo-javascript
 #: code:addons/l10n_do_timbro_pos/static/src/js/l10n_do_timbro_pos.js:0
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_order__l10n_do_special_regime_basis_kind__special_law
 msgid "Special law"
 msgstr "Ley especial"
 
@@ -1269,15 +1190,6 @@ msgstr "Base legal del régimen especial"
 #: model:ir.model,name:l10n_do_timbro_pos.model_account_tax
 msgid "Tax"
 msgstr "Impuesto"
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields,help:l10n_do_timbro_pos.field_pos_payment_method__country_code
-msgid ""
-"The ISO country code in two chars. \n"
-"You can use this field for quick search."
-msgstr ""
-"Código ISO del país, de dos caracteres.\n"
-"Puedes usar este campo para búsquedas rápidas."
 
 #. module: l10n_do_timbro_pos
 #. odoo-python
@@ -1498,11 +1410,6 @@ msgid ""
 msgstr ""
 "Solo puedes activar Timbro en el punto de venta de una empresa de la "
 "República Dominicana."
-
-#. module: l10n_do_timbro_pos
-#: model:ir.model.fields.selection,name:l10n_do_timbro_pos.selection__pos_payment_method__l10n_do_payment_form__5
-msgid "Vouchers or gift certificates"
-msgstr "Bonos o certificados de regalo"
 
 #. module: l10n_do_timbro_pos
 #: model:ir.model.fields,help:l10n_do_timbro_pos.field_pos_order__timbro_receipt_identity

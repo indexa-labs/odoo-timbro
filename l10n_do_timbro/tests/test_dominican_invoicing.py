@@ -105,10 +105,12 @@ class TimbroDominicanInvoicingTests(TransactionCase):
     def test_the_e_invoicing_step_opens_the_shared_setup(self):
         data = self.journal._get_onboarding_action_data()
         self.assertEqual(data["title"], "Set Up Your Company")
-        self.assertEqual((data["action"]["res_model"], data["action"]["res_id"]), ("res.company", self.company.id))
+        self.assertEqual(data["action"]["res_model"], "l10n_do_fiscal.setup.checklist")
+        checklist = self.env["l10n_do_fiscal.setup.checklist"].browse(data["action"]["res_id"])
+        self.assertEqual(checklist.company_id, self.company)
 
     def test_setup_opens_account_settings_for_the_selected_company(self):
-        self.assertTrue(self.company.l10n_do_fiscal_issues_ecf)
+        self.assertTrue(self.company._l10n_do_fiscal_setup_checklist().l10n_do_fiscal_issues_ecf)
 
         action = self.company.action_l10n_do_timbro_open_settings()
 
@@ -127,7 +129,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
         self.company._timbro_disconnect()
         self.company.invalidate_recordset()
 
-        self.assertFalse(self.company.l10n_do_fiscal_issues_ecf)
+        self.assertFalse(self.company._l10n_do_fiscal_setup_checklist().l10n_do_fiscal_issues_ecf)
 
     def test_an_e_cf_timbro_is_still_processing_is_confirmed_in_the_same_drain(self):
         self.timbro.invoice_overrides = {"status": "processing"}
@@ -359,7 +361,7 @@ class TimbroDominicanInvoicingTests(TransactionCase):
 
     def test_a_typed_line_declares_the_kind_it_was_given(self):
         move = self._sale([("Reparación de aire acondicionado", 2500), ("Filtro", 300)])
-        move.invoice_line_ids[0].l10n_do_timbro_item_kind = "service"
+        move.invoice_line_ids[1].l10n_do_item_kind = "goods"
         move.action_post()
 
         items = json.loads(self._row(move).payload_json)["items"]

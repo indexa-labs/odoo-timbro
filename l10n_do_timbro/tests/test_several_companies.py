@@ -148,6 +148,7 @@ class TimbroSeveralCompaniesTests(HttpCase):
                     "sequence_start": 1,
                     "sequence_end": 100,
                     "authorized_on": "2020-01-01",
+                    "valid_through": "2099-12-31",
                     "authority_reference": "DGII-TEST",
                 }
             )

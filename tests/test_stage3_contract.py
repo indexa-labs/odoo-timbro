@@ -273,7 +273,7 @@ class _FakeInvoice:
         if tax_lines is not None:
             self.line_ids = _FakeRecords(tax_lines)
         elif amount_tax:
-            tax = types.SimpleNamespace(l10n_do_tax_classification="itbis_18")
+            tax = types.SimpleNamespace(l10n_do_invoicing_indicator="1")
             self.line_ids = _FakeRecords(
                 [
                     types.SimpleNamespace(
