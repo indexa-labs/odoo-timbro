@@ -12,7 +12,7 @@ from mapping.totals import currency_fiscal_totals  # noqa: E402
 from mapping.values import BILLING_INDICATORS  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures" / "currency-vectors.json"
-TIMBRO_CURRENCY_VECTORS_SHA256 = "557c6a4f28ace31a3a1612d75685bff3291e441999c8101f23b25b0ab8f71fbc"
+TIMBRO_CURRENCY_VECTORS_SHA256 = "abb3605b10a1f7b6e67b1b233cf24cc42ebb2bb781f9fae9b627883416fe87c2"
 
 
 def mapped_lines(lines):
