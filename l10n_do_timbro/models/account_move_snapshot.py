@@ -11,6 +11,7 @@ from odoo.addons.l10n_do_fiscal.models.account_tax import (
     DO_BASE_TAX_CLASSIFICATIONS,
     DO_WITHHOLDING_CLASSIFICATIONS,
 )
+from odoo.addons.l10n_do_fiscal.tools.provinces import province_code_for_state
 
 from ..mapping import (
     ANNULLABLE_PURCHASE_DOCUMENT_TYPES,
@@ -176,7 +177,8 @@ class AccountMove(models.Model):
                 "email": self.partner_id.email,
                 "address": _street_address(self.partner_id),
                 "municipality_code": self.partner_id.l10n_do_municipality_code,
-                "province_code": self.partner_id.l10n_do_province_code,
+                "province_code": self.partner_id.l10n_do_province_code
+                or province_code_for_state(self.partner_id.state_id),
                 "internal_code": self.partner_id.ref,
             },
             "foreign_payee": {"foreign_identifier": self.partner_id.vat, "legal_name": self.partner_id.name},
@@ -315,7 +317,7 @@ class AccountMove(models.Model):
                     )
                 non_billable_net += sign * computed["total_excluded"]
                 non_billable_total += sign * computed["total_included"]
-            additional_codes = special_regime_taxes.mapped("l10n_do_special_regime_additional_code")
+            additional_codes = special_regime_taxes.mapped("l10n_do_additional_tax_code")
             if len(additional_codes) > 2:
                 raise MappingError(
                     "special_regime_additional_tax_invalid",
@@ -339,7 +341,9 @@ class AccountMove(models.Model):
                     "tax_included": treatment in {"itbis_18", "itbis_16"}
                     and self._timbro_price_includes_tax(base_taxes),
                     "tax_treatment": treatment,
-                    "additional_tax_codes": ["001"] if legal_tip else additional_codes,
+                    "additional_tax_codes": [legal_tip.l10n_do_additional_tax_code or "001"]
+                    if legal_tip
+                    else additional_codes,
                     "measurement_unit": line.product_uom_id.l10n_do_unit_code,
                 }
             )

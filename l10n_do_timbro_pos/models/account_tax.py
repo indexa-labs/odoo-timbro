@@ -12,5 +12,5 @@ class AccountTax(models.Model):
         return [
             *super()._load_pos_data_fields(config),
             "l10n_do_tax_classification",
-            "l10n_do_special_regime_additional_code",
+            "l10n_do_additional_tax_code",
         ]

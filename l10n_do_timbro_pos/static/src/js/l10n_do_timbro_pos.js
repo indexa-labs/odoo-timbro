@@ -173,7 +173,7 @@ patch(PosOrder.prototype, {
     hasTimbroForeignIdentifier() {
         return (
             this.hasTimbroBuyerTaxId() &&
-            Boolean(this.partner_id.l10n_do_foreign_buyer) &&
+            Boolean(this.partner_id.l10n_do_is_foreign_buyer) &&
             this.partner_id.vat.length <= FOREIGN_IDENTIFIER_MAX_LENGTH
         );
     },
@@ -215,7 +215,7 @@ patch(PosOrder.prototype, {
                 codes: taxes
                     .map(
                         (tax) =>
-                            tax.l10n_do_special_regime_additional_code ||
+                            tax.l10n_do_additional_tax_code ||
                             (tax.l10n_do_tax_classification === "legal_tip" && "001")
                     )
                     .filter(Boolean),

@@ -156,17 +156,6 @@ msgid "Add your business's commercial name"
 msgstr "Agrega el nombre comercial de tu negocio"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_tax__l10n_do_tax_classification__special_regime_additional
-msgid "Additional Tax (Comprobante para Regímenes Especiales, E44)"
-msgstr "Impuesto adicional (Comprobante para Regímenes Especiales, E44)"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_special_regime_additional_code
-msgid "Additional Tax Code (Comprobante para Regímenes Especiales, E44)"
-msgstr ""
-"Código de impuesto adicional (Comprobante para Regímenes Especiales, E44)"
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Affects: %(types)s"
@@ -177,16 +166,6 @@ msgstr "Afecta a: %(types)s"
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "An accepted invoice cannot be issued again."
 msgstr "No puedes emitir otra vez una factura aceptada."
-
-#. module: l10n_do_timbro
-#. odoo-python
-#: code:addons/l10n_do_timbro/models/account_tax.py:0
-msgid ""
-"An additional tax of the Comprobante para Regímenes Especiales (E44) needs "
-"its DGII code, and only that classification has one."
-msgstr ""
-"Un impuesto adicional del Comprobante para Regímenes Especiales (E44) "
-"necesita su código DGII, y solo esa clasificación lo lleva."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -231,13 +210,6 @@ msgstr "Archivo adjunto"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_export_authority_reference
 msgid "Authority Reference (Comprobante para Exportaciones, E46)"
 msgstr "Referencia de la autoridad (Comprobante para Exportaciones, E46)"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_special_regime_authority_reference
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_special_regime_authority_reference
-msgid "Authority Reference (Comprobante para Regímenes Especiales, E44)"
-msgstr ""
-"Referencia de la autoridad (Comprobante para Regímenes Especiales, E44)"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__outcome_unknown
@@ -305,12 +277,6 @@ msgstr "Anular"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__8
 msgid "Centimetre (8)"
 msgstr "Centímetro (8)"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__central_government
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_government_entity_kind__central_government
-msgid "Central government"
-msgstr "Gobierno central"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -570,13 +536,16 @@ msgstr "Conectar"
 
 #. module: l10n_do_timbro
 #. odoo-python
-#: code:addons/l10n_do_timbro/models/company.py:0
-msgid ""
-"Connect Odoo to Timbro before %(date)s. From that day, you can only issue "
-"electronic invoices."
+#: code:addons/l10n_do_timbro/wizards/setup_checklist.py:0
+msgid "Connect Odoo to Timbro before %(date)s to issue electronic invoices."
 msgstr ""
-"Conecta Odoo con Timbro antes del %(date)s. Desde ese día solo podrás emitir "
-"facturas electrónicas."
+"Conecta Odoo con Timbro antes del %(date)s para emitir facturas electrónicas."
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/wizards/setup_checklist.py:0
+msgid "Connect Odoo to Timbro to issue electronic invoices."
+msgstr "Conecta Odoo con Timbro para emitir facturas electrónicas."
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -585,7 +554,7 @@ msgid "Connect Timbro again in the original mode to send it."
 msgstr "Conecta Timbro de nuevo en el modo original para enviarlo."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_connect_next
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_connect_next
 msgid "Connect to Timbro next"
 msgstr "Conectar con Timbro es el siguiente paso"
 
@@ -726,11 +695,6 @@ msgid "Cylinder (9)"
 msgstr "Cilindro (9)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__l10n_do_tax_classification
-msgid "DGII Classification"
-msgstr "Clasificación DGII"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__l10n_do_unit_code
 msgid "DGII Unit"
 msgstr "Unidad DGII"
@@ -740,15 +704,6 @@ msgstr "Unidad DGII"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_verification_url
 msgid "DGII Verification Link"
 msgstr "Link de verificación de la DGII"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__l10n_do_special_regime_additional_code
-msgid ""
-"DGII code of another additional tax of the Comprobante para Regímenes "
-"Especiales (E44)."
-msgstr ""
-"Código de la DGII de otro impuesto adicional del Comprobante para Regímenes "
-"Especiales (E44)."
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields,help:l10n_do_timbro.field_uom_uom__l10n_do_unit_code
@@ -768,12 +723,6 @@ msgstr "Datos enviados"
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__12
 msgid "Day (12)"
 msgstr "Día (12)"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__decentralized_or_autonomous
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_government_entity_kind__decentralized_or_autonomous
-msgid "Decentralized or autonomous"
-msgstr "Descentralizada o autónoma"
 
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__16
@@ -802,9 +751,9 @@ msgstr "Display (48)"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_reversal__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_send__display_name
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__display_name
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_adjustment_wizard__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__display_name
@@ -828,6 +777,11 @@ msgid "Document types not ready"
 msgstr "Tipos de comprobante no listos"
 
 #. module: l10n_do_timbro
+#: model:ir.model,name:l10n_do_timbro.model_l10n_do_fiscal_setup_checklist
+msgid "Dominican Company Setup Checklist"
+msgstr "Lista de verificación de configuración de empresa dominicana"
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__13
 msgid "Dozen (13)"
 msgstr "Docena (13)"
@@ -838,7 +792,7 @@ msgid "Drum (49)"
 msgstr "Bidón (49)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_connect_state__due
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_connect_state__due
 msgid "Due"
 msgstr "Pendiente"
 
@@ -857,7 +811,7 @@ msgid "Each payment must be greater than zero"
 msgstr "Cada pago debe ser mayor que cero"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_fiscal_setup_next_step__einvoicing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_fiscal_setup_next_step__einvoicing
 msgid "Electronic Invoicing"
 msgstr "Facturación electrónica"
 
@@ -867,11 +821,12 @@ msgid "Electronic invoices are not active in Timbro yet"
 msgstr "Las facturas electrónicas todavía no están activas en Timbro"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_einvoicing_state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_einvoicing_state
 msgid "Electronic invoicing setup status"
 msgstr "Estado de la facturación electrónica en la configuración"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__timbro_invoicing_state
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_state
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_state
 msgid "Electronic invoicing status"
@@ -1080,30 +1035,6 @@ msgid "Gallon (15)"
 msgstr "Galón (15)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move_line__l10n_do_timbro_item_kind__good
-msgid "Good"
-msgstr "Bien"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__l10n_do_timbro_item_kind
-msgid "Good or service"
-msgstr "Bien o servicio"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_government_authority_reference
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_government_authority_reference
-msgid "Government Authority Reference"
-msgstr "Referencia de autoridad gubernamental"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_government_entity_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_government_entity_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_partner__l10n_do_government_entity_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_users__l10n_do_government_entity_kind
-msgid "Government Entity"
-msgstr "Entidad gubernamental"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__17
 msgid "Gram (17)"
 msgstr "Gramo (17)"
@@ -1124,26 +1055,14 @@ msgid "Hour (19)"
 msgstr "Hora (19)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_tax__l10n_do_tax_classification
-msgid ""
-"How the DGII reports this tax. An ITBIS or ISR withholding applies on the "
-"bill, or at payment when Withhold is set. The professional-services "
-"withholdings apply at payment, at -18% of the billed ITBIS and -15% ISR."
-msgstr ""
-"Cómo se reporta este impuesto a la DGII. Una retención de ITBIS o de ISR se "
-"aplica en la factura, o al pagar cuando «Retención» está marcada. Las "
-"retenciones de servicios profesionales se aplican al pagar, al -18 % del "
-"ITBIS facturado y al -15 % de ISR."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_debit_note__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_line__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_reversal__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move_send__id
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_tax__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_attachment__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_ir_module_module__id
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_adjustment_wizard__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__id
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_sequence_record__id
@@ -1236,16 +1155,6 @@ msgid "Kilowatt hour (22)"
 msgstr "Kilovatio hora (22)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_partner__l10n_do_government_entity_kind
-#: model:ir.model.fields,help:l10n_do_timbro.field_res_users__l10n_do_government_entity_kind
-msgid ""
-"Kind of government buyer for the Comprobante Gubernamental (E45). Leave "
-"empty for any other customer."
-msgstr ""
-"Tipo de comprador gubernamental para el Comprobante Gubernamental (E45). "
-"Déjalo vacío para cualquier otro cliente."
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_last_attempt_at
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_last_attempt_at
 msgid "Last Attempt"
@@ -1299,12 +1208,6 @@ msgstr "Tipo de documento LATAM"
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_timbro_outbox__lease_until
 msgid "Lease Until"
 msgstr "Reservado hasta"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__l10n_do_special_regime_basis_kind
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__l10n_do_special_regime_basis_kind
-msgid "Legal Basis (Comprobante para Regímenes Especiales, E44)"
-msgstr "Base legal (Comprobante para Regímenes Especiales, E44)"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -1375,8 +1278,8 @@ msgid "Minute (30)"
 msgstr "Minuto (30)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_connect_state__missing
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_einvoicing_state__missing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_connect_state__missing
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_einvoicing_state__missing
 msgid "Missing"
 msgstr "Falta"
 
@@ -1407,7 +1310,7 @@ msgid "Next attempt"
 msgstr "Próximo intento"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_fiscal_setup_next_step
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__l10n_do_fiscal_setup_next_step
 msgid "Next setup step"
 msgstr "Siguiente paso de la configuración"
 
@@ -1595,12 +1498,6 @@ msgstr ""
 "DGII e inténtalo de nuevo."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__other_noncommercial_government
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_government_entity_kind__other_noncommercial_government
-msgid "Other noncommercial government entity"
-msgstr "Otra entidad gubernamental no comercial"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__61
 msgid "Ounce (61)"
 msgstr "Onza (61)"
@@ -1718,16 +1615,6 @@ msgid "Quintal (51)"
 msgstr "Quintal (51)"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__ratified_agreement
-msgid "Ratified agreement"
-msgstr "Acuerdo ratificado"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__ratified_contract
-msgid "Ratified contract"
-msgstr "Contrato ratificado"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__50
 msgid "Ration (50)"
 msgstr "Ración (50)"
@@ -1740,8 +1627,8 @@ msgstr "Ver la guía de e-CF de la DGII"
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_pdf_status__ready
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_xml_status__ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_connect_state__ready
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_einvoicing_state__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_connect_state__ready
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_einvoicing_state__ready
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__timbro_invoicing_state__ready
 msgid "Ready"
 msgstr "Listo"
@@ -1972,11 +1859,6 @@ msgid "Sequence recorded"
 msgstr "Secuencia registrada"
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move_line__l10n_do_timbro_item_kind__service
-msgid "Service"
-msgstr "Servicio"
-
-#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__10
 msgid "Set (10)"
 msgstr "Conjunto (10)"
@@ -2044,21 +1926,10 @@ msgstr ""
 "en el Comprobante de Compras (E41) emitido para este suplidor."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_government_entity_kind__social_security
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__l10n_do_government_entity_kind__social_security
-msgid "Social security"
-msgstr "Seguridad social"
-
-#. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "Something went wrong while sending the document to Timbro"
 msgstr "Algo falló al enviar el comprobante a Timbro"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__l10n_do_special_regime_basis_kind__special_law
-msgid "Special law"
-msgstr "Ley especial"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2106,18 +1977,13 @@ msgid "Tank (38)"
 msgstr "Tanque (38)"
 
 #. module: l10n_do_timbro
-#: model:ir.model,name:l10n_do_timbro.model_account_tax
-msgid "Tax"
-msgstr "Impuesto"
-
-#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.account_move_view_form
 msgid "Technical Details"
 msgstr "Detalles técnicos"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_einvoicing_state__test
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__mode__test
-#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_company__l10n_do_timbro_setup_einvoicing_state__test
 msgid "Test"
 msgstr "Prueba"
 
@@ -2808,12 +2674,14 @@ msgid "Timbro Invoice"
 msgstr "Factura en Timbro"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__timbro_invoicing_heading
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_heading
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_heading
 msgid "Timbro Invoicing Heading"
 msgstr "Título de la facturación con Timbro"
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__timbro_invoicing_help
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_help
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_help
 msgid "Timbro Invoicing Help"
@@ -2823,6 +2691,11 @@ msgstr "Ayuda de la facturación con Timbro"
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid "Timbro Settings"
 msgstr "Ajustes de Timbro"
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__timbro_setup_heading
+msgid "Timbro Setup Heading"
+msgstr "Encabezado de configuración de Timbro"
 
 #. module: l10n_do_timbro
 #. odoo-python
@@ -2893,7 +2766,7 @@ msgstr ""
 "está lista."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_connect_state
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_connect_state
 msgid "Timbro connection setup status"
 msgstr "Estado de la conexión con Timbro en la configuración"
 
@@ -3383,17 +3256,9 @@ msgid "What Timbro still needs to issue e-CF, and where to do it."
 msgstr "Lo que Timbro aún necesita para emitir e-CF y dónde hacerlo."
 
 #. module: l10n_do_timbro
-#: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__l10n_do_timbro_setup_connect_hint
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_connect_hint
 msgid "What connecting to Timbro needs"
 msgstr "Lo que falta para conectar con Timbro"
-
-#. module: l10n_do_timbro
-#: model:ir.model.fields,help:l10n_do_timbro.field_account_move_line__l10n_do_timbro_item_kind
-msgid ""
-"What the e-CF declares for this line. When empty, the product's type decides."
-msgstr ""
-"Lo que el e-CF declara para esta línea. Si lo dejas vacío, decide el tipo "
-"del producto."
 
 #. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
@@ -3438,7 +3303,7 @@ msgstr "Yarda (41)"
 
 #. module: l10n_do_timbro
 #. odoo-python
-#: code:addons/l10n_do_timbro/models/company.py:0
+#: code:addons/l10n_do_timbro/wizards/setup_checklist.py:0
 msgid ""
 "You can make test invoices. They have no fiscal value until you switch to "
 "live mode."

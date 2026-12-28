@@ -29,8 +29,14 @@ class TimbroFiscalSetupTests(TransactionCase):
 
         connect_timbro(self.company)
         self.assertIn(change_type, self.company._l10n_do_fiscal_b_series_refusal(day))
-        self.company.write(
-            {"l10n_do_fiscal_contingency_start": "2020-01-02", "l10n_do_fiscal_contingency_reference": "OFV total"}
+        self.env["l10n_do_fiscal.contingency"].create(
+            {
+                "company_id": self.company.id,
+                "contingency_type": "b_series_15d",
+                "date_start": "2020-01-02",
+                "date_end": "2020-01-16",
+                "authority_reference": "OFV total",
+            }
         )
         refusal = self.company._l10n_do_fiscal_b_series_refusal(day)
         self.assertIn("covered documents through", refusal)
@@ -41,6 +47,7 @@ class TimbroFiscalSetupTests(TransactionCase):
 
     @freeze_time("2026-11-20 16:00:00")
     def test_without_a_date_of_its_own_a_connected_company_is_told_to_change_the_type_too(self):
+        self.company.l10n_do_fiscal_ecf_only_from = "2026-11-15"
         connect_timbro(self.company)
         refusal = self.company._l10n_do_fiscal_b_series_refusal(date(2026, 11, 20))
         self.assertIn("From 11/15/2026 this company issues only electronic invoices", refusal)
@@ -54,24 +61,26 @@ class TimbroFiscalSetupTests(TransactionCase):
         self.assertNotIn("Change the document type", refusal)
 
     def test_unconnected_setup_points_to_timbro_without_claiming_readiness(self):
+        checklist = self.company._l10n_do_fiscal_setup_checklist()
         self.assertEqual(self.company.timbro_setup_heading, "Connect Odoo to Timbro")
         self.assertFalse(self.company.timbro_invoicing_state)
         self.assertFalse(self.company.timbro_integration_id.invoices_setup_checklist)
-        self.assertFalse(self.company.l10n_do_fiscal_issues_ecf)
-        self.assertFalse(self.company.l10n_do_timbro_setup_einvoicing_state)
+        self.assertFalse(checklist.l10n_do_fiscal_issues_ecf)
+        self.assertFalse(checklist.l10n_do_timbro_setup_einvoicing_state)
 
     def _connection_step(self):
-        company = self.company
+        checklist = self.company._l10n_do_fiscal_setup_checklist()
         return (
-            company.l10n_do_timbro_setup_connect_state,
-            company.l10n_do_timbro_setup_connect_next,
-            company.l10n_do_timbro_setup_connect_hint,
+            checklist.l10n_do_timbro_setup_connect_state,
+            checklist.l10n_do_timbro_setup_connect_next,
+            checklist.l10n_do_timbro_setup_connect_hint,
         )
 
     @freeze_time("2026-11-10 16:00:00")
     def test_before_its_e_cf_only_date_connecting_is_due_while_the_company_can_invoice(self):
+        self.company.l10n_do_fiscal_ecf_only_from = "2026-11-15"
         self.company.invalidate_recordset()
-        due = "Connect Odoo to Timbro before 11/15/2026. From that day, you can only issue electronic invoices."
+        due = "Connect Odoo to Timbro before 11/15/2026 to issue electronic invoices."
         self.assertEqual(self._connection_step(), ("due", False, due))
 
         self.company.partner_id.l10n_do_fiscal_tax_regime = "ordinary"
@@ -86,9 +95,10 @@ class TimbroFiscalSetupTests(TransactionCase):
         )
         authorization.action_activate()
         self.company.invalidate_recordset()
+        checklist = self.company._l10n_do_fiscal_setup_checklist()
         # The page says the company can invoice with B-series NCFs, so connecting cannot read as missing.
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "done")
-        self.assertIn("B-series NCFs through 11/14/2026", self.company.l10n_do_fiscal_setup_ready_message)
+        self.assertEqual(checklist.l10n_do_fiscal_setup_next_step, "done")
+        self.assertIn("B-series NCFs through 11/14/2026", checklist.l10n_do_fiscal_setup_ready_message)
         self.assertEqual(self._connection_step(), ("due", False, due))
 
         # A revoked approval keeps saying why it must connect again.
@@ -99,11 +109,12 @@ class TimbroFiscalSetupTests(TransactionCase):
 
     @freeze_time("2026-11-20 16:00:00")
     def test_from_its_e_cf_only_date_connecting_is_missing_and_comes_first(self):
+        self.company.l10n_do_fiscal_ecf_only_from = "2026-11-15"
         self.company.invalidate_recordset()
         self.assertEqual(self._connection_step(), ("missing", True, self.company.timbro_setup_help))
-        self.assertIn("Sign in to Timbro", self.company.l10n_do_timbro_setup_connect_hint)
+        self.assertIn("Sign in to Timbro", self._connection_step()[2])
         # The localization's own next step stays, so the invoice alert and its tests keep their meaning.
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "company")
+        self.assertEqual(self.company._l10n_do_fiscal_setup_checklist().l10n_do_fiscal_setup_next_step, "company")
 
         connect_timbro(self.company)
         self.company.invalidate_recordset()
@@ -111,10 +122,12 @@ class TimbroFiscalSetupTests(TransactionCase):
 
     @freeze_time("2026-11-20 16:00:00")
     def test_from_its_e_cf_only_date_a_first_invoice_leads_to_connecting_not_to_a_contingency(self):
+        self.company.l10n_do_fiscal_ecf_only_from = "2026-11-15"
         self.company.partner_id.l10n_do_fiscal_tax_regime = "ordinary"
         self.company.invalidate_recordset()
+        checklist = self.company._l10n_do_fiscal_setup_checklist()
         self.assertEqual(
-            (self.company.l10n_do_fiscal_setup_next_step, self.company.l10n_do_timbro_setup_connect_next),
+            (checklist.l10n_do_fiscal_setup_next_step, checklist.l10n_do_timbro_setup_connect_next),
             ("numbering", True),
         )
         admin = self.env.ref("base.user_admin")
@@ -132,6 +145,7 @@ class TimbroFiscalSetupTests(TransactionCase):
 
     @freeze_time("2026-11-20 16:00:00")
     def test_from_its_e_cf_only_date_a_company_that_already_invoiced_is_led_to_connecting(self):
+        self.company.l10n_do_fiscal_ecf_only_from = "2026-11-15"
         self.company.partner_id.l10n_do_fiscal_tax_regime = "ordinary"
         admin = self.env.ref("base.user_admin")
         admin.company_ids |= self.company
@@ -174,14 +188,16 @@ class TimbroFiscalSetupTests(TransactionCase):
 
     def test_connecting_updates_the_setup_steps_in_the_same_environment(self):
         self.company.partner_id.l10n_do_fiscal_tax_regime = "ordinary"
-        self.assertFalse(self.company.l10n_do_fiscal_issues_ecf)
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "numbering")
+        checklist = self.company._l10n_do_fiscal_setup_checklist()
+        self.assertFalse(checklist.l10n_do_fiscal_issues_ecf)
+        self.assertEqual(checklist.l10n_do_fiscal_setup_next_step, "numbering")
 
         connect_timbro(self.company, invoices_setup_progress=setup_progress(business(), "test"))
-        self.assertTrue(self.company.l10n_do_fiscal_issues_ecf)
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "done")
+        checklist = self.company._l10n_do_fiscal_setup_checklist()
+        self.assertTrue(checklist.l10n_do_fiscal_issues_ecf)
+        self.assertEqual(checklist.l10n_do_fiscal_setup_next_step, "done")
         self.company._timbro_integration().invoices_status = "unavailable"
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "einvoicing")
+        self.assertEqual(self.company._l10n_do_fiscal_setup_checklist().l10n_do_fiscal_setup_next_step, "einvoicing")
 
     def test_connected_test_mode_shows_test_readiness_and_both_mode_checklists(self):
         connect_timbro(self.company, invoices_setup_progress=setup_progress(business(), "test"))
@@ -189,21 +205,23 @@ class TimbroFiscalSetupTests(TransactionCase):
 
         self.assertEqual(self.company.timbro_setup_heading, "Connected to Timbro in test mode")
         self.assertEqual(self.company.timbro_invoicing_heading, "Ready to invoice in test mode")
-        checklist = self.company.timbro_integration_id.invoices_setup_checklist
-        self.assertIn("Test mode", checklist)
-        self.assertIn("Live mode", checklist)
+        checklist_html = self.company.timbro_integration_id.invoices_setup_checklist
+        self.assertIn("Test mode", checklist_html)
+        self.assertIn("Live mode", checklist_html)
         self.company.partner_id.l10n_do_fiscal_tax_regime = "ordinary"
         # Without B-series NCFs: a connected company invoices with e-CF, with no B-series last day.
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "done")
-        self.assertEqual(self.company.l10n_do_timbro_setup_einvoicing_state, "test")
+        setup = self.company._l10n_do_fiscal_setup_checklist()
+        self.assertEqual(setup.l10n_do_fiscal_setup_next_step, "done")
+        self.assertEqual(setup.l10n_do_timbro_setup_einvoicing_state, "test")
         self.assertEqual(
-            self.company.l10n_do_fiscal_setup_ready_message,
+            setup.l10n_do_fiscal_setup_ready_message,
             "You can make test invoices. They have no fiscal value until you switch to live mode.",
         )
 
         self.company.timbro_integration_id.mode = "live"
-        self.assertEqual(self.company.l10n_do_timbro_setup_einvoicing_state, "ready")
-        self.assertEqual(self.company.l10n_do_fiscal_setup_ready_message, "Your company is ready to invoice")
+        setup = self.company._l10n_do_fiscal_setup_checklist()
+        self.assertEqual(setup.l10n_do_timbro_setup_einvoicing_state, "ready")
+        self.assertEqual(setup.l10n_do_fiscal_setup_ready_message, "Your company is ready to invoice")
 
     def test_unavailable_capability_uses_existing_readiness_and_live_sequence_checklist(self):
         payload = business(invoices="unavailable", live={"E31": ["sequence_missing"]})
@@ -219,8 +237,9 @@ class TimbroFiscalSetupTests(TransactionCase):
         self.assertEqual(self.company.timbro_invoicing_heading, "Finish the setup in Timbro")
         self.assertIn("Record your e-NCF sequences", self.company.timbro_integration_id.invoices_setup_checklist)
         self.company.partner_id.l10n_do_fiscal_tax_regime = "ordinary"
-        self.assertEqual(self.company.l10n_do_fiscal_setup_next_step, "einvoicing")
-        self.assertEqual(self.company.l10n_do_timbro_setup_einvoicing_state, "missing")
+        setup = self.company._l10n_do_fiscal_setup_checklist()
+        self.assertEqual(setup.l10n_do_fiscal_setup_next_step, "einvoicing")
+        self.assertEqual(setup.l10n_do_timbro_setup_einvoicing_state, "missing")
 
     def test_what_timbro_has_pending_reads_in_the_owner_language_after_a_background_refresh(self):
         self.env["res.lang"]._activate_lang("es_DO")

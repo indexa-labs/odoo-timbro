@@ -11,7 +11,7 @@ from odoo.tests.common import TransactionCase, tagged
 class TimbroBSeriesRefusalTests(TransactionCase):
     def test_only_a_connected_company_sends_a_refused_b_series_register_to_an_e_series_one(self):
         _env, company, _journal, _tax = dominican_company(self.env)
-        # Without a date of its own, the company is past the DGII's general date.
+        company.l10n_do_fiscal_ecf_only_from = "2026-11-15"
         self.assertNotIn("Sell on an E-series register.", company._l10n_do_pos_b_series_refusal())
         connect_timbro(company)
         self.assertIn("Sell on an E-series register.", company._l10n_do_pos_b_series_refusal())

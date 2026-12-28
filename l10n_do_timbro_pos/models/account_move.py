@@ -34,18 +34,17 @@ class AccountMove(models.Model):
             payments = move.pos_order_ids.mapped("payment_ids").filtered("amount")
             payment_entries = [
                 {
-                    "method": payment.payment_method_id.l10n_do_payment_form,
+                    "method": payment.payment_method_id._timbro_ecf_payment_form(),
                     "amount": payment.amount,
                 }
                 for payment in payments
             ]
             rounding = move._timbro_cash_rounding()
             cash_rounding = move.currency_id.round(rounding["untaxed"] + rounding["tax"])
-            cash_methods = set(
-                payments.filtered(lambda payment: payment.payment_method_id.type == "cash").mapped(
-                    "payment_method_id.l10n_do_payment_form"
-                )
-            )
+            cash_methods = {
+                payment.payment_method_id._timbro_ecf_payment_form()
+                for payment in payments.filtered(lambda payment: payment.payment_method_id.type == "cash")
+            }
             if cash_rounding and len(cash_methods) == 1:
                 payment_entries.append({"method": cash_methods.pop(), "amount": -cash_rounding})
             try:
