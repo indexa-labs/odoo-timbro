@@ -317,7 +317,7 @@ declaración del ITBIS (IT-1) ni las de retenciones (IR-17) y pagos al exterior
 | e-CF con Timbro | Sí | Sí |
 | Punto de venta con NCF y e-CF | Sí | Sí |
 | Formatos 607 y 608 | Sí | Sí |
-| Formato 606 | No | Sí, con `l10n_do_reports`; `l10n_do_fiscal_reports` agrega las retenciones hechas al pagar y la forma de pago de cada factura |
+| Formato 606 (y 609, IR-17, Anexo A, IT-1) | Sí, con `l10n_do_dgii_reports` | Sí, con `l10n_do_dgii_reports`; `l10n_do_dgii_reports_enterprise` conecta el 606 de `l10n_do_reports` al mismo motor |
 | Estados financieros y libro mayor | No | Sí |
 | Conciliación bancaria e importación de estados de cuenta | No | Sí |
 | Seguimiento de cobros, activos fijos y presupuestos | No | Sí |
