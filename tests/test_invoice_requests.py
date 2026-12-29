@@ -273,8 +273,48 @@ class InvoiceRequestContractTests(unittest.TestCase):
                     request["items"][0]["withholding"], {"itbisAmount": "0.00", "incomeTaxAmount": "10.00"}
                 )
 
-        # Cumulative rounding across two 33.33 lines (total 0.67 <= round(66.66 * 0.01) = 0.67) stays valid.
-        multi = base(
+        # Per-line half-up rounding: two RD$ 1,000.60 bovine lines allow 10.01 + 10.01 = 20.02.
+        per_line_ceiling = base(
+            "41",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Lote A",
+                    "quantity": "1.00",
+                    "unit_price": "1000.6000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "10.01",
+                    "income_tax_withholding_types": ["09"],
+                },
+                {
+                    "source_line_id": "2",
+                    "description": "Lote B",
+                    "quantity": "1.00",
+                    "unit_price": "1000.6000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "10.01",
+                    "income_tax_withholding_types": ["09"],
+                },
+            ],
+            amount_untaxed="2001.20",
+            amount_total="2001.20",
+        )
+        per_line_request = build_issue_request(per_line_ceiling)
+        validate_invoice_request(per_line_request)
+        self.assertEqual(
+            [item["withholding"]["incomeTaxAmount"] for item in per_line_request["items"]],
+            ["10.01", "10.01"],
+        )
+
+        # Two 33.33 lines withholding 0.34 and 0.33 fail on line 1 individually (0.34 > 0.33).
+        multi_over = base(
             "41",
             supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
             lines=[
@@ -306,7 +346,91 @@ class InvoiceRequestContractTests(unittest.TestCase):
             amount_untaxed="66.66",
             amount_total="66.66",
         )
-        validate_invoice_request(build_issue_request(multi))
+        with self.assertRaises(MappingError) as refused:
+            build_issue_request(multi_over)
+        self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
+        self.assertEqual(refused.exception.params["withheld"], "0.34")
+        self.assertEqual(refused.exception.params["ceiling"], "0.33")
+
+        # Offset cross-line over/under withholding (1.01 + 0.99 on two RD$ 100 lines) fails on line 1.
+        offset_lines = base(
+            "41",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Lote A",
+                    "quantity": "1.00",
+                    "unit_price": "100.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "1.01",
+                    "income_tax_withholding_types": ["09"],
+                },
+                {
+                    "source_line_id": "2",
+                    "description": "Lote B",
+                    "quantity": "1.00",
+                    "unit_price": "100.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "0.99",
+                    "income_tax_withholding_types": ["09"],
+                },
+            ],
+            amount_untaxed="200.00",
+            amount_total="200.00",
+        )
+        with self.assertRaises(MappingError) as refused:
+            build_issue_request(offset_lines)
+        self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
+        self.assertEqual(refused.exception.params["withheld"], "1.01")
+        self.assertEqual(refused.exception.params["ceiling"], "1.00")
+
+        # Foreign-currency offset lines (two USD 100 @ 60 withholding USD 1.01 and 0.99) fail on line 1.
+        usd_offset = base(
+            "41",
+            currency="USD",
+            exchange_rate="60.0000",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Lote A",
+                    "quantity": "1.00",
+                    "unit_price": "100.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "1.01",
+                    "income_tax_withholding_types": ["09"],
+                },
+                {
+                    "source_line_id": "2",
+                    "description": "Lote B",
+                    "quantity": "1.00",
+                    "unit_price": "100.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "0.99",
+                    "income_tax_withholding_types": ["09"],
+                },
+            ],
+            amount_untaxed="200.00",
+            amount_total="200.00",
+        )
+        with self.assertRaises(MappingError) as refused:
+            build_issue_request(usd_offset)
+        self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
+        self.assertEqual(refused.exception.params["withheld"], "60.60")
+        self.assertEqual(refused.exception.params["ceiling"], "60.00")
 
         # Discounted bovine goods line exceeding 1% ceiling fails with bovine_isr_exceeds_1_pct.
         over_ceiling = base(
