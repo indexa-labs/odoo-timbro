@@ -310,6 +310,12 @@ def tax_id(value, field: str) -> str:
     return normalized
 
 
+def normalize_isr_type_code(raw) -> str:
+    """Return a two-digit zero-padded DGII ISR withholding type code, or empty string."""
+    code = str(raw or "").strip()
+    return code.zfill(2) if code.isdigit() else code
+
+
 def location_code(value, field: str) -> str | None:
     code = str(value or "")
     if not code:

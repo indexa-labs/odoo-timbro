@@ -82,7 +82,8 @@ class TimbroDocumentFactsTests(TransactionCase):
         journal = self.env["account.journal"].search(
             [("company_id", "=", self.company.id), ("type", "=", "purchase")], limit=1
         )
-        journal.l10n_latam_use_documents = True
+        if not journal.l10n_latam_use_documents:
+            journal.l10n_latam_use_documents = True
         taxes = chart.ref("tax_18_purch_serv") | chart.ref("ret_100_tax_person") | chart.ref("ret_15_income_person")
         return self.env["account.move"].create(
             {
@@ -128,3 +129,100 @@ class TimbroDocumentFactsTests(TransactionCase):
         self.assertEqual(item["description"], "Plomería")
         self.assertEqual(item["additionalDescription"], service.description_purchase)
         self.assertEqual(item["itemCodes"], [{"typeCode": "Interna", "code": "SRV-PLOM"}])
+
+    def _purchase_goods_e41(self, withholding_tax):
+        chart = self.env["account.chart.template"].with_company(self.company)
+        journal = self.env["account.journal"].search(
+            [("company_id", "=", self.company.id), ("type", "=", "purchase")], limit=1
+        )
+        if not journal.l10n_latam_use_documents:
+            journal.l10n_latam_use_documents = True
+        exempt_tax = chart.ref("tax_0_purch")
+        cattle = self.env["product.product"].create({"name": "Ganado bovino", "type": "consu"})
+        return self.env["account.move"].create(
+            {
+                "move_type": "in_invoice",
+                "journal_id": journal.id,
+                "partner_id": self.env["res.partner"].create({"name": "Ganadero", "vat": "00100000008"}).id,
+                "invoice_date": "2026-10-01",
+                "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("41").id,
+                "invoice_line_ids": [
+                    Command.create(
+                        {
+                            "product_id": cattle.id,
+                            "quantity": 1,
+                            "price_unit": 1000,
+                            "tax_ids": [Command.set((exempt_tax | withholding_tax).ids)],
+                        }
+                    )
+                ],
+            }
+        )
+
+    def test_e41_maps_1_pct_bovine_goods_isr_and_rejects_service_isr_on_goods(self):
+        chart = self.env["account.chart.template"].with_company(self.company)
+        bovine_tax = chart.ref("l10n_do_fiscal_ret_1_income_bovine")
+        bovine_bill = self._purchase_goods_e41(bovine_tax)
+        [item] = self._request(bovine_bill)["items"]
+        self.assertEqual(item["kind"], "good")
+        self.assertEqual(item["withholding"], {"itbisAmount": "0.00", "incomeTaxAmount": "10.00"})
+
+        service_isr = chart.ref("ret_15_income_person")
+        service_isr_bill = self._purchase_goods_e41(service_isr)
+        with self.assertRaisesRegex(UserError, "applies only to services"):
+            service_isr_bill.action_post()
+
+    def test_e41_on_secured_purchase_journal_skips_manual_supplier_ncf_validation(self):
+        chart = self.env["account.chart.template"].with_company(self.company)
+        journal = self.env["account.journal"].create(
+            {
+                "name": "Secured Purchases",
+                "code": "SPRC",
+                "type": "purchase",
+                "company_id": self.company.id,
+                "l10n_latam_use_documents": True,
+                "restrict_mode_hash_table": True,
+            }
+        )
+        exempt_tax = chart.ref("tax_0_purch")
+        bovine_tax = chart.ref("l10n_do_fiscal_ret_1_income_bovine")
+        cattle = self.env["product.product"].create({"name": "Ganado bovino", "type": "consu"})
+        bill = self.env["account.move"].create(
+            {
+                "move_type": "in_invoice",
+                "journal_id": journal.id,
+                "partner_id": self.env["res.partner"].create({"name": "Ganadero", "vat": "00100000008"}).id,
+                "invoice_date": "2026-10-01",
+                "l10n_latam_document_type_id": self.env["l10n_latam.document.type"]._timbro_for_code("41").id,
+                "invoice_line_ids": [
+                    Command.create(
+                        {
+                            "product_id": cattle.id,
+                            "quantity": 1,
+                            "price_unit": 1000,
+                            "tax_ids": [Command.set((exempt_tax | bovine_tax).ids)],
+                        }
+                    )
+                ],
+            }
+        )
+        self.assertFalse(bill._l10n_do_fiscal_is_manual_supplier_ncf())
+        bill.action_post()
+        self.assertEqual(bill.state, "posted")
+        self.assertTrue(bill.name.startswith("SPRC/"))
+        self.assertEqual(bill.timbro_invoice_status, "queued")
+        self.assertEqual(bill.timbro_mode, "test")
+
+    def test_e41_refuses_active_registered_and_electronic_suppliers(self):
+        bovine_tax = (
+            self.env["account.chart.template"].with_company(self.company).ref("l10n_do_fiscal_ret_1_income_bovine")
+        )
+        active_bill = self._purchase_goods_e41(bovine_tax)
+        active_bill.partner_id.l10n_do_dgii_status = "ACTIVO"
+        with self.assertRaisesRegex(UserError, "active with the DGII"):
+            active_bill.action_post()
+
+        electronic_bill = self._purchase_goods_e41(bovine_tax)
+        electronic_bill.partner_id.write({"l10n_do_dgii_status": "ACTIVO", "l10n_do_dgii_electronic_issuer": True})
+        with self.assertRaisesRegex(UserError, "issues electronic invoices"):
+            electronic_bill.action_post()

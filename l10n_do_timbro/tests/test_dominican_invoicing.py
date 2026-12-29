@@ -1,14 +1,18 @@
+import importlib.util
 import json
+from pathlib import Path
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.addons.l10n_do_fiscal.models.account_move import AccountMove as FiscalAccountMove
 from odoo.addons.l10n_do_timbro.mapping import SUPPORTED_DOCUMENT_TYPES
-from odoo.exceptions import RedirectWarning, UserError, ValidationError
+from odoo.addons.l10n_do_timbro.models.account_move import AccountMove as TimbroAccountMove
+from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
 from odoo.tests import new_test_user
 from odoo.tests.common import TransactionCase, tagged
 from psycopg2.errors import SerializationFailure
 
-from .common import PDF, connect_signed_in, dominican_company, fake_timbro, problem
+from .common import PDF, business, connect_signed_in, dominican_company, fake_timbro, problem
 
 
 @tagged("post_install", "-at_install")
@@ -569,3 +573,112 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             self.timbro.recorded_sequences,
             [{"sequences": [{"documentType": "E45", "firstNumber": 1, "lastNumber": 100, "expiresOn": None}]}],
         )
+
+    def test_timbro_mode_is_recorded_protected_and_backfilled_from_outbox(self):
+        test_move = self._posted_sale()
+        self.assertEqual(test_move.timbro_mode, "test")
+        with self.assertRaises(AccessError):
+            test_move.write({"timbro_mode": "live"})
+        self._drain()
+        self.assertEqual(test_move.timbro_mode, "test")
+
+        self.timbro.businesses[self.company.vat] = business(rnc=self.company.vat, live={})
+        self.company._timbro_switch_to_live()
+        live_move = self._posted_sale()
+        self.assertEqual(live_move.timbro_mode, "live")
+        self._drain()
+        self.assertEqual(live_move.timbro_mode, "live")
+
+        # Simulate a pre-migration row missing timbro_mode while its outbox row retains the mode.
+        self.env.cr.execute("UPDATE account_move SET timbro_mode = NULL WHERE id = %s", (test_move.id,))
+        test_move.invalidate_recordset(["timbro_mode"])
+        self.assertFalse(test_move.timbro_mode)
+        self.assertEqual(test_move._timbro_effective_mode(), "test")
+        self.assertEqual(test_move._l10n_do_dgii_report_eligibility(), ("exclude", "test_mode"))
+
+        migration_path = Path(__file__).parents[1] / "migrations" / "20.0.8.1.0" / "post-migrate.py"
+        spec = importlib.util.spec_from_file_location("timbro_post_migrate_20_0_8_1_0", migration_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.migrate(self.env.cr, "20.0.8.0.0")
+        test_move.invalidate_recordset(["timbro_mode"])
+        self.assertEqual(test_move.timbro_mode, "test")
+        self.assertEqual(live_move.timbro_mode, "live")
+
+    def test_dgii_report_eligibility_classifies_timbro_moves_and_passes_others_through(self):
+        test_move = self._posted_sale()
+        self._drain()
+        self.assertEqual(test_move._l10n_do_dgii_report_eligibility(), ("exclude", "test_mode"))
+
+        self.timbro.businesses[self.company.vat] = business(rnc=self.company.vat, live={})
+        self.company._timbro_switch_to_live()
+        move = self._posted_sale()
+        self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("unresolved", "queued"))
+        self._drain()
+        self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("include", None))
+
+        def set_status(record, status):
+            record.sudo().with_context(l10n_do_timbro_internal_projection=True).write({"timbro_invoice_status": status})
+
+        for status in ("accepted", "accepted_with_findings", "imported"):
+            set_status(move, status)
+            self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("include", None))
+        for status in ("rejected", "authority_rejected", "closed"):
+            set_status(move, status)
+            self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("exclude", status))
+        for status in ("queued", "processing", "outcome_unknown", "intervention_required", "blocked"):
+            set_status(move, status)
+            self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("unresolved", status))
+        set_status(move, False)
+        self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("unresolved", "pending"))
+
+        # Test mode takes precedence over accepted or pending status.
+        move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
+            {"timbro_mode": "test", "timbro_invoice_status": "accepted"}
+        )
+        self.assertEqual(move._l10n_do_dgii_report_eligibility(), ("exclude", "test_mode"))
+
+        # Unmanaged E-series supplier bill and B-series move pass through to super() when present.
+        supplier = self.env["res.partner"].create({"name": "Suplidor E-CF", "vat": "101850043"})
+        purchase_journal = self.env["account.journal"].search(
+            [("company_id", "=", self.company.id), ("type", "=", "purchase")], limit=1
+        )
+        purchase_journal.l10n_latam_use_documents = True
+        supplier_ecf = self.env["account.move"].create(
+            {
+                "move_type": "in_invoice",
+                "journal_id": purchase_journal.id,
+                "partner_id": supplier.id,
+                "l10n_latam_document_type_id": self.env.ref("l10n_do.ecf_31").id,
+                "l10n_latam_document_number": "E310000000099",
+                "invoice_line_ids": [Command.create({"name": "Servicio", "quantity": 1, "price_unit": 100})],
+            }
+        )
+        b_bill = self.env["account.move"].create(
+            {
+                "move_type": "in_invoice",
+                "journal_id": purchase_journal.id,
+                "partner_id": supplier.id,
+                "l10n_latam_document_type_id": self.env.ref("l10n_do_fiscal.b01_ncf").id,
+                "l10n_latam_document_number": "B0100000001",
+                "invoice_line_ids": [Command.create({"name": "Compra", "quantity": 1, "price_unit": 100})],
+            }
+        )
+        self.assertEqual(supplier_ecf._l10n_do_dgii_report_eligibility(), ("include", None))
+        self.assertEqual(b_bill._l10n_do_dgii_report_eligibility(), ("include", None))
+        # Verify super() delegation works when a base implementation exists (e.g. l10n_do_dgii_reports).
+        mro = self.env.registry["account.move"].__mro__
+        after_timbro = mro[mro.index(TimbroAccountMove) + 1 :]
+        parent_cls = next(
+            (cls for cls in after_timbro if "_l10n_do_dgii_report_eligibility" in cls.__dict__),
+            FiscalAccountMove,
+        )
+        with patch.object(
+            parent_cls,
+            "_l10n_do_dgii_report_eligibility",
+            lambda _self: ("exclude", "parent_rule"),
+            create=True,
+        ):
+            self.assertEqual(supplier_ecf._l10n_do_dgii_report_eligibility(), ("exclude", "parent_rule"))
+            self.assertEqual(b_bill._l10n_do_dgii_report_eligibility(), ("exclude", "parent_rule"))
+            self.assertEqual(test_move._l10n_do_dgii_report_eligibility(), ("exclude", "test_mode"))

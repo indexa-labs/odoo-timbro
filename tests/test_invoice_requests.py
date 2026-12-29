@@ -242,3 +242,151 @@ class InvoiceRequestContractTests(unittest.TestCase):
         with self.assertRaises(MappingError) as refused:
             build_issue_request(snapshot)
         self.assertEqual(refused.exception.code, "unit_price_precision_unsupported")
+
+    def test_e41_allows_1_pct_bovine_goods_isr_type_09_and_validates_ceiling(self):
+        for isr_type in ("09", "9"):
+            with self.subTest(isr_type=isr_type):
+                snapshot = base(
+                    "41",
+                    supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+                    lines=[
+                        {
+                            "source_line_id": "1",
+                            "description": "Ganado bovino",
+                            "quantity": "1.00",
+                            "unit_price": "1000.0000",
+                            "tax_treatment": "exempt",
+                            "measurement_unit": "43",
+                            "item_kind": "good",
+                            "itbis_withheld": "0.00",
+                            "income_tax_withheld": "10.00",
+                            "income_tax_withholding_types": [isr_type],
+                        }
+                    ],
+                    amount_untaxed="1000.00",
+                    amount_total="1000.00",
+                )
+                request = build_issue_request(snapshot)
+                validate_invoice_request(request)
+                self.assertEqual(request["items"][0]["kind"], "good")
+                self.assertEqual(
+                    request["items"][0]["withholding"], {"itbisAmount": "0.00", "incomeTaxAmount": "10.00"}
+                )
+
+        # Cumulative rounding across two 33.33 lines (total 0.67 <= round(66.66 * 0.01) = 0.67) stays valid.
+        multi = base(
+            "41",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Lote A",
+                    "quantity": "1.00",
+                    "unit_price": "33.3300",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "0.34",
+                    "income_tax_withholding_types": ["09"],
+                },
+                {
+                    "source_line_id": "2",
+                    "description": "Lote B",
+                    "quantity": "1.00",
+                    "unit_price": "33.3300",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "0.33",
+                    "income_tax_withholding_types": ["09"],
+                },
+            ],
+            amount_untaxed="66.66",
+            amount_total="66.66",
+        )
+        validate_invoice_request(build_issue_request(multi))
+
+        # Discounted bovine goods line exceeding 1% ceiling fails with bovine_isr_exceeds_1_pct.
+        over_ceiling = base(
+            "41",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Ganado bovino",
+                    "quantity": "1.00",
+                    "unit_price": "1000.0000",
+                    "discount": 50,
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "10.00",
+                    "income_tax_withholding_types": ["09"],
+                }
+            ],
+            amount_untaxed="500.00",
+            amount_total="500.00",
+        )
+        with self.assertRaises(MappingError) as refused:
+            build_issue_request(over_ceiling)
+        self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
+
+        # Foreign-currency bovine ceiling checks the allocated DOP amount against the fiscal DOP base.
+        # USD 0.50 @ 60.0000 -> RD$ 30.00 base (ceiling RD$ 0.30); USD 0.01 withheld -> RD$ 0.60 -> rejected.
+        usd_over_ceiling = base(
+            "41",
+            currency="USD",
+            exchange_rate="60.0000",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Ganado bovino",
+                    "quantity": "1.00",
+                    "unit_price": "0.5000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "0.01",
+                    "income_tax_withholding_types": ["09"],
+                }
+            ],
+            amount_untaxed="0.50",
+            amount_total="0.50",
+        )
+        with self.assertRaises(MappingError) as refused:
+            build_issue_request(usd_over_ceiling)
+        self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
+        self.assertEqual(refused.exception.params["withheld"], "0.60")
+        self.assertEqual(refused.exception.params["ceiling"], "0.30")
+
+    def test_e41_rejects_ordinary_service_isr_on_goods_lines(self):
+        for types in (None, [], ["01"], ["02"], ["01", "09"]):
+            with self.subTest(types=types):
+                line = {
+                    "source_line_id": "1",
+                    "description": "Mercancía",
+                    "quantity": "1.00",
+                    "unit_price": "1000.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "10.00",
+                }
+                if types is not None:
+                    line["income_tax_withholding_types"] = types
+                snapshot = base(
+                    "41",
+                    supplier={"identity_number": "40200000000", "legal_name": "Proveedor"},
+                    lines=[line],
+                    amount_untaxed="1000.00",
+                    amount_total="1000.00",
+                )
+                with self.assertRaises(MappingError) as refused:
+                    build_issue_request(snapshot)
+                self.assertEqual(refused.exception.code, "income_tax_withholding_not_applicable")

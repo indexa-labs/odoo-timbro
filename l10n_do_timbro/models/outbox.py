@@ -210,7 +210,7 @@ class TimbroOutbox(models.Model):
         self.with_context(timbro_internal_outbox=True).write(values)
         if blocked:
             move = self.move_id.sudo()
-            move.invalidate_recordset(["timbro_invoice_status"])
+            move.invalidate_recordset(["timbro_invoice_status", "timbro_mode"])
             move_values = {
                 "timbro_last_error_code": error.code,
                 "timbro_last_error_message": last_error_message,
@@ -218,6 +218,8 @@ class TimbroOutbox(models.Model):
             }
             if move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
                 move_values["timbro_invoice_status"] = "blocked"
+            if self.mode and not move.timbro_mode:
+                move_values["timbro_mode"] = self.mode
             move.with_context(l10n_do_timbro_internal_projection=True).write(move_values)
 
     def _write_hold(self, hold):
@@ -275,6 +277,8 @@ class TimbroOutbox(models.Model):
         }
         if invoice_id:
             values["timbro_invoice_id"] = invoice_id
+        if self.mode and not move.timbro_mode:
+            values["timbro_mode"] = self.mode
         if fiscal_number:
             values["timbro_fiscal_number"] = fiscal_number
         if normalized["accepted_at"]:

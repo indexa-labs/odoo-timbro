@@ -442,7 +442,10 @@ def refusal(status, code="invalid_request"):
 def routed_to(timbro):
     """Route every call the Timbro SDK makes in the block to `timbro`."""
     client = httpx.Client(transport=httpx.MockTransport(timbro))
-    with patch("odoo.addons.timbro.models.client.shared_http_client", return_value=client):
+    with (
+        patch("odoo.addons.timbro.models.client.shared_http_client", return_value=client),
+        patch("timbro_sdk._integration._STATES", {}),
+    ):
         yield timbro
 
 

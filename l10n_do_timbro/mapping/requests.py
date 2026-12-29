@@ -14,7 +14,7 @@ from __future__ import annotations
 from decimal import ROUND_HALF_UP, Decimal
 
 from .errors import MappingError, _lt
-from .totals import allocate_cumulatively, currency_fiscal_totals
+from .totals import allocate_cumulatively, currency_fiscal_totals, fiscal_totals
 from .values import (
     EXPORTER_KINDS,
     GOVERNMENT_ENTITY_KINDS,
@@ -30,6 +30,7 @@ from .values import (
     iso_date,
     location_code,
     money,
+    normalize_isr_type_code,
     payment_allocations,
     payment_type,
     snapshot_money,
@@ -385,6 +386,7 @@ def _purchase_request(snapshot: dict) -> dict:
     items = []
     itbis_weights: list[tuple[int, Decimal]] = []
     isr_weights: list[tuple[int, Decimal]] = []
+    bovine_indices: set[int] = set()
     for index, (entry, line) in enumerate(zip(snapshot.get("lines", []), lines, strict=True)):
         item = _item(line, tax="kind")
         for key, target, bucket in (
@@ -395,11 +397,19 @@ def _purchase_request(snapshot: dict) -> dict:
                 continue
             amount = Decimal(decimal_text(entry[key], 2, WITHHELD_LABELS[key]))
             if target == "incomeTaxAmount" and amount > 0 and line["kind"] != "service":
-                raise MappingError(
-                    "income_tax_withholding_not_applicable",
-                    _lt("The ISR withholding of the Comprobante de Compras (E41) applies only to services"),
-                    _lt("Use a service product to withhold ISR, or correct the line's withholding."),
-                )
+                # Norma General 04-25 allows 1% ISR withholding (type 09) on bovine goods lines.
+                isr_types = {
+                    code
+                    for raw in (entry.get("income_tax_withholding_types") or ())
+                    if (code := normalize_isr_type_code(raw))
+                }
+                if isr_types != {"09"}:
+                    raise MappingError(
+                        "income_tax_withholding_not_applicable",
+                        _lt("The ISR withholding of the Comprobante de Compras (E41) applies only to services"),
+                        _lt("Use a service product to withhold ISR, or correct the line's withholding."),
+                    )
+                bovine_indices.add(index)
             if amount != 0 or target == "itbisAmount":
                 bucket.append((index, amount))
         items.append(item)
@@ -408,6 +418,7 @@ def _purchase_request(snapshot: dict) -> dict:
     # On foreign E41, derive 100% ITBIS withholding from the authoritative fiscal DOP tax so fractional cents in the
     # pricing currency never diverge from expectedTotals.fiscal.tax.
     fiscal_totals_pair = currency_fiscal_totals(lines, rate) if currency != "DOP" else None
+    bovine_dop_isr = Decimal("0")
     for target, bucket in (("itbisAmount", itbis_weights), ("incomeTaxAmount", isr_weights)):
         if not bucket:
             continue
@@ -423,8 +434,30 @@ def _purchase_request(snapshot: dict) -> dict:
             dop_total = money(source_total * rate)
         allocated = allocate_cumulatively(dop_total, weights)
         for (item_index, _weight), converted in zip(bucket, allocated, strict=True):
+            if target == "incomeTaxAmount" and item_index in bovine_indices:
+                bovine_dop_isr += converted
             if converted != 0 or target == "itbisAmount":
                 items[item_index].setdefault("withholding", {})[target] = format(converted, ".2f")
+
+    if bovine_indices:
+        bovine_lines = [lines[index] for index in sorted(bovine_indices)]
+        bovine_dop_base = (
+            currency_fiscal_totals(bovine_lines, rate).fiscal.base
+            if currency != "DOP"
+            else fiscal_totals(bovine_lines).base
+        )
+        max_bovine_isr = money(bovine_dop_base * Decimal("0.01"))
+        if bovine_dop_isr > max_bovine_isr:
+            raise MappingError(
+                "bovine_isr_exceeds_1_pct",
+                _lt(
+                    "The bovine ISR withholding (type 09, Norma 04-25) of %(withheld)s exceeds 1%% of the goods base "
+                    "(%(ceiling)s)"
+                ),
+                _lt("Use the 1%% bovine ISR withholding on goods lines, or correct the line's withholding."),
+                withheld=format(bovine_dop_isr, ".2f"),
+                ceiling=format(max_bovine_isr, ".2f"),
+            )
 
     request = _header(snapshot, "41", layout="receipt80mm", rate=rate)
     request.update(

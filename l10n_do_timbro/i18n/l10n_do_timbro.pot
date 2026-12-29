@@ -1183,6 +1183,7 @@ msgid "Litre (24)"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_mode__live
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__mode__live
 msgid "Live"
 msgstr ""
@@ -1590,6 +1591,18 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Record the supplier's electronic invoice instead of issuing an E41."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Record the supplier's invoice instead of issuing an E41."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "Record your e-NCF sequences"
 msgstr ""
@@ -1889,6 +1902,7 @@ msgid "Technical Details"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_mode__test
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_einvoicing_state__test
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__mode__test
 msgid "Test"
@@ -1947,6 +1961,22 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid ""
 "The Comprobante Gubernamental (E45) needs an identified Dominican customer"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The Comprobante de Compras (E41) applies only to unregistered suppliers, and"
+" this supplier is active with the DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The Comprobante de Compras (E41) applies only to unregistered suppliers, and"
+" this supplier issues electronic invoices"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2139,6 +2169,14 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/outbox.py:0
 msgid "The admitted document and its fiscal content cannot be changed"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"The bovine ISR withholding (type 09, Norma 04-25) of %(withheld)s exceeds "
+"1%% of the goods base (%(ceiling)s)"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2542,6 +2580,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_help
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_help
 msgid "Timbro Invoicing Help"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_mode
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_mode
+msgid "Timbro Mode"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2989,6 +3033,14 @@ msgid ""
 "                    if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.\n"
 "                    Odoo numbers B-series invoices only before the e-CF only date, or during a contingency you\n"
 "                    record with Review the date and contingency on this page."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"Use the 1%% bovine ISR withholding on goods lines, or correct the line's "
+"withholding."
 msgstr ""
 
 #. module: l10n_do_timbro

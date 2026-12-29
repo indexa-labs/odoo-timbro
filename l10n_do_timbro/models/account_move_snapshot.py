@@ -23,6 +23,7 @@ from ..mapping import (
     build_issue_request,
     check_fiscal_totals,
     net_unit_price_from_total,
+    normalize_isr_type_code,
 )
 from ..mapping.errors import _lt
 from .projection import ACCEPTED_INVOICE_STATUSES
@@ -64,6 +65,26 @@ class AccountMove(models.Model):
     def _timbro_purchase_snapshot(self):
         """Map Community account.move seams for E41, E43, and E47 workflows."""
         document_type = self.l10n_latam_document_type_id_code
+        if document_type == "41":
+            commercial = self.partner_id.commercial_partner_id
+            if commercial.l10n_do_dgii_electronic_issuer:
+                raise MappingError(
+                    "purchase_supplier_registered",
+                    _lt(
+                        "The Comprobante de Compras (E41) applies only to unregistered suppliers, "
+                        "and this supplier issues electronic invoices"
+                    ),
+                    _lt("Record the supplier's electronic invoice instead of issuing an E41."),
+                )
+            if (commercial.l10n_do_dgii_status or "").strip().upper() == "ACTIVO":
+                raise MappingError(
+                    "purchase_supplier_registered",
+                    _lt(
+                        "The Comprobante de Compras (E41) applies only to unregistered suppliers, "
+                        "and this supplier is active with the DGII"
+                    ),
+                    _lt("Record the supplier's invoice instead of issuing an E41."),
+                )
         lines = []
         weights = {"itbis": [], "income_tax": []}
         for line in self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product"):
@@ -85,7 +106,7 @@ class AccountMove(models.Model):
                 )
             treatment = DO_INDICATOR_TO_TREATMENT.get(base_taxes.l10n_do_invoicing_indicator) or "exempt"
             self._timbro_assert_quantity(line)
-            itbis_withheld, income_tax_withheld = self._timbro_line_withholdings(line)
+            itbis_withheld, income_tax_withheld, isr_types = self._timbro_line_withholding_breakdown(line)
             if (
                 document_type == "41"
                 and treatment not in {"itbis_18", "itbis_16"}
@@ -124,6 +145,7 @@ class AccountMove(models.Model):
                     "quantity": line.quantity,
                     **self._timbro_purchase_price(line, base_taxes),
                     "tax_treatment": treatment,
+                    **({"income_tax_withholding_types": isr_types} if isr_types else {}),
                 }
             )
         # The document states what the buyer withholds, whether the bill books it or its payment will.
@@ -514,6 +536,11 @@ class AccountMove(models.Model):
 
     def _timbro_line_withholdings(self, line):
         """Return the ITBIS and ISR that `line` withholds, booked on the bill or withheld at its payment."""
+        itbis_withheld, income_tax_withheld, _isr_types = self._timbro_line_withholding_breakdown(line)
+        return itbis_withheld, income_tax_withheld
+
+    def _timbro_line_withholding_breakdown(self, line):
+        """Return ITBIS withheld, ISR withheld, and normalized ISR type codes for `line`."""
         AccountTax = self.env["account.tax"]
         base_line = AccountTax._prepare_base_line_for_taxes_computation(
             line, price_unit=line.price_unit, quantity=line.quantity, calculate_withholding_taxes=True
@@ -525,10 +552,19 @@ class AccountMove(models.Model):
             "isr_withholding": "income_tax",
         }
         withheld = {"itbis": 0.0, "income_tax": 0.0}
+        isr_types = set()
         for tax_data in base_line["tax_details"]["taxes_data"]:
-            if kind := kinds.get(tax_data["tax"]._l10n_do_fiscal_withholding_kind()):
+            tax = tax_data["tax"]
+            if kind := kinds.get(tax._l10n_do_fiscal_withholding_kind()):
                 withheld[kind] -= tax_data["tax_amount_currency"]
-        return withheld["itbis"], withheld["income_tax"]
+                if (
+                    kind == "income_tax"
+                    and tax.l10n_do_isr_type
+                    and not line.currency_id.is_zero(tax_data["tax_amount_currency"])
+                ):
+                    if code := normalize_isr_type_code(tax.l10n_do_isr_type):
+                        isr_types.add(code)
+        return withheld["itbis"], withheld["income_tax"], sorted(isr_types)
 
     def _timbro_invoiced_itbis(self):
         """Return the ITBIS booked on the move's tax lines."""

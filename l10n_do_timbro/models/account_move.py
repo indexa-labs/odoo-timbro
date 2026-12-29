@@ -8,6 +8,7 @@ import uuid
 from lxml import etree
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import error_text
+from odoo.addons.timbro.models.timbro_integration import MODES
 from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
 from timbro_sdk import TimbroError
 
@@ -60,6 +61,7 @@ class AccountMove(models.Model):
         {
             "timbro_invoice_id",
             "timbro_invoice_status",
+            "timbro_mode",
             "timbro_fiscal_number",
             "timbro_accepted_at",
             "timbro_security_code",
@@ -82,6 +84,7 @@ class AccountMove(models.Model):
     )
 
     timbro_invoice_id = fields.Char(readonly=True, copy=False)
+    timbro_mode = fields.Selection(MODES, readonly=True, copy=False)
     timbro_invoice_status = fields.Selection(
         [
             ("not_queued", "Not sent"),
@@ -321,7 +324,7 @@ class AccountMove(models.Model):
         return result
 
     def _is_manual_document_number(self):
-        if self._timbro_numbers_fiscal_document() and not self.restrict_mode_hash_table:
+        if self._timbro_numbers_fiscal_document():
             return False
         return super()._is_manual_document_number()
 
@@ -337,6 +340,48 @@ class AccountMove(models.Model):
         if self and self._timbro_is_supported_document():
             return self.timbro_fiscal_number or ""
         return super()._l10n_do_get_ncf()
+
+    def _timbro_effective_mode(self):
+        """Return the move's immutable Timbro mode, falling back to its latest outbox row."""
+        self.ensure_one()
+        if self.timbro_mode:
+            return self.timbro_mode
+        if not self.id:
+            return False
+        row = (
+            self.env["l10n_do_timbro.outbox"]
+            .sudo()
+            .search([("company_id", "=", self.company_id.id), ("move_id", "=", self.id)], order="id desc", limit=1)
+        )
+        return row.mode or False
+
+    def _timbro_is_e_document(self):
+        self.ensure_one()
+        prefix = (
+            self.l10n_latam_document_type_id.doc_code_prefix
+            or (self._l10n_do_get_ncf() or "")[:3]
+            or (self.timbro_fiscal_number or "")[:3]
+        )
+        return prefix.strip().upper().startswith("E")
+
+    def _l10n_do_dgii_report_eligibility(self):
+        """Classify Timbro-managed e-CF moves for DGII returns; pass all others through."""
+        self.ensure_one()
+        if self._timbro_is_e_document():
+            mode = self._timbro_effective_mode()
+            status = self.timbro_invoice_status
+            managed = bool(
+                mode or self.timbro_invoice_id or self.timbro_source_id or (status and status != "not_queued")
+            )
+            if managed:
+                if mode == "test":
+                    return ("exclude", "test_mode")
+                if status in ACCEPTED_INVOICE_STATUSES | {"imported"}:
+                    return ("include", None)
+                if status in {"rejected", "authority_rejected", "closed"}:
+                    return ("exclude", status)
+                return ("unresolved", status or "pending")
+        return super()._l10n_do_dgii_report_eligibility()
 
     def _timbro_signed_xml(self):
         """The signed XML archived here for the e-CF Timbro projects; empty until it is archived."""
@@ -421,13 +466,14 @@ class AccountMove(models.Model):
             outbox = Outbox.sudo()._create_from_move(move, request, replaces_invoice_id)
             enqueued = True
             source_id, _source_version = request_source_coordinate(request)
-            move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
-                {
-                    "timbro_source_id": source_id,
-                    "timbro_source_version": outbox.source_version,
-                    "timbro_invoice_status": "queued",
-                }
-            )
+            values = {
+                "timbro_source_id": source_id,
+                "timbro_source_version": outbox.source_version,
+                "timbro_invoice_status": "queued",
+            }
+            if outbox.mode and not move.timbro_mode:
+                values["timbro_mode"] = outbox.mode
+            move.sudo().with_context(l10n_do_timbro_internal_projection=True).write(values)
             if outbox.move_id != move:
                 raise UserError(self.env._("The queued invoice does not belong to this company."))
             if held:
