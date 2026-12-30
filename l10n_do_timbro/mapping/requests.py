@@ -540,6 +540,12 @@ def _purchase_request(snapshot: dict) -> dict:
             if converted != 0 or target == "itbisAmount":
                 items[item_index].setdefault("withholding", {})[target] = format(converted, ".2f")
 
+    # DGII rejects Type 41 service lines that omit MontoISRRetenido (error 272),
+    # whereas goods lines without bovine ISR must omit it.
+    for item_index, line in enumerate(lines):
+        if line["kind"] == "service":
+            items[item_index].setdefault("withholding", {}).setdefault("incomeTaxAmount", "0.00")
+
     request = _header(snapshot, "41", layout="receipt80mm", rate=rate)
     request.update(
         {

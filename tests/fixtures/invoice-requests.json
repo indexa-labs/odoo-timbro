@@ -372,7 +372,10 @@
           "kind": "exempt"
         },
         "unit": "unit",
-        "unitPrice": "100.0000"
+        "unitPrice": "100.0000",
+        "withholding": {
+          "incomeTaxAmount": "0.00"
+        }
       }
     ],
     "paymentTerms": {
