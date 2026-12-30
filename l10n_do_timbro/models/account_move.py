@@ -631,6 +631,12 @@ class AccountMove(models.Model):
                     )
                 )
 
+    def _l10n_do_fiscal_allows_zero_total(self):
+        self.ensure_one()
+        if self.move_type == "out_refund" and self.l10n_do_adjustment_correction == "correct_text":
+            return True
+        return super()._l10n_do_fiscal_allows_zero_total()
+
     def _post(self, soft=True):
         self._l10n_do_fiscal_assert_current_contingency_replacement()
         self._timbro_assert_posting_readiness()

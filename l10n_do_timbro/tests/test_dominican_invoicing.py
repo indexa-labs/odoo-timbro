@@ -682,3 +682,45 @@ class TimbroDominicanInvoicingTests(TransactionCase):
             self.assertEqual(supplier_ecf._l10n_do_dgii_report_eligibility(), ("exclude", "parent_rule"))
             self.assertEqual(b_bill._l10n_do_dgii_report_eligibility(), ("exclude", "parent_rule"))
             self.assertEqual(test_move._l10n_do_dgii_report_eligibility(), ("exclude", "test_mode"))
+
+    def test_zero_total_credit_note_allowed_only_for_correct_text(self):
+        move = self._posted_sale()
+        self._drain()
+        correct_text_cn = self.env["account.move"].create(
+            {
+                "move_type": "out_refund",
+                "journal_id": move.journal_id.id,
+                "partner_id": move.partner_id.id,
+                "reversed_entry_id": move.id,
+                "l10n_do_adjustment_correction": "correct_text",
+                "l10n_do_adjustment_reason": "Corrección de razón social",
+                "l10n_latam_document_type_id": self.env.ref("l10n_do.ecf_34").id,
+                "invoice_line_ids": [
+                    Command.create(
+                        {
+                            "name": "Corrección de texto",
+                            "quantity": 1,
+                            "price_unit": 0.0,
+                            "tax_ids": [Command.set(self.tax.ids)],
+                        }
+                    )
+                ],
+            }
+        )
+        correct_text_cn.action_post()
+        self.assertEqual(correct_text_cn.state, "posted")
+
+        normal_zero_cn = self.env["account.move"].create(
+            {
+                "move_type": "out_refund",
+                "journal_id": move.journal_id.id,
+                "partner_id": move.partner_id.id,
+                "reversed_entry_id": move.id,
+                "l10n_do_adjustment_correction": "correct_amounts",
+                "l10n_do_adjustment_reason": "Ajuste inválido en cero",
+                "l10n_latam_document_type_id": self.env.ref("l10n_do.ecf_34").id,
+                "invoice_line_ids": [Command.create({"name": "Cero", "quantity": 1, "price_unit": 0.0})],
+            }
+        )
+        with self.assertRaisesRegex(UserError, "zero total"):
+            normal_zero_cn.action_post()
