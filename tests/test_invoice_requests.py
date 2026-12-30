@@ -349,8 +349,8 @@ class InvoiceRequestContractTests(unittest.TestCase):
         with self.assertRaises(MappingError) as refused:
             build_issue_request(multi_over)
         self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
-        self.assertEqual(refused.exception.params["withheld"], "0.34")
-        self.assertEqual(refused.exception.params["ceiling"], "0.33")
+        self.assertEqual(refused.exception.params["withheld"], "RD$ 0.34")
+        self.assertEqual(refused.exception.params["ceiling"], "RD$ 0.33")
 
         # Offset cross-line over/under withholding (1.01 + 0.99 on two RD$ 100 lines) fails on line 1.
         offset_lines = base(
@@ -388,8 +388,8 @@ class InvoiceRequestContractTests(unittest.TestCase):
         with self.assertRaises(MappingError) as refused:
             build_issue_request(offset_lines)
         self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
-        self.assertEqual(refused.exception.params["withheld"], "1.01")
-        self.assertEqual(refused.exception.params["ceiling"], "1.00")
+        self.assertEqual(refused.exception.params["withheld"], "RD$ 1.01")
+        self.assertEqual(refused.exception.params["ceiling"], "RD$ 1.00")
 
         # Foreign-currency offset lines (two USD 100 @ 60 withholding USD 1.01 and 0.99) fail on line 1.
         usd_offset = base(
@@ -429,8 +429,8 @@ class InvoiceRequestContractTests(unittest.TestCase):
         with self.assertRaises(MappingError) as refused:
             build_issue_request(usd_offset)
         self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
-        self.assertEqual(refused.exception.params["withheld"], "60.60")
-        self.assertEqual(refused.exception.params["ceiling"], "60.00")
+        self.assertEqual(refused.exception.params["withheld"], "RD$ 60.60")
+        self.assertEqual(refused.exception.params["ceiling"], "RD$ 60.00")
 
         # Discounted bovine goods line exceeding 1% ceiling fails with bovine_isr_exceeds_1_pct.
         over_ceiling = base(
@@ -485,8 +485,35 @@ class InvoiceRequestContractTests(unittest.TestCase):
         with self.assertRaises(MappingError) as refused:
             build_issue_request(usd_over_ceiling)
         self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
-        self.assertEqual(refused.exception.params["withheld"], "0.60")
-        self.assertEqual(refused.exception.params["ceiling"], "0.30")
+        self.assertEqual(refused.exception.params["withheld"], "RD$ 0.60")
+        self.assertEqual(refused.exception.params["ceiling"], "RD$ 0.30")
+
+        # Thousands-scale error amounts format with RD$ prefix and comma grouping.
+        large_over_ceiling = base(
+            "41",
+            supplier={"identity_number": "40200000000", "legal_name": "Ganadero"},
+            lines=[
+                {
+                    "source_line_id": "1",
+                    "description": "Ganado bovino",
+                    "quantity": "1.00",
+                    "unit_price": "125000.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                    "income_tax_withheld": "1250.01",
+                    "income_tax_withholding_types": ["09"],
+                }
+            ],
+            amount_untaxed="125000.00",
+            amount_total="125000.00",
+        )
+        with self.assertRaises(MappingError) as refused:
+            build_issue_request(large_over_ceiling)
+        self.assertEqual(refused.exception.code, "bovine_isr_exceeds_1_pct")
+        self.assertEqual(refused.exception.params["withheld"], "RD$ 1,250.01")
+        self.assertEqual(refused.exception.params["ceiling"], "RD$ 1,250.00")
 
     def test_e41_rejects_ordinary_service_isr_on_goods_lines(self):
         for types in (None, [], ["01"], ["02"], ["01", "09"]):

@@ -534,8 +534,8 @@ def _purchase_request(snapshot: dict) -> dict:
                             "goods base (%(ceiling)s)"
                         ),
                         _lt("Use the 1%% bovine ISR withholding on goods lines, or correct the line's withholding."),
-                        withheld=format(converted, ".2f"),
-                        ceiling=format(max_bovine_isr, ".2f"),
+                        withheld=f"RD$ {converted:,.2f}",
+                        ceiling=f"RD$ {max_bovine_isr:,.2f}",
                     )
             if converted != 0 or target == "itbisAmount":
                 items[item_index].setdefault("withholding", {})[target] = format(converted, ".2f")

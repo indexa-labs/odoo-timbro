@@ -2517,7 +2517,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "The contingency replacement environment must be production or sandbox"
-msgstr "El entorno del reemplazo en contingencia debe ser production o sandbox"
+msgstr "El entorno del reemplazo en contingencia debe ser En vivo o Prueba"
 
 #. module: l10n_do_timbro
 #. odoo-python
