@@ -48,10 +48,9 @@ def retry_delay(failure_count):
 
 def _is_contingency_replacement_request(request):
     """Whether an Invoice API request is a DGII code-4 contingency replacement."""
-    return (
-        (request.get("referenceInformation") or {}).get("modificationCode") == "4"
-        or request.get("modificationCode") == "4"
-    )
+    return (request.get("referenceInformation") or {}).get("modificationCode") == "4" or request.get(
+        "modificationCode"
+    ) == "4"
 
 
 class TimbroOutbox(models.Model):
@@ -550,9 +549,7 @@ class TimbroOutbox(models.Model):
                         if create_replacement is not None:
                             projection = create_replacement(request)
                         else:
-                            projection = client.request(
-                                "POST", "/v1/invoices/contingency-replacements", body=request
-                            )
+                            projection = client.request("POST", "/v1/invoices/contingency-replacements", body=request)
                     elif projection is None:
                         projection = client.invoices.create(request)
                 normalized = normalize_projection(projection, request)

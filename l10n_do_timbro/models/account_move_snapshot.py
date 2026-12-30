@@ -8,12 +8,12 @@ import re
 from decimal import Decimal
 
 from odoo import fields, models
-from odoo.exceptions import ValidationError
 from odoo.addons.l10n_do_fiscal.models.account_tax import (
     DO_BASE_INVOICING_INDICATORS,
     DO_INDICATOR_TO_TREATMENT,
 )
 from odoo.addons.l10n_do_fiscal.tools.provinces import province_code_for_state
+from odoo.exceptions import ValidationError
 
 from ..mapping import (
     ANNULLABLE_PURCHASE_DOCUMENT_TYPES,
@@ -320,9 +320,7 @@ class AccountMove(models.Model):
                 _lt("Choose the document type (E31 to E47) and try again."),
             )
         contingency_info = (
-            self._timbro_contingency_origin_snapshot(document_type)
-            if self.l10n_do_contingency_origin_move_id
-            else None
+            self._timbro_contingency_origin_snapshot(document_type) if self.l10n_do_contingency_origin_move_id else None
         )
         if document_type in PURCHASE_DOCUMENT_TYPES:
             return self._timbro_purchase_snapshot()
@@ -495,9 +493,7 @@ class AccountMove(models.Model):
                 # A minor expense names no buyer, so the note that annuls it names none either: Timbro reads the
                 # original it annuls, its e-NCF and the date the DGII holds, from the e-CF it signed.
                 buyer = (
-                    {"identity_kind": "anonymous"}
-                    if annulment
-                    else self._timbro_buyer_snapshot(family_move.partner_id)
+                    {"identity_kind": "anonymous"} if annulment else self._timbro_buyer_snapshot(family_move.partner_id)
                 )
                 # E44 distinguishes a foreign diplomat on the original document.
                 # E33/E34 use the common foreign-buyer shape while retaining the

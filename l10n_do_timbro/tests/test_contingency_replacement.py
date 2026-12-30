@@ -336,7 +336,12 @@ class TimbroContingencyReplacementTests(TransactionCase):
             if request.url.path == "/v1/oauth/token":
                 return httpx.Response(
                     200,
-                    json={"access_token": "tok_xyz", "token_type": "Bearer", "expires_in": 300, "scope": "invoices:test"},
+                    json={
+                        "access_token": "tok_xyz",
+                        "token_type": "Bearer",
+                        "expires_in": 300,
+                        "scope": "invoices:test",
+                    },
                 )
             if request.url.path == "/v1/invoices/contingency-replacements":
                 if isinstance(body, dict) and body.get("fail"):
@@ -412,19 +417,23 @@ class TimbroContingencyReplacementTests(TransactionCase):
         self.assertTrue(offset)
         self.assertEqual(offset.state, "posted")
         self.assertEqual(repl_e31.payment_state, "paid")
-        self.assertEqual(sent["expectedTotals"], {"net": "100.00", "tax": "18.00", "total": "118.00", "nonBillable": "0.00"})
+        self.assertEqual(
+            sent["expectedTotals"], {"net": "100.00", "tax": "18.00", "total": "118.00", "nonBillable": "0.00"}
+        )
         tax_account_ids = set(orig_b01.line_ids.filtered("tax_line_id").account_id.ids)
         gl_lines = (orig_b01 | repl_e31 | offset).line_ids.filtered(
-            lambda l: l.display_type not in ("line_section", "line_note")
+            lambda line: line.display_type not in ("line_section", "line_note")
         )
         self.assertAlmostEqual(
-            sum(l.balance for l in gl_lines if l.account_id.account_type == "asset_receivable"), 118.0, places=2
+            sum(line.balance for line in gl_lines if line.account_id.account_type == "asset_receivable"),
+            118.0,
+            places=2,
         )
         self.assertAlmostEqual(
-            sum(l.balance for l in gl_lines if l.account_id.account_type == "income"), -100.0, places=2
+            sum(line.balance for line in gl_lines if line.account_id.account_type == "income"), -100.0, places=2
         )
         self.assertAlmostEqual(
-            sum(l.balance for l in gl_lines if l.account_id.id in tax_account_ids), -18.0, places=2
+            sum(line.balance for line in gl_lines if line.account_id.id in tax_account_ids), -18.0, places=2
         )
 
         # Accepted replacement cannot be reset to draft or cancelled (via action or direct write).
@@ -605,9 +614,7 @@ class TimbroContingencyReplacementTests(TransactionCase):
                     "declaration_type": "it1",
                 }
             )
-            self.env.cr.execute(
-                "UPDATE l10n_do_dgii_reports_declaration SET state = 'filed' WHERE id = %s", [decl.id]
-            )
+            self.env.cr.execute("UPDATE l10n_do_dgii_reports_declaration SET state = 'filed' WHERE id = %s", [decl.id])
             decl.invalidate_recordset(["state"])
             closed_rep._timbro_reissue_closed("00000000-0000-4000-8000-000000000777", automatic=True)
             self.assertEqual(closed_rep.timbro_invoice_status, "closed")
@@ -630,7 +637,9 @@ class TimbroContingencyReplacementTests(TransactionCase):
                     "reversed_entry_id": orig_b01.id,
                     "l10n_latam_document_type_id": self.b04.id,
                     "invoice_line_ids": [
-                        Command.create({"name": "Devolución", "quantity": 1, "price_unit": 100, "tax_ids": self.tax.ids})
+                        Command.create(
+                            {"name": "Devolución", "quantity": 1, "price_unit": 100, "tax_ids": self.tax.ids}
+                        )
                     ],
                 }
             )
@@ -765,9 +774,7 @@ class TimbroContingencyReplacementTests(TransactionCase):
                     "declaration_type": "it1",
                 }
             )
-            self.env.cr.execute(
-                "UPDATE l10n_do_dgii_reports_declaration SET state = 'filed' WHERE id = %s", [decl.id]
-            )
+            self.env.cr.execute("UPDATE l10n_do_dgii_reports_declaration SET state = 'filed' WHERE id = %s", [decl.id])
             decl.invalidate_recordset(["state"])
             with freeze_time("2026-08-02 16:00:00"):
                 with self.assertRaisesRegex(UserError, "already filed"):
