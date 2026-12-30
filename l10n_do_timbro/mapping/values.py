@@ -17,6 +17,15 @@ from .errors import MappingError, _lt
 SUPPORTED_DOCUMENT_TYPES = frozenset({"31", "32", "33", "34", "41", "43", "44", "45", "46", "47"})
 PURCHASE_DOCUMENT_TYPES = frozenset({"41", "43", "47"})
 ADJUSTMENT_DOCUMENT_TYPES = frozenset({"33", "34"})
+CONTINGENCY_E_TO_B_PREFIX = {
+    "31": "B01",
+    "32": "B02",
+    "33": "B03",
+    "34": "B04",
+    "44": "B14",
+    "45": "B15",
+    "46": "B16",
+}
 # Formato e-CF item fields 26-34: every type but E43 and E47 states a line's discounts and surcharges.
 LINE_ADJUSTMENT_DOCUMENT_TYPES = SUPPORTED_DOCUMENT_TYPES - {"43", "47"}
 # Sales e-CF that a credit or debit note can correct.

@@ -10,6 +10,7 @@ from odoo import api, fields, models
 from odoo.addons.timbro.models.client import error_text
 from odoo.addons.timbro.models.timbro_integration import MODES
 from odoo.exceptions import AccessError, RedirectWarning, UserError, ValidationError
+from odoo.tools import format_date
 from timbro_sdk import TimbroError
 
 from ..mapping import (
@@ -28,6 +29,9 @@ from .projection import ACCEPTED_INVOICE_STATUSES
 
 _logger = logging.getLogger(__name__)
 
+_CONTINGENCY_NON_DRAFTABLE_STATUSES = (
+    frozenset({"queued", "processing", "outcome_unknown", "intervention_required"}) | ACCEPTED_INVOICE_STATUSES
+)
 _FISCAL_NUMBER_TYPE_PATTERN = "E(" + "|".join(sorted(SUPPORTED_DOCUMENT_TYPES)) + ")"
 # The e-CF fields the DGII requires on its printed representation (Informe Técnico e-CF, section 18.2.1).
 SIGNED_FACT_PATHS = {
@@ -441,7 +445,7 @@ class AccountMove(models.Model):
         company = self.company_id
         return f"odoo:{company._timbro_current_database_uuid()}:{company.id}:account.move:{self.id}"
 
-    def _timbro_enqueue_issue(self, replaces_invoice_id=None):
+    def _timbro_enqueue_issue(self, replaces_invoice_id=None, *, reactivate_blocked=False):
         """Queue each posted move; a paid sale whose totals Timbro would compute differently is held, never refused."""
         Outbox = self.env["l10n_do_timbro.outbox"]
         enqueued = False
@@ -464,6 +468,15 @@ class AccountMove(models.Model):
                 held = error
                 request = move._timbro_issue_request(reconcile_totals=False)
             outbox = Outbox.sudo()._create_from_move(move, request, replaces_invoice_id)
+            if not held and reactivate_blocked and outbox.state == "blocked":
+                if outbox.source_version != move.timbro_source_version:
+                    raise UserError(
+                        self.env._("This blocked submission belongs to an older version and cannot be retried.")
+                    )
+                outbox._request_reconciliation()
+                outbox.invalidate_recordset(["state"])
+                if outbox.state == "blocked":
+                    raise UserError(self.env._("This refused submission cannot be retried in place."))
             enqueued = True
             source_id, _source_version = request_source_coordinate(request)
             values = {
@@ -481,11 +494,59 @@ class AccountMove(models.Model):
         if enqueued:
             self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger()
 
-    def _timbro_reissue_closed(self, closed_invoice_id):
+    def _timbro_contingency_submission_blocker(self):
+        """Return why a code-4 contingency replacement cannot be submitted or reissued in place, or False."""
+        self.ensure_one()
+        if not self._timbro_is_contingency_replacement():
+            return False
+        dates_to_check = [d for d in (self.date, self.invoice_date) if d]
+        for check_date in dict.fromkeys(dates_to_check):
+            if self._get_violated_lock_dates(check_date, self._affect_tax_report()):
+                return self.env._(
+                    "Cannot submit or reissue contingency replacement %(doc)s because the period of %(date)s is "
+                    "locked.",
+                    doc=self.display_name,
+                    date=format_date(self.env, check_date),
+                )
+        if "l10n_do_dgii_reports.declaration" in self.env and self.invoice_date:
+            anchor_id = self.company_id._l10n_do_tax_unit_anchor_id()
+            unit_ids = self.company_id._l10n_do_tax_unit_company_ids()
+            filed = (
+                self.env["l10n_do_dgii_reports.declaration"]
+                .sudo()
+                .search_count(
+                    [
+                        ("company_id", "in", list(set(unit_ids) | {anchor_id})),
+                        ("declaration_type", "in", ("607", "it1")),
+                        ("period_year", "=", self.invoice_date.year),
+                        ("period_month", "=", str(self.invoice_date.month)),
+                        ("state", "=", "filed"),
+                    ],
+                    limit=1,
+                )
+            )
+            if filed:
+                return self.env._(
+                    "Cannot submit or reissue contingency replacement %(doc)s because 607 or IT-1 for %(period)s is "
+                    "already filed.",
+                    doc=self.display_name,
+                    period=self.invoice_date.strftime("%Y-%m"),
+                )
+        return False
+
+    def _timbro_contingency_reissue_blocker(self):
+        """Return why a closed code-4 contingency replacement cannot be reissued in place, or False."""
+        return self._timbro_contingency_submission_blocker()
+
+    def _timbro_reissue_closed(self, closed_invoice_id, *, automatic=False):
         """Issue the sale again under its next version, replacing the Invoice closed before the DGII received it."""
         self.ensure_one()
         if self.state != "posted":
             return
+        if blocker := self._timbro_contingency_reissue_blocker():
+            if automatic:
+                return
+            raise UserError(blocker)
         closed_fiscal_number = self.timbro_fiscal_number
         values = {
             "timbro_source_version": f"v{int(self.timbro_source_version.removeprefix('v')) + 1}",
@@ -571,6 +632,7 @@ class AccountMove(models.Model):
                 )
 
     def _post(self, soft=True):
+        self._l10n_do_fiscal_assert_current_contingency_replacement()
         self._timbro_assert_posting_readiness()
         self.filtered(
             lambda move: (
@@ -617,15 +679,61 @@ class AccountMove(models.Model):
                 raise UserError(
                     self.env._("This invoice is unconfirmed. Check its status in Timbro before trying again.")
                 )
-        self._timbro_enqueue_issue()
+            move._l10n_do_fiscal_assert_current_contingency_replacement()
+            if blocker := move._timbro_contingency_submission_blocker():
+                raise UserError(blocker)
+        self._timbro_enqueue_issue(reactivate_blocked=True)
         return True
 
     def action_timbro_open_verification(self):
         self.ensure_one()
         return {"type": "ir.actions.act_url", "url": self.timbro_verification_url, "target": "new"}
 
+    def _l10n_do_fiscal_check_contingency_draftable(self, *, cancelling=False):
+        for move in self:
+            if not move.sudo().l10n_do_contingency_origin_move_id or move.state != "posted":
+                continue
+            status = move.timbro_invoice_status
+            if status in _CONTINGENCY_NON_DRAFTABLE_STATUSES:
+                raise UserError(
+                    self.env._(
+                        "Cannot reset or cancel a code-4 contingency replacement e-CF while its Timbro status is "
+                        "“%(status)s”.",
+                        status=status,
+                    )
+                )
+            if status == "blocked" and (move.timbro_fiscal_number or move.timbro_invoice_id):
+                raise UserError(
+                    self.env._(
+                        "Cannot reset or cancel a code-4 contingency replacement e-CF that already has a Timbro "
+                        "invoice or e-NCF."
+                    )
+                )
+        return super()._l10n_do_fiscal_check_contingency_draftable(cancelling=cancelling)
+
+    def _timbro_is_contingency_replacement(self):
+        self.ensure_one()
+        return bool(self.l10n_do_contingency_origin_move_id)
+
     def _timbro_accepted(self):
         """Run once when Timbro accepts this document's e-CF."""
+        for move in self:
+            orig = move.l10n_do_contingency_origin_move_id
+            if not orig:
+                continue
+            if (
+                orig.l10n_do_contingency_replacement_state == "accepted"
+                and orig.l10n_do_contingency_replacement_ecf_id == move
+            ):
+                continue
+            move._l10n_do_fiscal_assert_current_contingency_replacement()
+            if move.timbro_accepted_at:
+                accepted_on = fields.Datetime.context_timestamp(
+                    move.with_context(tz="America/Santo_Domingo"), move.timbro_accepted_at
+                ).date()
+            else:
+                accepted_on = move.company_id._l10n_do_fiscal_today()
+            orig.sudo()._l10n_do_fiscal_link_contingency_replacement(move, accepted_on=accepted_on)
 
     def _timbro_write_delivery(self, delivery):
         self.sudo().with_context(l10n_do_timbro_internal_projection=True).write(
@@ -639,6 +747,13 @@ class AccountMove(models.Model):
     def _timbro_deliver(self, email):
         """Ask Timbro to email this accepted e-CF, with its PDF and signed XML, to `email`."""
         self.ensure_one()
+        if self._timbro_is_contingency_replacement():
+            raise UserError(
+                self.env._(
+                    "This code-4 contingency replacement e-CF is for the DGII only and must not be sent to the "
+                    "customer."
+                )
+            )
         try:
             delivery = self.company_id._timbro_client(application=APPLICATION).invoices.deliver(
                 self.timbro_invoice_id,
@@ -683,6 +798,10 @@ class AccountMove(models.Model):
     def _timbro_fiscal_delivery_blocker(self):
         """Why this move's e-CF cannot be sent yet, or False."""
         self.ensure_one()
+        if self._timbro_is_contingency_replacement():
+            return self.env._(
+                "This code-4 contingency replacement e-CF is for the DGII only and must not be sent to the customer."
+            )
         if not self.timbro_source_id:
             return False
         if self.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:

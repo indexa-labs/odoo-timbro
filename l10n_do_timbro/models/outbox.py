@@ -11,7 +11,7 @@ from datetime import timedelta
 from odoo import api, fields, models
 from odoo.addons.timbro.models.client import TimbroRefusal, error_text, recoverable
 from odoo.addons.timbro.models.timbro_integration import CONNECTION_HOLD_CODE, MODES
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from psycopg2 import Error as DatabaseError
 from psycopg2 import IntegrityError
 from psycopg2.errors import SerializationFailure
@@ -44,6 +44,14 @@ def concurrent_update(error):
 def retry_delay(failure_count):
     """Bounded exponential delay for transport failures."""
     return timedelta(minutes=min(60, 2 ** min(max(failure_count, 0), 6)))
+
+
+def _is_contingency_replacement_request(request):
+    """Whether an Invoice API request is a DGII code-4 contingency replacement."""
+    return (
+        (request.get("referenceInformation") or {}).get("modificationCode") == "4"
+        or request.get("modificationCode") == "4"
+    )
 
 
 class TimbroOutbox(models.Model):
@@ -221,6 +229,37 @@ class TimbroOutbox(models.Model):
             if self.mode and not move.timbro_mode:
                 move_values["timbro_mode"] = self.mode
             move.with_context(l10n_do_timbro_internal_projection=True).write(move_values)
+
+    def _settle_obsolete_contingency_row(self, error):
+        """Block an obsolete contingency outbox row without clobbering cancelled or terminal move status."""
+        self = self._in_company_language()
+        attempted_at = fields.Datetime.now()
+        last_error_message = error_text(error, self.env)
+        self.with_context(timbro_internal_outbox=True).write(
+            {
+                "state": "blocked",
+                "next_attempt_at": attempted_at + retry_delay(self.failure_count + 1),
+                "failure_count": self.failure_count + 1,
+                "last_error_code": error.code,
+                "last_error_message": last_error_message,
+                "lease_until": False,
+            }
+        )
+        move = self.move_id.sudo()
+        move.invalidate_recordset(["timbro_invoice_status", "timbro_mode", "state"])
+        if move.state == "cancel" or move.timbro_invoice_status in (
+            ACCEPTED_INVOICE_STATUSES | {"authority_rejected", "rejected", "closed"}
+        ):
+            return
+        move_values = {
+            "timbro_invoice_status": "blocked",
+            "timbro_last_error_code": error.code,
+            "timbro_last_error_message": last_error_message,
+            "timbro_last_attempt_at": attempted_at,
+        }
+        if self.mode and not move.timbro_mode:
+            move_values["timbro_mode"] = self.mode
+        move.with_context(l10n_do_timbro_internal_projection=True).write(move_values)
 
     def _write_hold(self, hold):
         """Wait for the connection without counting an attempt; the drain skips the company until it is ready."""
@@ -464,8 +503,56 @@ class TimbroOutbox(models.Model):
                     projection = client.invoices.retrieve(self.timbro_invoice_id)
                 else:
                     projection = find_invoice(client, request["invoiceReference"])
+                    if projection is None and _is_contingency_replacement_request(request):
+                        if self.move_id.state != "posted":
+                            self._settle_obsolete_contingency_row(
+                                TimbroRefusal(
+                                    "contingency_replacement_cancelled",
+                                    self.env._("This replacement e-CF is no longer posted"),
+                                    retryable=False,
+                                    action=self.env._("Timbro was not sent a cancelled or draft replacement."),
+                                )
+                            )
+                            return False
+                        try:
+                            self.move_id._l10n_do_fiscal_assert_current_contingency_replacement()
+                        except ValidationError:
+                            self._settle_obsolete_contingency_row(
+                                TimbroRefusal(
+                                    "contingency_replacement_superseded",
+                                    self.env._(
+                                        "This replacement e-CF is no longer active for its contingency document"
+                                    ),
+                                    retryable=False,
+                                    action=self.env._(
+                                        "Use the current replacement e-CF linked to the original B-series document."
+                                    ),
+                                )
+                            )
+                            return False
+                        if blocker := self.move_id._timbro_contingency_submission_blocker():
+                            self._write_error(
+                                TimbroRefusal(
+                                    "contingency_period_locked",
+                                    blocker,
+                                    retryable=False,
+                                    action=self.env._(
+                                        "Reopen the locked or filed period before submitting this replacement e-CF."
+                                    ),
+                                ),
+                                blocked=True,
+                            )
+                            return False
                     if projection is None and self.replaces_invoice_id:
                         projection = client.invoices.replace(self.replaces_invoice_id, request)
+                    elif projection is None and _is_contingency_replacement_request(request):
+                        create_replacement = getattr(client.invoices, "create_contingency_replacement", None)
+                        if create_replacement is not None:
+                            projection = create_replacement(request)
+                        else:
+                            projection = client.request(
+                                "POST", "/v1/invoices/contingency-replacements", body=request
+                            )
                     elif projection is None:
                         projection = client.invoices.create(request)
                 normalized = normalize_projection(projection, request)
@@ -501,7 +588,7 @@ class TimbroOutbox(models.Model):
                     settlement["timbro_invoice_id"] = invoice_id
                 self.with_context(timbro_internal_outbox=True).write(settlement)
                 if status == "closed":
-                    self.move_id._timbro_reissue_closed(invoice_id)
+                    self.move_id._timbro_reissue_closed(invoice_id, automatic=True)
                 if healthy_wait and not terminal:
                     self.env.ref("l10n_do_timbro.ir_cron_timbro_outbox_drain")._trigger(
                         at=settlement["next_attempt_at"]

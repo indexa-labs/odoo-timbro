@@ -4,9 +4,11 @@
 # `_lt` only marks text for extraction; the Odoo layer translates it with `env._` (see `mapping_error_text`).
 # pylint: disable=prefer-env-translation
 
+import re
 from decimal import Decimal
 
 from odoo import fields, models
+from odoo.exceptions import ValidationError
 from odoo.addons.l10n_do_fiscal.models.account_tax import (
     DO_BASE_INVOICING_INDICATORS,
     DO_INDICATOR_TO_TREATMENT,
@@ -26,6 +28,7 @@ from ..mapping import (
     normalize_isr_type_code,
 )
 from ..mapping.errors import _lt
+from ..mapping.values import CONTINGENCY_E_TO_B_PREFIX, tax_id
 from .projection import ACCEPTED_INVOICE_STATUSES
 
 # The DGII refuses a free (3) TipoPago on the documents that give fiscal credit.
@@ -234,6 +237,79 @@ class AccountMove(models.Model):
         self.ensure_one()
         return self.invoice_line_ids.filtered(lambda candidate: candidate.display_type == "product")
 
+    def _timbro_contingency_origin_snapshot(self, document_type):
+        """Validate a linked contingency B-series origin and return its code-4 replacement payload."""
+        self.ensure_one()
+        origin = self.l10n_do_contingency_origin_move_id.sudo()
+        expected_b_prefix = CONTINGENCY_E_TO_B_PREFIX.get(document_type)
+        if not expected_b_prefix:
+            raise MappingError(
+                "contingency_document_type_unsupported",
+                _lt("Type E%(document_type)s cannot replace a contingency B-series document"),
+                _lt("Choose the matching electronic document type and try again."),
+                document_type=document_type,
+            )
+        if origin.state != "posted":
+            raise MappingError(
+                "contingency_origin_not_posted",
+                _lt("The contingency original document must be posted before issuing its replacement e-CF"),
+                _lt("Post the original B-series document and try again."),
+            )
+        if origin.l10n_do_fiscal_ncf_state == "annulled":
+            raise MappingError(
+                "contingency_origin_annulled",
+                _lt("The contingency original document's fiscal number has been voided"),
+                _lt("Do not issue a code-4 replacement for a voided B-series document."),
+            )
+        try:
+            self._l10n_do_fiscal_assert_current_contingency_replacement()
+        except ValidationError as exc:
+            raise MappingError(
+                "contingency_replacement_superseded",
+                _lt("This replacement e-CF is no longer active for its contingency document"),
+                _lt("Use the current replacement e-CF linked to the original B-series document."),
+            ) from exc
+        if origin.move_type != self.move_type:
+            raise MappingError(
+                "contingency_origin_type_mismatch",
+                _lt("The replacement e-CF must have the same document direction as the contingency original"),
+                _lt("Use an invoice to replace an invoice, or a credit note to replace a credit note."),
+            )
+        if origin.company_id._l10n_do_tax_unit_anchor_id() != self.company_id._l10n_do_tax_unit_anchor_id():
+            raise MappingError(
+                "contingency_origin_tax_unit_mismatch",
+                _lt("The replacement e-CF must belong to the same tax filing unit as the contingency original"),
+                _lt("Issue the replacement e-CF from the same tax filing unit and try again."),
+            )
+        orig_ncf = re.sub(r"[\s-]+", "", (origin._l10n_do_get_ncf() or "")).upper()
+        if not re.fullmatch(r"B\d{10}", orig_ncf) or not orig_ncf.startswith(expected_b_prefix):
+            raise MappingError(
+                "contingency_origin_ncf_invalid",
+                _lt("The contingency original must have an 11-character %(expected)s NCF"),
+                _lt("Check the original B-series document number and try again."),
+                expected=expected_b_prefix,
+            )
+        if not origin.invoice_date:
+            raise MappingError(
+                "contingency_origin_date_missing",
+                _lt("The contingency original document is missing its issue date"),
+                _lt("Record the issue date on the original B-series document and try again."),
+            )
+        issuer_raw = (
+            self.company_id.partner_id._l10n_do_valid_domestic_tax_id()
+            or self.company_id.partner_id._l10n_do_domestic_tax_id()
+            or self.company_id.vat
+        )
+        issuer_tax_id = tax_id(issuer_raw, _lt("issuer RNC or cédula"))
+        effective_mode = self._timbro_effective_mode() or self.company_id._timbro_integration().mode
+        return {
+            "fiscal_number": orig_ncf,
+            "issued_on": origin.invoice_date,
+            "issuer_tax_id": issuer_tax_id,
+            "environment": "production" if effective_mode == "live" else "sandbox",
+            "source_reference": f"odoo:account.move:{origin.id}",
+        }
+
     def _timbro_snapshot(self):
         self.ensure_one()
         document_type = self.l10n_latam_document_type_id_code
@@ -243,6 +319,11 @@ class AccountMove(models.Model):
                 _lt("The invoice has no electronic document type"),
                 _lt("Choose the document type (E31 to E47) and try again."),
             )
+        contingency_info = (
+            self._timbro_contingency_origin_snapshot(document_type)
+            if self.l10n_do_contingency_origin_move_id
+            else None
+        )
         if document_type in PURCHASE_DOCUMENT_TYPES:
             return self._timbro_purchase_snapshot()
         buyer = self._timbro_buyer_snapshot(self.partner_id)
@@ -364,49 +445,65 @@ class AccountMove(models.Model):
         affected_move = self.debit_origin_id or self.reversed_entry_id
         affected_invoice_id = None
         external_original = None
+        adjustment_correction = self.l10n_do_adjustment_correction
+        adjustment_reason = self.l10n_do_adjustment_reason
         if document_type in self._timbro_adjustment_document_codes:
-            if affected_move.timbro_invoice_status == "imported":
-                # Issued before Timbro: the note names the original by its e-NCF and date.
+            if contingency_info:
                 external_original = {
-                    "fiscal_number": affected_move.timbro_fiscal_number,
-                    "issued_on": affected_move.invoice_date,
-                    "total": abs(affected_move.amount_total_signed),
+                    "fiscal_number": contingency_info["fiscal_number"],
+                    "issued_on": contingency_info["issued_on"],
                 }
-            elif not affected_move or affected_move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
-                raise MappingError(
-                    "affected_invoice_not_accepted",
-                    _lt("The note is not linked to an invoice accepted by Timbro"),
-                    _lt("Confirm the original invoice, wait for it to be accepted, and try again."),
+                adjustment_correction = "contingency_replacement"
+                adjustment_reason = "Reemplazo de comprobante emitido en contingencia"
+                if buyer.get("identity_kind") == "foreign_diplomat":
+                    buyer["identity_kind"] = "foreign"
+            else:
+                if affected_move.timbro_invoice_status == "imported":
+                    # Issued before Timbro: the note names the original by its e-NCF and date.
+                    external_original = {
+                        "fiscal_number": affected_move.timbro_fiscal_number,
+                        "issued_on": affected_move.invoice_date,
+                        "total": abs(affected_move.amount_total_signed),
+                    }
+                elif not affected_move or affected_move.timbro_invoice_status not in ACCEPTED_INVOICE_STATUSES:
+                    raise MappingError(
+                        "affected_invoice_not_accepted",
+                        _lt("The note is not linked to an invoice accepted by Timbro"),
+                        _lt("Confirm the original invoice, wait for it to be accepted, and try again."),
+                    )
+                affected_invoice_id = affected_move.timbro_invoice_id or None
+                family_move = self._timbro_affected_family_move(affected_move)
+                affected_document_type = family_move.l10n_latam_document_type_id_code
+                # Timbro annuls only an expense it signed, so one issued before Timbro stays refused below.
+                annulment = (
+                    self.move_type == "in_refund"
+                    and not external_original
+                    and affected_document_type in ANNULLABLE_PURCHASE_DOCUMENT_TYPES
                 )
-            affected_invoice_id = affected_move.timbro_invoice_id or None
-            family_move = self._timbro_affected_family_move(affected_move)
-            affected_document_type = family_move.l10n_latam_document_type_id_code
-            # Timbro annuls only an expense it signed, so one issued before Timbro stays refused below.
-            annulment = (
-                self.move_type == "in_refund"
-                and not external_original
-                and affected_document_type in ANNULLABLE_PURCHASE_DOCUMENT_TYPES
-            )
-            if not annulment and affected_document_type not in CORRECTABLE_SALE_DOCUMENT_TYPES:
-                raise MappingError(
-                    "affected_document_family_unsupported",
-                    _lt("The original invoice is not a sales invoice that can be corrected"),
-                    _lt("Link the note to an accepted invoice (E31, E32, E44, E45, or E46) and try again."),
+                if not annulment and affected_document_type not in CORRECTABLE_SALE_DOCUMENT_TYPES:
+                    raise MappingError(
+                        "affected_document_family_unsupported",
+                        _lt("The original invoice is not a sales invoice that can be corrected"),
+                        _lt("Link the note to an accepted invoice (E31, E32, E44, E45, or E46) and try again."),
+                    )
+                if annulment and self.l10n_do_adjustment_correction not in (False, "cancel"):
+                    raise MappingError(
+                        "adjustment_correction_invalid",
+                        _lt("That correction type is not allowed on this document"),
+                        _lt("Choose another correction type and try again."),
+                    )
+                # A minor expense names no buyer, so the note that annuls it names none either: Timbro reads the
+                # original it annuls, its e-NCF and the date the DGII holds, from the e-CF it signed.
+                buyer = (
+                    {"identity_kind": "anonymous"}
+                    if annulment
+                    else self._timbro_buyer_snapshot(family_move.partner_id)
                 )
-            if annulment and self.l10n_do_adjustment_correction not in (False, "cancel"):
-                raise MappingError(
-                    "adjustment_correction_invalid",
-                    _lt("That correction type is not allowed on this document"),
-                    _lt("Choose another correction type and try again."),
-                )
-            # A minor expense names no buyer, so the note that annuls it names none either: Timbro reads the original
-            # it annuls, its e-NCF and the date the DGII holds, from the e-CF it signed.
-            buyer = {"identity_kind": "anonymous"} if annulment else self._timbro_buyer_snapshot(family_move.partner_id)
-            # E44 distinguishes a foreign diplomat on the original document.
-            # E33/E34 use the common foreign-buyer shape while retaining the
-            # accepted original operation as their authoritative reference.
-            if buyer.get("identity_kind") == "foreign_diplomat":
-                buyer["identity_kind"] = "foreign"
+                # E44 distinguishes a foreign diplomat on the original document.
+                # E33/E34 use the common foreign-buyer shape while retaining the
+                # accepted original operation as their authoritative reference.
+                if buyer.get("identity_kind") == "foreign_diplomat":
+                    buyer["identity_kind"] = "foreign"
         purchase_order_number = (self.ref or "").strip()
         # Invoicing sales orders without a customer reference fills `ref` with the
         # orders' own names, which are also the source documents. They are the
@@ -448,8 +545,8 @@ class AccountMove(models.Model):
             "government_authority_reference": self.l10n_do_government_authority_reference,
             "affected_invoice_id": affected_invoice_id,
             "external_original": external_original,
-            "adjustment_correction": self.l10n_do_adjustment_correction,
-            "adjustment_reason": self.l10n_do_adjustment_reason,
+            "adjustment_correction": adjustment_correction,
+            "adjustment_reason": adjustment_reason,
             "income_type": self.l10n_do_fiscal_income_type,
             "payment_type": payment_type,
             "withholding_basis": {
@@ -467,6 +564,8 @@ class AccountMove(models.Model):
                 "basis_kind": self.l10n_do_special_regime_basis_kind,
                 "authority_reference": self.l10n_do_special_regime_authority_reference,
             }
+        if contingency_info and document_type not in self._timbro_adjustment_document_codes:
+            snapshot["contingency_replacement"] = contingency_info
         return snapshot
 
     def _timbro_exchange_rate(self):
