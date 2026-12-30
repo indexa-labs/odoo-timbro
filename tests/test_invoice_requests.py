@@ -541,3 +541,58 @@ class InvoiceRequestContractTests(unittest.TestCase):
                 with self.assertRaises(MappingError) as refused:
                     build_issue_request(snapshot)
                 self.assertEqual(refused.exception.code, "income_tax_withholding_not_applicable")
+
+    def test_e41_defaults_omitted_isr_to_zero_on_services_only(self):
+        for isr_value in (None, "0.00"):
+            with self.subTest(kind="service", isr_value=isr_value):
+                line = {
+                    "source_line_id": "1",
+                    "description": "Servicio sin retención ISR",
+                    "quantity": "1.00",
+                    "unit_price": "1000.0000",
+                    "tax_treatment": "itbis_18",
+                    "measurement_unit": "43",
+                    "item_kind": "service",
+                    "itbis_withheld": "180.00",
+                }
+                if isr_value is not None:
+                    line["income_tax_withheld"] = isr_value
+                snapshot = base(
+                    "41",
+                    supplier={"identity_number": "40200000000", "legal_name": "Proveedor"},
+                    lines=[line],
+                    amount_untaxed="1000.00",
+                    amount_tax="180.00",
+                    amount_total="1180.00",
+                )
+                request = build_issue_request(snapshot)
+                validate_invoice_request(request)
+                self.assertEqual(
+                    request["items"][0]["withholding"],
+                    {"itbisAmount": "180.00", "incomeTaxAmount": "0.00"},
+                )
+
+        for isr_value in (None, "0.00"):
+            with self.subTest(kind="good", isr_value=isr_value):
+                line = {
+                    "source_line_id": "1",
+                    "description": "Mercancía exenta",
+                    "quantity": "1.00",
+                    "unit_price": "1000.0000",
+                    "tax_treatment": "exempt",
+                    "measurement_unit": "43",
+                    "item_kind": "good",
+                    "itbis_withheld": "0.00",
+                }
+                if isr_value is not None:
+                    line["income_tax_withheld"] = isr_value
+                snapshot = base(
+                    "41",
+                    supplier={"identity_number": "40200000000", "legal_name": "Proveedor"},
+                    lines=[line],
+                    amount_untaxed="1000.00",
+                    amount_total="1000.00",
+                )
+                request = build_issue_request(snapshot)
+                validate_invoice_request(request)
+                self.assertEqual(request["items"][0]["withholding"], {"itbisAmount": "0.00"})
