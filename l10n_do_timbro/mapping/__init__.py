@@ -26,6 +26,7 @@ from .values import (
     PURCHASE_DOCUMENT_TYPES,
     SPECIAL_REGIME_BASIS_KINDS,
     SUPPORTED_DOCUMENT_TYPES,
+    normalize_isr_type_code,
 )
 
 __all__ = [
@@ -48,6 +49,7 @@ __all__ = [
     "check_fiscal_totals",
     "fiscal_totals",
     "net_unit_price_from_total",
+    "normalize_isr_type_code",
     "request_source_coordinate",
     "snapshot_fiscal_totals",
 ]

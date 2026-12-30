@@ -55,6 +55,7 @@
                             <field name="timbro_files_status"/>
                         </group>
                         <group name="timbro_references">
+                            <field name="timbro_mode"/>
                             <field name="timbro_invoice_id"/>
                             <field name="timbro_source_id"/>
                             <field name="timbro_source_version"/>

@@ -11,11 +11,13 @@ Odoo owns commercial calculation; Timbro owns fiscal canonicalization.
 
 from __future__ import annotations
 
+import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from .errors import MappingError, _lt
-from .totals import allocate_cumulatively, currency_fiscal_totals
+from .totals import allocate_cumulatively, currency_fiscal_totals, fiscal_totals
 from .values import (
+    CONTINGENCY_E_TO_B_PREFIX,
     EXPORTER_KINDS,
     GOVERNMENT_ENTITY_KINDS,
     PAYMENT_METHODS,
@@ -30,6 +32,7 @@ from .values import (
     iso_date,
     location_code,
     money,
+    normalize_isr_type_code,
     payment_allocations,
     payment_type,
     snapshot_money,
@@ -261,6 +264,54 @@ def _require_dop_consumer_invoice(snapshot: dict, message: str, action: str) -> 
         raise MappingError("consumer_invoice_currency_unsupported", message, action)
 
 
+def _contingency_reference(snapshot: dict, code: str) -> dict | None:
+    """Build the DGII code-4 referenceInformation block for a non-note contingency replacement."""
+    contingency = snapshot.get("contingency_replacement")
+    if not contingency:
+        return None
+    expected_b = CONTINGENCY_E_TO_B_PREFIX.get(code)
+    if not expected_b or code in {"33", "34"}:
+        raise MappingError(
+            "contingency_document_type_unsupported",
+            _lt("Type E%(document_type)s cannot carry a code-4 contingency reference"),
+            _lt("Choose the electronic twin of the B-series contingency document and try again."),
+            document_type=code,
+        )
+    if not isinstance(contingency, dict):
+        raise MappingError(
+            "contingency_reference_invalid",
+            _lt("The contingency replacement reference is invalid"),
+            _lt("Link the invoice to a posted contingency B-series document and try again."),
+        )
+    fiscal_number = re.sub(r"[\s-]+", "", str(contingency.get("fiscal_number") or "")).upper()
+    if not re.fullmatch(r"B\d{10}", fiscal_number) or not fiscal_number.startswith(expected_b):
+        raise MappingError(
+            "contingency_prefix_mismatch",
+            _lt("A contingency replacement E%(document_type)s must reference a %(expected)s document"),
+            _lt("Select a %(expected)s contingency document and try again."),
+            document_type=code,
+            expected=expected_b,
+        )
+    environment = contingency.get("environment")
+    if environment not in ("production", "sandbox"):
+        raise MappingError(
+            "contingency_environment_invalid",
+            _lt("The contingency replacement environment must be production or sandbox"),
+            _lt("Check the Timbro connection mode and try again."),
+        )
+    return {
+        "attribution": {
+            "kind": "external_document",
+            "issuerTaxId": tax_id(contingency.get("issuer_tax_id"), _lt("issuer RNC or cédula")),
+            "environment": environment,
+            "sourceReference": text(contingency.get("source_reference"), _lt("contingency source reference"), 128),
+        },
+        "fiscalNumber": fiscal_number,
+        "issuedOn": iso_date(contingency.get("issued_on"), _lt("original issue date")),
+        "modificationCode": "4",
+    }
+
+
 def _sale_request(snapshot: dict, code: str) -> dict:
     """E31, priced in DOP or in another currency the DGII accepts, and E32, priced in DOP."""
     if code == "32":
@@ -278,11 +329,19 @@ def _sale_request(snapshot: dict, code: str) -> dict:
     request["paymentTerms"] = _payment_terms(snapshot, rate)
     request["items"] = _taxed_items(snapshot, code)
     request["expectedTotals"] = _expected_totals(snapshot, rate)
+    if reference := _contingency_reference(snapshot, code):
+        request["referenceInformation"] = reference
     return request
 
 
 def _note_request(snapshot: dict, code: str) -> dict:
-    """E33 and E34: a debit or credit note on an invoice Timbro accepted, or on an e-CF issued before Timbro."""
+    """E33 and E34: a debit or credit note on an invoice Timbro accepted, or on an e-CF/B-note outside Timbro."""
+    if snapshot.get("contingency_replacement"):
+        raise MappingError(
+            "contingency_reference_not_applicable",
+            _lt("A contingency replacement note uses externalOriginal with code 4 instead of referenceInformation"),
+            _lt("Rebuild the contingency replacement note snapshot and try again."),
+        )
     original_id = snapshot.get("affected_invoice_id")
     external = snapshot.get("external_original")
     if external and str(external.get("fiscal_number") or "").startswith("E32"):
@@ -292,20 +351,46 @@ def _note_request(snapshot: dict, code: str) -> dict:
             _lt("Change the note currency to DOP."),
         )
     rate, _currency = exchange(snapshot)
-    if not external and (not original_id or not UUID_RE.fullmatch(str(original_id))):
-        raise MappingError(
-            "affected_invoice_missing",
-            _lt("The note needs the original invoice accepted by Timbro"),
-            _lt("Link the note to the original invoice and try again."),
-        )
     correction = str(snapshot.get("adjustment_correction") or ("cancel" if code == "34" else "correct_amounts"))
-    modification_code = {"cancel": "1", "correct_text": "2", "correct_amounts": "3"}.get(correction)
-    if modification_code not in {"33": {"2", "3"}, "34": {"1", "2", "3"}}[code]:
-        raise MappingError(
-            "adjustment_correction_invalid",
-            _lt("That correction type is not allowed on this document"),
-            _lt("Choose another correction type and try again."),
-        )
+    if correction == "contingency_replacement":
+        if original_id:
+            raise MappingError(
+                "contingency_original_invoice_forbidden",
+                _lt("A code-4 contingency replacement note cannot reference an internal Timbro invoice"),
+                _lt("Remove the original Timbro invoice link and keep only the contingency B-series NCF."),
+            )
+        if not external:
+            raise MappingError(
+                "contingency_original_missing",
+                _lt("A code-4 contingency replacement note needs the original B-series NCF and issue date"),
+                _lt("Link the note to the posted contingency B-series document and try again."),
+            )
+        expected_b = CONTINGENCY_E_TO_B_PREFIX[code]
+        orig_ncf = re.sub(r"[\s-]+", "", str(external.get("fiscal_number") or "")).upper()
+        if not re.fullmatch(r"B\d{10}", orig_ncf) or not orig_ncf.startswith(expected_b):
+            raise MappingError(
+                "contingency_prefix_mismatch",
+                _lt("A contingency replacement E%(document_type)s must reference a %(expected)s document"),
+                _lt("Select a %(expected)s contingency document and try again."),
+                document_type=code,
+                expected=expected_b,
+            )
+        modification_code = "4"
+        external = {**external, "fiscal_number": orig_ncf}
+    else:
+        if not external and (not original_id or not UUID_RE.fullmatch(str(original_id))):
+            raise MappingError(
+                "affected_invoice_missing",
+                _lt("The note needs the original invoice accepted by Timbro"),
+                _lt("Link the note to the original invoice and try again."),
+            )
+        modification_code = {"cancel": "1", "correct_text": "2", "correct_amounts": "3"}.get(correction)
+        if modification_code not in {"33": {"2", "3"}, "34": {"1", "2", "3"}}[code]:
+            raise MappingError(
+                "adjustment_correction_invalid",
+                _lt("That correction type is not allowed on this document"),
+                _lt("Choose another correction type and try again."),
+            )
     request = _header(snapshot, code, layout="a4", rate=rate)
     request.update(
         {
@@ -385,6 +470,7 @@ def _purchase_request(snapshot: dict) -> dict:
     items = []
     itbis_weights: list[tuple[int, Decimal]] = []
     isr_weights: list[tuple[int, Decimal]] = []
+    bovine_indices: set[int] = set()
     for index, (entry, line) in enumerate(zip(snapshot.get("lines", []), lines, strict=True)):
         item = _item(line, tax="kind")
         for key, target, bucket in (
@@ -395,11 +481,19 @@ def _purchase_request(snapshot: dict) -> dict:
                 continue
             amount = Decimal(decimal_text(entry[key], 2, WITHHELD_LABELS[key]))
             if target == "incomeTaxAmount" and amount > 0 and line["kind"] != "service":
-                raise MappingError(
-                    "income_tax_withholding_not_applicable",
-                    _lt("The ISR withholding of the Comprobante de Compras (E41) applies only to services"),
-                    _lt("Use a service product to withhold ISR, or correct the line's withholding."),
-                )
+                # Norma General 04-25 allows 1% ISR withholding (type 09) on bovine goods lines.
+                isr_types = {
+                    code
+                    for raw in (entry.get("income_tax_withholding_types") or ())
+                    if (code := normalize_isr_type_code(raw))
+                }
+                if isr_types != {"09"}:
+                    raise MappingError(
+                        "income_tax_withholding_not_applicable",
+                        _lt("The ISR withholding of the Comprobante de Compras (E41) applies only to services"),
+                        _lt("Use a service product to withhold ISR, or correct the line's withholding."),
+                    )
+                bovine_indices.add(index)
             if amount != 0 or target == "itbisAmount":
                 bucket.append((index, amount))
         items.append(item)
@@ -423,6 +517,26 @@ def _purchase_request(snapshot: dict) -> dict:
             dop_total = money(source_total * rate)
         allocated = allocate_cumulatively(dop_total, weights)
         for (item_index, _weight), converted in zip(bucket, allocated, strict=True):
+            if target == "incomeTaxAmount" and item_index in bovine_indices:
+                # Enforce the 1% bovine goods ceiling per line after DOP allocation to match Stamp.
+                bovine_line = [lines[item_index]]
+                bovine_dop_base = (
+                    currency_fiscal_totals(bovine_line, rate).fiscal.base
+                    if currency != "DOP"
+                    else fiscal_totals(bovine_line).base
+                )
+                max_bovine_isr = money(bovine_dop_base * Decimal("0.01"))
+                if converted > max_bovine_isr:
+                    raise MappingError(
+                        "bovine_isr_exceeds_1_pct",
+                        _lt(
+                            "The bovine ISR withholding (type 09, Norma 04-25) of %(withheld)s exceeds 1%% of the "
+                            "goods base (%(ceiling)s)"
+                        ),
+                        _lt("Use the 1%% bovine ISR withholding on goods lines, or correct the line's withholding."),
+                        withheld=f"RD$ {converted:,.2f}",
+                        ceiling=f"RD$ {max_bovine_isr:,.2f}",
+                    )
             if converted != 0 or target == "itbisAmount":
                 items[item_index].setdefault("withholding", {})[target] = format(converted, ".2f")
 
@@ -543,6 +657,8 @@ def _special_regime_request(snapshot: dict) -> dict:
             "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
+    if reference := _contingency_reference(snapshot, "44"):
+        request["referenceInformation"] = reference
     return request
 
 
@@ -592,6 +708,8 @@ def _government_request(snapshot: dict) -> dict:
     )
     if snapshot.get("income_type"):
         request["incomeType"] = _income_type(snapshot)
+    if reference := _contingency_reference(snapshot, "45"):
+        request["referenceInformation"] = reference
     return request
 
 
@@ -645,6 +763,8 @@ def _export_request(snapshot: dict) -> dict:
             "expectedTotals": _expected_totals(snapshot, rate),
         }
     )
+    if reference := _contingency_reference(snapshot, "46"):
+        request["referenceInformation"] = reference
     return request
 
 

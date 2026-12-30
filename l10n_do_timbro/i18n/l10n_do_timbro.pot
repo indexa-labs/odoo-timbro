@@ -38,6 +38,38 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"A code-4 contingency replacement note cannot reference an internal Timbro "
+"invoice"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"A code-4 contingency replacement note needs the original B-series NCF and "
+"issue date"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"A contingency replacement E%(document_type)s must reference a %(expected)s "
+"document"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"A contingency replacement note uses externalOriginal with code 4 instead of "
+"referenceInformation"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "A credit sale needs a due date"
 msgstr ""
@@ -265,6 +297,38 @@ msgid "Cancel"
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Cannot reset or cancel a code-4 contingency replacement e-CF that already "
+"has a Timbro invoice or e-NCF."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Cannot reset or cancel a code-4 contingency replacement e-CF while its "
+"Timbro status is “%(status)s”."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Cannot submit or reissue contingency replacement %(doc)s because 607 or IT-1"
+" for %(period)s is already filed."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"Cannot submit or reissue contingency replacement %(doc)s because the period "
+"of %(date)s is locked."
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__8
 msgid "Centimetre (8)"
 msgstr ""
@@ -306,6 +370,12 @@ msgstr ""
 #. module: l10n_do_timbro
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Check the Timbro connection mode and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "Check the additional taxes on each line."
 msgstr ""
 
@@ -325,6 +395,12 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/values.py:0
 msgid "Check the invoice payments and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Check the original B-series document number and try again."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -409,6 +485,14 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid ""
+"Choose the electronic twin of the B-series contingency document and try "
+"again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
 "Choose the exporter classification, enter its reference on the invoice, and "
 "try again."
 msgstr ""
@@ -419,6 +503,12 @@ msgstr ""
 msgid ""
 "Choose the government entity, enter its reference on the invoice, and try "
 "again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Choose the matching electronic document type and try again."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -728,6 +818,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_timbro_integration__display_name
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_uom_uom__display_name
 msgid "Display Name"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Do not issue a code-4 replacement for a voided B-series document."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1050,6 +1146,13 @@ msgid "Issue Dominican e-CF with Timbro"
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"Issue the replacement e-CF from the same tax filing unit and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_invoice_status__imported
 msgid "Issued before Timbro"
 msgstr ""
@@ -1165,6 +1268,13 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"Link the invoice to a posted contingency B-series document and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid ""
 "Link the note to an accepted invoice (E31, E32, E44, E45, or E46) and try "
@@ -1178,11 +1288,19 @@ msgid "Link the note to the original invoice and try again."
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"Link the note to the posted contingency B-series document and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__24
 msgid "Litre (24)"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_mode__live
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__mode__live
 msgid "Live"
 msgstr ""
@@ -1485,6 +1603,12 @@ msgid "Piece (34)"
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Post the original B-series document and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__uom_uom__l10n_do_unit_code__23
 msgid "Pound (23)"
 msgstr ""
@@ -1571,6 +1695,12 @@ msgid "Ready to issue e-CF."
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Rebuild the contingency replacement note snapshot and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.sequence_record_view_form
 msgid "Record"
 msgstr ""
@@ -1586,6 +1716,24 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.res_config_settings_view_form
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.sequence_record_view_form
 msgid "Record e-NCF sequence"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Record the issue date on the original B-series document and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Record the supplier's electronic invoice instead of issuing an E41."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Record the supplier's invoice instead of issuing an E41."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1679,8 +1827,23 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"Remove the original Timbro invoice link and keep only the contingency "
+"B-series NCF."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
 msgid "Remove “%(tax)s” from the line and try again."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid ""
+"Reopen the locked or filed period before submitting this replacement e-CF."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1733,6 +1896,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_security_code
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_security_code
 msgid "Security Code"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Select a %(expected)s contingency document and try again."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -1889,6 +2058,7 @@ msgid "Technical Details"
 msgstr ""
 
 #. module: l10n_do_timbro
+#: model:ir.model.fields.selection,name:l10n_do_timbro.selection__account_move__timbro_mode__test
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_fiscal_setup_checklist__l10n_do_timbro_setup_einvoicing_state__test
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__l10n_do_timbro_outbox__mode__test
 msgid "Test"
@@ -1947,6 +2117,22 @@ msgstr ""
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid ""
 "The Comprobante Gubernamental (E45) needs an identified Dominican customer"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The Comprobante de Compras (E41) applies only to unregistered suppliers, and"
+" this supplier is active with the DGII"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The Comprobante de Compras (E41) applies only to unregistered suppliers, and"
+" this supplier issues electronic invoices"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2143,6 +2329,14 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"The bovine ISR withholding (type 09, Norma 04-25) of %(withheld)s exceeds "
+"1%% of the goods base (%(ceiling)s)"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "The certificate has expired."
 msgstr ""
@@ -2151,6 +2345,44 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/models/integration_checklist.py:0
 msgid "The certificate is not valid yet."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "The contingency original document is missing its issue date"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The contingency original document must be posted before issuing its "
+"replacement e-CF"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "The contingency original document's fiscal number has been voided"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "The contingency original must have an 11-character %(expected)s NCF"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "The contingency replacement environment must be production or sandbox"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "The contingency replacement reference is invalid"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2408,6 +2640,22 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The replacement e-CF must belong to the same tax filing unit as the "
+"contingency original"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"The replacement e-CF must have the same document direction as the "
+"contingency original"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/models/account_move.py:0
 msgid "The returned e-NCF does not match the invoice document type."
 msgstr ""
@@ -2439,6 +2687,21 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_timbro_invoice_company_unique
 msgid "This Timbro issuance already belongs to another document."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"This blocked submission belongs to an older version and cannot be retried."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid ""
+"This code-4 contingency replacement e-CF is for the DGII only and must not "
+"be sent to the customer."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2504,6 +2767,25 @@ msgid ""
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move.py:0
+msgid "This refused submission cannot be retried in place."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "This replacement e-CF is no longer active for its contingency document"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "This replacement e-CF is no longer posted"
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model:ir.model.constraint,message:l10n_do_timbro.constraint_l10n_do_timbro_outbox_source_version_company_unique
 msgid "This version of the document is already queued."
 msgstr ""
@@ -2542,6 +2824,12 @@ msgstr ""
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_company__timbro_invoicing_help
 #: model:ir.model.fields,field_description:l10n_do_timbro.field_res_config_settings__timbro_invoicing_help
 msgid "Timbro Invoicing Help"
+msgstr ""
+
+#. module: l10n_do_timbro
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_bank_statement_line__timbro_mode
+#: model:ir.model.fields,field_description:l10n_do_timbro.field_account_move__timbro_mode
+msgid "Timbro Mode"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2807,6 +3095,12 @@ msgstr ""
 
 #. module: l10n_do_timbro
 #. odoo-python
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid "Timbro was not sent a cancelled or draft replacement."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
 #: code:addons/l10n_do_timbro/mapping/totals.py:0
 msgid ""
 "Timbro would compute taxes of %(tax)s and a total of %(total)s, but the "
@@ -2864,6 +3158,18 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/wizards/sequence_record.py:0
 msgid "Turn on live mode for this integration in Timbro first."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "Type E%(document_type)s cannot carry a code-4 contingency reference"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "Type E%(document_type)s cannot replace a contingency B-series document"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -2982,6 +3288,14 @@ msgid "Use an exempt tax on each line."
 msgstr ""
 
 #. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid ""
+"Use an invoice to replace an invoice, or a credit note to replace a credit "
+"note."
+msgstr ""
+
+#. module: l10n_do_timbro
 #: model_terms:ir.ui.view,arch_db:l10n_do_timbro.view_l10n_do_timbro_fiscal_setup_form
 msgid ""
 "Use authorized B-series NCFs when a technical problem prevents you from issuing e-CF, and\n"
@@ -2989,6 +3303,22 @@ msgid ""
 "                    if the DGII cannot receive e-CF, keep the E documents and submit them when service returns.\n"
 "                    Odoo numbers B-series invoices only before the e-CF only date, or during a contingency you\n"
 "                    record with Review the date and contingency on this page."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid ""
+"Use the 1%% bovine ISR withholding on goods lines, or correct the line's "
+"withholding."
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+#: code:addons/l10n_do_timbro/models/outbox.py:0
+msgid ""
+"Use the current replacement e-CF linked to the original B-series document."
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -3132,6 +3462,12 @@ msgstr ""
 #. module: l10n_do_timbro
 #: model:ir.model.fields.selection,name:l10n_do_timbro.selection__res_partner__invoice_sending_method__timbro
 msgid "by Timbro"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+msgid "contingency source reference"
 msgstr ""
 
 #. module: l10n_do_timbro
@@ -3343,6 +3679,13 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_do_timbro/mapping/requests.py:0
 msgid "issue date"
+msgstr ""
+
+#. module: l10n_do_timbro
+#. odoo-python
+#: code:addons/l10n_do_timbro/mapping/requests.py:0
+#: code:addons/l10n_do_timbro/models/account_move_snapshot.py:0
+msgid "issuer RNC or cédula"
 msgstr ""
 
 #. module: l10n_do_timbro
